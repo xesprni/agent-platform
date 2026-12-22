@@ -1,0 +1,79 @@
+/* 编辑区单独滚动，工具和状态保持紧凑；长文件不撑长页面。 */
+.code-editor {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+  background: var(--surface);
+  box-shadow: var(--shadow-control);
+}
+.code-editor__tools,
+.code-editor__status {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 4px 10px;
+  background: var(--surface-subtle);
+  font-size: var(--font-label);
+}
+.code-editor__tools {
+  border-bottom: 1px solid var(--border);
+}
+.code-editor__status {
+  color: var(--muted);
+}
+.code-editor__tool-actions {
+  display: inline-flex;
+  align-items: center;
+}
+.code-editor__host {
+  min-height: 280px;
+  height: min(52vh, 580px);
+  min-width: 0;
+}
+.code-editor .cm-editor {
+  height: 100%;
+  font-size: var(--font-control);
+}
+.code-editor .cm-scroller {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  line-height: 20px;
+  overflow: auto;
+}
+.code-editor .cm-content {
+  padding: 10px 0;
+  caret-color: var(--accent);
+}
+.code-editor .cm-gutters {
+  background: var(--surface-subtle);
+  color: var(--muted);
+  border-right: 0;
+}
+.code-editor .cm-activeLine,
+.code-editor .cm-activeLineGutter {
+  background: var(--accent-subtle);
+}
+.code-editor .cm-editor.cm-focused {
+  outline: none;
+}
+.code-editor__loading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: 8px 10px;
+  color: var(--muted);
+  font-size: var(--font-label);
+}
+.code-editor--fallback > .ui-input-shell {
+  margin: 0 10px 10px;
+}
+@media (max-width: 760px) {
+  .code-editor__host {
+    min-height: 260px;
+    height: 46dvh;
+  }
+}

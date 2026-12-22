@@ -1,0 +1,86 @@
+/* 单一输入面与动作行；辅助动作不嵌入消息form，保留独立Portal事件边界。 */
+.agent-message-composer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-overlay);
+  background: var(--surface);
+  box-shadow: var(--shadow-panel);
+  padding: var(--space-3);
+}
+.agent-message-composer:hover:not(:focus-within) {
+  border-color: var(--control-border-hover);
+}
+.agent-message-composer__form {
+  min-height: 0;
+  overflow-y: auto;
+}
+.agent-message-composer__form > fieldset {
+  display: grid;
+  gap: var(--space-2);
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.agent-message-composer__form .ui-textarea,
+.agent-message-composer__form .ui-textarea:focus {
+  border-color: transparent;
+  background: transparent;
+  outline: 0;
+  max-height: 12rem;
+}
+.agent-message-composer .field {
+  min-width: 0;
+  margin: 0;
+}
+.agent-message-composer__controls,
+.agent-message-composer__submit-actions,
+.agent-message-composer__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.agent-message-composer__controls {
+  flex-shrink: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+.agent-message-composer__actions {
+  flex: 1;
+}
+.agent-message-composer__submit-actions {
+  margin-left: auto;
+  justify-content: flex-end;
+}
+.agent-message-composer__shortcut {
+  font-size: var(--font-label);
+  white-space: nowrap;
+}
+.agent-message-composer__send {
+  flex-shrink: 0;
+  height: var(--control-height-small);
+}
+.agent-message-composer__shortcut,
+.agent-message-composer__notice {
+  margin: 0;
+}
+.agent-message-composer__error {
+  margin: 0;
+  color: var(--danger);
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .agent-message-composer__actions,
+  .agent-message-composer__submit-actions {
+    flex: 1 0 100%;
+  }
+  .agent-message-composer__shortcut {
+    display: none;
+  }
+  .agent-message-composer__send {
+    height: var(--touch-target);
+  }
+}

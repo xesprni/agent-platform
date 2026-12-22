@@ -1,0 +1,90 @@
+/* 章节使用完整宽度；时间和预算并列，隐藏区保留草稿和原始 JSON。 */
+.schedule-editor {
+  min-width: 0;
+}
+.schedule-editor > fieldset {
+  min-inline-size: 0;
+}
+.schedule-editor .form-grid > * {
+  min-width: 0;
+}
+.schedule-section-title {
+  margin: 0;
+  font-size: var(--font-title);
+}
+@media (max-width: 700px) {
+  .schedule-editor .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.schedule-state-actions,
+.schedule-editor-footer {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.schedule-editor-footer {
+  position: sticky;
+  bottom: 0;
+  padding-block: var(--space-3);
+  background: var(--page);
+}
+.schedule-editor [data-schedule-section][hidden] {
+  display: none;
+}
+
+.schedules-directory > table {
+  min-width: 58rem;
+  table-layout: fixed;
+}
+.schedules-directory .schedule-frequency-column {
+  width: 7rem;
+}
+.schedules-directory .schedule-next-column {
+  width: 12rem;
+}
+.schedules-directory .schedule-status-column {
+  width: 6rem;
+}
+.schedules-directory .schedule-actions-column {
+  width: 200px;
+}
+.schedules-directory td {
+  vertical-align: middle;
+  line-height: 1.4;
+}
+.schedules-directory td:nth-child(n + 3) {
+  text-align: center;
+}
+.schedules-directory td small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+}
+.schedules-directory :is(td:first-child, td:nth-child(2)) > .ui-tooltip-anchor {
+  display: block;
+}
+.schedules-directory :is(.schedule-name-link, .schedule-workflow-link) {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.schedules-directory .schedule-name-link {
+  color: var(--text);
+  font-weight: 600;
+}
+.schedules-directory .schedule-name-link:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+.schedules-directory .row-actions {
+  justify-content: center;
+}
+
+@container data-table (max-width: 42rem) {
+  /* 让窄屏能够横向查看每一列，右侧操作区不遮住时间和状态。 */
+  .schedules-directory :is(td, th):last-child {
+    inset-inline-end: auto;
+  }
+}

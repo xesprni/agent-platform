@@ -1,0 +1,48 @@
+/* 分支属性复用工作区语义色，窄属性区按自然顺序换行。 */
+.policy-branch-editor {
+  min-width: 0;
+}
+.policy-branch-case {
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.policy-branch-case-heading,
+.policy-branch-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.policy-branch-case-heading {
+  justify-content: space-between;
+  margin-bottom: var(--space-3);
+}
+.policy-branch-case-heading strong {
+  overflow-wrap: anywhere;
+}
+.policy-branch-editor > .ui-button {
+  margin-top: var(--space-3);
+}
+.policy-branch-case > strong {
+  display: block;
+  margin-bottom: var(--space-3);
+}
+.policy-branch-editor .policy-editor-section {
+  margin-block: 0;
+}
+.policy-branch-node-paths {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--font-caption);
+}
+.policy-branch-node-paths li {
+  overflow-wrap: anywhere;
+}
+
+.policy-business-canvas .react-flow__edge-text {
+  fill: var(--text);
+  font-size: var(--font-caption);
+}
+.policy-business-canvas .react-flow__edge-textbg {
+  fill: var(--surface);
+}

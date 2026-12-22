@@ -1,0 +1,18 @@
+/* 绑定采用连续区组；长标识符和正文在各自范围内换行或滚动。 */
+.agent-binding {
+  min-width: 0;
+  padding-block: var(--space-5);
+  border-top: 1px solid var(--border);
+  display: grid;
+  gap: var(--space-4);
+}
+.agent-binding h3 {
+  margin: 0;
+}
+.agent-binding-id {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.agent-binding > button {
+  justify-self: start;
+}

@@ -1,0 +1,30 @@
+/* 目录名称承担阅读主层级，修订为事实文本；主题色只强调当前交互。 */
+:is(
+    .agents-directory,
+    .schedules-directory,
+    .policy-directory-table,
+    .connection-directory-table,
+    .resource-directory-table
+  )
+  td:first-child
+  > a {
+  color: var(--text);
+  text-decoration: none;
+}
+:is(
+    .agents-directory,
+    .schedules-directory,
+    .policy-directory-table,
+    .connection-directory-table,
+    .resource-directory-table
+  )
+  td:first-child
+  > a:is(:hover, :focus-visible) {
+  color: var(--accent);
+}
+.directory-revision {
+  color: var(--muted);
+  font-family: "SFMono-Regular", Consolas, monospace;
+  font-size: var(--font-control);
+  white-space: nowrap;
+}

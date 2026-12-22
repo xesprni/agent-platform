@@ -1,0 +1,108 @@
+/* 资源列表、会话和计划沿用现有功能结构，共用连续分区而非叠加阴影卡片。 */
+.card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 0 20px;
+}
+.resource-card {
+  display: block;
+  text-align: left;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 16px 8px;
+  margin: 0;
+  width: 100%;
+  min-width: 0;
+  color: var(--text);
+  background: transparent;
+  overflow-wrap: anywhere;
+}
+.resource-card strong {
+  display: block;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+.resource-card.selected {
+  background: var(--accent-subtle);
+  color: var(--accent-foreground);
+  border-radius: var(--radius-control);
+  padding-inline: 12px;
+}
+.resource-card .toolbar {
+  margin: 16px 0 0;
+}
+.resource-card p {
+  font-size: var(--font-control);
+  margin-bottom: 8px;
+}
+.resource-card:hover {
+  background: var(--surface-hover);
+  text-decoration: none;
+}
+.resource-card.selected:hover {
+  background: var(--accent-subtle);
+}
+.dirty {
+  color: var(--warning);
+  font-size: var(--font-label);
+}
+/* 证据阅读按节点分段，版本行与完整原文保持一一对应。 */
+.version-history {
+  min-width: 0;
+}
+.table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.version-history td {
+  vertical-align: top;
+}
+.version-history td:first-child {
+  min-width: 110px;
+}
+.version-history time {
+  white-space: nowrap;
+}
+.version-history .status {
+  margin-top: 6px;
+}
+.version-history .json-details {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.run-summary {
+  min-width: 0;
+}
+.run-summary > h3 {
+  margin-top: 24px;
+}
+.node-traces {
+  min-width: 0;
+}
+.node-trace {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--border);
+}
+.node-trace:first-child {
+  padding-top: 0;
+}
+.node-trace:last-of-type {
+  border-bottom: 0;
+}
+.node-trace .toolbar {
+  align-items: center;
+}
+.node-trace .toolbar h3 {
+  margin: 0;
+}
+.node-trace .metadata-list {
+  margin-bottom: 12px;
+}
+.node-trace > .json-details {
+  border: 0;
+  padding: 0;
+  margin-bottom: 0;
+}

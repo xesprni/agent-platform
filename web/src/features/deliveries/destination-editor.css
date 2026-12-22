@@ -1,0 +1,96 @@
+/* 独立目标表单按信息区分组，覆盖通用 fieldset 的横向流布局。 */
+.destination-editor-page {
+  width: 100%;
+  max-width: 1120px;
+  min-width: 0;
+}
+.destination-editor-panel {
+  padding: 24px;
+}
+.destination-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.destination-editor > .destination-editor__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.destination-editor__section {
+  min-width: 0;
+}
+.destination-editor__section + .destination-editor__section {
+  border-top: 1px solid var(--border);
+  padding-top: 24px;
+}
+.destination-editor__section h2 {
+  margin: 0 0 16px;
+  font-size: var(--font-title);
+  font-weight: 600;
+}
+.destination-editor__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 20px 24px;
+}
+.destination-editor__grid .field {
+  width: 100%;
+  margin: 0;
+}
+.destination-editor__wide {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+.destination-editor__grid
+  :is(input, textarea, .ui-select, .ui-select__trigger) {
+  width: 100%;
+  max-width: 100%;
+}
+.destination-editor__grid textarea {
+  resize: vertical;
+}
+.destination-editor__note {
+  margin: 12px 0 0;
+  font-size: var(--font-label);
+  color: var(--muted);
+}
+.destination-editor__actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 20px;
+}
+.destination-editor__actions > .ui-button {
+  width: auto;
+  flex: 0 0 auto;
+}
+.destination-editor__back {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding-inline: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  color: var(--text);
+  text-decoration: none;
+}
+@media (max-width: 700px) {
+  .destination-editor-panel {
+    padding: 16px;
+  }
+  .destination-editor__grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .destination-editor__actions {
+    flex-wrap: wrap;
+  }
+}

@@ -1,0 +1,8 @@
+/* 任务与示例保留换行，长JSON仅在自身容器折行，不撑开管理台。 */
+.prompt-preview-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+  font: inherit;
+}

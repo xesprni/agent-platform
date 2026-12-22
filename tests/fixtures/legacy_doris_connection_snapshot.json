@@ -1,0 +1,32 @@
+{
+  "id": "legacy-connection",
+  "revision": 1,
+  "kind": "doris",
+  "config": {
+    "redis_database": 0,
+    "kafka_bootstrap_servers": [],
+    "kafka_security_protocol": "PLAINTEXT",
+    "kafka_sasl_mechanism": "PLAIN",
+    "host": "legacy-doris.invalid",
+    "port": 9030,
+    "database": "legacy_db",
+    "base_url": null,
+    "tls": false,
+    "ca_file": null,
+    "pool_size": 5,
+    "max_overflow": 0,
+    "pool_timeout_seconds": 5.0,
+    "connect_timeout_seconds": 5.0,
+    "read_timeout_seconds": 10.0,
+    "pool_recycle_seconds": 1800,
+    "pool_pre_ping": true,
+    "http_max_connections": null,
+    "http_max_keepalive_connections": null,
+    "keepalive_expiry_seconds": 5.0,
+    "write_timeout_seconds": null,
+    "source_max_connections": 200,
+    "source_max_concurrency": 200,
+    "drain_timeout_seconds": 30.0
+  },
+  "secret_ref": "legacy-connection"
+}

@@ -1,0 +1,295 @@
+/* 资源任务使用完整内容宽度，长正文和证据仅在自身容器内滚动。 */
+.resource-form-fields {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+  align-items: start;
+}
+.resource-form {
+  max-width: none;
+  container-type: inline-size;
+}
+.resource-form > fieldset {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.resource-form > fieldset > section {
+  width: 100%;
+  min-width: 0;
+}
+.resource-form > fieldset > legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+}
+.resource-form-wide {
+  grid-column: 1 / -1;
+}
+.resource-form-fields > * {
+  min-width: 0;
+}
+.resource-form-fields > .field {
+  margin-bottom: 0;
+}
+.resource-form-fields.resource-form-fields--connection {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.resource-capabilities {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.resource-capabilities > .form-stack + .form-stack {
+  margin-top: var(--space-3);
+}
+.resource-capabilities legend {
+  font-weight: 600;
+  padding-right: var(--space-2);
+}
+.resource-capabilities > label {
+  display: inline-flex;
+  align-items: center;
+  margin-right: var(--space-4);
+}
+.skill-content {
+  min-width: 0;
+}
+.resource-card small {
+  overflow-wrap: anywhere;
+}
+.resource-id {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.resource-form-fields fieldset {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .resource-form-fields,
+  .resource-form-fields.resource-form-fields--connection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 字段跟随工作区宽度；正文和历史对照各自有界阅读。 */
+.resource-form [hidden],
+.resource-read-section[hidden],
+.skill-content [hidden] {
+  display: none;
+}
+.resource-form > fieldset > section + section {
+  margin-top: var(--space-4);
+}
+.resource-form:has([data-resource-section][hidden]) > fieldset > section {
+  margin-top: 0;
+}
+.resource-directory-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+.resource-directory-actions {
+  text-align: end;
+}
+.resource-state-control {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  max-width: 26rem;
+}
+.skill-content-preview,
+.skill-content-reading {
+  min-height: 12rem;
+  max-height: min(52dvh, 38rem);
+  overflow: auto;
+  overflow-wrap: anywhere;
+  padding: var(--space-3) 0;
+}
+.skill-content-reading > .code-block {
+  max-height: none;
+}
+.resource-form-fields textarea,
+.skill-content textarea {
+  min-height: 16rem;
+  height: min(45dvh, 32rem);
+  max-height: 52dvh;
+}
+.resource-history-directory {
+  max-height: 24rem;
+  overflow: auto;
+}
+.resource-history-readings {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 28rem), 1fr));
+  align-items: start;
+  gap: var(--space-4);
+}
+.resource-history-readings > * {
+  min-width: 0;
+}
+.resource-history-readings > [role="status"] {
+  grid-column: 1 / -1;
+  grid-row: 1;
+}
+.resource-revision-content > .json-details {
+  max-height: 30rem;
+  overflow: auto;
+}
+@container (max-width: 580px) {
+  .resource-form-fields,
+  .resource-form-fields.resource-form-fields--connection {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.resource-history {
+  container-type: inline-size;
+}
+.resource-history-comparison-nav {
+  display: none;
+}
+@container (max-width: 700px) {
+  .resource-history-comparison-nav {
+    display: block;
+  }
+  .resource-history-readings[data-comparing="true"] > [data-active="false"] {
+    display: none;
+  }
+}
+@container (min-width: 1080px) {
+  .resource-form-fields {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+/* 展开的一级动作可换行，窄工作区保留可阅读的主栏窗口。 */
+.resource-directory-table table {
+  min-width: 40rem;
+  table-layout: fixed;
+}
+.resource-directory-table th:nth-child(2) {
+  width: 6rem;
+}
+.resource-directory-table th:nth-child(3) {
+  width: 7rem;
+}
+
+.resource-directory-table th:last-child {
+  width: 10rem;
+}
+@container (max-width: 42rem) {
+  .resource-directory-table th:last-child {
+    width: 10rem;
+  }
+}
+
+.model-provider-directory {
+  margin-bottom: var(--space-4);
+}
+.model-provider-directory h2,
+.model-connections-heading {
+  font-size: var(--font-title);
+  margin: 0 0 var(--space-2);
+}
+.model-provider-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.model-provider-grid li > :is(div, a) {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  height: 100%;
+  padding: 0.55rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  box-shadow: var(--shadow-control);
+  color: var(--text);
+  text-decoration: none;
+}
+.model-provider-grid li > a:hover,
+.model-provider-grid li > a:focus-visible {
+  border-color: var(--accent-border);
+  background: var(--accent-subtle);
+  box-shadow: var(--shadow-panel);
+}
+.model-provider-grid strong {
+  font-size: var(--font-body);
+  overflow-wrap: anywhere;
+}
+.model-provider-grid small,
+.model-protocol {
+  font-size: var(--font-label);
+  color: var(--muted);
+}
+.model-provider-grid small {
+  grid-column: 1;
+}
+.model-provider-grid svg {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  color: var(--muted);
+}
+.model-connections-table table {
+  min-width: 63rem;
+}
+.model-connections-table th:nth-child(2) {
+  width: 12rem;
+}
+.model-connections-table th:nth-child(3) {
+  width: 21%;
+}
+.model-connections-table th:nth-child(4),
+.model-connections-table th:nth-child(5) {
+  width: 4.5rem;
+}
+.model-connections-table th:nth-child(6) {
+  width: 6rem;
+}
+.model-protocol {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.model-provider-help {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-size: var(--font-control);
+}
+.openrouter-picker-controls {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-block: var(--space-2);
+}
+.openrouter-picker-controls > .field {
+  width: min(19rem, 100%);
+}
+.openrouter-picker-controls > button {
+  align-self: center;
+}
+.model-test-receipt {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}

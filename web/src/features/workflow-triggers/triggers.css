@@ -1,0 +1,25 @@
+/* 触发器目录复用固定列和全文浮层，不让实例名或Workflow名撑开表格。 */
+.workflow-trigger-table table {
+  width: 100%;
+  min-width: 65rem;
+  table-layout: fixed;
+}
+.workflow-trigger-table th:first-child {
+  width: 22%;
+}
+.workflow-trigger-table th:nth-child(2) {
+  width: 22%;
+}
+.workflow-trigger-table th:nth-child(4) {
+  width: 6rem;
+}
+.workflow-trigger-table th:nth-child(5) {
+  width: 12rem;
+}
+.workflow-trigger-table th:last-child {
+  width: 10rem;
+}
+.workflow-trigger-table td > a {
+  display: inline-block;
+  max-width: 100%;
+}

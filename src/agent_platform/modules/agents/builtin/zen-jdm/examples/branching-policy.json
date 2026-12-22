@@ -1,0 +1,324 @@
+{
+  "schema_version": 2,
+  "graph": {
+    "control_flow_version": 1,
+    "nodes": [
+      {
+        "id": "precheck",
+        "kind": "context",
+        "config": {
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "matched": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "matched"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "bindings": {
+          "matched": "request.matched"
+        }
+      },
+      {
+        "id": "risk_branch",
+        "kind": "branch",
+        "config": {
+          "branch": {
+            "cases": [
+              {
+                "id": "blocked",
+                "label": "风险条件命中",
+                "condition": "matched"
+              }
+            ],
+            "default_case": {
+              "id": "continue",
+              "label": "条件未命中，继续查询"
+            }
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "matched": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "matched"
+            ]
+          }
+        },
+        "bindings": {
+          "matched": "nodes.precheck.matched"
+        }
+      },
+      {
+        "id": "reject",
+        "kind": "aggregate",
+        "config": {
+          "expressions": {
+            "decision": "\"REJECT\"",
+            "reason": "\"RISK_SIGNAL\""
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "REJECT",
+                  "REVIEW",
+                  "PASS"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "decision",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "bindings": {}
+      },
+      {
+        "id": "signals",
+        "kind": "data",
+        "config": {
+          "operation_ref": "follow_up"
+        },
+        "bindings": {
+          "merchant_id": "request.merchant_id",
+          "device_id": "request.device_id"
+        }
+      },
+      {
+        "id": "normal_result",
+        "kind": "aggregate",
+        "config": {
+          "expressions": {
+            "decision": "recommendation",
+            "reason": "\"FOLLOW_UP\""
+          },
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "recommendation": {
+                "type": "string",
+                "x-feature-unit": "1"
+              }
+            },
+            "required": [
+              "recommendation"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "REJECT",
+                  "REVIEW",
+                  "PASS"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "decision",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "bindings": {
+          "recommendation": "nodes.signals.recommendation"
+        }
+      },
+      {
+        "id": "result_merge",
+        "kind": "merge",
+        "config": {
+          "merge": {
+            "branch_ref": "risk_branch",
+            "cases": [
+              {
+                "case_id": "blocked",
+                "bindings": {
+                  "decision": "nodes.reject.decision",
+                  "reason": "nodes.reject.reason"
+                }
+              },
+              {
+                "case_id": "continue",
+                "bindings": {
+                  "decision": "nodes.normal_result.decision",
+                  "reason": "nodes.normal_result.reason"
+                }
+              }
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "decision": {
+                "type": "string",
+                "enum": [
+                  "REJECT",
+                  "REVIEW",
+                  "PASS"
+                ]
+              },
+              "reason": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "decision",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "bindings": {}
+      },
+      {
+        "id": "output",
+        "kind": "output",
+        "bindings": {
+          "decision": "nodes.result_merge.decision",
+          "reason": "nodes.result_merge.reason"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "risk_branch",
+        "target": "reject",
+        "source_case": "blocked"
+      },
+      {
+        "source": "risk_branch",
+        "target": "signals",
+        "source_case": "continue"
+      },
+      {
+        "source": "reject",
+        "target": "result_merge"
+      },
+      {
+        "source": "normal_result",
+        "target": "result_merge"
+      }
+    ]
+  },
+  "rules": {},
+  "operations": {
+    "follow_up": {
+      "connection_ref": "signal_service",
+      "path": "/signals",
+      "method": "GET",
+      "input_schema": {
+        "type": "object",
+        "properties": {
+          "merchant_id": {
+            "type": "string"
+          },
+          "device_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "merchant_id",
+          "device_id"
+        ]
+      },
+      "outputs": {
+        "recommendation": "recommendation"
+      },
+      "features": {
+        "recommendation": {
+          "value_schema": {
+            "type": "string",
+            "enum": [
+              "REVIEW",
+              "PASS"
+            ]
+          },
+          "unit": "1",
+          "window": {
+            "kind": "none"
+          },
+          "missing": "fail",
+          "freshness": {
+            "kind": "bounded",
+            "max_age_seconds": 60
+          },
+          "temporal": {
+            "kind": "source",
+            "event_time_path": "event_time",
+            "available_at_path": "available_at",
+            "watermark_path": "watermark"
+          }
+        }
+      }
+    }
+  },
+  "connections": {
+    "signal_service": {
+      "id": "00000000-0000-4000-8000-000000000002",
+      "revision": 1,
+      "kind": "http",
+      "config": {
+        "base_url": "https://signals.example.invalid"
+      }
+    }
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "merchant_id": {
+        "type": "string"
+      },
+      "device_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "merchant_id",
+      "device_id"
+    ]
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "REJECT",
+          "REVIEW",
+          "PASS"
+        ]
+      },
+      "reason": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "decision",
+      "reason"
+    ],
+    "additionalProperties": false
+  }
+}

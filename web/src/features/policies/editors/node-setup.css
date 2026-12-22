@@ -1,0 +1,124 @@
+/* 配置区只滚动当前步骤，始终保留步骤和前后导航。 */
+.node-setup {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+}
+.node-setup > .tabs {
+  margin: 0;
+  gap: var(--space-3);
+  counter-reset: setup;
+}
+.node-setup > .tabs button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  counter-increment: setup;
+}
+.node-setup > .tabs button::before {
+  content: counter(setup);
+  height: 18px;
+  min-width: 18px;
+  border-radius: 50%;
+  background: var(--surface-subtle);
+  font-size: var(--font-label);
+  line-height: 18px;
+}
+.node-setup > .tabs button[aria-selected="true"]::before {
+  background: var(--primary);
+  color: var(--primary-foreground);
+}
+.node-setup__body {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--space-3);
+  padding-inline: 2px var(--space-2);
+  outline: none;
+}
+.node-setup__body > :first-child,
+.node-setup__body [role="tabpanel"] > :first-child {
+  margin-block-start: 0;
+}
+.node-setup__nav,
+.node-setup__purpose {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.node-setup__nav {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+  justify-content: flex-end;
+  font-size: var(--font-label);
+}
+.node-setup__notice {
+  color: var(--warning);
+  flex: 1 0 100%;
+  font-size: inherit;
+}
+.node-setup__nav > span {
+  margin-inline-end: auto;
+}
+.node-setup__purpose {
+  margin-bottom: var(--space-3);
+}
+.node-setup__names {
+  display: grid;
+  gap: 0 var(--space-3);
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+}
+@container (max-width: 425px) {
+  .node-setup__names {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .node-setup__nav {
+    gap: var(--space-1);
+    font-size: var(--font-label);
+  }
+  .node-setup__nav .ui-button {
+    padding-inline: var(--space-1);
+  }
+}
+@container (max-width: 510px) {
+  .node-setup > .tabs {
+    gap: var(--space-1);
+    flex-wrap: wrap;
+    font-size: var(--font-control);
+  }
+  .ruleset-node-form.node-setup > .tabs {
+    gap: 0;
+    justify-content: space-between;
+  }
+  .ruleset-node-form.node-setup > .tabs button::before {
+    display: none;
+  }
+  .ruleset-node-form.node-setup > .tabs button {
+    font-size: var(--font-control);
+    padding-inline: 2px;
+  }
+}
+.node-setup__inputs {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  margin-bottom: var(--space-3);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-control);
+  font-size: var(--font-control);
+  overflow-wrap: anywhere;
+}
+.node-setup__inputs .ui-button {
+  flex-shrink: 0;
+}
+.node-rule-start p {
+  margin-block: var(--space-2);
+}
+.node-rule-start .ui-button {
+  margin-top: var(--space-2);
+}

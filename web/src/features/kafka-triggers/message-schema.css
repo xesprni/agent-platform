@@ -1,0 +1,37 @@
+.message-schema-editor {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.message-schema-fields {
+  display: grid;
+  gap: var(--space-3);
+  container-type: inline-size;
+}
+.message-schema-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: end;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.message-schema-field > .field {
+  flex: 1 1 10rem;
+  margin-bottom: 0;
+}
+.message-schema-add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+}
+.message-schema-add > .field {
+  flex: 1 1 12rem;
+  margin-bottom: 0;
+}
+@media (max-width: 700px) {
+  .message-schema-field > .field {
+    flex-basis: 100%;
+  }
+}

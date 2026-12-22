@@ -1,0 +1,71 @@
+/* 连续报告章节复用工作台token；表格只在自身容器滚动，摘要不可撑宽页面。 */
+.analysis-report {
+  min-width: 0;
+}
+/* 产物阅读沿用共享居中浮层；宽表获得主区宽度，只有报告正文滚动。 */
+.form-dialog-overlay .overlay-surface:has(.analysis-report) {
+  width: min(100%, 90rem);
+}
+.analysis-report__content section {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-8);
+  padding-top: var(--space-6);
+}
+.analysis-report__content > :first-child section:first-of-type {
+  margin-top: var(--space-3);
+}
+@media (min-width: 761px) and (min-height: 640px) {
+  .history-report-panel {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-height: 0;
+    margin: 0;
+  }
+  .history-report-panel .analysis-report,
+  .form-dialog-content .analysis-report {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .history-report-panel .analysis-report > header,
+  .history-report-panel .analysis-report > .tabs,
+  .form-dialog-content .analysis-report > header,
+  .form-dialog-content .analysis-report > .tabs {
+    flex-shrink: 0;
+  }
+  .history-report-panel .analysis-report__content,
+  .form-dialog-content .analysis-report__content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  .form-dialog-content:has(.analysis-report) {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+}
+.analysis-report p {
+  max-width: 75ch;
+  overflow-wrap: anywhere;
+}
+.analysis-report li {
+  margin-block: var(--space-3);
+}
+.analysis-report td,
+.analysis-report th {
+  font-variant-numeric: tabular-nums;
+}
+.analysis-report .report-digest {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+.analysis-report .report-limitation {
+  background: var(--surface-subtle);
+  padding: var(--space-4);
+}

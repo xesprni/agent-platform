@@ -1,0 +1,11 @@
+# 将示例地址替换为 Prometheus 可直达的 API 实例内网地址，每个实例单独列为抓取目标。
+scrape_configs:
+  - job_name: agent-platform
+    scrape_interval: 15s
+    scrape_timeout: 10s
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["REPLACE_WITH_VERIFIED_INSTANCE:8080"]
+        labels:
+          application: agent-platform
+          role: api

@@ -1,0 +1,5 @@
+.business-id-value {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}

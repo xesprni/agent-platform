@@ -1,0 +1,134 @@
+"""MySQL Saver/Store 工厂：独立原生池，显式迁移与循环生命周期。"""
+from __future__ import annotations
+
+import asyncio
+import os
+from dataclasses import dataclass
+from typing import Final, cast
+
+import asyncmy
+from langgraph.checkpoint.mysql._ainternal import AsyncPool
+from langgraph.checkpoint.mysql.asyncmy import AsyncMySaver
+from langgraph.store.mysql.asyncmy import AsyncMyStore
+from sqlalchemy.engine import make_url
+from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.pool import NullPool
+
+from agent_platform.adapters.agent_runtime.checkpoint_metrics import ObservedAsyncMySaver
+from agent_platform.bootstrap.sdk_schema import SdkSchemaService
+from agent_platform.shared.observability.contracts import MetricsRecorder
+from agent_platform.shared.observability.registry import NullMetrics
+
+
+@dataclass(frozen=True, kw_only=True)
+class PersistenceOptions:
+    """仅由部署配置创建；两个池分别使用 max_connections 上限。"""
+
+    database_url: str
+    max_connections: int = 2
+    connect_timeout_seconds: int = 5
+    recycle_seconds: int = 900
+
+
+@dataclass(frozen=True, kw_only=True)
+class PurgeAgentStateCommand:
+    """仅服务端从冻结会话构造；一个批次的 SDK key 数量有上限。"""
+
+    checkpoint_ids: tuple[str, ...]
+    memory_namespace: tuple[str, str, str, str]
+    memory_keys: tuple[str, ...]
+    def __post_init__(self) -> None:
+        if self.memory_namespace[0] != "agent_memory" or len(self.checkpoint_ids) + len(self.memory_keys) > AgentPersistenceFactory.PURGE_MAX_TARGETS:
+            raise ValueError("SDK 清理命名空间或批大小无效")
+
+
+class AgentPersistenceFactory:
+    """为一个进程和事件循环持有 Saver/Store；不能跨 fork 或循环复用。"""
+
+    PURGE_MAX_TARGETS: Final = 100
+
+    def __init__(self, options: PersistenceOptions, *, metrics: MetricsRecorder | None = None) -> None:
+        self.options = options
+        self.metrics = metrics if metrics is not None else NullMetrics()
+        self._pools: list[asyncmy.Pool] = []
+        self._owner: tuple[int, int] | None = None
+        self.checkpointer: AsyncMySaver | None = None
+        self.store: AsyncMyStore | None = None
+
+    async def open(self) -> AgentPersistenceFactory:
+        """连接已迁移的数据库，不在请求或 Worker 启动时隐式建表。"""
+        owner = (os.getpid(), id(asyncio.get_running_loop()))
+        if self._owner is not None:
+            if self._owner != owner:
+                raise RuntimeError("Agent 持久池不能跨进程或事件循环复用")
+            return self
+        url = make_url(self.options.database_url)
+        try:
+            # Checkpointer 与 Store 各自独占一个 SDK 池；只装配连接，不执行平台业务 SQL。
+            for _role in ("checkpointer", "store"):
+                self._pools.append(await asyncmy.create_pool(
+                    host=url.host or "127.0.0.1", port=url.port or 3306,
+                    user=url.username, password=url.password, db=url.database,
+                    minsize=1, maxsize=self.options.max_connections,
+                    autocommit=True, charset="utf8mb4",
+                    connect_timeout=self.options.connect_timeout_seconds,
+                    pool_recycle=self.options.recycle_seconds,
+                    init_command="SET time_zone = '+00:00'",
+                ))
+            # mysql-checkpoint 3.0 的 AsyncPool.acquire 注解遗漏异步上下文管理器。
+            # 锁定版本源码实际使用 async with acquire()；只在此 SDK 边界修正类型，
+            # test_agent_persistence 以真实 MySQL 验证其运行协议，业务层仍保持强类型。
+            self.checkpointer = ObservedAsyncMySaver(
+                cast(AsyncPool[asyncmy.Connection], self._pools[0]), metrics=self.metrics
+            )
+            self.store = AsyncMyStore(cast(AsyncPool[asyncmy.Connection], self._pools[1]))
+            self._owner = owner
+        except BaseException:
+            await self.close()
+            raise
+        return self
+
+    async def purge_thread_state(self, command: PurgeAgentStateCommand) -> None:
+        """通过 SDK 公共删除能力清理整组状态；可重试，不复制内部 SQL。
+
+        调用方必须已冻结会话并确认无写入者。SDK 和平台 ORM 非同一事务，
+        任一步骤失败均保留平台清理清单；部分删除后重试安全且不会重建状态。
+        """
+        if self.checkpointer is None or self.store is None:
+            raise RuntimeError("Agent 持久池未打开")
+        for checkpoint_id in sorted(set(command.checkpoint_ids)):
+            await self.checkpointer.adelete_thread(checkpoint_id)
+        for key in sorted(set(command.memory_keys)):
+            await self.store.adelete(command.memory_namespace, key)
+            await self.store.adelete((*command.memory_namespace, "v4"), key)
+
+    async def setup(self) -> None:
+        """显式初始化使用与部署入口相同的同库锁、列定义和读探针，然后打开运行时池。"""
+        engine = create_async_engine(
+            make_url(self.options.database_url).set(drivername="mysql+asyncmy"),
+            poolclass=NullPool,
+            connect_args={"connect_timeout": self.options.connect_timeout_seconds},
+            hide_parameters=True,
+        )
+        try:
+            await SdkSchemaService(engine).initialize()
+        finally:
+            await engine.dispose()
+        await self.open()
+
+    async def close(self) -> None:
+        """释放两个原生池；调用方须先停止使用它们的图执行。"""
+        for pool in self._pools:
+            pool.close()
+        for pool in self._pools:
+            await pool.wait_closed()
+        self._pools.clear()
+        self.checkpointer = None
+        self.store = None
+        self._owner = None
+
+    async def __aenter__(self) -> AgentPersistenceFactory:
+        return await self.open()
+
+    async def __aexit__(self, *_: object) -> None:
+        await self.close()

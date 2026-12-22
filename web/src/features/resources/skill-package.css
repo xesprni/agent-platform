@@ -1,0 +1,142 @@
+/* 技能多文件工作区：桌面窄目录与内容并排，手机只展示当前文件。 */
+.skill-package {
+  min-width: 0;
+  width: 100%;
+  container-type: inline-size;
+}
+.skill-package__summary,
+.skill-package__toolbar,
+.skill-package__files-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.skill-package__summary {
+  padding-bottom: var(--space-3);
+  font-size: var(--font-label);
+  flex-wrap: wrap;
+}
+.skill-package__layout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.skill-package__files {
+  min-width: 0;
+  max-height: 65dvh;
+  overflow: auto;
+}
+.skill-package__files ul {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-2) 0 0;
+}
+.skill-package__files li > button {
+  width: 100%;
+  justify-content: flex-start;
+  text-align: left;
+  margin-bottom: 2px;
+  gap: 6px;
+}
+.skill-package__files li > button > svg {
+  flex-shrink: 0;
+}
+.skill-package__files li > button > span {
+  overflow-wrap: anywhere;
+}
+.skill-package__files [aria-current] {
+  background: var(--accent-subtle);
+  color: var(--accent);
+}
+.skill-package__dirty {
+  color: var(--accent);
+  font-size: 9px;
+  margin-left: auto;
+}
+.skill-package__content {
+  min-width: 0;
+}
+.skill-package__toolbar {
+  margin-bottom: var(--space-2);
+  flex-wrap: wrap;
+}
+.skill-package__file-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.skill-package__file-heading > strong {
+  font-size: var(--font-control);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.skill-package__file-heading > .ui-tooltip-anchor {
+  flex-shrink: 0;
+}
+.skill-package__actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-wrap: wrap;
+}
+.skill-package__actions .tabs {
+  margin: 0 6px 0 0;
+  border: 0;
+}
+.skill-package__preview {
+  min-height: 300px;
+  max-height: 58dvh;
+  overflow: auto;
+  padding: var(--space-3);
+  background: var(--surface);
+  border-radius: var(--radius-control);
+  overflow-wrap: anywhere;
+}
+.skill-package__preview > .markdown-preview {
+  /* 文件目录已独占一列，正文、表格和代码块使用右侧整列。 */
+  max-width: none;
+}
+.skill-package__footer {
+  font-size: var(--font-label);
+  padding-top: var(--space-2);
+}
+.skill-package__mobile-file {
+  display: none;
+}
+.skill-package-comparison {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.skill-package-comparison > .field {
+  max-width: 28rem;
+}
+.skill-package-comparison > .code-block {
+  max-height: 52dvh;
+  overflow: auto;
+}
+@container (max-width: 700px) {
+  .skill-package__layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .skill-package__files {
+    display: none;
+  }
+  .skill-package__mobile-file {
+    display: flex;
+    align-items: end;
+    gap: var(--space-2);
+  }
+  .skill-package__mobile-file .field {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+  }
+  .skill-package__toolbar {
+    align-items: start;
+  }
+}

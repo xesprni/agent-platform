@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "eventId": {
+      "type": "string",
+      "description": "合成消息事件编号"
+    },
+    "order": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "业务订单编号"
+        },
+        "amount": {
+          "type": "number",
+          "minimum": 0,
+          "description": "订单金额，示例单位为元"
+        },
+        "currency": {
+          "type": "string",
+          "enum": [
+            "CNY"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "amount",
+        "currency"
+      ],
+      "additionalProperties": false
+    },
+    "userId": {
+      "type": "string",
+      "description": "主体编号"
+    },
+    "time": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "eventId",
+    "order",
+    "userId",
+    "time"
+  ],
+  "additionalProperties": false
+}

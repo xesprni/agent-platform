@@ -1,0 +1,2522 @@
+{
+  "schema_version": 2,
+  "graph": {
+    "nodes": [
+      {
+        "id": "context",
+        "kind": "context",
+        "bindings": {
+          "business_no": "request.business_no",
+          "currency": "request.currency",
+          "amount_cents": "request.amount_cents",
+          "available_balance_cents": "request.available_balance_cents",
+          "account_status": "request.account_status",
+          "kyc_status": "request.kyc_status",
+          "is_blacklisted": "request.is_blacklisted",
+          "card_name_matches": "request.card_name_matches",
+          "profile_age_seconds": "request.profile_age_seconds",
+          "account_age_days": "request.account_age_days",
+          "password_changed_hours": "request.password_changed_hours",
+          "card_bound_hours": "request.card_bound_hours",
+          "login_failures_24h": "request.login_failures_24h",
+          "is_new_device": "request.is_new_device",
+          "is_new_payee": "request.is_new_payee",
+          "device_blacklisted": "request.device_blacklisted",
+          "is_rooted_device": "request.is_rooted_device",
+          "is_proxy_ip": "request.is_proxy_ip",
+          "geo_velocity_kmh": "request.geo_velocity_kmh",
+          "withdrawals_10m": "request.withdrawals_10m",
+          "withdrawals_1h": "request.withdrawals_1h",
+          "withdrawal_amount_24h_cents": "request.withdrawal_amount_24h_cents",
+          "device_accounts_24h": "request.device_accounts_24h",
+          "average_withdrawal_30d_cents": "request.average_withdrawal_30d_cents"
+        },
+        "config": {
+          "input_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "business_no",
+              "currency",
+              "amount_cents",
+              "available_balance_cents",
+              "account_status",
+              "kyc_status",
+              "is_blacklisted",
+              "card_name_matches",
+              "profile_age_seconds",
+              "account_age_days",
+              "password_changed_hours",
+              "card_bound_hours",
+              "login_failures_24h",
+              "is_new_device",
+              "is_new_payee",
+              "device_blacklisted",
+              "is_rooted_device",
+              "is_proxy_ip",
+              "geo_velocity_kmh",
+              "withdrawals_10m",
+              "withdrawals_1h",
+              "withdrawal_amount_24h_cents",
+              "device_accounts_24h",
+              "average_withdrawal_30d_cents"
+            ],
+            "properties": {
+              "business_no": {
+                "description": "合成提现单号",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "currency": {
+                "description": "币种，仅演示人民币",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "enum": [
+                  "CNY"
+                ]
+              },
+              "amount_cents": {
+                "description": "本次金额，人民币分",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000000000
+              },
+              "available_balance_cents": {
+                "description": "本次提现前可用余额，分",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "account_status": {
+                "description": "账户状态",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "enum": [
+                  "ACTIVE",
+                  "FROZEN",
+                  "CLOSED"
+                ]
+              },
+              "kyc_status": {
+                "description": "实名状态",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "enum": [
+                  "VERIFIED",
+                  "PENDING",
+                  "REJECTED"
+                ]
+              },
+              "is_blacklisted": {
+                "description": "账户命中风险名单",
+                "type": "boolean"
+              },
+              "card_name_matches": {
+                "description": "收款卡实名一致",
+                "type": "boolean"
+              },
+              "profile_age_seconds": {
+                "description": "输入风险资料的最大数据年龄，秒",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "account_age_days": {
+                "description": "开户时长，完整天数",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "password_changed_hours": {
+                "description": "距最近改密的完整小时数",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "card_bound_hours": {
+                "description": "距绑卡的完整小时数",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "login_failures_24h": {
+                "description": "过去24小时失败登录次数",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "is_new_device": {
+                "description": "当前设备是否为新设备",
+                "type": "boolean"
+              },
+              "is_new_payee": {
+                "description": "是否首次向该收款人提现",
+                "type": "boolean"
+              },
+              "device_blacklisted": {
+                "description": "设备命中风险名单",
+                "type": "boolean"
+              },
+              "is_rooted_device": {
+                "description": "设备存在Root或越狱风险",
+                "type": "boolean"
+              },
+              "is_proxy_ip": {
+                "description": "IP存在代理风险",
+                "type": "boolean"
+              },
+              "geo_velocity_kmh": {
+                "description": "可信上游计算的异地移动速度，千米/小时",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "withdrawals_10m": {
+                "description": "此前10分钟提现次数，不含本次",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "withdrawals_1h": {
+                "description": "此前1小时提现次数，不含本次",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "withdrawal_amount_24h_cents": {
+                "description": "此前24小时提现累计金额，分，不含本次",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "device_accounts_24h": {
+                "description": "设备24小时关联账户数，含本账户",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "average_withdrawal_30d_cents": {
+                "description": "此前30日单笔提现均值，分，无历史填0",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              }
+            }
+          },
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "business_no",
+              "currency",
+              "amount_cents",
+              "available_balance_cents",
+              "account_status",
+              "kyc_status",
+              "is_blacklisted",
+              "card_name_matches",
+              "profile_age_seconds",
+              "account_age_days",
+              "password_changed_hours",
+              "card_bound_hours",
+              "login_failures_24h",
+              "is_new_device",
+              "is_new_payee",
+              "device_blacklisted",
+              "is_rooted_device",
+              "is_proxy_ip",
+              "geo_velocity_kmh",
+              "withdrawals_10m",
+              "withdrawals_1h",
+              "withdrawal_amount_24h_cents",
+              "device_accounts_24h",
+              "average_withdrawal_30d_cents"
+            ],
+            "properties": {
+              "business_no": {
+                "description": "合成提现单号",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80
+              },
+              "currency": {
+                "description": "币种，仅演示人民币",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "enum": [
+                  "CNY"
+                ]
+              },
+              "amount_cents": {
+                "description": "本次金额，人民币分",
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 1000000000000
+              },
+              "available_balance_cents": {
+                "description": "本次提现前可用余额，分",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "account_status": {
+                "description": "账户状态",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "enum": [
+                  "ACTIVE",
+                  "FROZEN",
+                  "CLOSED"
+                ]
+              },
+              "kyc_status": {
+                "description": "实名状态",
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 80,
+                "enum": [
+                  "VERIFIED",
+                  "PENDING",
+                  "REJECTED"
+                ]
+              },
+              "is_blacklisted": {
+                "description": "账户命中风险名单",
+                "type": "boolean"
+              },
+              "card_name_matches": {
+                "description": "收款卡实名一致",
+                "type": "boolean"
+              },
+              "profile_age_seconds": {
+                "description": "输入风险资料的最大数据年龄，秒",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "account_age_days": {
+                "description": "开户时长，完整天数",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "password_changed_hours": {
+                "description": "距最近改密的完整小时数",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "card_bound_hours": {
+                "description": "距绑卡的完整小时数",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "login_failures_24h": {
+                "description": "过去24小时失败登录次数",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "is_new_device": {
+                "description": "当前设备是否为新设备",
+                "type": "boolean"
+              },
+              "is_new_payee": {
+                "description": "是否首次向该收款人提现",
+                "type": "boolean"
+              },
+              "device_blacklisted": {
+                "description": "设备命中风险名单",
+                "type": "boolean"
+              },
+              "is_rooted_device": {
+                "description": "设备存在Root或越狱风险",
+                "type": "boolean"
+              },
+              "is_proxy_ip": {
+                "description": "IP存在代理风险",
+                "type": "boolean"
+              },
+              "geo_velocity_kmh": {
+                "description": "可信上游计算的异地移动速度，千米/小时",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "withdrawals_10m": {
+                "description": "此前10分钟提现次数，不含本次",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "withdrawals_1h": {
+                "description": "此前1小时提现次数，不含本次",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "withdrawal_amount_24h_cents": {
+                "description": "此前24小时提现累计金额，分，不含本次",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "device_accounts_24h": {
+                "description": "设备24小时关联账户数，含本账户",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              },
+              "average_withdrawal_30d_cents": {
+                "description": "此前30日单笔提现均值，分，无历史填0",
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 1000000000000
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "features",
+        "kind": "aggregate",
+        "bindings": {
+          "business_no": "nodes.context.business_no",
+          "currency": "nodes.context.currency",
+          "amount_cents": "nodes.context.amount_cents",
+          "available_balance_cents": "nodes.context.available_balance_cents",
+          "account_status": "nodes.context.account_status",
+          "kyc_status": "nodes.context.kyc_status",
+          "is_blacklisted": "nodes.context.is_blacklisted",
+          "card_name_matches": "nodes.context.card_name_matches",
+          "profile_age_seconds": "nodes.context.profile_age_seconds",
+          "account_age_days": "nodes.context.account_age_days",
+          "password_changed_hours": "nodes.context.password_changed_hours",
+          "card_bound_hours": "nodes.context.card_bound_hours",
+          "login_failures_24h": "nodes.context.login_failures_24h",
+          "is_new_device": "nodes.context.is_new_device",
+          "is_new_payee": "nodes.context.is_new_payee",
+          "device_blacklisted": "nodes.context.device_blacklisted",
+          "is_rooted_device": "nodes.context.is_rooted_device",
+          "is_proxy_ip": "nodes.context.is_proxy_ip",
+          "geo_velocity_kmh": "nodes.context.geo_velocity_kmh",
+          "withdrawals_10m": "nodes.context.withdrawals_10m",
+          "withdrawals_1h": "nodes.context.withdrawals_1h",
+          "withdrawal_amount_24h_cents": "nodes.context.withdrawal_amount_24h_cents",
+          "device_accounts_24h": "nodes.context.device_accounts_24h",
+          "average_withdrawal_30d_cents": "nodes.context.average_withdrawal_30d_cents"
+        },
+        "config": {
+          "expressions": {
+            "insufficient_balance": "amount_cents > available_balance_cents",
+            "recent_password_new_device": "password_changed_hours < 24 and is_new_device",
+            "recent_card_large_amount": "card_bound_hours < 2 and amount_cents >= 500000",
+            "new_account_large_amount": "account_age_days < 7 and amount_cents >= 500000",
+            "impossible_travel_new_device": "geo_velocity_kmh >= 900 and is_new_device",
+            "rooted_new_device": "is_rooted_device and is_new_device",
+            "proxy_new_device": "is_proxy_ip and is_new_device",
+            "total_24h_cents": "withdrawal_amount_24h_cents + amount_cents",
+            "new_payee_large_amount": "is_new_payee and amount_cents >= 1000000",
+            "abnormal_amount": "average_withdrawal_30d_cents > 0 and amount_cents >= 500000 and amount_cents >= average_withdrawal_30d_cents * 5",
+            "near_balance_cashout": "amount_cents >= 1000000 and amount_cents * 10 >= available_balance_cents * 9",
+            "new_device_payee_large_amount": "is_new_device and is_new_payee and amount_cents >= 1000000",
+            "new_account_card_large_amount": "account_age_days < 7 and card_bound_hours < 24 and amount_cents >= 500000",
+            "proxy_failed_logins": "is_proxy_ip and login_failures_24h >= 3",
+            "frequent_large_amount": "withdrawals_1h >= 2 and amount_cents >= 1000000"
+          },
+          "output_schema": {
+            "type": "object",
+            "required": [
+              "insufficient_balance",
+              "recent_password_new_device",
+              "recent_card_large_amount",
+              "new_account_large_amount",
+              "impossible_travel_new_device",
+              "rooted_new_device",
+              "proxy_new_device",
+              "total_24h_cents",
+              "new_payee_large_amount",
+              "abnormal_amount",
+              "near_balance_cashout",
+              "new_device_payee_large_amount",
+              "new_account_card_large_amount",
+              "proxy_failed_logins",
+              "frequent_large_amount"
+            ],
+            "properties": {
+              "insufficient_balance": {
+                "type": "boolean"
+              },
+              "recent_password_new_device": {
+                "type": "boolean"
+              },
+              "recent_card_large_amount": {
+                "type": "boolean"
+              },
+              "new_account_large_amount": {
+                "type": "boolean"
+              },
+              "impossible_travel_new_device": {
+                "type": "boolean"
+              },
+              "rooted_new_device": {
+                "type": "boolean"
+              },
+              "proxy_new_device": {
+                "type": "boolean"
+              },
+              "total_24h_cents": {
+                "type": "integer"
+              },
+              "new_payee_large_amount": {
+                "type": "boolean"
+              },
+              "abnormal_amount": {
+                "type": "boolean"
+              },
+              "near_balance_cashout": {
+                "type": "boolean"
+              },
+              "new_device_payee_large_amount": {
+                "type": "boolean"
+              },
+              "new_account_card_large_amount": {
+                "type": "boolean"
+              },
+              "proxy_failed_logins": {
+                "type": "boolean"
+              },
+              "frequent_large_amount": {
+                "type": "boolean"
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      },
+      {
+        "id": "eligibility",
+        "kind": "ruleset",
+        "bindings": {
+          "is_blacklisted": "nodes.context.is_blacklisted",
+          "account_status": "nodes.context.account_status",
+          "kyc_status": "nodes.context.kyc_status",
+          "card_name_matches": "nodes.context.card_name_matches",
+          "amount_cents": "nodes.context.amount_cents",
+          "insufficient_balance": "nodes.features.insufficient_balance",
+          "profile_age_seconds": "nodes.context.profile_age_seconds"
+        },
+        "config": {
+          "rule_ref": "eligibility.json",
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "account",
+        "kind": "ruleset",
+        "bindings": {
+          "recent_password_new_device": "nodes.features.recent_password_new_device",
+          "recent_card_large_amount": "nodes.features.recent_card_large_amount",
+          "new_account_large_amount": "nodes.features.new_account_large_amount",
+          "login_failures_24h": "nodes.context.login_failures_24h"
+        },
+        "config": {
+          "rule_ref": "account.json",
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "device",
+        "kind": "ruleset",
+        "bindings": {
+          "device_blacklisted": "nodes.context.device_blacklisted",
+          "impossible_travel_new_device": "nodes.features.impossible_travel_new_device",
+          "rooted_new_device": "nodes.features.rooted_new_device",
+          "proxy_new_device": "nodes.features.proxy_new_device"
+        },
+        "config": {
+          "rule_ref": "device.json",
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "velocity",
+        "kind": "ruleset",
+        "bindings": {
+          "withdrawals_10m": "nodes.context.withdrawals_10m",
+          "total_24h_cents": "nodes.features.total_24h_cents",
+          "withdrawals_1h": "nodes.context.withdrawals_1h",
+          "device_accounts_24h": "nodes.context.device_accounts_24h"
+        },
+        "config": {
+          "rule_ref": "velocity.json",
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "amount",
+        "kind": "ruleset",
+        "bindings": {
+          "amount_cents": "nodes.context.amount_cents",
+          "new_payee_large_amount": "nodes.features.new_payee_large_amount",
+          "abnormal_amount": "nodes.features.abnormal_amount",
+          "near_balance_cashout": "nodes.features.near_balance_cashout"
+        },
+        "config": {
+          "rule_ref": "amount.json",
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "compound",
+        "kind": "ruleset",
+        "bindings": {
+          "new_device_payee_large_amount": "nodes.features.new_device_payee_large_amount",
+          "new_account_card_large_amount": "nodes.features.new_account_card_large_amount",
+          "proxy_failed_logins": "nodes.features.proxy_failed_logins",
+          "frequent_large_amount": "nodes.features.frequent_large_amount"
+        },
+        "config": {
+          "rule_ref": "compound.json",
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "aggregate",
+        "kind": "aggregate",
+        "bindings": {
+          "eligibility": "nodes.eligibility",
+          "account": "nodes.account",
+          "device": "nodes.device",
+          "velocity": "nodes.velocity",
+          "amount": "nodes.amount",
+          "compound": "nodes.compound",
+          "business_no": "nodes.context.business_no",
+          "total_24h_cents": "nodes.features.total_24h_cents"
+        },
+        "config": {
+          "expressions": {
+            "decision": "(eligibility.decision == \"REJECT\" or account.decision == \"REJECT\" or device.decision == \"REJECT\" or velocity.decision == \"REJECT\" or amount.decision == \"REJECT\" or compound.decision == \"REJECT\") ? \"REJECT\" : ((eligibility.decision == \"REVIEW\" or account.decision == \"REVIEW\" or device.decision == \"REVIEW\" or velocity.decision == \"REVIEW\" or amount.decision == \"REVIEW\" or compound.decision == \"REVIEW\") or (eligibility.score + account.score + device.score + velocity.score + amount.score + compound.score) >= 60) ? \"REVIEW\" : \"PASS\"",
+            "risk_score": "min([100, eligibility.score + account.score + device.score + velocity.score + amount.score + compound.score])",
+            "rule_sets": "{eligibility: eligibility, account: account, device: device, velocity: velocity, amount: amount, compound: compound}",
+            "business_no": "business_no",
+            "total_24h_cents": "total_24h_cents"
+          },
+          "output_schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "decision",
+              "risk_score",
+              "rule_sets",
+              "business_no",
+              "total_24h_cents"
+            ],
+            "properties": {
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "risk_score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "rule_sets": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "eligibility",
+                  "account",
+                  "device",
+                  "velocity",
+                  "amount",
+                  "compound"
+                ],
+                "properties": {
+                  "eligibility": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "rule_code",
+                      "decision",
+                      "score",
+                      "reason"
+                    ],
+                    "properties": {
+                      "rule_code": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "enum": [
+                          "PASS",
+                          "REVIEW",
+                          "REJECT"
+                        ]
+                      },
+                      "score": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "account": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "rule_code",
+                      "decision",
+                      "score",
+                      "reason"
+                    ],
+                    "properties": {
+                      "rule_code": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "enum": [
+                          "PASS",
+                          "REVIEW",
+                          "REJECT"
+                        ]
+                      },
+                      "score": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "device": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "rule_code",
+                      "decision",
+                      "score",
+                      "reason"
+                    ],
+                    "properties": {
+                      "rule_code": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "enum": [
+                          "PASS",
+                          "REVIEW",
+                          "REJECT"
+                        ]
+                      },
+                      "score": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "velocity": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "rule_code",
+                      "decision",
+                      "score",
+                      "reason"
+                    ],
+                    "properties": {
+                      "rule_code": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "enum": [
+                          "PASS",
+                          "REVIEW",
+                          "REJECT"
+                        ]
+                      },
+                      "score": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "amount": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "rule_code",
+                      "decision",
+                      "score",
+                      "reason"
+                    ],
+                    "properties": {
+                      "rule_code": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "enum": [
+                          "PASS",
+                          "REVIEW",
+                          "REJECT"
+                        ]
+                      },
+                      "score": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  },
+                  "compound": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "rule_code",
+                      "decision",
+                      "score",
+                      "reason"
+                    ],
+                    "properties": {
+                      "rule_code": {
+                        "type": "string"
+                      },
+                      "decision": {
+                        "enum": [
+                          "PASS",
+                          "REVIEW",
+                          "REJECT"
+                        ]
+                      },
+                      "score": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 100
+                      },
+                      "reason": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
+              },
+              "business_no": {
+                "type": "string"
+              },
+              "total_24h_cents": {
+                "type": "integer",
+                "minimum": 0
+              }
+            }
+          }
+        }
+      },
+      {
+        "id": "result",
+        "kind": "output",
+        "bindings": {
+          "decision": "nodes.aggregate.decision",
+          "risk_score": "nodes.aggregate.risk_score",
+          "rule_sets": "nodes.aggregate.rule_sets",
+          "business_no": "nodes.aggregate.business_no",
+          "total_24h_cents": "nodes.aggregate.total_24h_cents"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "context",
+        "target": "features"
+      },
+      {
+        "source": "features",
+        "target": "eligibility"
+      },
+      {
+        "source": "features",
+        "target": "account"
+      },
+      {
+        "source": "features",
+        "target": "device"
+      },
+      {
+        "source": "features",
+        "target": "velocity"
+      },
+      {
+        "source": "features",
+        "target": "amount"
+      },
+      {
+        "source": "features",
+        "target": "compound"
+      },
+      {
+        "source": "eligibility",
+        "target": "aggregate"
+      },
+      {
+        "source": "account",
+        "target": "aggregate"
+      },
+      {
+        "source": "device",
+        "target": "aggregate"
+      },
+      {
+        "source": "velocity",
+        "target": "aggregate"
+      },
+      {
+        "source": "amount",
+        "target": "aggregate"
+      },
+      {
+        "source": "compound",
+        "target": "aggregate"
+      },
+      {
+        "source": "aggregate",
+        "target": "result"
+      }
+    ]
+  },
+  "rules": {
+    "eligibility.json": {
+      "nodes": [
+        {
+          "type": "inputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "input",
+          "name": "输入",
+          "position": {
+            "x": 60,
+            "y": 100
+          }
+        },
+        {
+          "type": "decisionTableNode",
+          "content": {
+            "hitPolicy": "first",
+            "rules": [
+              {
+                "_id": "E01",
+                "is_blacklisted": "true",
+                "account_status": "",
+                "kyc_status": "",
+                "card_name_matches": "",
+                "amount_cents": "",
+                "insufficient_balance": "",
+                "profile_age_seconds": "",
+                "rule_code": "\"E01\"",
+                "decision": "\"REJECT\"",
+                "score": "100",
+                "reason": "\"账户命中风险名单\""
+              },
+              {
+                "_id": "E02",
+                "is_blacklisted": "",
+                "account_status": "!= \"ACTIVE\"",
+                "kyc_status": "",
+                "card_name_matches": "",
+                "amount_cents": "",
+                "insufficient_balance": "",
+                "profile_age_seconds": "",
+                "rule_code": "\"E02\"",
+                "decision": "\"REJECT\"",
+                "score": "100",
+                "reason": "\"账户不可提现\""
+              },
+              {
+                "_id": "E03",
+                "is_blacklisted": "",
+                "account_status": "",
+                "kyc_status": "!= \"VERIFIED\"",
+                "card_name_matches": "",
+                "amount_cents": "",
+                "insufficient_balance": "",
+                "profile_age_seconds": "",
+                "rule_code": "\"E03\"",
+                "decision": "\"REJECT\"",
+                "score": "100",
+                "reason": "\"实名认证未通过\""
+              },
+              {
+                "_id": "E04",
+                "is_blacklisted": "",
+                "account_status": "",
+                "kyc_status": "",
+                "card_name_matches": "false",
+                "amount_cents": "",
+                "insufficient_balance": "",
+                "profile_age_seconds": "",
+                "rule_code": "\"E04\"",
+                "decision": "\"REJECT\"",
+                "score": "100",
+                "reason": "\"收款卡实名不一致\""
+              },
+              {
+                "_id": "E05",
+                "is_blacklisted": "",
+                "account_status": "",
+                "kyc_status": "",
+                "card_name_matches": "",
+                "amount_cents": "> 10000000",
+                "insufficient_balance": "",
+                "profile_age_seconds": "",
+                "rule_code": "\"E05\"",
+                "decision": "\"REJECT\"",
+                "score": "100",
+                "reason": "\"超过演示单笔10万元限额\""
+              },
+              {
+                "_id": "E06",
+                "is_blacklisted": "",
+                "account_status": "",
+                "kyc_status": "",
+                "card_name_matches": "",
+                "amount_cents": "",
+                "insufficient_balance": "true",
+                "profile_age_seconds": "",
+                "rule_code": "\"E06\"",
+                "decision": "\"REJECT\"",
+                "score": "100",
+                "reason": "\"提现金额超过可用余额\""
+              },
+              {
+                "_id": "E07",
+                "is_blacklisted": "",
+                "account_status": "",
+                "kyc_status": "",
+                "card_name_matches": "",
+                "amount_cents": "",
+                "insufficient_balance": "",
+                "profile_age_seconds": "> 300",
+                "rule_code": "\"E07\"",
+                "decision": "\"REVIEW\"",
+                "score": "60",
+                "reason": "\"风险资料超过5分钟需刷新核验\""
+              },
+              {
+                "_id": "ELIGIBILITY_PASS",
+                "is_blacklisted": "",
+                "account_status": "",
+                "kyc_status": "",
+                "card_name_matches": "",
+                "amount_cents": "",
+                "insufficient_balance": "",
+                "profile_age_seconds": "",
+                "rule_code": "\"ELIGIBILITY_PASS\"",
+                "decision": "\"PASS\"",
+                "score": "0",
+                "reason": "\"基础准入未命中风险条件\""
+              }
+            ],
+            "inputs": [
+              {
+                "id": "is_blacklisted",
+                "name": "账户命中风险名单",
+                "field": "is_blacklisted"
+              },
+              {
+                "id": "account_status",
+                "name": "账户状态",
+                "field": "account_status"
+              },
+              {
+                "id": "kyc_status",
+                "name": "实名状态",
+                "field": "kyc_status"
+              },
+              {
+                "id": "card_name_matches",
+                "name": "收款卡实名一致",
+                "field": "card_name_matches"
+              },
+              {
+                "id": "amount_cents",
+                "name": "本次金额，人民币分",
+                "field": "amount_cents"
+              },
+              {
+                "id": "insufficient_balance",
+                "name": "insufficient_balance",
+                "field": "insufficient_balance"
+              },
+              {
+                "id": "profile_age_seconds",
+                "name": "输入风险资料的最大数据年龄，秒",
+                "field": "profile_age_seconds"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "rule_code",
+                "name": "规则编号",
+                "field": "rule_code"
+              },
+              {
+                "id": "decision",
+                "name": "决策",
+                "field": "decision"
+              },
+              {
+                "id": "score",
+                "name": "风险分",
+                "field": "score"
+              },
+              {
+                "id": "reason",
+                "name": "命中原因",
+                "field": "reason"
+              }
+            ],
+            "passThrough": false,
+            "inputField": null,
+            "outputPath": null,
+            "executionMode": "single"
+          },
+          "id": "table",
+          "name": "基础准入（按行优先命中）",
+          "position": {
+            "x": 340,
+            "y": 100
+          }
+        },
+        {
+          "type": "outputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "output",
+          "name": "输出",
+          "position": {
+            "x": 620,
+            "y": 100
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "in-table",
+          "sourceId": "input",
+          "targetId": "table",
+          "type": "edge"
+        },
+        {
+          "id": "table-out",
+          "sourceId": "table",
+          "targetId": "output",
+          "type": "edge"
+        }
+      ]
+    },
+    "account.json": {
+      "nodes": [
+        {
+          "type": "inputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "input",
+          "name": "输入",
+          "position": {
+            "x": 60,
+            "y": 100
+          }
+        },
+        {
+          "type": "decisionTableNode",
+          "content": {
+            "hitPolicy": "first",
+            "rules": [
+              {
+                "_id": "A01",
+                "recent_password_new_device": "true",
+                "recent_card_large_amount": "",
+                "new_account_large_amount": "",
+                "login_failures_24h": "",
+                "rule_code": "\"A01\"",
+                "decision": "\"REJECT\"",
+                "score": "80",
+                "reason": "\"改密不足24小时且使用新设备\""
+              },
+              {
+                "_id": "A02",
+                "recent_password_new_device": "",
+                "recent_card_large_amount": "true",
+                "new_account_large_amount": "",
+                "login_failures_24h": "",
+                "rule_code": "\"A02\"",
+                "decision": "\"REVIEW\"",
+                "score": "55",
+                "reason": "\"绑卡不足2小时且提现不少于5000元\""
+              },
+              {
+                "_id": "A03",
+                "recent_password_new_device": "",
+                "recent_card_large_amount": "",
+                "new_account_large_amount": "true",
+                "login_failures_24h": "",
+                "rule_code": "\"A03\"",
+                "decision": "\"REVIEW\"",
+                "score": "45",
+                "reason": "\"开户不足7天且提现不少于5000元\""
+              },
+              {
+                "_id": "A04",
+                "recent_password_new_device": "",
+                "recent_card_large_amount": "",
+                "new_account_large_amount": "",
+                "login_failures_24h": ">= 5",
+                "rule_code": "\"A04\"",
+                "decision": "\"REVIEW\"",
+                "score": "40",
+                "reason": "\"24小时失败登录不少于5次\""
+              },
+              {
+                "_id": "ACCOUNT_PASS",
+                "recent_password_new_device": "",
+                "recent_card_large_amount": "",
+                "new_account_large_amount": "",
+                "login_failures_24h": "",
+                "rule_code": "\"ACCOUNT_PASS\"",
+                "decision": "\"PASS\"",
+                "score": "0",
+                "reason": "\"账户安全未命中风险条件\""
+              }
+            ],
+            "inputs": [
+              {
+                "id": "recent_password_new_device",
+                "name": "recent_password_new_device",
+                "field": "recent_password_new_device"
+              },
+              {
+                "id": "recent_card_large_amount",
+                "name": "recent_card_large_amount",
+                "field": "recent_card_large_amount"
+              },
+              {
+                "id": "new_account_large_amount",
+                "name": "new_account_large_amount",
+                "field": "new_account_large_amount"
+              },
+              {
+                "id": "login_failures_24h",
+                "name": "过去24小时失败登录次数",
+                "field": "login_failures_24h"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "rule_code",
+                "name": "规则编号",
+                "field": "rule_code"
+              },
+              {
+                "id": "decision",
+                "name": "决策",
+                "field": "decision"
+              },
+              {
+                "id": "score",
+                "name": "风险分",
+                "field": "score"
+              },
+              {
+                "id": "reason",
+                "name": "命中原因",
+                "field": "reason"
+              }
+            ],
+            "passThrough": false,
+            "inputField": null,
+            "outputPath": null,
+            "executionMode": "single"
+          },
+          "id": "table",
+          "name": "账户安全（按行优先命中）",
+          "position": {
+            "x": 340,
+            "y": 100
+          }
+        },
+        {
+          "type": "outputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "output",
+          "name": "输出",
+          "position": {
+            "x": 620,
+            "y": 100
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "in-table",
+          "sourceId": "input",
+          "targetId": "table",
+          "type": "edge"
+        },
+        {
+          "id": "table-out",
+          "sourceId": "table",
+          "targetId": "output",
+          "type": "edge"
+        }
+      ]
+    },
+    "device.json": {
+      "nodes": [
+        {
+          "type": "inputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "input",
+          "name": "输入",
+          "position": {
+            "x": 60,
+            "y": 100
+          }
+        },
+        {
+          "type": "decisionTableNode",
+          "content": {
+            "hitPolicy": "first",
+            "rules": [
+              {
+                "_id": "D01",
+                "device_blacklisted": "true",
+                "impossible_travel_new_device": "",
+                "rooted_new_device": "",
+                "proxy_new_device": "",
+                "rule_code": "\"D01\"",
+                "decision": "\"REJECT\"",
+                "score": "100",
+                "reason": "\"设备命中风险名单\""
+              },
+              {
+                "_id": "D02",
+                "device_blacklisted": "",
+                "impossible_travel_new_device": "true",
+                "rooted_new_device": "",
+                "proxy_new_device": "",
+                "rule_code": "\"D02\"",
+                "decision": "\"REJECT\"",
+                "score": "85",
+                "reason": "\"新设备且异地移动速度不少于900千米/小时\""
+              },
+              {
+                "_id": "D03",
+                "device_blacklisted": "",
+                "impossible_travel_new_device": "",
+                "rooted_new_device": "true",
+                "proxy_new_device": "",
+                "rule_code": "\"D03\"",
+                "decision": "\"REVIEW\"",
+                "score": "55",
+                "reason": "\"新设备且存在Root或越狱风险\""
+              },
+              {
+                "_id": "D04",
+                "device_blacklisted": "",
+                "impossible_travel_new_device": "",
+                "rooted_new_device": "",
+                "proxy_new_device": "true",
+                "rule_code": "\"D04\"",
+                "decision": "\"REVIEW\"",
+                "score": "35",
+                "reason": "\"新设备且IP存在代理风险\""
+              },
+              {
+                "_id": "DEVICE_PASS",
+                "device_blacklisted": "",
+                "impossible_travel_new_device": "",
+                "rooted_new_device": "",
+                "proxy_new_device": "",
+                "rule_code": "\"DEVICE_PASS\"",
+                "decision": "\"PASS\"",
+                "score": "0",
+                "reason": "\"设备环境未命中风险条件\""
+              }
+            ],
+            "inputs": [
+              {
+                "id": "device_blacklisted",
+                "name": "设备命中风险名单",
+                "field": "device_blacklisted"
+              },
+              {
+                "id": "impossible_travel_new_device",
+                "name": "impossible_travel_new_device",
+                "field": "impossible_travel_new_device"
+              },
+              {
+                "id": "rooted_new_device",
+                "name": "rooted_new_device",
+                "field": "rooted_new_device"
+              },
+              {
+                "id": "proxy_new_device",
+                "name": "proxy_new_device",
+                "field": "proxy_new_device"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "rule_code",
+                "name": "规则编号",
+                "field": "rule_code"
+              },
+              {
+                "id": "decision",
+                "name": "决策",
+                "field": "decision"
+              },
+              {
+                "id": "score",
+                "name": "风险分",
+                "field": "score"
+              },
+              {
+                "id": "reason",
+                "name": "命中原因",
+                "field": "reason"
+              }
+            ],
+            "passThrough": false,
+            "inputField": null,
+            "outputPath": null,
+            "executionMode": "single"
+          },
+          "id": "table",
+          "name": "设备环境（按行优先命中）",
+          "position": {
+            "x": 340,
+            "y": 100
+          }
+        },
+        {
+          "type": "outputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "output",
+          "name": "输出",
+          "position": {
+            "x": 620,
+            "y": 100
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "in-table",
+          "sourceId": "input",
+          "targetId": "table",
+          "type": "edge"
+        },
+        {
+          "id": "table-out",
+          "sourceId": "table",
+          "targetId": "output",
+          "type": "edge"
+        }
+      ]
+    },
+    "velocity.json": {
+      "nodes": [
+        {
+          "type": "inputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "input",
+          "name": "输入",
+          "position": {
+            "x": 60,
+            "y": 100
+          }
+        },
+        {
+          "type": "decisionTableNode",
+          "content": {
+            "hitPolicy": "first",
+            "rules": [
+              {
+                "_id": "V01",
+                "withdrawals_10m": ">= 5",
+                "total_24h_cents": "",
+                "withdrawals_1h": "",
+                "device_accounts_24h": "",
+                "rule_code": "\"V01\"",
+                "decision": "\"REJECT\"",
+                "score": "80",
+                "reason": "\"此前10分钟已提现不少于5次\""
+              },
+              {
+                "_id": "V02",
+                "withdrawals_10m": "",
+                "total_24h_cents": ">= 20000000",
+                "withdrawals_1h": "",
+                "device_accounts_24h": "",
+                "rule_code": "\"V02\"",
+                "decision": "\"REJECT\"",
+                "score": "80",
+                "reason": "\"含本次24小时提现达到20万元\""
+              },
+              {
+                "_id": "V03",
+                "withdrawals_10m": "",
+                "total_24h_cents": "",
+                "withdrawals_1h": ">= 3",
+                "device_accounts_24h": "",
+                "rule_code": "\"V03\"",
+                "decision": "\"REVIEW\"",
+                "score": "45",
+                "reason": "\"此前1小时已提现不少于3次\""
+              },
+              {
+                "_id": "V04",
+                "withdrawals_10m": "",
+                "total_24h_cents": "",
+                "withdrawals_1h": "",
+                "device_accounts_24h": ">= 4",
+                "rule_code": "\"V04\"",
+                "decision": "\"REVIEW\"",
+                "score": "45",
+                "reason": "\"设备24小时关联不少于4个账户\""
+              },
+              {
+                "_id": "VELOCITY_PASS",
+                "withdrawals_10m": "",
+                "total_24h_cents": "",
+                "withdrawals_1h": "",
+                "device_accounts_24h": "",
+                "rule_code": "\"VELOCITY_PASS\"",
+                "decision": "\"PASS\"",
+                "score": "0",
+                "reason": "\"提现频次未命中风险条件\""
+              }
+            ],
+            "inputs": [
+              {
+                "id": "withdrawals_10m",
+                "name": "此前10分钟提现次数，不含本次",
+                "field": "withdrawals_10m"
+              },
+              {
+                "id": "total_24h_cents",
+                "name": "total_24h_cents",
+                "field": "total_24h_cents"
+              },
+              {
+                "id": "withdrawals_1h",
+                "name": "此前1小时提现次数，不含本次",
+                "field": "withdrawals_1h"
+              },
+              {
+                "id": "device_accounts_24h",
+                "name": "设备24小时关联账户数，含本账户",
+                "field": "device_accounts_24h"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "rule_code",
+                "name": "规则编号",
+                "field": "rule_code"
+              },
+              {
+                "id": "decision",
+                "name": "决策",
+                "field": "decision"
+              },
+              {
+                "id": "score",
+                "name": "风险分",
+                "field": "score"
+              },
+              {
+                "id": "reason",
+                "name": "命中原因",
+                "field": "reason"
+              }
+            ],
+            "passThrough": false,
+            "inputField": null,
+            "outputPath": null,
+            "executionMode": "single"
+          },
+          "id": "table",
+          "name": "提现频次（按行优先命中）",
+          "position": {
+            "x": 340,
+            "y": 100
+          }
+        },
+        {
+          "type": "outputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "output",
+          "name": "输出",
+          "position": {
+            "x": 620,
+            "y": 100
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "in-table",
+          "sourceId": "input",
+          "targetId": "table",
+          "type": "edge"
+        },
+        {
+          "id": "table-out",
+          "sourceId": "table",
+          "targetId": "output",
+          "type": "edge"
+        }
+      ]
+    },
+    "amount.json": {
+      "nodes": [
+        {
+          "type": "inputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "input",
+          "name": "输入",
+          "position": {
+            "x": 60,
+            "y": 100
+          }
+        },
+        {
+          "type": "decisionTableNode",
+          "content": {
+            "hitPolicy": "first",
+            "rules": [
+              {
+                "_id": "M01",
+                "amount_cents": ">= 5000000",
+                "new_payee_large_amount": "",
+                "abnormal_amount": "",
+                "near_balance_cashout": "",
+                "rule_code": "\"M01\"",
+                "decision": "\"REVIEW\"",
+                "score": "50",
+                "reason": "\"单笔提现不少于5万元\""
+              },
+              {
+                "_id": "M02",
+                "amount_cents": "",
+                "new_payee_large_amount": "true",
+                "abnormal_amount": "",
+                "near_balance_cashout": "",
+                "rule_code": "\"M02\"",
+                "decision": "\"REVIEW\"",
+                "score": "40",
+                "reason": "\"新收款人且提现不少于1万元\""
+              },
+              {
+                "_id": "M03",
+                "amount_cents": "",
+                "new_payee_large_amount": "",
+                "abnormal_amount": "true",
+                "near_balance_cashout": "",
+                "rule_code": "\"M03\"",
+                "decision": "\"REVIEW\"",
+                "score": "35",
+                "reason": "\"提现不少于5000元且达到历史均值5倍\""
+              },
+              {
+                "_id": "M04",
+                "amount_cents": "",
+                "new_payee_large_amount": "",
+                "abnormal_amount": "",
+                "near_balance_cashout": "true",
+                "rule_code": "\"M04\"",
+                "decision": "\"REVIEW\"",
+                "score": "30",
+                "reason": "\"提现不少于1万元且占可用余额90%以上\""
+              },
+              {
+                "_id": "AMOUNT_PASS",
+                "amount_cents": "",
+                "new_payee_large_amount": "",
+                "abnormal_amount": "",
+                "near_balance_cashout": "",
+                "rule_code": "\"AMOUNT_PASS\"",
+                "decision": "\"PASS\"",
+                "score": "0",
+                "reason": "\"金额风险未命中风险条件\""
+              }
+            ],
+            "inputs": [
+              {
+                "id": "amount_cents",
+                "name": "本次金额，人民币分",
+                "field": "amount_cents"
+              },
+              {
+                "id": "new_payee_large_amount",
+                "name": "new_payee_large_amount",
+                "field": "new_payee_large_amount"
+              },
+              {
+                "id": "abnormal_amount",
+                "name": "abnormal_amount",
+                "field": "abnormal_amount"
+              },
+              {
+                "id": "near_balance_cashout",
+                "name": "near_balance_cashout",
+                "field": "near_balance_cashout"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "rule_code",
+                "name": "规则编号",
+                "field": "rule_code"
+              },
+              {
+                "id": "decision",
+                "name": "决策",
+                "field": "decision"
+              },
+              {
+                "id": "score",
+                "name": "风险分",
+                "field": "score"
+              },
+              {
+                "id": "reason",
+                "name": "命中原因",
+                "field": "reason"
+              }
+            ],
+            "passThrough": false,
+            "inputField": null,
+            "outputPath": null,
+            "executionMode": "single"
+          },
+          "id": "table",
+          "name": "金额风险（按行优先命中）",
+          "position": {
+            "x": 340,
+            "y": 100
+          }
+        },
+        {
+          "type": "outputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "output",
+          "name": "输出",
+          "position": {
+            "x": 620,
+            "y": 100
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "in-table",
+          "sourceId": "input",
+          "targetId": "table",
+          "type": "edge"
+        },
+        {
+          "id": "table-out",
+          "sourceId": "table",
+          "targetId": "output",
+          "type": "edge"
+        }
+      ]
+    },
+    "compound.json": {
+      "nodes": [
+        {
+          "type": "inputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "input",
+          "name": "输入",
+          "position": {
+            "x": 60,
+            "y": 100
+          }
+        },
+        {
+          "type": "decisionTableNode",
+          "content": {
+            "hitPolicy": "first",
+            "rules": [
+              {
+                "_id": "C01",
+                "new_device_payee_large_amount": "true",
+                "new_account_card_large_amount": "",
+                "proxy_failed_logins": "",
+                "frequent_large_amount": "",
+                "rule_code": "\"C01\"",
+                "decision": "\"REJECT\"",
+                "score": "90",
+                "reason": "\"新设备、新收款人且提现不少于1万元\""
+              },
+              {
+                "_id": "C02",
+                "new_device_payee_large_amount": "",
+                "new_account_card_large_amount": "true",
+                "proxy_failed_logins": "",
+                "frequent_large_amount": "",
+                "rule_code": "\"C02\"",
+                "decision": "\"REVIEW\"",
+                "score": "60",
+                "reason": "\"新账户、新绑卡且提现不少于5000元\""
+              },
+              {
+                "_id": "C03",
+                "new_device_payee_large_amount": "",
+                "new_account_card_large_amount": "",
+                "proxy_failed_logins": "true",
+                "frequent_large_amount": "",
+                "rule_code": "\"C03\"",
+                "decision": "\"REVIEW\"",
+                "score": "45",
+                "reason": "\"代理IP且24小时失败登录不少于3次\""
+              },
+              {
+                "_id": "C04",
+                "new_device_payee_large_amount": "",
+                "new_account_card_large_amount": "",
+                "proxy_failed_logins": "",
+                "frequent_large_amount": "true",
+                "rule_code": "\"C04\"",
+                "decision": "\"REVIEW\"",
+                "score": "40",
+                "reason": "\"此前1小时已提现不少于2次且本次不少于1万元\""
+              },
+              {
+                "_id": "COMPOUND_PASS",
+                "new_device_payee_large_amount": "",
+                "new_account_card_large_amount": "",
+                "proxy_failed_logins": "",
+                "frequent_large_amount": "",
+                "rule_code": "\"COMPOUND_PASS\"",
+                "decision": "\"PASS\"",
+                "score": "0",
+                "reason": "\"组合风险未命中风险条件\""
+              }
+            ],
+            "inputs": [
+              {
+                "id": "new_device_payee_large_amount",
+                "name": "new_device_payee_large_amount",
+                "field": "new_device_payee_large_amount"
+              },
+              {
+                "id": "new_account_card_large_amount",
+                "name": "new_account_card_large_amount",
+                "field": "new_account_card_large_amount"
+              },
+              {
+                "id": "proxy_failed_logins",
+                "name": "proxy_failed_logins",
+                "field": "proxy_failed_logins"
+              },
+              {
+                "id": "frequent_large_amount",
+                "name": "frequent_large_amount",
+                "field": "frequent_large_amount"
+              }
+            ],
+            "outputs": [
+              {
+                "id": "rule_code",
+                "name": "规则编号",
+                "field": "rule_code"
+              },
+              {
+                "id": "decision",
+                "name": "决策",
+                "field": "decision"
+              },
+              {
+                "id": "score",
+                "name": "风险分",
+                "field": "score"
+              },
+              {
+                "id": "reason",
+                "name": "命中原因",
+                "field": "reason"
+              }
+            ],
+            "passThrough": false,
+            "inputField": null,
+            "outputPath": null,
+            "executionMode": "single"
+          },
+          "id": "table",
+          "name": "组合风险（按行优先命中）",
+          "position": {
+            "x": 340,
+            "y": 100
+          }
+        },
+        {
+          "type": "outputNode",
+          "content": {
+            "schema": ""
+          },
+          "id": "output",
+          "name": "输出",
+          "position": {
+            "x": 620,
+            "y": 100
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "in-table",
+          "sourceId": "input",
+          "targetId": "table",
+          "type": "edge"
+        },
+        {
+          "id": "table-out",
+          "sourceId": "table",
+          "targetId": "output",
+          "type": "edge"
+        }
+      ]
+    }
+  },
+  "operations": {},
+  "connections": {},
+  "input_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "business_no",
+      "currency",
+      "amount_cents",
+      "available_balance_cents",
+      "account_status",
+      "kyc_status",
+      "is_blacklisted",
+      "card_name_matches",
+      "profile_age_seconds",
+      "account_age_days",
+      "password_changed_hours",
+      "card_bound_hours",
+      "login_failures_24h",
+      "is_new_device",
+      "is_new_payee",
+      "device_blacklisted",
+      "is_rooted_device",
+      "is_proxy_ip",
+      "geo_velocity_kmh",
+      "withdrawals_10m",
+      "withdrawals_1h",
+      "withdrawal_amount_24h_cents",
+      "device_accounts_24h",
+      "average_withdrawal_30d_cents",
+      "business_id"
+    ],
+    "properties": {
+      "business_no": {
+        "description": "合成提现单号",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80
+      },
+      "currency": {
+        "description": "币种，仅演示人民币",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "enum": [
+          "CNY"
+        ]
+      },
+      "amount_cents": {
+        "description": "本次金额，人民币分",
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 1000000000000
+      },
+      "available_balance_cents": {
+        "description": "本次提现前可用余额，分",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "account_status": {
+        "description": "账户状态",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "enum": [
+          "ACTIVE",
+          "FROZEN",
+          "CLOSED"
+        ]
+      },
+      "kyc_status": {
+        "description": "实名状态",
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 80,
+        "enum": [
+          "VERIFIED",
+          "PENDING",
+          "REJECTED"
+        ]
+      },
+      "is_blacklisted": {
+        "description": "账户命中风险名单",
+        "type": "boolean"
+      },
+      "card_name_matches": {
+        "description": "收款卡实名一致",
+        "type": "boolean"
+      },
+      "profile_age_seconds": {
+        "description": "输入风险资料的最大数据年龄，秒",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "account_age_days": {
+        "description": "开户时长，完整天数",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "password_changed_hours": {
+        "description": "距最近改密的完整小时数",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "card_bound_hours": {
+        "description": "距绑卡的完整小时数",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "login_failures_24h": {
+        "description": "过去24小时失败登录次数",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "is_new_device": {
+        "description": "当前设备是否为新设备",
+        "type": "boolean"
+      },
+      "is_new_payee": {
+        "description": "是否首次向该收款人提现",
+        "type": "boolean"
+      },
+      "device_blacklisted": {
+        "description": "设备命中风险名单",
+        "type": "boolean"
+      },
+      "is_rooted_device": {
+        "description": "设备存在Root或越狱风险",
+        "type": "boolean"
+      },
+      "is_proxy_ip": {
+        "description": "IP存在代理风险",
+        "type": "boolean"
+      },
+      "geo_velocity_kmh": {
+        "description": "可信上游计算的异地移动速度，千米/小时",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "withdrawals_10m": {
+        "description": "此前10分钟提现次数，不含本次",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "withdrawals_1h": {
+        "description": "此前1小时提现次数，不含本次",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "withdrawal_amount_24h_cents": {
+        "description": "此前24小时提现累计金额，分，不含本次",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "device_accounts_24h": {
+        "description": "设备24小时关联账户数，含本账户",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "average_withdrawal_30d_cents": {
+        "description": "此前30日单笔提现均值，分，无历史填0",
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 1000000000000
+      },
+      "business_id": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 160
+      }
+    }
+  },
+  "output_schema": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+      "decision",
+      "risk_score",
+      "rule_sets",
+      "business_no",
+      "total_24h_cents"
+    ],
+    "properties": {
+      "decision": {
+        "enum": [
+          "PASS",
+          "REVIEW",
+          "REJECT"
+        ]
+      },
+      "risk_score": {
+        "type": "integer",
+        "minimum": 0,
+        "maximum": 100
+      },
+      "rule_sets": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "eligibility",
+          "account",
+          "device",
+          "velocity",
+          "amount",
+          "compound"
+        ],
+        "properties": {
+          "eligibility": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "account": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "device": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "velocity": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "amount": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          },
+          "compound": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "rule_code",
+              "decision",
+              "score",
+              "reason"
+            ],
+            "properties": {
+              "rule_code": {
+                "type": "string"
+              },
+              "decision": {
+                "enum": [
+                  "PASS",
+                  "REVIEW",
+                  "REJECT"
+                ]
+              },
+              "score": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 100
+              },
+              "reason": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "business_no": {
+        "type": "string"
+      },
+      "total_24h_cents": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  }
+}

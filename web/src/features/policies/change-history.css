@@ -1,0 +1,52 @@
+/* 审核时间顺序使用连续列表；摘要局部换行，长原因不撑开工作台。 */
+.change-history {
+  min-width: 0;
+}
+.change-history > p {
+  max-width: 70ch;
+}
+.review-timeline {
+  list-style: none;
+  padding: 0;
+  margin: var(--space-6) 0;
+}
+.review-timeline > li {
+  padding: var(--space-5) 0;
+  border-top: 1px solid var(--border);
+}
+.review-timeline-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  justify-content: space-between;
+}
+.review-timeline-heading time {
+  color: var(--muted);
+  font-size: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+.review-timeline dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+}
+.review-timeline dl > div {
+  display: grid;
+  grid-template-columns: 6em minmax(0, 1fr);
+  gap: var(--space-2);
+}
+.review-timeline dt {
+  color: var(--muted);
+}
+.review-timeline dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.review-timeline code {
+  font-size: var(--font-label);
+}
+.review-reason {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 70ch;
+}

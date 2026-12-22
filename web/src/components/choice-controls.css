@@ -1,0 +1,149 @@
+/* 选择语义与开关语义分开；只在共享层封装原生控制位。 */
+.choice-row {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-3);
+  min-width: 0;
+  padding-block: var(--space-2);
+}
+.choice-row > .choice-row__control {
+  margin: 3px 0 0;
+}
+.choice-row__content,
+.toggle-field__content {
+  min-width: 0;
+}
+.choice-row__label,
+.toggle-field__content > label {
+  display: block;
+  font-size: var(--font-control);
+  line-height: 22px;
+  font-weight: 550;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.choice-row__description {
+  margin-top: var(--space-1);
+  color: var(--muted);
+  font-size: var(--font-label);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.choice-row .field-error,
+.toggle-field .field-error {
+  margin-top: var(--space-1);
+  font-size: var(--font-label);
+}
+.choice-row__trailing {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.choice-row:has(.choice-row__control:disabled) .choice-row__label {
+  cursor: default;
+}
+.toggle-field {
+  /* 隐藏标签的绝对定位留在控件内，使表格滚动容器仍能裁剪屏外列。 */
+  position: relative;
+  display: inline-flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.ui-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  flex-shrink: 0;
+  min-height: var(--control-height-small);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--font-label);
+  font-weight: 450;
+}
+.ui-toggle:hover:not(:disabled),
+.ui-toggle:disabled {
+  background: transparent;
+}
+.ui-toggle__track {
+  display: inline-flex;
+  align-items: center;
+  width: 34px;
+  height: 20px;
+  padding: 3px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--control-border) 74%, var(--surface-subtle));
+}
+.ui-toggle:hover:not(:disabled) .ui-toggle__track {
+  background: var(--control-border-hover);
+}
+.ui-toggle__thumb {
+  display: block;
+  width: 14px;
+  height: 14px;
+  background: var(--surface);
+  border-radius: var(--radius-pill);
+  box-shadow: var(--shadow-thumb);
+  transition: transform var(--motion-reveal) var(--motion-spring);
+}
+.ui-toggle[aria-checked="true"] .ui-toggle__track {
+  background: var(--accent);
+}
+.ui-toggle[aria-checked="true"]:hover:not(:disabled) .ui-toggle__track {
+  background: var(--accent-hover);
+}
+.ui-toggle[aria-checked="true"] .ui-toggle__thumb {
+  transform: translateX(14px);
+}
+.toggle-field__content {
+  padding-top: 3px;
+}
+.row-actions-column {
+  text-align: end;
+  padding-inline-end: var(--space-3);
+}
+.row-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  flex-wrap: nowrap;
+  min-width: 0;
+  margin: 0;
+}
+.row-actions > * {
+  flex-shrink: 0;
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .choice-row {
+    min-height: var(--touch-target);
+  }
+  .choice-row__label {
+    min-height: var(--touch-target);
+  }
+  .choice-row__trailing {
+    align-self: center;
+    flex-wrap: wrap;
+  }
+  .ui-toggle {
+    min-height: var(--touch-target);
+  }
+  .toggle-field__content {
+    padding-top: 11px;
+  }
+}
+@media (max-width: 420px) {
+  .choice-row {
+    column-gap: var(--space-2);
+  }
+  .choice-row__trailing {
+    grid-column: 2 / -1;
+    justify-content: flex-start;
+  }
+}

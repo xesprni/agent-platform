@@ -1,0 +1,291 @@
+[
+  {
+    "id": "openai",
+    "name": "OpenAI",
+    "provider": "openai",
+    "base_url": "https://api.openai.com/v1",
+    "docs_url": "https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create",
+    "console_url": "https://platform.openai.com/api-keys",
+    "model_hint": "填写当前 API 项目有权调用且支持 Chat Completions 的模型 ID。"
+  },
+  {
+    "id": "anthropic",
+    "name": "Anthropic Claude",
+    "provider": "anthropic",
+    "base_url": "https://api.anthropic.com/v1",
+    "docs_url": "https://platform.claude.com/docs/en/api/messages/create",
+    "console_url": "https://platform.claude.com/settings/keys",
+    "model_hint": "填写 Claude Console 中支持 Messages 的模型 ID。",
+    "auth_hint": "使用 Claude Console 签发的 API Key 通过 x-api-key 认证。服务端发送 Anthropic API 版本头。"
+  },
+  {
+    "id": "gemini",
+    "name": "Google Gemini",
+    "provider": "openai-compatible",
+    "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+    "docs_url": "https://ai.google.dev/gemini-api/docs/openai",
+    "console_url": "https://aistudio.google.com/apikey",
+    "model_hint": "填写 Gemini Developer API 提供的聊天模型 ID。",
+    "region_hint": "此预设用于 Google AI Studio 的 Gemini API Key。"
+  },
+  {
+    "id": "deepseek",
+    "name": "DeepSeek",
+    "provider": "openai-compatible",
+    "base_url": "https://api.deepseek.com",
+    "docs_url": "https://api-docs.deepseek.com/",
+    "console_url": "https://platform.deepseek.com/api_keys",
+    "model_hint": "从 DeepSeek API 模型列表复制已开放的对话模型 ID。"
+  },
+  {
+    "id": "alibaba",
+    "name": "阿里云百炼 Qwen",
+    "provider": "openai-compatible",
+    "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "docs_url": "https://help.aliyun.com/zh/model-studio/compatibility-of-openai-with-dashscope",
+    "console_url": "https://bailian.console.aliyun.com/",
+    "model_hint": "填写所选地域已开通的文本生成模型 ID。",
+    "region_hint": "默认北京地域。其他地域须同时切换对应的 Base URL 和 API Key。"
+  },
+  {
+    "id": "volcengine",
+    "name": "火山引擎方舟",
+    "provider": "openai-compatible",
+    "base_url": "https://ark.cn-beijing.volces.com/api/v3",
+    "docs_url": "https://console.volcengine.com/ark/region:cn-beijing/docs/compatible-with-openai-sdk",
+    "console_url": "https://console.volcengine.com/ark",
+    "model_hint": "按方舟调用示例填写支持的模型 ID 或已创建的推理接入点 ID。",
+    "region_hint": "默认北京地域，确认接入点和 API Key 属于同一可用范围。"
+  },
+  {
+    "id": "zhipu",
+    "name": "智谱 BigModel",
+    "provider": "openai-compatible",
+    "base_url": "https://open.bigmodel.cn/api/paas/v4",
+    "docs_url": "https://docs.bigmodel.cn/cn/guide/start/quick-start",
+    "console_url": "https://bigmodel.cn/usercenter/proj-mgmt/apikeys",
+    "model_hint": "填写 BigModel 按量推理服务提供的 GLM 模型 ID。",
+    "region_hint": "此地址为中国大陆 BigModel 通用推理端点。"
+  },
+  {
+    "id": "moonshot",
+    "name": "月之暗面 Kimi",
+    "provider": "openai-compatible",
+    "base_url": "https://api.moonshot.cn/v1",
+    "docs_url": "https://platform.kimi.com/blog/posts/kimi-api-quick-start-guide",
+    "console_url": "https://platform.kimi.com/",
+    "model_hint": "填写账号已开通且支持 Chat Completions 的 Kimi 模型 ID。",
+    "region_hint": "默认中国大陆平台。国际平台使用其独立的密钥和 https://api.moonshot.ai/v1。"
+  },
+  {
+    "id": "tencent",
+    "name": "腾讯混元",
+    "provider": "openai-compatible",
+    "base_url": "https://api.hunyuan.cloud.tencent.com/v1",
+    "docs_url": "https://cloud.tencent.com/document/product/1729/111007",
+    "console_url": "https://console.cloud.tencent.com/hunyuan/start",
+    "model_hint": "按混元生文模型列表填写模型 ID。",
+    "region_hint": "请使用混元控制台创建的 API Key。"
+  },
+  {
+    "id": "baidu",
+    "name": "百度智能云千帆",
+    "provider": "openai-compatible",
+    "base_url": "https://qianfan.baidubce.com/v2",
+    "docs_url": "https://cloud.baidu.com/doc/qianfan-api/s/wmwbl48n4",
+    "console_url": "https://console.bce.baidu.com/qianfan/",
+    "model_hint": "填写在线推理服务详情中的 API 名称或预置服务的 model 值。"
+  },
+  {
+    "id": "minimax",
+    "name": "MiniMax",
+    "provider": "openai-compatible",
+    "base_url": "https://api.minimax.cn/v1",
+    "docs_url": "https://platform.minimax.cn/docs/api-reference/text-openai-api",
+    "console_url": "https://platform.minimax.cn/",
+    "model_hint": "填写开放平台支持 Chat Completions 的文本模型 ID。",
+    "region_hint": "默认中国大陆平台。国际平台使用对应账号密钥和 https://api.minimax.io/v1。"
+  },
+  {
+    "id": "siliconflow",
+    "name": "硅基流动 SiliconFlow",
+    "provider": "openai-compatible",
+    "base_url": "https://api.siliconflow.cn/v1",
+    "docs_url": "https://docs.siliconflow.cn/docs/userguide/quickstart",
+    "console_url": "https://cloud.siliconflow.cn/account/ak",
+    "model_hint": "复制模型广场中完整的命名空间和模型名称。"
+  },
+  {
+    "id": "stepfun",
+    "name": "阶跃星辰 StepFun",
+    "provider": "openai-compatible",
+    "base_url": "https://api.stepfun.com/v1",
+    "docs_url": "https://platform.stepfun.com/docs/zh/overview/quickstart",
+    "console_url": "https://platform.stepfun.com/interface-key",
+    "model_hint": "填写阶跃开放平台模型列表中支持聊天推理的 Model ID。"
+  },
+  {
+    "id": "mimo",
+    "name": "小米 MiMo",
+    "provider": "openai-compatible",
+    "base_url": "https://api.xiaomimimo.com/v1",
+    "docs_url": "https://mimo.mi.com/docs/zh-CN/quick-start/summary/first-api-call",
+    "console_url": "https://mimo.mi.com/platform/console/api-keys",
+    "model_hint": "填写 Xiaomi MiMo 按量 API 中可用的模型 ID。",
+    "region_hint": "默认地址使用按量付费 API Key。Token Plan 用户需同时替换为套餐专属基址和密钥。"
+  },
+  {
+    "id": "spark",
+    "name": "讯飞星火",
+    "provider": "openai-compatible",
+    "base_url": "https://spark-api-open.xf-yun.com/v1",
+    "docs_url": "https://www.xfyun.cn/doc/spark/HTTP%E8%B0%83%E7%94%A8%E6%96%87%E6%A1%A3.html",
+    "console_url": "https://console.xfyun.cn/services/bmx1",
+    "auth_hint": "在讯飞控制台选择已开通模型版本，填写其 HTTP 服务认证 APIPassword，以 Bearer 发送。",
+    "model_hint": "填写所选版本在星火 HTTP 接口文档中对应的 model 值。",
+    "region_hint": "默认地址适用于星火通用 HTTP 接口。X2 Flash 等专有版本需使用各自文档规定的端点。"
+  },
+  {
+    "id": "huawei",
+    "name": "华为云 ModelArts MaaS",
+    "provider": "openai-compatible",
+    "base_url": "https://api.modelarts-maas.com/openai/v1",
+    "docs_url": "https://support.huaweicloud.com/model-call-maas/model-call-021.html",
+    "console_url": "https://console.huaweicloud.com/maas/",
+    "model_hint": "填写 MaaS 控制台中已开通模型的 API 调用标识。",
+    "region_hint": "默认中国站。国际站请填写当前区域的 MaaS 接口地址及对应 API Key。"
+  },
+  {
+    "id": "azure",
+    "name": "Microsoft Azure OpenAI",
+    "provider": "openai-compatible",
+    "base_url": null,
+    "docs_url": "https://learn.microsoft.com/en-us/azure/foundry/openai/api-version-lifecycle",
+    "console_url": "https://ai.azure.com/",
+    "model_hint": "填写 Azure 资源中已部署的模型部署名称。",
+    "region_hint": "资源专属地址格式为 https://<资源名>.openai.azure.com/openai/v1，使用该资源的访问密钥。"
+  },
+  {
+    "id": "xai",
+    "name": "xAI Grok",
+    "provider": "openai-compatible",
+    "base_url": "https://api.x.ai/v1",
+    "docs_url": "https://docs.grok.com/developers/rest-api-reference/inference/chat-completions",
+    "console_url": "https://console.x.ai/",
+    "model_hint": "选择仍支持 Chat Completions 的模型 ID。该接口已被厂商标为旧版。"
+  },
+  {
+    "id": "mistral",
+    "name": "Mistral AI",
+    "provider": "openai-compatible",
+    "base_url": "https://api.mistral.ai/v1",
+    "docs_url": "https://docs.mistral.ai/getting-started/quickstarts/studio/activate-and-generate-api-key",
+    "console_url": "https://console.mistral.ai/",
+    "model_hint": "填写 Mistral Workspace 可用的对话模型 ID。"
+  },
+  {
+    "id": "groq",
+    "name": "GroqCloud",
+    "provider": "openai-compatible",
+    "base_url": "https://api.groq.com/openai/v1",
+    "docs_url": "https://console.groq.com/docs/openai",
+    "console_url": "https://console.groq.com/keys",
+    "model_hint": "填写 GroqCloud Models 中已启用的模型 ID。"
+  },
+  {
+    "id": "together",
+    "name": "Together AI",
+    "provider": "openai-compatible",
+    "base_url": "https://api.together.ai/v1",
+    "docs_url": "https://docs.together.ai/docs/inference/openai-compatibility",
+    "console_url": "https://api.together.ai/settings/projects/~current/api-keys",
+    "model_hint": "复制 Together 的完整模型 ID，通常为组织名/模型名。"
+  },
+  {
+    "id": "openrouter",
+    "name": "OpenRouter",
+    "provider": "openai-compatible",
+    "base_url": "https://openrouter.ai/api/v1",
+    "docs_url": "https://openrouter.ai/docs/quickstart",
+    "console_url": "https://openrouter.ai/settings/keys",
+    "model_hint": "填写 OpenRouter 模型目录中的作者/模型标识。"
+  },
+  {
+    "id": "nvidia",
+    "name": "NVIDIA API Catalog",
+    "provider": "openai-compatible",
+    "base_url": "https://integrate.api.nvidia.com/v1",
+    "docs_url": "https://docs.api.nvidia.com/nim/reference/llm-apis",
+    "console_url": "https://build.nvidia.com/",
+    "model_hint": "从 NVIDIA API Catalog 的聊天模型示例复制模型 ID。"
+  },
+  {
+    "id": "cohere",
+    "name": "Cohere",
+    "provider": "openai-compatible",
+    "base_url": "https://api.cohere.ai/compatibility/v1",
+    "docs_url": "https://docs.cohere.com/docs/compatibility-api",
+    "console_url": "https://dashboard.cohere.com/api-keys",
+    "model_hint": "选择 Cohere 兼容接口支持的对话模型。"
+  },
+  {
+    "id": "bedrock",
+    "name": "Amazon Bedrock",
+    "provider": "openai-compatible",
+    "base_url": null,
+    "model_hint": "填写所选 AWS 区域支持 Chat Completions 的 Bedrock 模型或推理配置标识。",
+    "auth_hint": "使用获准调用模型的 Amazon Bedrock API Key，通过 Bearer 认证。",
+    "docs_url": "https://docs.aws.amazon.com/bedrock/latest/userguide/inference-chat-completions.html",
+    "console_url": "https://console.aws.amazon.com/bedrock/",
+    "region_hint": "按实际地域填写 https://bedrock-runtime.<region>.amazonaws.com/openai/v1。"
+  },
+  {
+    "id": "huggingface",
+    "name": "Hugging Face Inference Providers",
+    "provider": "openai-compatible",
+    "base_url": "https://router.huggingface.co/v1",
+    "model_hint": "填写支持聊天推理的 Hub 模型标识，可指定推理服务商后缀。",
+    "auth_hint": "使用已授予 Inference Providers 调用权限的 Hugging Face 访问令牌。",
+    "docs_url": "https://huggingface.co/docs/inference-providers/index",
+    "console_url": "https://huggingface.co/settings/tokens"
+  },
+  {
+    "id": "fireworks",
+    "name": "Fireworks AI",
+    "provider": "openai-compatible",
+    "base_url": "https://api.fireworks.ai/inference/v1",
+    "model_hint": "从 Fireworks 模型或部署页面复制完整的调用标识。",
+    "docs_url": "https://docs.fireworks.ai/tools-sdks/openai-compatibility",
+    "console_url": "https://app.fireworks.ai/"
+  },
+  {
+    "id": "deepinfra",
+    "name": "DeepInfra",
+    "provider": "openai-compatible",
+    "base_url": "https://api.deepinfra.com/v1/openai",
+    "docs_url": "https://docs.deepinfra.com/chat/overview",
+    "console_url": "https://deepinfra.com/dash/keys",
+    "model_hint": "从 DeepInfra 聊天模型页面复制完整的组织名/模型名。",
+    "auth_hint": "使用 DeepInfra 控制台创建的 API token，通过 Bearer 认证。"
+  },
+  {
+    "id": "cerebras",
+    "name": "Cerebras Inference",
+    "provider": "openai-compatible",
+    "base_url": "https://api.cerebras.ai/v1",
+    "docs_url": "https://inference-docs.cerebras.ai/resources/openai",
+    "console_url": "https://cloud.cerebras.ai/",
+    "model_hint": "共享推理填写可用模型 ID，专属推理填写分配的稳定 endpoint ID。"
+  },
+  {
+    "id": "custom",
+    "name": "自定义模型服务",
+    "provider": "openai-compatible",
+    "base_url": null,
+    "docs_url": null,
+    "console_url": null,
+    "model_hint": "按实际服务填写与所选协议兼容的模型 ID。",
+    "region_hint": "填写服务方提供的完整 API 基址，包括部署所需的版本路径。",
+    "auth_hint": "使用服务方签发的 API Key；请求头由选择的连接协议决定。"
+  }
+]

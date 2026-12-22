@@ -1,0 +1,84 @@
+/* 属性编辑器只影响策略工作区；窄屏自然换行，长 ID 不撑开页面。 */
+.policy-editor-section {
+  margin-block: var(--space-4);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border);
+  min-width: 0;
+}
+.policy-node-form {
+  container-type: inline-size;
+}
+.policy-node-form .policy-editor-section {
+  margin-block: var(--space-3);
+  padding-block: var(--space-2);
+  border-top: 0;
+}
+.policy-node-form .policy-editor-section h4 {
+  margin-bottom: var(--space-2);
+}
+.policy-data-operation .ui-disclosure__description {
+  overflow-wrap: anywhere;
+}
+.policy-node-form .ui-disclosure {
+  margin-block: var(--space-2);
+}
+.policy-node-form .policy-editor-section:has(> .ui-disclosure:only-child) {
+  margin-block: var(--space-1);
+  padding-block: 0;
+}
+.policy-node-form .policy-editor-section > .ui-disclosure:only-child {
+  margin-block: var(--space-1);
+}
+.policy-node-form .field {
+  margin-bottom: var(--space-3);
+}
+.policy-node-form
+  .policy-mapping-row:has(> .field:nth-child(2))
+  > .field:first-child {
+  flex-basis: 100%;
+}
+.policy-node-bindings > p {
+  margin-bottom: var(--space-3);
+}
+.policy-query-editor textarea {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  line-height: 1.6;
+  tab-size: 2;
+}
+.policy-budget-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+@container (max-width: 300px) {
+  .policy-budget-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.policy-editor-section h4 {
+  margin: 0 0 var(--space-3);
+}
+.policy-mapping-row,
+.policy-schema-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  margin-block: var(--space-2);
+  min-width: 0;
+}
+.policy-mapping-row > .field,
+.policy-schema-row > .field {
+  flex: 1 1 140px;
+  min-width: 0;
+  margin-bottom: 0;
+}
+.policy-node-form input,
+.policy-node-form select,
+.policy-node-form textarea {
+  max-width: 100%;
+}
+.policy-node-form p,
+.policy-editor-section p {
+  overflow-wrap: anywhere;
+}

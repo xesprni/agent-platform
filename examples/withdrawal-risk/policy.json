@@ -1,0 +1,2971 @@
+{
+  "name": "提现风控完整示例（6个规则集）",
+  "scenario": "withdrawal_risk_example_v1",
+  "description": "自包含演示：基础准入、账户安全、设备环境、提现频次、金额风险、组合风险；27条业务规则+6条兜底。金额单位人民币分，阈值仅为示意。输入来自合成数据/可信上游，未接真实数据源。拒绝优先，独立规则集并行，单集按行首次命中；40个固定正向/边界样例门禁。",
+  "check_requirements": {
+    "fixed_samples_required": true,
+    "historical_replay_required": false,
+    "fixed_samples": [
+      {
+        "id": "normal",
+        "inputs": {
+          "business_no": "WD-DEMO-normal",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-normal"
+        },
+        "expected_result": {
+          "decision": "PASS",
+          "risk_score": 0,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-normal",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "E01",
+        "inputs": {
+          "business_no": "WD-DEMO-E01",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": true,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-E01"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "E01",
+              "decision": "REJECT",
+              "score": 100,
+              "reason": "账户命中风险名单"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-E01",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "E02",
+        "inputs": {
+          "business_no": "WD-DEMO-E02",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "FROZEN",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-E02"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "E02",
+              "decision": "REJECT",
+              "score": 100,
+              "reason": "账户不可提现"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-E02",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "E03",
+        "inputs": {
+          "business_no": "WD-DEMO-E03",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "PENDING",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-E03"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "E03",
+              "decision": "REJECT",
+              "score": 100,
+              "reason": "实名认证未通过"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-E03",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "E04",
+        "inputs": {
+          "business_no": "WD-DEMO-E04",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": false,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-E04"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "E04",
+              "decision": "REJECT",
+              "score": 100,
+              "reason": "收款卡实名不一致"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-E04",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "E05",
+        "inputs": {
+          "business_no": "WD-DEMO-E05",
+          "currency": "CNY",
+          "amount_cents": 10000001,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 3000000,
+          "business_id": "WD-VALIDATION-E05"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "E05",
+              "decision": "REJECT",
+              "score": 100,
+              "reason": "超过演示单笔10万元限额"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "M01",
+              "decision": "REVIEW",
+              "score": 50,
+              "reason": "单笔提现不少于5万元"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-E05",
+          "total_24h_cents": 10000001
+        }
+      },
+      {
+        "id": "E06",
+        "inputs": {
+          "business_no": "WD-DEMO-E06",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 99999,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-E06"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "E06",
+              "decision": "REJECT",
+              "score": 100,
+              "reason": "提现金额超过可用余额"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-E06",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "E07",
+        "inputs": {
+          "business_no": "WD-DEMO-E07",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 301,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-E07"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 60,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "E07",
+              "decision": "REVIEW",
+              "score": 60,
+              "reason": "风险资料超过5分钟需刷新核验"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-E07",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "A01",
+        "inputs": {
+          "business_no": "WD-DEMO-A01",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 23,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": true,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-A01"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 80,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "A01",
+              "decision": "REJECT",
+              "score": 80,
+              "reason": "改密不足24小时且使用新设备"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-A01",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "A02",
+        "inputs": {
+          "business_no": "WD-DEMO-A02",
+          "currency": "CNY",
+          "amount_cents": 500000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 1,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-A02"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 55,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "A02",
+              "decision": "REVIEW",
+              "score": 55,
+              "reason": "绑卡不足2小时且提现不少于5000元"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-A02",
+          "total_24h_cents": 500000
+        }
+      },
+      {
+        "id": "A03",
+        "inputs": {
+          "business_no": "WD-DEMO-A03",
+          "currency": "CNY",
+          "amount_cents": 500000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 6,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-A03"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 45,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "A03",
+              "decision": "REVIEW",
+              "score": 45,
+              "reason": "开户不足7天且提现不少于5000元"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-A03",
+          "total_24h_cents": 500000
+        }
+      },
+      {
+        "id": "A04",
+        "inputs": {
+          "business_no": "WD-DEMO-A04",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 5,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-A04"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 40,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "A04",
+              "decision": "REVIEW",
+              "score": 40,
+              "reason": "24小时失败登录不少于5次"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-A04",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "D01",
+        "inputs": {
+          "business_no": "WD-DEMO-D01",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": true,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-D01"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "D01",
+              "decision": "REJECT",
+              "score": 100,
+              "reason": "设备命中风险名单"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-D01",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "D02",
+        "inputs": {
+          "business_no": "WD-DEMO-D02",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": true,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 900,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-D02"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 85,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "D02",
+              "decision": "REJECT",
+              "score": 85,
+              "reason": "新设备且异地移动速度不少于900千米/小时"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-D02",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "D03",
+        "inputs": {
+          "business_no": "WD-DEMO-D03",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": true,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": true,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-D03"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 55,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "D03",
+              "decision": "REVIEW",
+              "score": 55,
+              "reason": "新设备且存在Root或越狱风险"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-D03",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "D04",
+        "inputs": {
+          "business_no": "WD-DEMO-D04",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": true,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": true,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-D04"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 35,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "D04",
+              "decision": "REVIEW",
+              "score": 35,
+              "reason": "新设备且IP存在代理风险"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-D04",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "V01",
+        "inputs": {
+          "business_no": "WD-DEMO-V01",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 5,
+          "withdrawals_1h": 5,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-V01"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 80,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "V01",
+              "decision": "REJECT",
+              "score": 80,
+              "reason": "此前10分钟已提现不少于5次"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-V01",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "V02",
+        "inputs": {
+          "business_no": "WD-DEMO-V02",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 19900000,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-V02"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 80,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "V02",
+              "decision": "REJECT",
+              "score": 80,
+              "reason": "含本次24小时提现达到20万元"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-V02",
+          "total_24h_cents": 20000000
+        }
+      },
+      {
+        "id": "V03",
+        "inputs": {
+          "business_no": "WD-DEMO-V03",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 3,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-V03"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 45,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "V03",
+              "decision": "REVIEW",
+              "score": 45,
+              "reason": "此前1小时已提现不少于3次"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-V03",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "V04",
+        "inputs": {
+          "business_no": "WD-DEMO-V04",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 4,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-V04"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 45,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "V04",
+              "decision": "REVIEW",
+              "score": 45,
+              "reason": "设备24小时关联不少于4个账户"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-V04",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "M01",
+        "inputs": {
+          "business_no": "WD-DEMO-M01",
+          "currency": "CNY",
+          "amount_cents": 5000000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-M01"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 50,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "M01",
+              "decision": "REVIEW",
+              "score": 50,
+              "reason": "单笔提现不少于5万元"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-M01",
+          "total_24h_cents": 5000000
+        }
+      },
+      {
+        "id": "M02",
+        "inputs": {
+          "business_no": "WD-DEMO-M02",
+          "currency": "CNY",
+          "amount_cents": 1000000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": true,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-M02"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 40,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "M02",
+              "decision": "REVIEW",
+              "score": 40,
+              "reason": "新收款人且提现不少于1万元"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-M02",
+          "total_24h_cents": 1000000
+        }
+      },
+      {
+        "id": "M03",
+        "inputs": {
+          "business_no": "WD-DEMO-M03",
+          "currency": "CNY",
+          "amount_cents": 1000000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-M03"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 35,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "M03",
+              "decision": "REVIEW",
+              "score": 35,
+              "reason": "提现不少于5000元且达到历史均值5倍"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-M03",
+          "total_24h_cents": 1000000
+        }
+      },
+      {
+        "id": "M04",
+        "inputs": {
+          "business_no": "WD-DEMO-M04",
+          "currency": "CNY",
+          "amount_cents": 1000000,
+          "available_balance_cents": 1111111,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 300000,
+          "business_id": "WD-VALIDATION-M04"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 30,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "M04",
+              "decision": "REVIEW",
+              "score": 30,
+              "reason": "提现不少于1万元且占可用余额90%以上"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-M04",
+          "total_24h_cents": 1000000
+        }
+      },
+      {
+        "id": "C01",
+        "inputs": {
+          "business_no": "WD-DEMO-C01",
+          "currency": "CNY",
+          "amount_cents": 1000000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": true,
+          "is_new_payee": true,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-C01"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "M02",
+              "decision": "REVIEW",
+              "score": 40,
+              "reason": "新收款人且提现不少于1万元"
+            },
+            "compound": {
+              "rule_code": "C01",
+              "decision": "REJECT",
+              "score": 90,
+              "reason": "新设备、新收款人且提现不少于1万元"
+            }
+          },
+          "business_no": "WD-DEMO-C01",
+          "total_24h_cents": 1000000
+        }
+      },
+      {
+        "id": "C02",
+        "inputs": {
+          "business_no": "WD-DEMO-C02",
+          "currency": "CNY",
+          "amount_cents": 500000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 6,
+          "password_changed_hours": 720,
+          "card_bound_hours": 23,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-C02"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "A03",
+              "decision": "REVIEW",
+              "score": 45,
+              "reason": "开户不足7天且提现不少于5000元"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "C02",
+              "decision": "REVIEW",
+              "score": 60,
+              "reason": "新账户、新绑卡且提现不少于5000元"
+            }
+          },
+          "business_no": "WD-DEMO-C02",
+          "total_24h_cents": 500000
+        }
+      },
+      {
+        "id": "C03",
+        "inputs": {
+          "business_no": "WD-DEMO-C03",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 3,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": true,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-C03"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 45,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "C03",
+              "decision": "REVIEW",
+              "score": 45,
+              "reason": "代理IP且24小时失败登录不少于3次"
+            }
+          },
+          "business_no": "WD-DEMO-C03",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "C04",
+        "inputs": {
+          "business_no": "WD-DEMO-C04",
+          "currency": "CNY",
+          "amount_cents": 1000000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 2,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 300000,
+          "business_id": "WD-VALIDATION-C04"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 40,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "C04",
+              "decision": "REVIEW",
+              "score": 40,
+              "reason": "此前1小时已提现不少于2次且本次不少于1万元"
+            }
+          },
+          "business_no": "WD-DEMO-C04",
+          "total_24h_cents": 1000000
+        }
+      },
+      {
+        "id": "multi_review",
+        "inputs": {
+          "business_no": "WD-DEMO-multi_review",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 5,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 4,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-multi_review"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 85,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "A04",
+              "decision": "REVIEW",
+              "score": 40,
+              "reason": "24小时失败登录不少于5次"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "V04",
+              "decision": "REVIEW",
+              "score": 45,
+              "reason": "设备24小时关联不少于4个账户"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-multi_review",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "reject_over_review",
+        "inputs": {
+          "business_no": "WD-DEMO-reject_over_review",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": true,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 5,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-reject_over_review"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "E01",
+              "decision": "REJECT",
+              "score": 100,
+              "reason": "账户命中风险名单"
+            },
+            "account": {
+              "rule_code": "A04",
+              "decision": "REVIEW",
+              "score": 40,
+              "reason": "24小时失败登录不少于5次"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-reject_over_review",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "first_match",
+        "inputs": {
+          "business_no": "WD-DEMO-first_match",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "FROZEN",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": true,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-first_match"
+        },
+        "expected_result": {
+          "decision": "REJECT",
+          "risk_score": 100,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "E01",
+              "decision": "REJECT",
+              "score": 100,
+              "reason": "账户命中风险名单"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-first_match",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "freshness_boundary",
+        "inputs": {
+          "business_no": "WD-DEMO-freshness_boundary",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 300,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-freshness_boundary"
+        },
+        "expected_result": {
+          "decision": "PASS",
+          "risk_score": 0,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-freshness_boundary",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "password_boundary",
+        "inputs": {
+          "business_no": "WD-DEMO-password_boundary",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 24,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": true,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-password_boundary"
+        },
+        "expected_result": {
+          "decision": "PASS",
+          "risk_score": 0,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-password_boundary",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "card_boundary",
+        "inputs": {
+          "business_no": "WD-DEMO-card_boundary",
+          "currency": "CNY",
+          "amount_cents": 500000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 2,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-card_boundary"
+        },
+        "expected_result": {
+          "decision": "PASS",
+          "risk_score": 0,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-card_boundary",
+          "total_24h_cents": 500000
+        }
+      },
+      {
+        "id": "account_boundary",
+        "inputs": {
+          "business_no": "WD-DEMO-account_boundary",
+          "currency": "CNY",
+          "amount_cents": 500000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 7,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-account_boundary"
+        },
+        "expected_result": {
+          "decision": "PASS",
+          "risk_score": 0,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-account_boundary",
+          "total_24h_cents": 500000
+        }
+      },
+      {
+        "id": "daily_below_limit",
+        "inputs": {
+          "business_no": "WD-DEMO-daily_below_limit",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 19899999,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-daily_below_limit"
+        },
+        "expected_result": {
+          "decision": "PASS",
+          "risk_score": 0,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-daily_below_limit",
+          "total_24h_cents": 19999999
+        }
+      },
+      {
+        "id": "single_limit_equal",
+        "inputs": {
+          "business_no": "WD-DEMO-single_limit_equal",
+          "currency": "CNY",
+          "amount_cents": 10000000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-single_limit_equal"
+        },
+        "expected_result": {
+          "decision": "REVIEW",
+          "risk_score": 50,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "M01",
+              "decision": "REVIEW",
+              "score": 50,
+              "reason": "单笔提现不少于5万元"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-single_limit_equal",
+          "total_24h_cents": 10000000
+        }
+      },
+      {
+        "id": "no_history",
+        "inputs": {
+          "business_no": "WD-DEMO-no_history",
+          "currency": "CNY",
+          "amount_cents": 100000,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 0,
+          "business_id": "WD-VALIDATION-no_history"
+        },
+        "expected_result": {
+          "decision": "PASS",
+          "risk_score": 0,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-no_history",
+          "total_24h_cents": 100000
+        }
+      },
+      {
+        "id": "almost_empty_balance",
+        "inputs": {
+          "business_no": "WD-DEMO-almost_empty_balance",
+          "currency": "CNY",
+          "amount_cents": 1000000,
+          "available_balance_cents": 1111112,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 300000,
+          "business_id": "WD-VALIDATION-almost_empty_balance"
+        },
+        "expected_result": {
+          "decision": "PASS",
+          "risk_score": 0,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-almost_empty_balance",
+          "total_24h_cents": 1000000
+        }
+      },
+      {
+        "id": "minimum_amount",
+        "inputs": {
+          "business_no": "WD-DEMO-minimum_amount",
+          "currency": "CNY",
+          "amount_cents": 1,
+          "available_balance_cents": 20000000,
+          "account_status": "ACTIVE",
+          "kyc_status": "VERIFIED",
+          "is_blacklisted": false,
+          "card_name_matches": true,
+          "profile_age_seconds": 30,
+          "account_age_days": 180,
+          "password_changed_hours": 720,
+          "card_bound_hours": 240,
+          "login_failures_24h": 0,
+          "is_new_device": false,
+          "is_new_payee": false,
+          "device_blacklisted": false,
+          "is_rooted_device": false,
+          "is_proxy_ip": false,
+          "geo_velocity_kmh": 0,
+          "withdrawals_10m": 0,
+          "withdrawals_1h": 0,
+          "withdrawal_amount_24h_cents": 0,
+          "device_accounts_24h": 1,
+          "average_withdrawal_30d_cents": 200000,
+          "business_id": "WD-VALIDATION-minimum_amount"
+        },
+        "expected_result": {
+          "decision": "PASS",
+          "risk_score": 0,
+          "rule_sets": {
+            "eligibility": {
+              "rule_code": "ELIGIBILITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "基础准入未命中风险条件"
+            },
+            "account": {
+              "rule_code": "ACCOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "账户安全未命中风险条件"
+            },
+            "device": {
+              "rule_code": "DEVICE_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "设备环境未命中风险条件"
+            },
+            "velocity": {
+              "rule_code": "VELOCITY_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "提现频次未命中风险条件"
+            },
+            "amount": {
+              "rule_code": "AMOUNT_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "金额风险未命中风险条件"
+            },
+            "compound": {
+              "rule_code": "COMPOUND_PASS",
+              "decision": "PASS",
+              "score": 0,
+              "reason": "组合风险未命中风险条件"
+            }
+          },
+          "business_no": "WD-DEMO-minimum_amount",
+          "total_24h_cents": 1
+        }
+      }
+    ]
+  }
+}

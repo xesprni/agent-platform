@@ -1,0 +1,226 @@
+/* Profile 页签使用连续表单与分隔线；保留 fieldset 的禁用和语义。 */
+.agent-config-fieldset {
+  display: block;
+  min-inline-size: 0;
+  margin: 0;
+  border: 0;
+  padding: 0;
+}
+.agent-config-section {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+.agent-config-section h3,
+.agent-config-section p {
+  margin: 0;
+}
+.agent-tool-options {
+  overflow-wrap: anywhere;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: var(--space-4);
+}
+.agent-tool-option {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+}
+.agent-tool-option code,
+.agent-config-section code {
+  overflow-wrap: anywhere;
+}
+.agent-tool-option label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+}
+.agent-tool-option p {
+  color: var(--muted);
+}
+.agent-config-section > button {
+  justify-self: start;
+}
+.agent-preview-trigger {
+  align-self: start;
+  margin-top: var(--space-3);
+}
+.agent-prompt-examples {
+  display: grid;
+  gap: var(--space-3);
+}
+.agent-prompt-examples > button,
+.agent-prompt-examples > .panel button {
+  justify-self: start;
+}
+.panel.agent-conversation-panel,
+.panel.agent-overview-panel {
+  width: 100%;
+  background: var(--surface);
+}
+.panel.agent-overview-panel {
+  container: agent-overview / inline-size;
+}
+.agent-overview-layout {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+}
+.agent-overview-description h3 {
+  margin: 0 0 var(--space-2);
+  color: var(--muted);
+  font-size: var(--font-label);
+  font-weight: 500;
+}
+.agent-overview-description p {
+  margin: 0;
+  max-width: 72ch;
+  overflow-wrap: anywhere;
+  line-height: 1.8;
+}
+.agent-overview-facts .metadata-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-6);
+  margin: 0;
+}
+.agent-overview-facts .metadata-list dd {
+  min-height: 26px;
+  display: flex;
+  align-items: center;
+  font-weight: 500;
+}
+.agent-overview-note {
+  color: var(--muted);
+  margin: var(--space-6) 0 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  font-size: var(--font-control);
+  line-height: 1.7;
+}
+@container agent-overview (min-width: 56rem) {
+  .agent-overview-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr);
+    gap: var(--space-8);
+    align-items: start;
+  }
+  .agent-overview-facts {
+    border-left: 1px solid var(--border);
+    padding-left: var(--space-8);
+  }
+  .agent-overview-facts .metadata-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+.agent-runtime-facts h4 {
+  margin: 0;
+  font-size: var(--font-control);
+}
+.agent-runtime-facts {
+  overflow-wrap: anywhere;
+  display: grid;
+  gap: var(--space-3);
+}
+.agent-runtime-budget {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+/* 章节占满工作区；正文自身仍可保留阅读行宽。 */
+.agent-editor-fields {
+  min-width: 0;
+}
+
+.agents-directory {
+  min-width: 0;
+}
+/* 目录保留横向滚动，首栏与操作栏由共享 DataTable 固定。 */
+.agents-directory table {
+  min-width: 58rem;
+  table-layout: fixed;
+}
+.agents-directory th:first-child {
+  width: auto;
+}
+.agents-directory th:nth-child(2) {
+  width: 10rem;
+}
+.agents-directory th:nth-child(3) {
+  width: 8rem;
+}
+.agents-directory th:nth-child(4) {
+  width: 7rem;
+}
+.agents-directory th:last-child {
+  width: 20rem;
+}
+.agents-directory td {
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.agent-directory-actions {
+  text-align: end;
+}
+.agent-directory-description {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+.agent-directory-unavailable {
+  text-align: end;
+}
+.agents-directory-toolbar {
+  margin: 0;
+}
+@media (min-width: 761px) and (min-height: 640px) {
+  .agent-conversation-workspace:not([hidden]),
+  .agent-debug-workspace:not([hidden]),
+  .agent-conversation-panel,
+  .agent-debug-panel {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .agent-conversation-panel,
+  .agent-debug-panel {
+    margin: 0;
+  }
+  .agent-conversation-panel > .section-heading {
+    flex-shrink: 0;
+  }
+}
+
+.agent-editor-actions {
+  width: 100%;
+  min-width: 0;
+}
+.agent-editor-actions .toolbar {
+  margin: 0;
+}
+.agent-editor-actions .alert {
+  margin-block: var(--space-2) 0;
+}
+
+.agent-directory-mobile-facts {
+  display: none;
+}
+@container (max-width: 42rem) {
+  .agents-directory table {
+    min-width: 48rem;
+  }
+  .agents-directory th:first-child {
+    width: auto;
+  }
+  .agents-directory th:last-child {
+    width: 10rem;
+  }
+  .agents-directory .row-actions > a {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+  }
+}

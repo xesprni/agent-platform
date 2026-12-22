@@ -1,0 +1,100 @@
+.kb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+.kb-toolbar .field {
+  width: min(260px, 100%);
+}
+.kb-toolbar .muted {
+  align-self: flex-end;
+  min-height: var(--control-height);
+  display: inline-flex;
+  align-items: center;
+  line-height: 1.5;
+}
+.kb-toolbar > a {
+  align-self: flex-end;
+  min-height: var(--control-height);
+  display: inline-flex;
+  align-items: center;
+}
+.kb-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.kb-directory table {
+  table-layout: fixed;
+  min-width: 960px;
+  width: 100%;
+}
+.kb-directory {
+  max-width: 100%;
+}
+.kb-directory th {
+  text-align: center;
+}
+.kb-directory td {
+  vertical-align: middle;
+}
+.kb-directory td:first-child {
+  font-weight: 500;
+}
+.kb-directory .kb-link {
+  color: var(--text);
+  text-decoration: none;
+}
+.kb-directory .kb-link:hover,
+.kb-directory .kb-link:focus-visible {
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.kb-directory .kb-read {
+  max-width: 100%;
+  width: 100%;
+  justify-content: flex-start;
+  padding-inline: 0;
+  text-align: left;
+  color: var(--text);
+}
+.kb-directory .kb-read:hover:not(:disabled),
+.kb-directory .kb-read:focus-visible {
+  color: var(--accent);
+}
+.kb-operation-cell {
+  white-space: nowrap;
+}
+.kb-operation-cell .row-actions {
+  justify-content: flex-end;
+}
+.kb-result {
+  margin-block-start: 1rem;
+}
+.kb-result p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .kb-toolbar {
+    padding: var(--space-3);
+  }
+  .kb-toolbar .field {
+    width: 100%;
+  }
+  .kb-toolbar .muted,
+  .kb-toolbar > a {
+    min-height: var(--touch-target);
+  }
+  .kb-content {
+    gap: var(--space-3);
+  }
+}

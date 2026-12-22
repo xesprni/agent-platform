@@ -1,0 +1,116 @@
+/* 目录按连接分行。只有探测成功后显式打开的抽屉持有对应工具列表。 */
+.mcp-connection {
+  container-type: inline-size;
+  min-width: 0;
+  padding-block: var(--space-3);
+}
+.mcp-connection + .mcp-connection {
+  border-top: 1px solid var(--border);
+}
+.mcp-heading,
+.mcp-identity,
+.mcp-test {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.mcp-heading {
+  gap: var(--space-3);
+}
+.mcp-heading > [role="alert"] {
+  order: 1;
+  flex-basis: 100%;
+}
+.mcp-identity h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.mcp-identity h2 > a {
+  color: var(--text);
+  text-decoration: none;
+}
+.mcp-identity h2 > a:is(:hover, :focus-visible),
+.mcp-identity > svg {
+  color: var(--accent);
+}
+.mcp-origin {
+  color: var(--accent-foreground);
+  background: var(--accent-subtle);
+  font-size: var(--font-label);
+  border-radius: var(--radius-control);
+  padding: var(--space-1) var(--space-2);
+}
+.mcp-scope {
+  margin: var(--space-2) 0 0;
+}
+.mcp-connection > .metadata-list {
+  display: grid;
+  grid-template-columns: minmax(18rem, 2.6fr) repeat(
+      3,
+      minmax(max-content, 1fr)
+    );
+  gap: var(--space-3);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-control);
+  padding: var(--space-3) var(--space-4);
+  margin: var(--space-3) 0 0;
+}
+.mcp-test {
+  margin-inline-start: auto;
+  font-variant-numeric: tabular-nums;
+}
+.mcp-connection code,
+.mcp-catalog .ui-disclosure__trigger {
+  font-size: var(--font-control);
+  overflow-wrap: anywhere;
+}
+.mcp-catalog .ui-disclosure {
+  margin: 0;
+  padding-block: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.mcp-catalog .ui-disclosure__trigger {
+  font-family: "SFMono-Regular", Consolas, monospace;
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+  text-align: start;
+}
+.mcp-catalog .ui-disclosure__description {
+  margin: 0 0 0 var(--space-5);
+  overflow-wrap: anywhere;
+}
+.mcp-catalog .ui-disclosure[data-state="closed"] .ui-disclosure__description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mcp-tool-description {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 840px) {
+  .mcp-connection > .metadata-list {
+    grid-template-columns: repeat(auto-fit, minmax(min(9rem, 100%), 1fr));
+  }
+  .mcp-connection > .metadata-list > :first-child {
+    grid-column: 1 / -1;
+  }
+}
+@container (max-width: 540px) {
+  .mcp-test {
+    width: 100%;
+  }
+  .mcp-test > .muted {
+    flex-basis: 100%;
+  }
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .mcp-test .ui-button,
+  .mcp-catalog .ui-disclosure__trigger {
+    min-height: 44px;
+  }
+}

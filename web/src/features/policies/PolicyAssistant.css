@@ -1,0 +1,65 @@
+/* 协作独占策略主区；隐藏视图仅保留一个聊天实例，不再增加画布侧栏。 */
+.policy-workbench,
+.policy-editor-workspace,
+.policy-collaboration-workspace,
+.policy-assistant {
+  min-width: 0;
+}
+.policy-workbench {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  padding: var(--space-2);
+}
+.policy-context-bar {
+  display: flex;
+  align-items: center;
+}
+.policy-assistant__context {
+  flex-shrink: 0;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.policy-assistant__context p {
+  margin: 0 0 var(--space-2);
+}
+.policy-assistant__context .toolbar {
+  margin: 0;
+}
+.policy-assistant__context .toolbar > span {
+  margin-right: auto;
+}
+.policy-assistant select,
+.policy-assistant textarea {
+  max-width: 100%;
+}
+@media (max-width: 760px) {
+  .policy-assistant__context > p {
+    font-size: var(--font-label);
+    line-height: 1.5;
+  }
+  .policy-assistant__context {
+    padding-bottom: var(--space-2);
+  }
+  .policy-assistant > .chat-layout {
+    margin-top: var(--space-2);
+  }
+}
+@media (min-width: 761px) and (min-height: 640px) {
+  .policy-workbench,
+  .policy-editor-workspace:not([hidden]),
+  .policy-collaboration-workspace:not([hidden]),
+  .policy-assistant {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+  }
+  .policy-collaboration-workspace,
+  .policy-editor-workspace {
+    overflow: hidden;
+  }
+  .policy-assistant {
+    gap: var(--space-3);
+  }
+}

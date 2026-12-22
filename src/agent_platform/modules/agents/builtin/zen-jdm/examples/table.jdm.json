@@ -1,0 +1,19 @@
+{
+  "nodes": [
+    {"id":"in","name":"输入","type":"inputNode"},
+    {"id":"table","name":"符号分类示例","type":"decisionTableNode","content":{
+      "hitPolicy":"first",
+      "inputs":[{"id":"value","name":"输入值","field":"value"}],
+      "outputs":[{"id":"category","name":"分类","field":"category"}],
+      "rules":[
+        {"_id":"negative","value":"< 0","category":"\"NEGATIVE\""},
+        {"_id":"fallback","value":"","category":"\"NON_NEGATIVE\""}
+      ]
+    }},
+    {"id":"out","name":"输出","type":"outputNode"}
+  ],
+  "edges":[
+    {"id":"e1","type":"edge","sourceId":"in","targetId":"table"},
+    {"id":"e2","type":"edge","sourceId":"table","targetId":"out"}
+  ]
+}

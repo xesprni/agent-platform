@@ -1,0 +1,95 @@
+/* 卡片与助手消息沿同一左边缘排列，提示色在浅深主题下均来自状态 token。 */
+.agent-chat-main .agent-chat-approval-link {
+  color: var(--warning);
+  background-color: var(--warning-subtle);
+}
+.agent-approval-card {
+  align-self: flex-start;
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--space-3);
+  width: min(100%, 38rem);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-inline-start: 3px solid var(--warning);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  color: var(--text);
+  font-size: var(--font-control);
+  overflow-wrap: anywhere;
+}
+.agent-approval-card p,
+.agent-approval-card h3,
+.agent-approval-card .json-details,
+.agent-approval-card > .ui-disclosure,
+.agent-approval-card .field,
+.agent-approval-card .alert {
+  margin: 0;
+}
+.agent-approval-card__heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.agent-approval-card__heading svg {
+  color: var(--warning);
+  flex-shrink: 0;
+}
+.agent-approval-card__heading h3 {
+  font-size: var(--font-subtitle);
+  line-height: 1.35;
+  font-weight: 650;
+}
+.agent-approval-card__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.agent-approval-card__item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  min-width: 0;
+  gap: var(--space-1) var(--space-2);
+}
+.agent-approval-card__item > p,
+.agent-approval-card__item .json-details:has([aria-expanded="true"]) {
+  grid-column: 1 / -1;
+}
+.agent-approval-card__meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-3);
+  min-width: 0;
+}
+.agent-approval-card__item + .agent-approval-card__item {
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+.agent-approval-card__tool {
+  font-size: var(--font-label);
+  color: var(--muted);
+}
+.agent-approval-card__target span {
+  margin-inline-end: var(--space-1);
+}
+.agent-approval-card__target span,
+.agent-approval-card__hint {
+  color: var(--muted);
+}
+.agent-approval-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .agent-approval-card {
+    padding: var(--space-3);
+  }
+  .agent-approval-card .ui-disclosure__trigger {
+    min-height: var(--touch-target);
+  }
+}

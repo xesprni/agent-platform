@@ -1,0 +1,123 @@
+/* 菜单使用固定定位逃离表格裁切，所属 dialog 内的菜单仍留在其焦点边界内。 */
+.action-menu {
+  position: fixed;
+  z-index: 1001;
+  max-width: calc(100vw - 16px);
+  overflow-y: auto;
+  padding: 5px;
+  background: var(--popover);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--popup-shadow);
+  overscroll-behavior: contain;
+}
+.action-menu-trigger[data-menu-open="true"] {
+  background: var(--surface-hover);
+}
+.action-menu__context {
+  display: none;
+  margin-bottom: var(--space-1);
+  padding: var(--space-2);
+  border-bottom: 1px solid var(--border);
+  font-size: var(--font-control);
+  font-weight: 600;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.action-menu__item {
+  display: flex;
+  justify-content: flex-start;
+  width: 100%;
+  gap: var(--space-2);
+  min-height: var(--popup-item-height);
+  padding: 4px var(--space-2);
+  border: 0;
+  border-radius: var(--radius-compact);
+  background: transparent;
+  box-shadow: none;
+  font-size: var(--font-control);
+  line-height: 20px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.action-menu__item:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+.action-menu__item--danger:hover:not(:disabled) {
+  background: var(--danger-subtle);
+}
+.action-menu__item:disabled {
+  background: transparent;
+  opacity: 0.6;
+}
+.action-menu__icon {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 20px;
+  flex-shrink: 0;
+  color: var(--muted);
+}
+.action-menu__icon > svg {
+  width: 16px;
+  height: 16px;
+}
+.action-menu__copy {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+.action-menu__description {
+  color: var(--muted);
+  font-size: var(--font-label);
+  line-height: 1.5;
+}
+.action-menu__separator {
+  height: 1px;
+  margin: var(--space-1) var(--space-2);
+  background: var(--border);
+}
+.action-menu__item--danger {
+  color: var(--danger);
+}
+.action-menu__item--danger .action-menu__icon {
+  color: inherit;
+}
+.action-menu__item:focus-visible {
+  outline-offset: -2px;
+  background: var(--surface-subtle);
+}
+.action-menu__status {
+  margin: var(--space-2) var(--space-3);
+  color: var(--muted);
+  font-size: var(--font-label);
+}
+.action-menu .alert {
+  margin: var(--space-2);
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .action-menu__item {
+    min-height: var(--touch-target);
+  }
+}
+@media (max-width: 700px) {
+  .action-menu__context {
+    display: block;
+  }
+}
+/* 目录行直接复用动作定义，不提供第二层省略号。 */
+.action-menu-inline {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 100%;
+}
+.row-actions > .action-menu-inline {
+  flex-shrink: 1;
+}

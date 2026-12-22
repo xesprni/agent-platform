@@ -1,0 +1,377 @@
+/* 动效仅确认交互与浮层出现，不重挂载页面，不延迟关闭和焦点恢复。 */
+.ui-button,
+.workspace-navigation a,
+.tabs button,
+.action-menu__item,
+.ui-select__option,
+.ui-input,
+.ui-textarea,
+.ui-select__trigger,
+.ui-checkbox,
+.ui-toggle__track,
+.resource-card,
+.appearance-choice,
+.model-provider-grid li > a,
+.data-table :is(th, td),
+.data-table .row-actions :is(.ui-button, a),
+.ui-button.ui-header-action::before {
+  transition:
+    background-color var(--motion-feedback) var(--motion-ease),
+    border-color var(--motion-feedback) var(--motion-ease),
+    color var(--motion-feedback) var(--motion-ease),
+    box-shadow var(--motion-feedback) var(--motion-ease);
+}
+
+/* 模态祖先不使用 transform/filter，避免改变内部 Toast 与弹出层的视口定位。 */
+@media (prefers-reduced-motion: no-preference) {
+  .overlay-backdrop {
+    --overlay-offset-x: 0px;
+    --overlay-offset-y: 10px;
+    overflow-x: hidden;
+    transition: opacity var(--motion-reveal) var(--motion-ease);
+  }
+  .drawer-overlay {
+    --overlay-offset-x: 36px;
+    --overlay-offset-y: 0px;
+  }
+  .drawer-overlay--left {
+    --overlay-offset-x: -36px;
+  }
+  /* 相对定位只移动面板，内部固定定位的 Toast、日期和选项列表仍使用视口坐标。 */
+  .overlay-surface {
+    position: relative;
+    left: 0;
+    top: 0;
+    transition:
+      left var(--motion-reveal) var(--motion-ease),
+      top var(--motion-reveal) var(--motion-ease);
+  }
+  .overlay-backdrop[data-overlay-exit] {
+    opacity: 0;
+    pointer-events: none;
+    transition-duration: var(--motion-feedback);
+    transition-timing-function: var(--motion-ease-in);
+  }
+  .overlay-backdrop[data-overlay-exit] > .overlay-surface {
+    left: var(--overlay-offset-x);
+    top: var(--overlay-offset-y);
+    transition-duration: var(--motion-feedback);
+    transition-timing-function: var(--motion-ease-in);
+  }
+  @starting-style {
+    .overlay-backdrop {
+      opacity: 0;
+    }
+    .overlay-surface {
+      left: var(--overlay-offset-x);
+      top: var(--overlay-offset-y);
+    }
+  }
+
+  .ui-select__popup,
+  .action-menu {
+    transition:
+      opacity var(--motion-feedback) var(--motion-ease),
+      transform var(--motion-reveal) var(--motion-ease);
+  }
+  .ui-select__popup[aria-hidden="true"],
+  .action-menu[aria-hidden="true"] {
+    opacity: 0;
+    transform: scale(0.96);
+    pointer-events: none;
+    transition-duration: var(--motion-feedback);
+    transition-timing-function: var(--motion-ease-in);
+  }
+  @starting-style {
+    .ui-select__popup,
+    .action-menu {
+      opacity: 0;
+      transform: scale(0.96);
+    }
+  }
+
+  .date-time-calendar {
+    animation: popup-arrive var(--motion-reveal) var(--motion-ease);
+  }
+
+  .ui-tooltip {
+    animation: tooltip-arrive var(--motion-feedback) var(--motion-ease);
+  }
+
+  .toast-notice {
+    animation: notice-arrive var(--motion-notice) var(--motion-ease);
+  }
+
+  /* 侧栏导航激活条与图标微反馈。 */
+  .workspace-navigation a::before {
+    transition:
+      opacity var(--motion-reveal) var(--motion-ease),
+      transform var(--motion-reveal) var(--motion-spring);
+  }
+  .workspace-navigation a > svg {
+    transition:
+      color var(--motion-feedback) var(--motion-ease),
+      transform var(--motion-feedback) var(--motion-ease);
+  }
+  .workspace-navigation a:not(.active):hover > svg {
+    transform: translateX(1.5px);
+  }
+  .workspace-navigation a.active > svg {
+    animation: navigation-confirm var(--motion-reveal) var(--motion-spring);
+  }
+  .brand > svg {
+    transition:
+      transform var(--motion-reveal) var(--motion-spring),
+      background-color var(--motion-feedback) var(--motion-ease);
+  }
+  .brand:hover > svg {
+    transform: scale(1.06);
+  }
+
+  /* 页签指示条、折叠箭头与下拉箭头过渡。 */
+  .tabs button::after {
+    transition:
+      opacity var(--motion-reveal) var(--motion-ease),
+      transform var(--motion-reveal) var(--motion-ease);
+  }
+  .ui-disclosure__trigger svg,
+  .ui-select__trigger > svg {
+    transition: transform var(--motion-reveal) var(--motion-ease);
+  }
+  .ui-select__trigger[aria-expanded="true"] > svg {
+    transform: rotate(180deg);
+  }
+  .ui-disclosure__content:not([hidden]) {
+    animation: disclosure-reveal var(--motion-reveal) var(--motion-ease);
+  }
+
+  /* 按钮与选择控件的触感反馈。 */
+  .ui-button:not(.ui-select__trigger):not(:disabled):not(
+      [aria-disabled="true"]
+    ) {
+    transition:
+      background-color var(--motion-feedback) var(--motion-ease),
+      border-color var(--motion-feedback) var(--motion-ease),
+      color var(--motion-feedback) var(--motion-ease),
+      box-shadow var(--motion-feedback) var(--motion-ease),
+      transform var(--motion-instant) var(--motion-ease);
+  }
+  .ui-button:not(.ui-select__trigger):not(:disabled):not(
+      [aria-disabled="true"]
+    ):active {
+    transform: scale(0.985);
+  }
+  .ui-button > svg {
+    transition: transform var(--motion-feedback) var(--motion-spring);
+  }
+  .ui-button:not(:disabled):not([aria-disabled="true"]):active > svg {
+    transform: scale(0.91);
+  }
+  .ui-checkbox:checked {
+    animation: checkbox-pop var(--motion-reveal) var(--motion-spring);
+  }
+
+  /* 卡片与选项轻微上浮反馈。 */
+  .appearance-swatches .appearance-choice,
+  .model-provider-grid li > a {
+    transition:
+      background-color var(--motion-feedback) var(--motion-ease),
+      border-color var(--motion-feedback) var(--motion-ease),
+      box-shadow var(--motion-feedback) var(--motion-ease),
+      transform var(--motion-feedback) var(--motion-ease);
+  }
+  .appearance-swatches .appearance-choice:hover,
+  .model-provider-grid li > a:hover {
+    transform: translateY(-1px);
+  }
+
+  /* 骨架屏扫光与监控进度平滑更新。 */
+  .skeleton-line {
+    animation: skeleton-shimmer var(--motion-shimmer) ease-in-out infinite;
+  }
+  .queue-depths__track i,
+  .component-distribution__track i {
+    transition:
+      width 320ms var(--motion-ease),
+      flex-grow 320ms var(--motion-ease);
+  }
+
+  /* 对话消息与登录页克制入场。 */
+  .messages .message {
+    animation: message-arrive var(--motion-notice) var(--motion-ease);
+  }
+  .login-story > * {
+    animation: surface-arrive 360ms var(--motion-ease) backwards;
+  }
+  .login-story > :nth-child(2) {
+    animation-delay: 50ms;
+  }
+  .login-story > :nth-child(3) {
+    animation-delay: 100ms;
+  }
+  .login-form {
+    animation: surface-arrive 360ms var(--motion-ease) 70ms backwards;
+  }
+}
+
+/* 主区边缘跟随导航，表格和画布直接采用目标宽度，避免在每帧触发换行和尺寸观察器。 */
+@media (min-width: 761px) and (prefers-reduced-motion: no-preference) {
+  .workspace-bounds {
+    container-type: inline-size;
+  }
+  .workspace {
+    overflow-x: clip;
+    transition: margin-left var(--motion-reveal) var(--motion-ease);
+  }
+  .main-content {
+    width: calc(100cqw - var(--workspace-left) - var(--space-2) - 2px);
+  }
+  .sidebar {
+    transition:
+      transform var(--motion-reveal) var(--motion-ease),
+      opacity var(--motion-reveal) var(--motion-ease),
+      visibility 0s;
+  }
+  .sidebar[hidden] {
+    /* 退场期间保留绘制，inert 立即移除键盘和指针交互。 */
+    display: flex;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition-delay: 0s, 0s, var(--motion-reveal);
+  }
+  .sidebar--floating:not(.sidebar--floating-open) {
+    transition-delay: 0s, 0s, var(--motion-reveal);
+  }
+  .sidebar--floating.sidebar--floating-open {
+    transition-delay: 0s, 0s, 0s;
+  }
+}
+
+@keyframes notice-arrive {
+  from {
+    opacity: 0;
+    transform: translate3d(14px, -4px, 0) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes popup-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes tooltip-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes disclosure-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes navigation-confirm {
+  0% {
+    transform: scale(0.84);
+  }
+  65% {
+    transform: scale(1.06);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes checkbox-pop {
+  0% {
+    transform: scale(0.88);
+  }
+  60% {
+    transform: scale(1.08);
+  }
+  100% {
+    transform: none;
+  }
+}
+
+@keyframes skeleton-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+@keyframes message-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes surface-arrive {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 减少动态时直接呈现最终状态，文字、选中背景和键盘轮廓继续提供反馈。 */
+@media (prefers-reduced-motion: reduce) {
+  .ui-button,
+  .workspace-navigation a,
+  .workspace-navigation a::before,
+  .workspace-navigation a > svg,
+  .tabs button,
+  .tabs button::after,
+  .action-menu__item,
+  .ui-select__option,
+  .ui-input,
+  .ui-textarea,
+  .ui-select__trigger,
+  .ui-checkbox,
+  .ui-toggle__track,
+  .ui-toggle__thumb,
+  .resource-card,
+  .appearance-choice,
+  .model-provider-grid li > a,
+  .data-table :is(th, td),
+  .data-table .row-actions :is(.ui-button, a),
+  .ui-button.ui-header-action::before,
+  .sidebar {
+    transition: none;
+  }
+  .sidebar--floating {
+    transform: none;
+  }
+}

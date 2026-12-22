@@ -1,0 +1,74 @@
+{
+  "nodes": [
+    {
+      "id": "input",
+      "name": "输入",
+      "type": "inputNode",
+      "position": {
+        "x": 60,
+        "y": 120
+      }
+    },
+    {
+      "id": "decision",
+      "name": "示例决策表（发布前调整）",
+      "type": "decisionTableNode",
+      "position": {
+        "x": 340,
+        "y": 120
+      },
+      "content": {
+        "hitPolicy": "first",
+        "inputs": [
+          {
+            "id": "amount",
+            "name": "金额",
+            "field": "amount"
+          }
+        ],
+        "outputs": [
+          {
+            "id": "decision",
+            "name": "决策",
+            "field": "decision"
+          }
+        ],
+        "rules": [
+          {
+            "_id": "large",
+            "amount": ">= 1000",
+            "decision": "\"REVIEW\""
+          },
+          {
+            "_id": "fallback",
+            "amount": "",
+            "decision": "\"PASS\""
+          }
+        ]
+      }
+    },
+    {
+      "id": "output",
+      "name": "输出",
+      "type": "outputNode",
+      "position": {
+        "x": 620,
+        "y": 120
+      }
+    }
+  ],
+  "edges": [
+    {
+      "id": "input-decision",
+      "sourceId": "input",
+      "targetId": "decision",
+      "type": "edge"
+    },
+    {
+      "id": "decision-output",
+      "sourceId": "decision",
+      "targetId": "output",
+      "type": "edge"
+    }
+  ]
+}

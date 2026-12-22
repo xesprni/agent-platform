@@ -1,0 +1,50 @@
+# SelectDB 2.0.15 镜像的专用入口；与 compose.compatibility.yml 叠加。
+# 此镜像只保留 K8S entrypoint，直接使用已核实支持 --console 的发行脚本。
+services:
+  fe:
+    image: selectdb/doris.fe-ubuntu:2.0.15
+    environment:
+      AGENT_PLATFORM_FE_IP: ${AGENT_PLATFORM_COMPAT_DORIS_FE_IP:-10.247.86.2}
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        sed -i -E "s/-Xmx[0-9]+[mMgG]/-Xmx$${AGENT_PLATFORM_FE_HEAP}/g; s/-Xms[0-9]+[mMgG]/-Xms$${AGENT_PLATFORM_FE_HEAP}/g" /opt/apache-doris/fe/conf/fe.conf
+        sed -i -E '/^[[:space:]]*(enable_fqdn_mode|priority_networks)[[:space:]]*=/d' /opt/apache-doris/fe/conf/fe.conf
+        printf '\nenable_fqdn_mode = false\npriority_networks = %s\n' "$${AGENT_PLATFORM_FE_IP}" >> /opt/apache-doris/fe/conf/fe.conf
+        mkdir -p /opt/apache-doris/fe/doris-meta
+        exec bash /opt/apache-doris/fe/bin/start_fe.sh --console
+  be:
+    image: selectdb/doris.be-ubuntu:2.0.15
+    environment:
+      AGENT_PLATFORM_FE_IP: ${AGENT_PLATFORM_COMPAT_DORIS_FE_IP:-10.247.86.2}
+    ulimits:
+      nofile:
+        soft: 65535
+        hard: 65535
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        set -o pipefail
+        [[ "$${BE_ADDR}" =~ ^[0-9.]+:[0-9]+$ ]]
+        sed -i -E "s/-Xmx[0-9]+[mMgG]/-Xmx$${AGENT_PLATFORM_BE_HEAP}/g; s/-Xms[0-9]+[mMgG]/-Xms$${AGENT_PLATFORM_BE_HEAP}/g" /opt/apache-doris/be/conf/be.conf
+        sed -i -E '/^[[:space:]]*(mem_limit|priority_networks)[[:space:]]*=/d' /opt/apache-doris/be/conf/be.conf
+        printf '\nmem_limit = %s\npriority_networks = %s\n' "$${AGENT_PLATFORM_BE_MEMORY}" "$${BE_ADDR%:*}" >> /opt/apache-doris/be/conf/be.conf
+        mkdir -p /opt/apache-doris/be/storage
+        # FE 健康后先核对权威目录；只向本轮固定 FE 注册自己的 BE，不循环重发写入。
+        backends="$$(mysql --connect-timeout=5 -h"$${AGENT_PLATFORM_FE_IP}" -P9030 -uroot --batch -e 'SHOW BACKENDS')"
+        if [[ -z "$${backends}" ]]; then
+          # 2.0 的 mysql --batch 对空结果集不打印表头；成功空响应就是未登记。
+          registration_state=absent
+        else
+          registration_state="$$(printf '%s\n' "$${backends}" | awk -F '\t' -v host="$${BE_ADDR%:*}" -v port="$${BE_ADDR##*:}" '
+            NR == 1 { for (field_index = 1; field_index <= NF; field_index++) { if ($$field_index == "Host") host_column = field_index; if ($$field_index == "HeartbeatPort") port_column = field_index }; next }
+            host_column && port_column && $$host_column == host && $$port_column == port { found = 1 }
+            END { if (!host_column || !port_column) exit 2; print found ? "present" : "absent" }
+          ')"
+        fi
+        if [[ "$${registration_state}" == absent ]]; then
+          mysql --connect-timeout=5 -h"$${AGENT_PLATFORM_FE_IP}" -P9030 -uroot -e "ALTER SYSTEM ADD BACKEND '$${BE_ADDR}'"
+        fi
+        exec bash /opt/apache-doris/be/bin/start_be.sh --console

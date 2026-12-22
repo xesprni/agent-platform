@@ -1,0 +1,28 @@
+/** 应用详情固定摘要与唯一表单操作；长凭证目录和验证字段在任务内容区滚动。 */
+@media (min-width: 761px) and (min-height: 640px) {
+  .application-editor-panel,
+  .application-editor {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .application-editor-panel {
+    margin-bottom: 0;
+  }
+  .application-editor > .metadata-list,
+  .application-editor > .tabs {
+    flex: none;
+  }
+  .application-editor-section:not([hidden]) {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  .application-integration-section {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+}

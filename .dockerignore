@@ -1,0 +1,16 @@
+# 前后端共用仓库根构建上下文，只放行安装文件、静态产物及 CI 注入的 Nginx 配置。
+**
+!pyproject.toml
+!uv.lock
+!src/
+!src/**
+!sql/
+!sql/**
+# 放行父目录后重新排除其子项，避免把前端依赖、源码和环境配置一并纳入。
+!web/
+web/*
+!web/dist/
+!web/dist/**
+!nginx.conf
+**/__pycache__/
+**/*.py[cod]

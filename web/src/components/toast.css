@@ -1,0 +1,90 @@
+/* Toast固定在视口右上；模态祖先不设置transform/filter，保持全局定位。 */
+.toast-viewport {
+  position: fixed;
+  inset: calc(env(safe-area-inset-top) + 16px) 20px auto auto;
+  z-index: 1500;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  width: min(360px, calc(100vw - 32px));
+  pointer-events: none;
+}
+.toast-notice {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 28px;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 100%;
+  min-width: 0;
+  padding: 10px 10px 10px 14px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--success);
+  border-radius: var(--radius-surface);
+  background: var(--popover);
+  box-shadow: var(--popup-shadow);
+  font-size: var(--font-control);
+  line-height: 20px;
+  pointer-events: auto;
+}
+.toast-notice > svg {
+  color: var(--success);
+}
+.toast-notice > span {
+  overflow-wrap: anywhere;
+}
+.toast-notice__content {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.toast-notice__content > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.toast-notice__content > .ui-button {
+  flex-shrink: 0;
+}
+.toast-notice--error {
+  border-color: var(--danger-border);
+  border-left: 3px solid var(--danger);
+}
+.toast-notice--error > svg {
+  color: var(--danger);
+}
+.toast-notice--info {
+  border-color: var(--info-border);
+  border-left: 3px solid var(--info);
+}
+.toast-notice--info > svg {
+  color: var(--info);
+}
+.toast-notice .ui-icon-button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+  min-width: var(--control-height-small);
+  min-height: var(--control-height-small);
+  color: var(--muted);
+}
+.toast-notice .ui-icon-button:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .toast-viewport {
+    inset: calc(env(safe-area-inset-top) + 12px) 16px auto;
+    width: auto;
+  }
+  .toast-notice .ui-icon-button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+  .toast-notice {
+    grid-template-columns: 18px minmax(0, 1fr) var(--touch-target);
+    padding-block: 4px;
+  }
+}

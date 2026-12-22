@@ -1,0 +1,127 @@
+/* 响应调用链延续浅色工作台，以紧凑时间线表达真实步骤，不叠加消息卡片。 */
+.agent-call-chain {
+  min-width: 0;
+  width: min(100%, 76ch);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-control);
+  color: var(--muted);
+  font-size: var(--font-label);
+}
+.agent-call-chain__current {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--text);
+  margin-bottom: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.agent-call-chain__current > span:first-of-type {
+  flex: 1;
+  font-weight: 550;
+}
+.agent-call-chain__steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.agent-call-chain__step {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+  padding-block: var(--space-1);
+}
+.agent-call-chain__icon {
+  flex-shrink: 0;
+  margin-top: 3px;
+}
+.agent-call-chain__icon--running {
+  color: var(--accent);
+  animation: agent-call-chain-spin 1s linear infinite;
+}
+.agent-call-chain__icon--finished {
+  color: var(--success);
+}
+.agent-call-chain__icon--failed {
+  color: var(--danger);
+}
+.agent-call-chain__icon--waiting {
+  color: var(--warning);
+}
+.agent-call-chain__step-content {
+  flex: 1;
+  min-width: 0;
+}
+.agent-call-chain__step-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: var(--space-2);
+  row-gap: var(--space-1);
+}
+.agent-call-chain__step-label {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.agent-call-chain__state {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.agent-call-chain__timing {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--font-caption);
+}
+.agent-call-chain__detail {
+  margin: var(--space-1) 0 0;
+  overflow-wrap: anywhere;
+}
+.agent-call-chain > .ui-disclosure,
+.agent-call-chain__event .ui-disclosure {
+  margin-block: var(--space-1) 0;
+}
+.agent-call-chain .ui-disclosure__content {
+  min-width: 0;
+}
+.agent-call-chain__event {
+  min-width: 0;
+}
+.agent-call-chain__event .ui-disclosure__trigger {
+  max-width: 100%;
+}
+.agent-call-chain__event .ui-disclosure__trigger > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+@keyframes agent-call-chain-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .agent-call-chain__icon--running {
+    animation: none;
+  }
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .agent-call-chain {
+    padding-inline: var(--space-2);
+  }
+  .agent-call-chain .ui-disclosure__trigger {
+    min-height: var(--touch-target);
+  }
+}
+
+.agent-call-chain__compaction-progress {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-2);
+  font-variant-numeric: tabular-nums;
+}

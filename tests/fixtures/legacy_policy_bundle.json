@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "graph": {
+    "nodes": [
+      {
+        "id": "source",
+        "kind": "data",
+        "config": {
+          "operation_ref": "lookup",
+          "rule_ref": null,
+          "expressions": {},
+          "when": null,
+          "input_schema": {},
+          "output_schema": {},
+          "quality": {
+            "required": true,
+            "max_age_seconds": null,
+            "watermark_path": null,
+            "require_watermark": false
+          }
+        },
+        "bindings": {}
+      },
+      {
+        "id": "output",
+        "kind": "output",
+        "config": {
+          "operation_ref": null,
+          "rule_ref": null,
+          "expressions": {},
+          "when": null,
+          "input_schema": {},
+          "output_schema": {},
+          "quality": {
+            "required": true,
+            "max_age_seconds": null,
+            "watermark_path": null,
+            "require_watermark": false
+          }
+        },
+        "bindings": {
+          "count": "nodes.source.count"
+        }
+      }
+    ],
+    "edges": []
+  },
+  "rules": {},
+  "operations": {
+    "lookup": {
+      "revision": 1,
+      "connection_ref": "source",
+      "query": null,
+      "path": "/count",
+      "method": "GET",
+      "read_only": true,
+      "timeout_seconds": 10.0,
+      "max_rows": 1000,
+      "max_bytes": 1048576,
+      "outputs": {},
+      "input_schema": {},
+      "output_schema": {},
+      "quality": {
+        "required": true,
+        "max_age_seconds": null,
+        "watermark_path": null,
+        "require_watermark": false
+      }
+    }
+  },
+  "connections": {
+    "source": {
+      "id": "source",
+      "revision": 1,
+      "kind": "http",
+      "config": {
+        "host": null,
+        "port": 3306,
+        "database": null,
+        "base_url": "http://fixture.test",
+        "tls": true,
+        "ca_file": null,
+        "pool_size": 5,
+        "max_overflow": 0,
+        "pool_timeout_seconds": 5.0,
+        "connect_timeout_seconds": 5.0,
+        "read_timeout_seconds": 10.0,
+        "pool_recycle_seconds": 1800
+      },
+      "secret_ref": null
+    }
+  },
+  "input_schema": {},
+  "output_schema": {}
+}

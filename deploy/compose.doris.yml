@@ -1,0 +1,56 @@
+# 独立本机验收环境：不与平台 MySQL/Redis 共用网络、卷或生命周期。
+# 官方 4.1.0 镜像支持 amd64/arm64；单副本及小堆仅供测试。
+name: agent-platform-doris-test
+services:
+  fe:
+    image: apache/doris:fe-4.1.0
+    hostname: fe
+    mem_limit: 2g
+    cpus: 2
+    ports:
+      - '127.0.0.1:19030:9030'
+    environment:
+      FE_SERVERS: fe1:172.28.80.2:9010
+      FE_ID: '1'
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        sed -i 's/-Xmx8192m/-Xmx1024m/g; s/-Xms8192m/-Xms1024m/g' /opt/apache-doris/fe/conf/fe.conf
+        exec bash init_fe.sh
+    networks:
+      doris:
+        ipv4_address: 172.28.80.2
+    healthcheck:
+      test: ['CMD-SHELL', 'mysql -h127.0.0.1 -P9030 -uroot -e "SHOW FRONTENDS" >/dev/null']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+  be:
+    image: apache/doris:be-4.1.0
+    hostname: be
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        sed -i 's/-Xmx2048m/-Xmx512m/g' /opt/apache-doris/be/conf/be.conf
+        echo 'mem_limit = 2560M' >> /opt/apache-doris/be/conf/be.conf
+        exec bash entry_point.sh
+    mem_limit: 3g
+    cpus: 2
+    environment:
+      FE_SERVERS: fe1:172.28.80.2:9010
+      BE_ADDR: 172.28.80.3:9050
+    depends_on:
+      fe:
+        condition: service_healthy
+    networks:
+      doris:
+        ipv4_address: 172.28.80.3
+networks:
+  doris:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.28.80.0/24

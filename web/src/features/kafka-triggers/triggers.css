@@ -1,0 +1,139 @@
+/* 触发器沿用目录与任务布局，字段按内容收紧，窄屏保持公共触达尺寸。 */
+.kafka-trigger-fields {
+  display: block;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+}
+.kafka-trigger-fields > .field {
+  max-width: 22rem;
+}
+.kafka-trigger-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 22rem));
+  gap: var(--space-4);
+}
+.kafka-trigger-grid > * {
+  min-width: 0;
+}
+.kafka-trigger-note,
+.kafka-trigger-secondary {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.kafka-trigger-secondary {
+  display: block;
+}
+.kafka-trigger-state,
+.kafka-trigger-footer,
+.kafka-trigger-topic-filter,
+.kafka-subscription-revision {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.kafka-trigger-actions {
+  text-align: end;
+}
+.toolbar.kafka-trigger-filters {
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+.kafka-trigger-filter-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  min-width: 0;
+  max-width: 100%;
+}
+.kafka-trigger-filters .field {
+  margin: 0;
+  min-width: 0;
+}
+.kafka-trigger-filters .field__label {
+  line-height: 1.5;
+}
+.kafka-trigger-filter-policy {
+  flex: 0 1 210px;
+  max-width: 220px;
+}
+.kafka-trigger-filters > .field {
+  width: 130px;
+}
+.kafka-trigger-topic-filter {
+  align-items: end;
+}
+.kafka-trigger-topic-filter > .field {
+  width: 200px;
+}
+.kafka-subscription-revision {
+  align-items: end;
+}
+.kafka-subscription-revision > .field {
+  max-width: 22rem;
+}
+@media (max-width: 700px) {
+  .kafka-trigger-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kafka-trigger-fields > .field,
+  .kafka-trigger-filter-policy,
+  .kafka-trigger-filters > .field,
+  .kafka-trigger-filter-actions,
+  .kafka-trigger-topic-filter > .field {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+  .kafka-trigger-topic-filter {
+    display: contents;
+  }
+  .kafka-trigger-filter-policy .run-policy-filter {
+    width: 100%;
+  }
+}
+
+/* 固定列宽，长 Topic、连接与策略通过共用全文浮层查看。 */
+.kafka-trigger-directory-table table {
+  table-layout: fixed;
+  width: 100%;
+  min-width: 1240px;
+}
+.kafka-trigger-directory-table td {
+  vertical-align: middle;
+}
+.kafka-trigger-directory-table td > a {
+  display: block;
+  min-width: 0;
+}
+.kafka-trigger-directory-table .kafka-trigger-actions .row-actions {
+  flex-wrap: nowrap;
+}
+.kafka-trigger-directory-table .kafka-trigger-state {
+  display: inline-flex;
+}
+
+/* 配置页分离来源、路由与无副作用调试；切换时保留未提交草稿。 */
+.kafka-trigger-editor [role="tabpanel"][hidden] { display: none; }
+.kafka-route-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  padding: var(--space-4);
+  display: grid;
+  gap: var(--space-3);
+}
+.kafka-route-card > .field { max-width: 30rem; }
+.kafka-route-condition-row {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) 10rem minmax(12rem, 1fr) auto;
+  gap: var(--space-3);
+  align-items: start;
+}
+.kafka-route-conditions { display: grid; gap: var(--space-3); }
+.kafka-route-conditions > .field { max-width: 22rem; }
+.kafka-routing-preview-row { display: flex; gap: var(--space-3); padding-block: var(--space-2); flex-wrap: wrap; }
+@media (max-width: 850px) {
+  .kafka-route-condition-row { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,40 @@
+.node-input-choices {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+  margin-bottom: var(--space-2);
+}
+.node-input-choices .ui-button {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.node-input-fields .policy-mapping-row .field {
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+.node-input-fields .policy-editor-section {
+  margin-block: var(--space-1);
+}
+.policy-node-form
+  .node-input-fields
+  .policy-mapping-row:has(> .field:nth-child(2))
+  > .field:first-child {
+  flex-basis: 102px;
+}
+.node-input-fields .policy-mapping-row > .field:only-of-type {
+  flex-basis: 112px;
+}
+.node-input-fields .policy-mapping-row > .field:has(.ui-select) {
+  flex: 0 1 100px;
+}
+@container (max-width: 380px) {
+  .node-input-fields .policy-mapping-row > .field:has(.ui-select) {
+    flex-grow: 1;
+  }
+  .node-input-fields .policy-mapping-row > .field:only-of-type {
+    flex-basis: 100%;
+  }
+}

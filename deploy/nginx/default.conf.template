@@ -1,0 +1,65 @@
+# 官方 nginx 镜像启动时将本模板渲染为 /etc/nginx/conf.d/default.conf。
+# AGENT_PLATFORM_RISK_API_UPSTREAM 由前端 Pod 提供，格式为后端 Service DNS:Service 端口。
+map $http_x_forwarded_proto $risk_forwarded_proto {
+    default $scheme;
+    https   https;
+}
+
+# API 同时承载 SSE 与出站 WebSocket 入口。只有请求带 Upgrade 时才升级连接，
+# 普通 HTTP/SSE 请求继续使用无 Connection 头，避免代理复用连接时改变语义。
+map $http_upgrade $risk_connection_upgrade {
+    default upgrade;
+    ''      "";
+}
+
+# 只记录脱敏路径，查询串、认证头和正文均不进入访问日志。
+map $uri $risk_safe_uri {
+    default $uri;
+    ~*(token|password|secret|api[_-]?key|email|phone) "[redacted-path]";
+    ~*(eyJ[A-Za-z0-9_.-]+|agp_[A-Za-z0-9_-]+) "[redacted-path]";
+    ~*@ "[redacted-path]";
+}
+log_format risk_safe_json escape=json '{"time":"$time_iso8601","request_id":"$request_id","method":"$request_method","path":"$risk_safe_uri","status":$status,"duration":$request_time}';
+
+server {
+    listen 8080 default_server;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+    access_log /var/log/nginx/access.log risk_safe_json;
+
+    # 规则编辑器的 WASM 需要页面处于跨源隔离环境。
+    add_header Cross-Origin-Opener-Policy same-origin always;
+    add_header Cross-Origin-Embedder-Policy require-corp always;
+
+    location ~ ^/(v1|openapi)(/|$) {
+        return 404;
+    }
+
+    # 保留完整请求路径与查询串，及时转发 Agent 的 SSE 事件。
+    location ~ ^/(admin/riskcenter|api/riskcenter|rpc-api/riskcenter)(/|$) {
+        proxy_pass http://${AGENT_PLATFORM_RISK_API_UPSTREAM};
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $risk_connection_upgrade;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Proto $risk_forwarded_proto;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_buffering off;
+        proxy_read_timeout 300s;
+    }
+
+    location = /index.html {
+        expires -1;
+    }
+
+    # Vite 产物按内容哈希命名，旧资源缺失时需返回 404。
+    location ^~ /assets/ {
+        try_files $uri =404;
+        expires 1y;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}

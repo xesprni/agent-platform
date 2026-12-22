@@ -1,0 +1,29 @@
+.policy-outputs {
+  max-width: 100%;
+  min-width: 0;
+}
+.output-binding {
+  display: grid;
+  grid-template-columns: minmax(160px, 1fr) minmax(220px, 3fr);
+  gap: var(--space-3);
+  align-items: start;
+}
+.output-field {
+  border-block-start: 1px solid var(--border);
+  padding-block: var(--space-3);
+}
+.output-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.policy-outputs fieldset {
+  min-width: 0;
+  border: 0;
+  padding: var(--space-3) 0;
+}
+@media (max-width: 700px) {
+  .output-binding {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

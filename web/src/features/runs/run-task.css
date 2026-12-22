@@ -1,0 +1,75 @@
+/* 请求标识保留完整可编辑宽度；时间与生成动作仅在本组换行。 */
+.run-create-form > fieldset {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.run-create-form > fieldset > .form-grid > .field:first-child {
+  grid-column: 1 / -1;
+}
+.run-request-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-block: var(--space-3);
+  min-width: 0;
+}
+.run-request-meta p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.run-context-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.run-context-bar > button {
+  margin-left: auto;
+}
+.run-create-form .form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.task-form-actions {
+  width: 100%;
+  min-width: 0;
+}
+.task-form-actions .toolbar {
+  justify-content: flex-end;
+  margin: 0;
+}
+.task-form-actions > p {
+  margin-block: var(--space-2);
+}
+/* 策略筛选保持紧凑；长名称在选择器内截断，手机不撑开工具栏。 */
+.run-policy-filter {
+  width: min(100%, 320px);
+  min-width: 0;
+}
+.run-policy-filter .pagination {
+  margin-top: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 0;
+}
+.run-policy-name {
+  max-width: 24rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.run-business-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.run-business-filter > .field {
+  margin: 0;
+  min-width: 0;
+}
+.run-business-id {
+  max-width: 24rem;
+  white-space: normal;
+}

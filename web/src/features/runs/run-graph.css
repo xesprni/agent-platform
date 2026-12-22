@@ -1,0 +1,63 @@
+/* 历史图保持只读，滚动限制于图区域；状态同时用文字表达。 */
+.run-graph-scroll {
+  max-width: 100%;
+  overflow: auto;
+  border: 1px solid var(--border);
+  background: var(--page);
+}
+.run-graph-stage {
+  position: relative;
+}
+.run-graph-lines {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.run-graph-lines marker {
+  fill: var(--muted);
+}
+.run-graph-edge {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 1.5;
+}
+.run-graph-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-1);
+  text-align: left;
+  padding: var(--space-3);
+}
+.run-graph-node > * {
+  flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+.run-graph-node strong {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+  white-space: nowrap;
+}
+.run-graph-node[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent-subtle);
+}
+.run-graph-node > span {
+  font-size: var(--font-label);
+}
+.run-graph-selected {
+  margin-top: var(--space-5);
+}
+
+.run-graph-edge-label {
+  fill: var(--text);
+  font-size: var(--font-caption);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}

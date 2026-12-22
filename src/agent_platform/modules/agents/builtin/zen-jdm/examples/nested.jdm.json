@@ -1,0 +1,11 @@
+{
+  "nodes":[
+    {"id":"in","name":"输入","type":"inputNode"},
+    {"id":"child","name":"同包字段映射","type":"decisionNode","content":{"key":"expression.jdm.json"}},
+    {"id":"out","name":"输出","type":"outputNode"}
+  ],
+  "edges":[
+    {"id":"e1","type":"edge","sourceId":"in","targetId":"child"},
+    {"id":"e2","type":"edge","sourceId":"child","targetId":"out"}
+  ]
+}

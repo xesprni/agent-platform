@@ -1,0 +1,154 @@
+.message-filters.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.message-filters > * {
+  min-width: 0;
+}
+.message-filters .field {
+  min-width: 0;
+  margin: 0;
+  row-gap: var(--space-3);
+}
+.message-filters .field__label {
+  line-height: 1.5;
+  margin-bottom: 0;
+}
+.message-filter-range > .ui-checkbox-label {
+  margin: 0;
+}
+.message-filter-policy {
+  flex: 0 1 210px;
+  max-width: 220px;
+}
+.message-filter-topic {
+  flex: 0 1 170px;
+  max-width: 180px;
+}
+.message-filter-status {
+  flex: 0 1 130px;
+  max-width: 140px;
+}
+.message-filter-source {
+  flex: 0 1 170px;
+  max-width: 180px;
+}
+/* 标签独占一行，日期控件与操作在下一行自然换行；校验说明独立占行。 */
+.message-filter-range {
+  flex: 1 1 390px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.message-filter-range > .field {
+  display: contents;
+}
+.message-filter-range > .field > .field__label {
+  flex-basis: 100%;
+}
+.message-filter-range .date-time-range-picker {
+  flex: 0 1 390px;
+  min-width: 0;
+}
+.message-filter-range > .field > .field-error {
+  order: 1;
+  flex-basis: 100%;
+}
+.message-filter-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+}
+.message-filter-timezone {
+  color: var(--muted);
+}
+.message-statistics {
+  margin-bottom: var(--space-4);
+}
+.message-statistics .metadata-list {
+  gap: var(--space-2) var(--space-5);
+  margin-bottom: 0;
+}
+.message-cell-secondary {
+  display: block;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.message-actions-column {
+  text-align: right;
+}
+.message-detail {
+  overflow-wrap: anywhere;
+}
+.message-detail-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+.message-detail-toolbar .row-actions {
+  margin-left: auto;
+}
+@media (max-width: 700px) {
+  .message-filters.toolbar {
+    align-items: stretch;
+  }
+  .message-filter-policy,
+  .message-filter-topic,
+  .message-filter-status,
+  .message-filter-source,
+  .message-filter-range {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+  .message-filter-range .date-time-range-picker {
+    flex-basis: 100%;
+  }
+  .message-filter-actions {
+    flex-wrap: wrap;
+  }
+  .message-filters .message-filter-policy .run-policy-filter {
+    width: 100%;
+    max-width: none;
+  }
+}
+
+.message-time-cell {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.message-route-mobile-summary {
+  display: none;
+}
+.message-directory-mobile-summary {
+  display: none;
+}
+@container data-table (max-width: 42rem) {
+  .message-route-mobile-summary {
+    display: grid;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+    color: var(--muted);
+  }
+  .message-directory-table
+    :is(
+      .message-directory-policy,
+      .message-directory-state,
+      .message-directory-time
+    ) {
+    display: none;
+  }
+  .message-directory-mobile-summary {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-1);
+    margin-top: var(--space-2);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+  }
+}

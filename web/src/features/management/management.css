@@ -1,0 +1,110 @@
+/** 账户安全页面沿用全宽工作区；字段根据实际容器宽度重排。 */
+.management-content {
+  min-width: 0;
+  container-type: inline-size;
+}
+.management-form {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+.management-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 22rem));
+  gap: 12px 20px;
+}
+.management-content fieldset {
+  display: block;
+  min-width: 0;
+}
+.management-content .field {
+  min-width: 0;
+}
+.management-content code,
+.management-content dd {
+  overflow-wrap: anywhere;
+}
+.management-filters.filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+  margin-block-end: var(--space-4);
+}
+.management-filters.filter-bar > .field {
+  margin-bottom: 0;
+  min-width: min(100%, 12rem);
+}
+.management-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.management-permissions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 8px 16px;
+}
+.management-section {
+  padding-block: 16px;
+  border-bottom: 1px solid var(--border);
+}
+.credential-setup {
+  padding: 24px;
+  max-width: 36rem;
+  margin: 8vh auto;
+}
+.management-qr {
+  width: 200px;
+  max-width: 100%;
+}
+@container (max-width: 560px) {
+  .management-fields {
+    grid-template-columns: 1fr;
+  }
+  .management-filters.filter-bar > .field {
+    flex: 1 1 100%;
+  }
+}
+
+/* 仅已选入有限高度工作区的表单固定操作，原管理页继续使用文档流。 */
+.management-form__draft-state {
+  color: var(--muted);
+}
+.management-form--workspace > .management-form__footer {
+  display: grid;
+  flex: none;
+  gap: var(--space-2);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+.management-form--workspace > .management-form__footer > p {
+  margin: 0;
+}
+@media (min-width: 761px) and (min-height: 640px) {
+  .management-form--workspace {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .management-form--workspace > fieldset {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+    padding-inline-end: var(--space-2);
+  }
+}
+@media (max-width: 760px), (max-height: 639px) {
+  .management-form--workspace > .management-form__footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    padding-bottom: max(var(--space-3), env(safe-area-inset-bottom));
+  }
+}

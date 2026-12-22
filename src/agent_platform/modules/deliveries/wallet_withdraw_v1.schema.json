@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "钱包提现风控结果 v1.0",
+  "type": "object",
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0"
+    },
+    "message_id": {
+      "type": "string"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "minLength": 1
+    },
+    "trace_id": {
+      "type": "string"
+    },
+    "source": {
+      "type": "string",
+      "const": "AGENT_PLATFORM"
+    },
+    "business_code": {
+      "type": "string",
+      "const": "WALLET_WITHDRAW"
+    },
+    "scene_code": {
+      "type": "string",
+      "const": "WITHDRAW_RISK"
+    },
+    "event_time": {
+      "type": "string"
+    },
+    "decision_time": {
+      "type": "string"
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "request_id": {
+          "type": "string"
+        },
+        "withdraw_order_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "原始提现订单的 orderId，钱包使用此字段关联订单。"
+        },
+        "order_id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "account_order_id": {
+          "type": "string"
+        },
+        "third_order_id": {
+          "type": "string"
+        },
+        "user_id": {
+          "type": "string"
+        },
+        "riskResult": {
+          "type": "string",
+          "enum": [
+            "REVIEW",
+            "REJECT"
+          ]
+        },
+        "risk_level": {
+          "type": "string",
+          "enum": [
+            "LOW",
+            "MEDIUM",
+            "HIGH"
+          ]
+        },
+        "score": {
+          "type": "integer"
+        },
+        "final_reason": {
+          "type": "string",
+          "minLength": 1
+        },
+        "hit_codes": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "amount_usdt": {
+          "type": "string"
+        },
+        "currency": {
+          "type": "string"
+        },
+        "withdraw_channel": {
+          "type": "string"
+        },
+        "chain": {
+          "type": "string"
+        },
+        "token_id": {
+          "type": "string"
+        },
+        "module_results": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "module": {
+                "type": "string",
+                "enum": [
+                  "WITHDRAW_PROFILE",
+                  "POLICY_FALLBACK"
+                ]
+              },
+              "score_delta": {
+                "type": "integer"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "risk_level": {
+                "type": "string",
+                "enum": [
+                  "LOW",
+                  "MEDIUM",
+                  "HIGH"
+                ]
+              },
+              "hit_codes": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "minItems": 1,
+                "maxItems": 1
+              },
+              "decision_signal": {
+                "type": "string",
+                "enum": [
+                  "REVIEW",
+                  "REJECT"
+                ]
+              }
+            },
+            "required": [
+              "module",
+              "score_delta",
+              "reason",
+              "risk_level",
+              "hit_codes",
+              "decision_signal"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 1
+        },
+        "manual_review_reason": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "request_id",
+        "withdraw_order_id",
+        "order_id",
+        "account_order_id",
+        "third_order_id",
+        "user_id",
+        "riskResult",
+        "risk_level",
+        "score",
+        "final_reason",
+        "hit_codes",
+        "amount_usdt",
+        "currency",
+        "withdraw_channel",
+        "chain",
+        "token_id",
+        "module_results",
+        "manual_review_reason"
+      ],
+      "additionalProperties": false
+    },
+    "metadata": {
+      "type": "object",
+      "properties": {
+        "payload_hash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "environment": {
+          "type": "string"
+        },
+        "producer": {
+          "type": "string",
+          "const": "agent-platform"
+        }
+      },
+      "required": [
+        "payload_hash",
+        "environment",
+        "producer"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema_version",
+    "message_id",
+    "idempotency_key",
+    "trace_id",
+    "source",
+    "business_code",
+    "scene_code",
+    "event_time",
+    "decision_time",
+    "payload",
+    "metadata"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,43 @@
+/* 固定表格布局：文本不撑列，长内容只经公共EllipsisText浮层阅读。 */
+.policy-directory-table table {
+  width: 100%;
+  min-width: 76rem;
+  table-layout: fixed;
+}
+.policy-directory-table th:first-child {
+  width: 20%;
+}
+.policy-directory-table th:nth-child(2) {
+  width: 12%;
+}
+.policy-directory-table th:nth-child(4) {
+  width: 8.5rem;
+}
+.policy-directory-table th:nth-child(5) {
+  width: 10rem;
+}
+.policy-directory-table th:last-child {
+  width: 24rem;
+}
+.policy-directory-table td {
+  white-space: nowrap;
+}
+.policy-directory-table td:first-child > a {
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+}
+.policy-directory-description {
+  max-width: 100%;
+}
+.workflow-directory-filters {
+  display: flex;
+  align-items: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.workflow-directory-filters .field {
+  flex: 1;
+  min-width: 12rem;
+  max-width: 24rem;
+}

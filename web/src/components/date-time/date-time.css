@@ -1,0 +1,337 @@
+/* 日期时间控件沿用管理台紧凑输入与共享浮层，不在业务页复制日历样式。 */
+.date-time-picker {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  min-width: 0;
+  width: 100%;
+}
+.date-time-picker > .ui-input-shell {
+  flex: 1;
+  min-width: 0;
+}
+.date-time-picker__trigger,
+.date-time-picker__clear {
+  flex: none;
+}
+.date-time-calendar {
+  position: fixed;
+  z-index: 1100;
+  padding: var(--space-3);
+  color: var(--text);
+  background: var(--popover);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  box-shadow: var(--popup-shadow);
+  overflow: auto;
+  font-size: var(--font-control);
+}
+.date-time-calendar__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+.date-time-calendar__heading > .ui-tooltip-anchor {
+  display: inline-flex;
+}
+.date-time-calendar__navigation,
+.date-time-calendar__time {
+  display: grid;
+  gap: var(--space-2);
+}
+.date-time-calendar__navigation {
+  grid-template-columns: 1fr 1fr;
+}
+.date-time-calendar__time {
+  grid-template-columns: 1fr 1fr 1.3fr;
+  margin-top: var(--space-2);
+}
+.date-time-calendar .field {
+  min-width: 0;
+  margin: 0;
+}
+.date-time-calendar .ui-input,
+.date-time-calendar .ui-select {
+  width: 100%;
+  min-width: 0;
+}
+.date-time-calendar__instructions,
+.date-time-calendar__selection {
+  color: var(--muted);
+  font-size: var(--font-label);
+  margin: var(--space-2) 0;
+}
+.date-time-calendar__week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+.date-time-calendar__week > * {
+  display: flex;
+  justify-content: center;
+  min-width: 0;
+}
+.date-time-calendar__week [role="columnheader"] {
+  padding: var(--space-1) 0;
+  font-size: var(--font-label);
+  color: var(--muted);
+}
+.date-time-calendar__day {
+  width: 100%;
+  padding-inline: 0;
+  border-radius: var(--radius-compact);
+  box-shadow: none;
+  font-variant-numeric: tabular-nums;
+}
+.date-time-calendar .date-time-calendar__day--selected,
+.date-time-calendar .date-time-calendar__day--selected:hover:not(:disabled) {
+  background: var(--primary-fill);
+  border-color: transparent;
+  color: var(--primary-foreground);
+}
+
+/* 范围面为单月+活动端平面时间列，保持管理台的紧凑操作密度。 */
+.date-time-range-picker {
+  display: inline-flex;
+  min-width: 0;
+  width: 100%;
+  position: relative;
+}
+.date-time-range-picker__trigger {
+  display: flex;
+  width: 100%;
+  gap: var(--space-2);
+  justify-content: flex-start;
+  text-align: left;
+  min-width: 0;
+}
+.date-time-range-picker__trigger > span {
+  flex: 1;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.date-time-range-picker__trigger > svg {
+  flex: none;
+}
+.date-time-range-picker__placeholder {
+  color: var(--muted);
+}
+.date-time-range-picker__trigger--has-value {
+  padding-right: 38px;
+}
+.date-time-range-picker > .ui-tooltip-anchor {
+  position: absolute;
+  right: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+}
+.date-time-calendar--range {
+  padding: var(--space-2);
+}
+.date-time-range-panel {
+  min-width: 0;
+}
+.date-time-range-panel__shortcuts {
+  display: flex;
+  gap: var(--space-1);
+  margin-bottom: var(--space-2);
+}
+.date-time-range-panel__shortcuts .ui-button {
+  font-size: var(--font-label);
+  padding-inline: var(--space-2);
+}
+.date-time-range-panel__content {
+  min-width: 0;
+}
+.date-time-range-panel__fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.date-time-range-panel__fields .field {
+  min-width: 0;
+}
+.date-time-range-panel__fields .field__label {
+  margin-bottom: 2px;
+  font-size: var(--font-label);
+}
+.date-time-range-panel__fields input {
+  font-size: var(--font-label);
+  font-variant-numeric: tabular-nums;
+  padding-inline: 6px;
+}
+.date-time-range-panel__navigation {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+.date-time-range-panel__navigation > .ui-tooltip-anchor .ui-button {
+  padding-inline: var(--space-1);
+}
+.date-time-range-panel__endpoints {
+  display: flex;
+  gap: var(--space-1);
+  justify-content: center;
+  flex: 1;
+}
+.date-time-range-panel__editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 156px;
+  gap: var(--space-2);
+  align-items: start;
+}
+.date-time-range-panel__month h3 {
+  font-size: var(--font-control);
+  margin: var(--space-1) 0;
+  text-align: center;
+}
+.date-time-range-panel__within {
+  background: var(--accent-subtle);
+}
+.date-time-range-panel__clocks {
+  border-left: 1px solid var(--border);
+  padding-left: var(--space-2);
+}
+.date-time-range-panel__clock h4 {
+  display: none;
+}
+.date-time-range-panel__columns {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.date-time-scroll-column {
+  min-width: 0;
+  text-align: center;
+}
+.date-time-scroll-column + .date-time-scroll-column {
+  border-left: 1px solid var(--border);
+}
+.date-time-scroll-column > span {
+  display: block;
+  font-size: var(--font-label);
+  color: var(--muted);
+}
+.date-time-scroll-column__list {
+  --time-row-height: 28px;
+  --time-visible-rows: 6;
+  height: calc(var(--time-row-height) * var(--time-visible-rows));
+  padding-bottom: calc(var(--time-row-height) * (var(--time-visible-rows) - 1));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: thin;
+  background: transparent;
+}
+.date-time-scroll-column__option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: var(--time-row-height);
+  min-height: var(--time-row-height);
+  scroll-snap-align: start;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+.date-time-scroll-column__option--selected {
+  color: var(--accent);
+  font-weight: 650;
+}
+.date-time-scroll-column__option:hover {
+  color: var(--accent);
+  background: var(--accent-subtle);
+}
+.date-time-range-panel__instructions {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.date-time-range-panel__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+  position: sticky;
+  bottom: -8px;
+  padding-block: var(--space-1);
+  margin-bottom: -8px;
+  background: var(--popover);
+}
+.date-time-range-panel__actions > .ui-button:first-child {
+  margin-right: auto;
+}
+@media (max-width: 700px) {
+  .date-time-range-picker__trigger--has-value {
+    padding-right: 50px;
+  }
+  .date-time-range-panel__editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .date-time-range-panel__clocks {
+    border-left: 0;
+    border-top: 1px solid var(--border);
+    padding: var(--space-1) 0 0;
+    margin-top: var(--space-1);
+  }
+  .date-time-range-panel__shortcuts {
+    gap: 0;
+  }
+  .date-time-range-panel__shortcuts .ui-button {
+    flex: 1;
+    padding-inline: var(--space-1);
+  }
+  .date-time-range-panel__fields {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .date-time-range-panel__fields .field__label {
+    display: none;
+  }
+  .date-time-range-panel__navigation > .ui-tooltip-anchor .ui-button {
+    min-width: var(--touch-target);
+  }
+  .date-time-scroll-column__list {
+    --time-row-height: 44px;
+    --time-visible-rows: 3;
+  }
+}
+@media (pointer: coarse) {
+  .date-time-scroll-column__list {
+    --time-row-height: 44px;
+  }
+}
+.date-time-calendar__day[aria-current="date"]:not(
+    .date-time-calendar__day--selected
+  ) {
+  color: var(--accent);
+  font-weight: 650;
+}
+.date-time-calendar__actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.date-time-calendar .field-error {
+  margin: var(--space-2) 0;
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .date-time-calendar {
+    padding: var(--space-2);
+  }
+  .date-time-calendar__day {
+    min-height: var(--touch-target);
+  }
+  .date-time-picker > .ui-tooltip-anchor {
+    flex: none;
+  }
+}
+@media (forced-colors: active) {
+  .date-time-calendar__day--selected {
+    outline: 1px solid Highlight;
+  }
+}

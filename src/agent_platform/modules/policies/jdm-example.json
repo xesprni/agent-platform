@@ -1,0 +1,42 @@
+{
+  "nodes": [
+    {
+      "id": "in",
+      "name": "输入",
+      "type": "inputNode"
+    },
+    {
+      "id": "expr",
+      "name": "映射",
+      "type": "expressionNode",
+      "content": {
+        "expressions": [
+          {
+            "id": "copy",
+            "key": "copy",
+            "value": "value"
+          }
+        ]
+      }
+    },
+    {
+      "id": "out",
+      "name": "输出",
+      "type": "outputNode"
+    }
+  ],
+  "edges": [
+    {
+      "id": "e1",
+      "type": "edge",
+      "sourceId": "in",
+      "targetId": "expr"
+    },
+    {
+      "id": "e2",
+      "type": "edge",
+      "sourceId": "expr",
+      "targetId": "out"
+    }
+  ]
+}

@@ -1,0 +1,135 @@
+{
+  "key": {
+    "path": "event.business_id"
+  },
+  "body": {
+    "schema_version": "1.0",
+    "message_id": {
+      "$path": "event.event_id"
+    },
+    "idempotency_key": {
+      "$path": "event.business_id"
+    },
+    "trace_id": {
+      "$path": "event.trace_id"
+    },
+    "source": "AGENT_PLATFORM",
+    "business_code": "WALLET_WITHDRAW",
+    "scene_code": "WITHDRAW_RISK",
+    "event_time": {
+      "$path": "source.event_time"
+    },
+    "decision_time": {
+      "$path": "event.completed_at"
+    },
+    "payload": {
+      "request_id": {
+        "$path": "event.request_id"
+      },
+      "withdraw_order_id": {
+        "$path": "event.business_id"
+      },
+      "order_id": {
+        "$path": "event.business_id"
+      },
+      "account_order_id": {
+        "$path": "source.wallet_order.account_order_id"
+      },
+      "third_order_id": {
+        "$path": "source.wallet_order.third_order_id"
+      },
+      "user_id": {
+        "$path": "source.subject_id"
+      },
+      "riskResult": {
+        "$path": "result.decision",
+        "$cases": {
+          "PASS": "REVIEW",
+          "REVIEW": "REVIEW",
+          "REJECT": "REJECT"
+        }
+      },
+      "risk_level": {
+        "$path": "result.risk_level"
+      },
+      "score": {
+        "$path": "result.score"
+      },
+      "final_reason": {
+        "$path": "result.reason"
+      },
+      "hit_codes": [
+        {
+          "$path": "result.reason_code"
+        }
+      ],
+      "amount_usdt": {
+        "$path": "source.wallet_order.amount_usdt"
+      },
+      "currency": {
+        "$path": "source.wallet_order.currency"
+      },
+      "withdraw_channel": {
+        "$path": "source.wallet_order.withdraw_channel"
+      },
+      "chain": {
+        "$path": "source.wallet_order.chain"
+      },
+      "token_id": {
+        "$path": "source.wallet_order.token_id"
+      },
+      "module_results": [
+        {
+          "module": {
+            "$path": "event.result_source",
+            "$cases": {
+              "EXECUTION": "WITHDRAW_PROFILE",
+              "FALLBACK": "POLICY_FALLBACK"
+            }
+          },
+          "score_delta": {
+            "$path": "result.score"
+          },
+          "reason": {
+            "$path": "result.reason"
+          },
+          "risk_level": {
+            "$path": "result.risk_level"
+          },
+          "hit_codes": [
+            {
+              "$path": "result.reason_code"
+            }
+          ],
+          "decision_signal": {
+            "$path": "result.decision",
+            "$cases": {
+              "PASS": "REVIEW",
+              "REVIEW": "REVIEW",
+              "REJECT": "REJECT"
+            }
+          }
+        }
+      ],
+      "manual_review_reason": {
+        "$path": "result.decision",
+        "$cases": {
+          "PASS": "风控通过，提现仍需人工审核。",
+          "REVIEW": {
+            "$path": "result.reason"
+          },
+          "REJECT": ""
+        }
+      }
+    },
+    "metadata": {
+      "payload_hash": "",
+      "environment": "test",
+      "producer": "agent-platform"
+    }
+  },
+  "sha256": {
+    "source": "/payload",
+    "target": "/metadata/payload_hash"
+  }
+}

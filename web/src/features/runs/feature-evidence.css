@@ -1,0 +1,13 @@
+/* 为完整 UTC 时间与窗口保留列宽；窄容器降为单列，不依赖整页断点。 */
+.feature-evidence {
+  --evidence-column-min: 240px;
+}
+
+.feature-evidence .metadata-list {
+  display: grid;
+  grid-template-columns: repeat(
+    auto-fit,
+    minmax(min(100%, var(--evidence-column-min)), 1fr)
+  );
+  gap: var(--space-4) var(--space-8);
+}

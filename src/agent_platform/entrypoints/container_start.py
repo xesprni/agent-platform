@@ -1,0 +1,82 @@
+"""以同一容器的 PID 1 管理 API、组合 Worker、Beat、Kafka 接入和结果投递。
+
+公共 Apollo 入口已加载本环境配置。各角色继承相同的环境、私有心跳目录及启动代数。
+直接运行 Uvicorn/Celery 时不经过本模块。Supervisor 的原生信号处理负责回收子进程。
+"""
+
+import os
+import signal
+import sys
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Final
+from uuid import uuid4
+
+from pydantic import Field, ValidationError
+from supervisor import childutils, supervisord
+
+from agent_platform.entrypoints.runtime_health import CombinedRoleSettings, CombinedRuntimeEnv
+
+
+class ContainerOptions(CombinedRoleSettings):
+    """单副本预算。并发 1–64、防止错误配置无界 fork；停机排空时限 1–3600 秒。"""
+
+    api_port: int = Field(default=8080, validation_alias="AGENT_PLATFORM_API_PORT", ge=1, le=65535)
+    worker_concurrency: int = Field(
+        default=2, validation_alias="AGENT_PLATFORM_WORKER_CONCURRENCY", ge=1, le=64
+    )
+    stop_seconds: int = Field(
+        default=25, validation_alias="AGENT_PLATFORM_CONTAINER_STOP_SECONDS", ge=1, le=3600
+    )
+
+
+class SupervisorFiles:
+    """启动文件均位于镜像包或当前副本本次启动的私有目录。"""
+
+    CONFIG: Final = Path(__file__).with_name("supervisord.conf")
+    FAILURE: Final = "fatal"
+
+
+def _shutdown_on_fatal() -> None:
+    """持续监听启动重试耗尽事件，通知 PID 1 排空其他角色，并保留非零退出原因。"""
+    parent = os.getppid()
+    childutils.listener.wait()
+    directory = Path(os.environ[CombinedRuntimeEnv.DIRECTORY])
+    (directory / SupervisorFiles.FAILURE).touch()
+    childutils.listener.ok()
+    os.kill(parent, signal.SIGTERM)
+    # 等待管理器终止监听器，避免在优雅关闭尚未开始时重新拉起此监听器。
+    signal.pause()
+
+
+def main() -> int:
+    """在当前 PID 前台运行 Supervisor；正常停止返回 0，永久启动失败返回非零。"""
+    try:
+        options = ContainerOptions()
+    except ValidationError:
+        print(
+            "组合容器启动参数无效，请核对角色开关、API 端口、Worker 并发和停机时限", file=sys.stderr
+        )
+        return 2
+    with TemporaryDirectory(prefix="agent-platform-runtime-") as directory:
+        os.environ.update(
+            {
+                CombinedRuntimeEnv.DIRECTORY: directory,
+                CombinedRuntimeEnv.GENERATION: uuid4().hex,
+                # 在 Apollo 合并后补默认值，让显式关闭优先于组合部署默认值。
+                CombinedRuntimeEnv.KAFKA_INGRESS: str(options.kafka_ingress_enabled).lower(),
+                CombinedRuntimeEnv.RESULT_DELIVERY: str(options.delivery_enabled).lower(),
+                "AGENT_PLATFORM_API_PORT": str(options.api_port),
+                "AGENT_PLATFORM_WORKER_CONCURRENCY": str(options.worker_concurrency),
+                "AGENT_PLATFORM_CONTAINER_STOP_SECONDS": str(options.stop_seconds),
+            }
+        )
+        supervisord.main(["-n", "-c", str(SupervisorFiles.CONFIG)])
+        return int((Path(directory) / SupervisorFiles.FAILURE).exists())
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["watch-fatal"]:
+        _shutdown_on_fatal()
+    else:
+        sys.exit(main())

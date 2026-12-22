@@ -1,0 +1,281 @@
+{
+  "schema_version": 2,
+  "kafka_inputs": {
+    "schema_version": 1,
+    "entries": [
+      {
+        "trigger_id": "00000000-0000-4000-8000-000000000001",
+        "source_revision": 1,
+        "source_schema": {
+          "$schema": "https://json-schema.org/draft/2020-12/schema",
+          "type": "object",
+          "properties": {
+            "eventId": {
+              "type": "string",
+              "description": "合成消息事件编号"
+            },
+            "order": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "description": "业务订单编号"
+                },
+                "amount": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "订单金额，示例单位为元"
+                },
+                "currency": {
+                  "type": "string",
+                  "enum": [
+                    "CNY"
+                  ]
+                }
+              },
+              "required": [
+                "id",
+                "amount",
+                "currency"
+              ],
+              "additionalProperties": false
+            },
+            "userId": {
+              "type": "string",
+              "description": "主体编号"
+            },
+            "time": {
+              "type": "string",
+              "format": "date-time"
+            }
+          },
+          "required": [
+            "eventId",
+            "order",
+            "userId",
+            "time"
+          ],
+          "additionalProperties": false
+        },
+        "source_schema_digest": "eba65e20716aa4f357571c07e0a9867ffb06af71cdbc5b092ea00b906ae780e4",
+        "request": {
+          "request_id": "/eventId",
+          "business_id": "/order/id",
+          "subject_id": "/userId",
+          "event_time": "/time"
+        },
+        "data": {
+          "amount": "/order/amount",
+          "order": "/order"
+        }
+      }
+    ]
+  },
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "request_id": {
+        "type": "string"
+      },
+      "business_id": {
+        "type": "string"
+      },
+      "scenario": {
+        "type": "string"
+      },
+      "subject_id": {
+        "type": "string"
+      },
+      "event_time": {
+        "type": "string",
+        "format": "date-time"
+      },
+      "amount": {
+        "type": "number"
+      },
+      "order": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "业务订单编号"
+          },
+          "amount": {
+            "type": "number",
+            "minimum": 0,
+            "description": "订单金额，示例单位为元"
+          },
+          "currency": {
+            "type": "string",
+            "enum": [
+              "CNY"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "amount",
+          "currency"
+        ],
+        "additionalProperties": false
+      },
+      "data": {
+        "type": "object",
+        "properties": {
+          "amount": {
+            "type": "number"
+          },
+          "order": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "业务订单编号"
+              },
+              "amount": {
+                "type": "number",
+                "minimum": 0,
+                "description": "订单金额，示例单位为元"
+              },
+              "currency": {
+                "type": "string",
+                "enum": [
+                  "CNY"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "amount",
+              "currency"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "required": [
+          "amount",
+          "order"
+        ]
+      }
+    },
+    "required": [
+      "request_id",
+      "business_id",
+      "scenario",
+      "subject_id",
+      "event_time",
+      "amount",
+      "order",
+      "data"
+    ]
+  },
+  "output_schema": {
+    "type": "object",
+    "properties": {
+      "business_id": {
+        "type": "string"
+      },
+      "amount": {
+        "type": "number"
+      }
+    },
+    "required": [
+      "business_id",
+      "amount"
+    ],
+    "additionalProperties": false
+  },
+  "graph": {
+    "nodes": [
+      {
+        "id": "evaluate",
+        "kind": "ruleset",
+        "bindings": {
+          "value": "request.amount"
+        },
+        "config": {
+          "rule_ref": "expression.jdm.json",
+          "input_schema": {
+            "type": "object",
+            "properties": {
+              "value": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "value"
+            ]
+          },
+          "output_schema": {
+            "type": "object",
+            "properties": {
+              "copy": {
+                "type": "number"
+              }
+            },
+            "required": [
+              "copy"
+            ]
+          }
+        }
+      },
+      {
+        "id": "result",
+        "kind": "output",
+        "bindings": {
+          "business_id": "request.business_id",
+          "amount": "nodes.evaluate.copy"
+        }
+      }
+    ],
+    "edges": []
+  },
+  "rules": {
+    "expression.jdm.json": {
+      "nodes": [
+        {
+          "id": "in",
+          "name": "输入",
+          "type": "inputNode"
+        },
+        {
+          "id": "expr",
+          "name": "映射",
+          "type": "expressionNode",
+          "content": {
+            "expressions": [
+              {
+                "id": "copy",
+                "key": "copy",
+                "value": "value"
+              }
+            ]
+          }
+        },
+        {
+          "id": "out",
+          "name": "输出",
+          "type": "outputNode"
+        }
+      ],
+      "edges": [
+        {
+          "id": "e1",
+          "type": "edge",
+          "sourceId": "in",
+          "targetId": "expr"
+        },
+        {
+          "id": "e2",
+          "type": "edge",
+          "sourceId": "expr",
+          "targetId": "out"
+        }
+      ]
+    }
+  },
+  "operations": {},
+  "connections": {},
+  "list_bindings": {},
+  "outputs": []
+}

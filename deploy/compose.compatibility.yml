@@ -1,0 +1,92 @@
+# 数据库版本矩阵专用；使用独立 project，串行运行，不复用现有数据卷。
+name: agent-platform-database-compatibility
+services:
+  mysql:
+    profiles: [mysql]
+    image: ${AGENT_PLATFORM_COMPAT_MYSQL_IMAGE:-mysql:8.4}
+    platform: ${AGENT_PLATFORM_COMPAT_MYSQL_PLATFORM:-linux/arm64}
+    mem_limit: ${AGENT_PLATFORM_COMPAT_MYSQL_MEMORY:-1g}
+    cpus: ${AGENT_PLATFORM_COMPAT_MYSQL_CPUS:-1}
+    environment:
+      MYSQL_ROOT_PASSWORD: ${AGENT_PLATFORM_COMPAT_MYSQL_ROOT_PASSWORD:-local-compatibility-password}
+      MYSQL_DATABASE: ap_compatibility
+    command: ['--character-set-server=utf8mb4', '--collation-server=utf8mb4_bin']
+    ports:
+      - '127.0.0.1:${AGENT_PLATFORM_COMPAT_MYSQL_PORT:-23306}:3306'
+    healthcheck:
+      test: ['CMD-SHELL', 'mysqladmin ping -h127.0.0.1 -uroot -p"$$MYSQL_ROOT_PASSWORD" --silent']
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+  redis:
+    profiles: [mysql, doris]
+    image: redis:7-alpine
+    mem_limit: 128m
+    cpus: 0.5
+    ports:
+      - '127.0.0.1:${AGENT_PLATFORM_COMPAT_REDIS_PORT:-23379}:6379'
+    command: ['redis-server', '--save', '', '--appendonly', 'no']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  fe:
+    profiles: [doris]
+    image: ${AGENT_PLATFORM_COMPAT_DORIS_FE_IMAGE:-apache/doris:fe-4.1.0}
+    platform: ${AGENT_PLATFORM_COMPAT_DORIS_PLATFORM:-linux/arm64}
+    hostname: fe
+    mem_limit: ${AGENT_PLATFORM_COMPAT_DORIS_FE_MEMORY:-1g}
+    cpus: ${AGENT_PLATFORM_COMPAT_DORIS_FE_CPUS:-1}
+    environment:
+      FE_SERVERS: fe1:${AGENT_PLATFORM_COMPAT_DORIS_FE_IP:-10.247.86.2}:9010
+      FE_ID: '1'
+      AGENT_PLATFORM_FE_HEAP: ${AGENT_PLATFORM_COMPAT_DORIS_FE_HEAP:-512m}
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        sed -i -E "s/-Xmx[0-9]+[mMgG]/-Xmx$${AGENT_PLATFORM_FE_HEAP}/g; s/-Xms[0-9]+[mMgG]/-Xms$${AGENT_PLATFORM_FE_HEAP}/g" /opt/apache-doris/fe/conf/fe.conf
+        exec bash init_fe.sh
+    ports:
+      - '127.0.0.1:${AGENT_PLATFORM_COMPAT_DORIS_PORT:-29030}:9030'
+    networks:
+      doris:
+        ipv4_address: ${AGENT_PLATFORM_COMPAT_DORIS_FE_IP:-10.247.86.2}
+    healthcheck:
+      test: ['CMD-SHELL', 'mysql -h127.0.0.1 -P9030 -uroot -e "SHOW FRONTENDS" >/dev/null']
+      interval: 5s
+      timeout: 3s
+      retries: 40
+      start_period: 30s
+  be:
+    profiles: [doris]
+    image: ${AGENT_PLATFORM_COMPAT_DORIS_BE_IMAGE:-apache/doris:be-4.1.0}
+    platform: ${AGENT_PLATFORM_COMPAT_DORIS_PLATFORM:-linux/arm64}
+    hostname: be
+    mem_limit: ${AGENT_PLATFORM_COMPAT_DORIS_BE_MEMORY:-2g}
+    cpus: ${AGENT_PLATFORM_COMPAT_DORIS_BE_CPUS:-1}
+    environment:
+      FE_SERVERS: fe1:${AGENT_PLATFORM_COMPAT_DORIS_FE_IP:-10.247.86.2}:9010
+      BE_ADDR: ${AGENT_PLATFORM_COMPAT_DORIS_BE_IP:-10.247.86.3}:9050
+      AGENT_PLATFORM_BE_HEAP: ${AGENT_PLATFORM_COMPAT_DORIS_BE_HEAP:-256m}
+      AGENT_PLATFORM_BE_MEMORY: ${AGENT_PLATFORM_COMPAT_DORIS_BE_INTERNAL_MEMORY:-1792M}
+    entrypoint:
+      - bash
+      - -ec
+      - |
+        sed -i -E "s/-Xmx[0-9]+[mMgG]/-Xmx$${AGENT_PLATFORM_BE_HEAP}/g; s/-Xms[0-9]+[mMgG]/-Xms$${AGENT_PLATFORM_BE_HEAP}/g" /opt/apache-doris/be/conf/be.conf
+        printf '\nmem_limit = %s\n' "$${AGENT_PLATFORM_BE_MEMORY}" >> /opt/apache-doris/be/conf/be.conf
+        exec bash entry_point.sh
+    depends_on:
+      fe:
+        condition: service_healthy
+    networks:
+      doris:
+        ipv4_address: ${AGENT_PLATFORM_COMPAT_DORIS_BE_IP:-10.247.86.3}
+networks:
+  doris:
+    ipam:
+      config:
+        - subnet: ${AGENT_PLATFORM_COMPAT_DORIS_SUBNET:-10.247.86.0/24}

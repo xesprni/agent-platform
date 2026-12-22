@@ -1,0 +1,80 @@
+/* 只有显式选入的页面使用有限高度，旧页面保留原有文档流。 */
+.workspace-frame {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: var(--space-3);
+}
+.workspace-frame > * {
+  min-width: 0;
+}
+.workspace-frame__header,
+.workspace-frame__navigation,
+.workspace-frame__toolbar,
+.workspace-frame__footer {
+  flex-shrink: 0;
+}
+.workspace-frame__header .page-header {
+  margin-bottom: 0;
+}
+.workspace-frame__navigation .tabs {
+  margin-bottom: 0;
+}
+.workspace-frame__toolbar .toolbar {
+  margin-bottom: 0;
+}
+.workspace-frame__content {
+  min-width: 0;
+}
+.workspace-frame__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+  border-top: 1px solid var(--border);
+  background: var(--page);
+}
+.workspace-frame__footer > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+/* 页脚已提供分割线与间距，嵌入分页不再叠加自己的边界和外部留白。 */
+.workspace-frame__footer .pagination {
+  border-top: 0;
+  padding-top: 0;
+  margin-top: 0;
+}
+@media (min-width: 761px) and (min-height: 640px) {
+  .workspace-frame {
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .workspace-frame__content {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-gutter: stable;
+  }
+  .workspace-frame__content--delegated {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    scrollbar-gutter: auto;
+  }
+  .workspace-frame__content--delegated > * {
+    min-height: 0;
+    min-width: 0;
+  }
+}
+@media (max-width: 760px), (max-height: 639px) {
+  .workspace-frame__footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    justify-content: flex-start;
+  }
+}

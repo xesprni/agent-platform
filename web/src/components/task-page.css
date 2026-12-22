@@ -1,0 +1,41 @@
+/* 二级任务页沿用工作台排版，内容与操作分别换行，不压缩窄屏按钮。 */
+.task-page {
+  min-width: 0;
+}
+.task-page__navigation {
+  margin-bottom: var(--space-4);
+}
+.task-page__back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  max-width: 100%;
+  padding-block: var(--space-2);
+  overflow-wrap: anywhere;
+}
+.task-page__content {
+  min-width: 0;
+}
+.task-page__footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+  padding-block: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.task-page__footer > *,
+.task-page .page-header .actions > * {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .task-page__back {
+    min-height: 44px;
+  }
+  .task-page__footer {
+    justify-content: flex-start;
+  }
+}

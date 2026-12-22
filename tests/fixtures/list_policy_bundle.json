@@ -1,0 +1,158 @@
+{
+  "schema_version": 2,
+  "graph": {
+    "nodes": [
+      {
+        "id": "membership",
+        "kind": "list_lookup",
+        "config": {
+          "list_ref": "blocked_devices"
+        },
+        "bindings": {
+          "merchant_id": "request.merchant_id",
+          "device_id": "request.device_id"
+        }
+      },
+      {
+        "id": "risk",
+        "kind": "ruleset",
+        "bindings": {
+          "matched": "nodes.membership.matched"
+        },
+        "config": {
+          "rule_ref": "risk.json"
+        }
+      },
+      {
+        "id": "result",
+        "kind": "output",
+        "bindings": {
+          "decision": "nodes.risk.decision"
+        }
+      }
+    ],
+    "edges": [
+      {
+        "source": "risk",
+        "target": "result"
+      }
+    ]
+  },
+  "rules": {
+    "risk.json": {
+      "nodes": [
+        {
+          "id": "input",
+          "type": "inputNode",
+          "name": "输入",
+          "position": {
+            "x": 0,
+            "y": 0
+          }
+        },
+        {
+          "id": "expr",
+          "type": "expressionNode",
+          "name": "金额规则",
+          "position": {
+            "x": 200,
+            "y": 0
+          },
+          "content": {
+            "expressions": [
+              {
+                "id": "decision",
+                "key": "decision",
+                "value": "matched ? \"REVIEW\" : \"PASS\""
+              }
+            ]
+          }
+        },
+        {
+          "id": "output",
+          "type": "outputNode",
+          "name": "输出",
+          "position": {
+            "x": 400,
+            "y": 0
+          }
+        }
+      ],
+      "edges": [
+        {
+          "id": "a",
+          "sourceId": "input",
+          "targetId": "expr"
+        },
+        {
+          "id": "b",
+          "sourceId": "expr",
+          "targetId": "output"
+        }
+      ]
+    }
+  },
+  "operations": {},
+  "connections": {},
+  "input_schema": {
+    "type": "object",
+    "properties": {
+      "merchant_id": {
+        "type": "string"
+      },
+      "device_id": {
+        "type": "string"
+      }
+    },
+    "required": [
+      "merchant_id",
+      "device_id"
+    ]
+  },
+  "output_schema": {
+    "type": "object",
+    "required": [
+      "decision"
+    ],
+    "properties": {
+      "decision": {
+        "enum": [
+          "PASS",
+          "REVIEW"
+        ]
+      }
+    }
+  },
+  "list_bindings": {
+    "blocked_devices": {
+      "fields": [
+        {
+          "name": "merchant_id",
+          "label": "商户编号",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "device_id",
+          "label": "设备编号",
+          "type": "string",
+          "required": true
+        },
+        {
+          "name": "risk_level",
+          "label": "风险等级",
+          "type": "integer",
+          "required": false
+        }
+      ],
+      "match_fields": [
+        "merchant_id",
+        "device_id"
+      ],
+      "list_id": "synthetic-list",
+      "revision": 1,
+      "kind": "black",
+      "contract_digest": "28279e1c43acedda32e13eca18a99558104e72c21144c54ea4ad5b9c0f19a8e0"
+    }
+  }
+}

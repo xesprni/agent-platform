@@ -1,0 +1,202 @@
+[
+  {
+    "tools": [
+      "rules.list"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/rules.py",
+    "stage": "只读授权目录；合法参数没有额外普通拒绝，范围与授权失败仍停止",
+    "ordinary_case": "tests/integration/test_agent_policy_component_tools.py::test_tenant_creation_is_atomic_idempotent_and_does_not_grant_history",
+    "stop_case": "tests/integration/test_agent_policy_component_tools.py::test_policy_write_and_audit_rollback_when_receipt_cannot_complete"
+  },
+  {
+    "tools": [
+      "rules.create_policy"
+    ],
+    "source": "src/agent_platform/modules/changes/service.py",
+    "stage": "真实EDIT和租户检查后，写入和审计前校验含软删行的场景唯一键；已占用可反馈，并发唯一约束或回执/提交失败仍停止",
+    "ordinary_case": "tests/integration/test_agent_policy_creation_feedback.py::test_duplicate_scenario_feedback_keeps_successful_create_and_sdk_continues",
+    "stop_case": "tests/integration/test_agent_policy_component_tools.py::test_policy_write_and_audit_rollback_when_receipt_cannot_complete",
+    "additional_cases": [
+      "tests/integration/test_agent_policy_creation_feedback.py::test_duplicate_scenario_checks_same_tenant_including_deleted_without_disclosing_target"
+    ]
+  },
+  {
+    "tools": [
+      "rules.get",
+      "rules.create_draft",
+      "rules.list_versions",
+      "rules.list_drafts",
+      "rules.diff"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/rules.py",
+    "stage": "候选/版本读取或新建前目标与基线校验；未接受的新调用可反馈，已有回执重验不伪装未执行",
+    "ordinary_case": "tests/integration/test_agent_rule_precondition_feedback.py::test_create_baseline_and_lookup_rejections_continue_in_real_sdk",
+    "stop_case": "tests/integration/test_agent_policy_context.py::test_bound_gateway_defaults_receipts_and_late_revision_guard",
+    "additional_cases": [
+      "tests/integration/test_agent_context_rejection_feedback.py::test_bound_published_create_draft_rejection_reaches_next_model",
+      "tests/integration/test_agent_context_rejection_feedback.py::test_wrong_bound_targets_continue_without_repeating_successful_writes"
+    ]
+  },
+  {
+    "tools": [
+      "rules.save_draft",
+      "rules.check",
+      "rules.submit_review",
+      "rules.patch_draft",
+      "rules.rulesets.upsert",
+      "rules.rulesets.delete",
+      "data_operations.upsert",
+      "data_operations.delete"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/rules.py",
+    "stage": "同一短事务写前状态及引用校验可反馈；回滚/回执失败和真实外部CAS仍停止",
+    "ordinary_case": "tests/integration/test_agent_candidate_state_feedback.py::test_readonly_candidate_tools_report_rejection_and_model_continues",
+    "stop_case": "tests/integration/test_agent_candidate_state_feedback.py::test_real_revision_conflict_precedes_readonly_state_and_still_stops",
+    "additional_cases": [
+      "tests/integration/test_agent_rule_precondition_feedback.py::test_stale_check_evidence_is_corrected_in_same_run"
+    ]
+  },
+  {
+    "tools": [
+      "rules.simulate"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/rules.py",
+    "stage": "静态拒绝在接受子run前反馈；已接受PENDING和返回后授权失败不重发",
+    "ordinary_case": "tests/integration/test_agent_input_recovery.py::test_feature_compile_rejection_creates_no_child_and_model_can_repair",
+    "stop_case": "tests/integration/test_agent_input_recovery.py::test_missing_binding_never_masks_revocation_or_post_execution_revalidation"
+  },
+  {
+    "tools": [
+      "rules.publish",
+      "rules.rollback",
+      "rules.delete_policy"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/policy_management.py",
+    "stage": "人工中断和真实审核治理保留；写前普通前置拒绝可解释，发布基线及实际CAS冲突仍停止",
+    "ordinary_case": "tests/integration/test_agent_rule_precondition_feedback.py::test_publish_without_real_approval_is_feedback_without_publication",
+    "stop_case": "tests/integration/test_agent_policy_component_tools.py::test_new_online_tools_are_hidden_and_rejected_in_analysis_and_revoked_receipts",
+    "additional_cases": [
+      "tests/integration/test_agent_rule_precondition_feedback.py::test_rollback_missing_version_is_feedback_without_changing_pointer",
+      "tests/integration/test_agent_policy_component_tools.py::test_lifecycle_reuses_reviewed_versions_and_keeps_delete_history"
+    ]
+  },
+  {
+    "tools": [
+      "rules.rulesets.list",
+      "rules.rulesets.get",
+      "data_operations.list",
+      "data_operations.get",
+      "data_operations.validate"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/components.py",
+    "stage": "候选组件读取/静态诊断无外部执行；输入拒绝与诊断返回不等同取数成功",
+    "ordinary_case": "tests/integration/test_agent_policy_component_tools.py::test_new_data_operation_validates_without_execution_and_simulation_stays_governed",
+    "stop_case": "tests/integration/test_agent_policy_component_tools.py::test_selected_scope_cannot_be_broadened_by_supplied_config_or_cross_tenant"
+  },
+  {
+    "tools": [
+      "rules.kafka_input_sources.list",
+      "rules.kafka_input_sources.get",
+      "rules.kafka_inputs.preview"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/components.py",
+    "stage": "来源目录、精确修订读取与纯预览；写前来源拒绝可反馈，正式执行共享快照校验不放宽",
+    "ordinary_case": "tests/integration/test_agent_resource_rejection_feedback.py::test_kafka_source_rejection_remains_pure_and_does_not_change_candidate",
+    "stop_case": "tests/integration/test_agent_kafka_input_tools.py::test_kafka_source_cannot_escape_policy_scope_or_forge_revision"
+  },
+  {
+    "tools": [
+      "skills.list",
+      "skills.create"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/skills.py",
+    "stage": "目录/创建沿用包校验；当前资产版本缺失为持久状态损坏，不作模型输入反馈",
+    "ordinary_case": "tests/integration/test_agent_skill_tools.py::test_real_sdk_dispatch_creates_updates_and_reads_exact_history",
+    "stop_case": "tests/integration/test_agent_resource_rejection_feedback.py::test_current_skill_revision_corruption_is_not_input_feedback"
+  },
+  {
+    "tools": [
+      "skills.get",
+      "skills.update",
+      "skills.delete",
+      "skills.list_versions"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/skills.py",
+    "stage": "授权后新管理调用的明确目标/显式历史修订查找可反馈；live依赖校验、当前版本损坏及外部CAS仍停止",
+    "ordinary_case": "tests/integration/test_agent_resource_rejection_feedback.py::test_skill_missing_target_is_feedback_after_authorization",
+    "stop_case": "tests/integration/test_agent_resource_rejection_feedback.py::test_skill_external_cas_remains_fatal"
+  },
+  {
+    "tools": [
+      "history.list",
+      "history.trace",
+      "history.replay"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/history.py",
+    "stage": "有界历史选择与接受前校验；已接受子run和缓存/返回后重验不宣称未执行",
+    "ordinary_case": "tests/integration/test_agent_context_rejection_feedback.py::test_history_lookup_rejections_reach_next_model",
+    "stop_case": "tests/integration/test_agent_context_rejection_feedback.py::test_history_late_context_rejection_preserves_completed_child",
+    "additional_cases": [
+      "tests/integration/test_agent_rule_precondition_feedback.py::test_replay_precondition_refusal_creates_no_child",
+      "tests/integration/test_agent_context_rejection_feedback.py::test_history_context_rejection_is_initial_only"
+    ]
+  },
+  {
+    "tools": [
+      "history.report"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/history.py",
+    "stage": "普通报告选择拒绝可反馈；事实损坏、已保存/计算后的授权重验保持停止",
+    "ordinary_case": "tests/integration/test_history_report_feedback.py::test_duplicate_report_selection_keeps_replays_and_accepts_corrected_call",
+    "stop_case": "tests/integration/test_history_report_feedback.py::test_persisted_candidate_corruption_is_not_input_feedback"
+  },
+  {
+    "tools": [
+      "connections.list",
+      "connections.get"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/connections.py",
+    "stage": "授权目录内读取拒绝可反馈；缓存范围收紧仍停止，目录可见不隐含数据库执行授权",
+    "ordinary_case": "tests/integration/test_agent_connection_discovery.py::test_directory_is_scoped_before_page_and_never_returns_credentials",
+    "stop_case": "tests/integration/test_agent_connection_discovery.py::test_binding_projection_preserves_legacy_receipts_and_cannot_expand_scope"
+  },
+  {
+    "tools": [
+      "connections.test"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/connections.py",
+    "stage": "新调用精确修订拒绝在probe/PENDING前反馈；已有受理回执及probe后核验同码仍停止",
+    "ordinary_case": "tests/integration/test_agent_resource_rejection_feedback.py::test_connection_revision_feedback_reaches_model_without_network",
+    "stop_case": "tests/integration/test_agent_resource_rejection_feedback.py::test_existing_probe_receipt_missing_revision_stays_fatal"
+  },
+  {
+    "tools": [
+      "database.receipts.list",
+      "database.receipts.get"
+    ],
+    "source": "src/agent_platform/modules/agents/tools/database_receipts.py",
+    "stage": "仅查当前run私人回执；查询失败不能说明原SQL未执行，PENDING/UNKNOWN仍不重发",
+    "ordinary_case": "tests/integration/test_agent_resource_rejection_feedback.py::test_missing_database_receipt_does_not_imply_original_sql_was_not_executed",
+    "stop_case": "tests/integration/test_agent_connection_discovery.py::test_receipts_keep_unknown_and_are_current_run_binding_and_owner_scoped"
+  },
+  {
+    "tools": [
+      "database.execute"
+    ],
+    "source": "src/agent_platform/modules/connections/execution.py",
+    "stage": "模型选错固定连接及本地输入/明确源端拒绝可反馈；发送后复验、UNKNOWN及观察持久化失败停止",
+    "ordinary_case": "tests/integration/test_agent_input_recovery.py::test_wrong_database_selection_is_feedback_without_sql_receipt",
+    "stop_case": "tests/integration/test_agent_input_recovery.py::test_missing_binding_never_masks_revocation_or_post_execution_revalidation"
+  },
+  {
+    "tools": [
+      "doris.list_tables",
+      "doris.describe_table",
+      "doris.query"
+    ],
+    "source": "src/agent_platform/modules/connections/data_query.py",
+    "stage": "实时身份检查后缺旧绑定为专属反馈；缺Grant、真实撤权及只读源端未知仍停止",
+    "ordinary_case": "tests/integration/test_agent_doris_tool_errors.py::test_missing_legacy_binding_is_feedback_and_run_can_answer",
+    "stop_case": "tests/integration/test_agent_doris_tool_errors.py::test_missing_live_grant_is_not_recoverable_binding_mismatch"
+  }
+]

@@ -1,0 +1,467 @@
+/* 管理动作和用量采用连续分区；固定摘要换行，表格复用局部滚动容器。 */
+.agent-management-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.agent-management-fields {
+  border: 0;
+  padding: 0;
+  margin: var(--space-4) 0 0;
+  min-width: 0;
+}
+.agent-management-digest {
+  display: block;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  margin-block: var(--space-2);
+}
+.agent-management-section {
+  min-width: 0;
+}
+.agent-management-section > section {
+  border-top: 1px solid var(--border);
+  margin-top: var(--space-6);
+  padding-top: var(--space-4);
+}
+.agent-management-section p {
+  max-width: 75ch;
+}
+.agent-management-section td,
+.agent-management-section th {
+  font-variant-numeric: tabular-nums;
+}
+.agent-management-filters.filter-bar {
+  /* 应用壳样式可能晚于领域样式加载，组合选择器保证共享flex不覆盖领域grid。 */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 13rem)) auto;
+  justify-content: start;
+  gap: var(--space-3);
+  align-items: end;
+}
+.agent-management-filters > * {
+  min-width: 0;
+}
+/* 记录目录与正文分开阅读；列宽跟随实际工作区，完整标识只在自身换行。 */
+.panel.agent-records-panel {
+  container: agent-records / inline-size;
+  width: 100%;
+  max-inline-size: none;
+}
+.agent-history-intro {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-4);
+  margin-bottom: var(--space-5);
+}
+.agent-history-intro p,
+.agent-record-context {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+.agent-history-intro > .ui-button {
+  flex-shrink: 0;
+}
+.agent-management-filters {
+  padding-bottom: var(--space-5);
+  margin-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+  gap: var(--space-3);
+}
+.agent-management-filters > .field {
+  /* 对齐实际控件，不能把Field默认外边距算入筛选行高度。 */
+  margin: 0;
+}
+.agent-history-directory {
+  min-width: 0;
+}
+.agent-history-list,
+.agent-attempt-list,
+.agent-diff-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.agent-run-columns,
+.agent-run-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-6);
+  align-items: center;
+}
+.agent-run-columns,
+.agent-version-columns {
+  display: none;
+  padding: var(--space-3) var(--space-4);
+  background: var(--table-header-surface);
+  color: var(--table-header-text);
+  font-size: var(--font-label);
+  font-weight: 600;
+  border-block: 1px solid var(--border);
+}
+.agent-run-columns > :last-child,
+.agent-version-columns > :last-child {
+  text-align: end;
+}
+.agent-run-row,
+.agent-version-row {
+  padding: var(--space-5) 0;
+  border-bottom: 1px solid var(--border);
+  row-gap: var(--space-3);
+}
+.agent-run-row > *,
+.agent-version-row > * {
+  min-width: 0;
+}
+.agent-record-identity,
+.agent-record-state,
+.agent-record-usage {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.agent-record-identity,
+.agent-record-actions {
+  grid-column: 1 / -1;
+}
+.agent-record-id {
+  display: block;
+  font-size: var(--font-control);
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.agent-record-secondary {
+  color: var(--muted);
+  font-size: var(--font-label);
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+}
+.agent-record-badges {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.agent-revision-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-compact);
+  font-size: var(--font-label);
+  font-variant-numeric: tabular-nums;
+}
+.agent-record-usage {
+  gap: var(--space-1);
+}
+.agent-record-usage-total {
+  font-size: var(--font-body);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.agent-record-usage-total small {
+  font-size: var(--font-label);
+  color: var(--muted);
+  font-weight: 400;
+}
+.agent-record-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.agent-record-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-control);
+  text-decoration: none;
+  text-underline-offset: 3px;
+  min-height: var(--control-height-small);
+}
+.agent-record-link:hover {
+  text-decoration: underline;
+}
+.agent-history-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  margin-bottom: var(--space-4);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.agent-version-columns,
+.agent-version-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: var(--space-6);
+  align-items: center;
+}
+.agent-version-columns {
+  display: none;
+}
+.agent-version-row > :nth-child(2) {
+  justify-self: end;
+}
+.agent-version-identity {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.agent-version-identity svg {
+  color: var(--muted);
+  flex-shrink: 0;
+}
+.agent-version-identity strong {
+  font-size: var(--font-body);
+  font-variant-numeric: tabular-nums;
+}
+.agent-version-digest code {
+  color: var(--muted);
+  font-size: var(--font-control);
+  overflow-wrap: anywhere;
+}
+.agent-version-actions {
+  justify-self: end;
+}
+.agent-version-unknown {
+  padding: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.agent-version-detail {
+  container: agent-version-detail / inline-size;
+  display: grid;
+  gap: var(--space-5);
+  min-width: 0;
+}
+.agent-version-detail .metadata-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.agent-version-detail .metadata-list > :last-child {
+  grid-column: 1 / -1;
+}
+.agent-version-detail .agent-management-digest {
+  margin: 0;
+}
+.agent-record-notice {
+  margin: 0 0 var(--space-5);
+  color: var(--muted);
+  line-height: 1.7;
+}
+.agent-usage-detail > .agent-usage-group {
+  margin-block: var(--space-5);
+  padding-top: var(--space-5);
+}
+.agent-usage-detail {
+  container: agent-usage / inline-size;
+}
+.agent-usage-detail > .agent-usage-group:first-of-type {
+  border-top: 0;
+  padding-top: 0;
+}
+.agent-usage-group h3 {
+  margin: 0 0 var(--space-4);
+  font-size: var(--font-subtitle);
+  font-weight: 600;
+}
+.agent-usage-group .metadata-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-5) var(--space-4);
+  margin: 0;
+}
+.agent-usage-group .metadata-list dd {
+  line-height: 1.7;
+}
+.agent-history-note {
+  padding: var(--space-4);
+  margin: var(--space-5) 0;
+  color: var(--muted);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-control);
+  font-size: var(--font-label);
+  line-height: 1.8;
+}
+.agent-attempt-list {
+  margin-bottom: var(--space-3);
+}
+.agent-attempt-list > li {
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.agent-attempt-list > li:first-child {
+  padding-top: 0;
+}
+.agent-attempt-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
+}
+.agent-attempt-list .metadata-list {
+  grid-template-columns: 1fr;
+}
+.agent-version-diff > .agent-record-context {
+  margin-block: var(--space-4) var(--space-5);
+}
+.agent-diff-selectors {
+  display: grid;
+  grid-template-columns: 1fr;
+  margin-bottom: var(--space-5);
+  gap: var(--space-6);
+}
+.agent-revision-picker {
+  min-width: 0;
+}
+.agent-revision-picker .pagination {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+.agent-revision-picker .ui-disclosure {
+  margin-top: var(--space-2);
+}
+.agent-diff-summary {
+  color: var(--text);
+  font-weight: 500;
+}
+.agent-diff-list {
+  display: grid;
+  gap: var(--space-5);
+  margin-top: var(--space-4);
+}
+.agent-diff-item {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+  min-width: 0;
+}
+.agent-diff-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-4);
+  background: var(--surface-subtle);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.agent-diff-path {
+  overflow-wrap: anywhere;
+  word-break: break-all;
+  font-size: var(--font-control);
+}
+.agent-diff-operation {
+  flex-shrink: 0;
+  font-size: var(--font-label);
+  color: var(--muted);
+}
+.agent-diff-operation--add {
+  color: var(--success);
+}
+.agent-diff-operation--remove {
+  color: var(--danger);
+}
+.agent-diff-values {
+  display: grid;
+  grid-template-columns: 1fr;
+}
+.agent-diff-side {
+  min-width: 0;
+  padding: var(--space-4);
+  overflow-wrap: anywhere;
+}
+.agent-diff-side + .agent-diff-side {
+  border-top: 1px solid var(--border);
+}
+.agent-diff-side h4 {
+  margin: 0 0 var(--space-3);
+  font-size: var(--font-label);
+  color: var(--muted);
+  font-weight: 500;
+}
+.agent-diff-side > .agent-management-digest {
+  font-size: var(--font-label);
+  color: var(--muted);
+}
+/* 断点以面板正文宽度计算，侧栏、抽屉和窗口宽度变化共用同一重排规则。 */
+@container agent-records (min-width: 56rem) {
+  .agent-run-columns,
+  .agent-run-row {
+    grid-template-columns:
+      minmax(0, 1.7fr) minmax(0, 1fr) minmax(0, 1fr)
+      minmax(10rem, auto);
+  }
+  .agent-version-columns,
+  .agent-version-row {
+    grid-template-columns: minmax(0, 0.8fr) minmax(0, 1fr) minmax(0, 1.4fr) auto;
+  }
+  .agent-run-columns,
+  .agent-version-columns {
+    display: grid;
+  }
+  .agent-run-row,
+  .agent-version-row {
+    padding-inline: var(--space-4);
+  }
+  .agent-record-identity,
+  .agent-record-actions {
+    grid-column: auto;
+  }
+  .agent-record-actions {
+    flex-direction: column;
+    align-items: flex-end;
+    gap: var(--space-2);
+  }
+  .agent-version-row > :nth-child(2) {
+    justify-self: start;
+  }
+}
+@container agent-records (min-width: 48rem) {
+  .agent-diff-selectors,
+  .agent-diff-values {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .agent-diff-side + .agent-diff-side {
+    border-top: 0;
+    border-left: 1px solid var(--border);
+  }
+}
+@container agent-records (max-width: 40rem) {
+  .agent-management-filters.filter-bar {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .agent-management-filters > button {
+    grid-column: 1 / -1;
+    justify-self: start;
+  }
+}
+@container agent-version-detail (max-width: 24rem) {
+  .agent-version-detail .metadata-list {
+    grid-template-columns: 1fr;
+  }
+}
+@container agent-usage (min-width: 40rem) {
+  .agent-usage-group .metadata-list {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .agent-attempt-list .metadata-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px), (pointer: coarse) {
+  .agent-record-link {
+    min-height: var(--touch-target);
+  }
+}

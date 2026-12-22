@@ -1,0 +1,39 @@
+/* 不导入 preflight，避免重置成熟第三方画布；shadcn 使用相同语义 token。 */
+@layer theme, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+@source "../components/ui";
+@custom-variant dark (&:is(.dark *));
+@theme inline {
+  /* 间距固定4px步长，字号随显示偏好变化；紧凑按钮h-7/h-8/h-9对应28/32/36px。 */
+  --spacing: 4px;
+  --text-xs: var(--font-label);
+  --text-sm: var(--font-control);
+  --text-base: var(--font-body);
+  --text-lg: var(--font-title);
+  --text-xl: var(--font-overlay-title);
+  --text-2xl: var(--font-headline);
+  --radius-sm: var(--radius-compact);
+  --radius-md: var(--radius-control);
+  --radius-lg: var(--radius-surface);
+  --radius-xl: var(--radius-overlay);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted-background);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent-background);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}

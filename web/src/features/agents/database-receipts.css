@@ -1,0 +1,185 @@
+/* 回执阅读层专用布局；不改变其它页面的MetadataList或文字动作。 */
+.database-receipt-list {
+  min-width: 0;
+}
+.database-receipt-list__toolbar {
+  margin-bottom: 0;
+}
+.database-receipt-list__toolbar p {
+  margin: 0;
+}
+.database-receipt-list td:first-child code {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.database-receipt-list td:first-child small {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--muted);
+}
+.database-receipt-list__detail-action.ui-button {
+  padding-inline: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.database-receipt-list__detail-action.ui-button:hover:not(:disabled) {
+  color: var(--accent-hover);
+  background: transparent;
+  border-color: transparent;
+  text-decoration-thickness: 2px;
+}
+.database-receipt-detail {
+  min-width: 0;
+  container-type: inline-size;
+}
+.database-receipt-detail__heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+.database-receipt-detail h3 {
+  margin: 0;
+  font-size: var(--font-body);
+  font-weight: 650;
+  line-height: 1.5;
+}
+.database-receipt-overview {
+  padding: var(--space-4);
+  border-radius: var(--radius-control);
+  background: var(--surface-subtle);
+}
+.database-receipt-fields > .metadata-list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4) var(--space-6);
+  margin: 0;
+}
+.database-receipt-fields .metadata-list dt {
+  margin-bottom: var(--space-1);
+}
+.database-receipt-fields .metadata-list dd {
+  line-height: 1.6;
+}
+.database-receipt-state {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--font-control);
+  font-weight: 550;
+  line-height: 1.6;
+}
+.database-receipt-state svg {
+  flex-shrink: 0;
+}
+.database-receipt-state--recorded {
+  color: var(--accent);
+}
+.database-receipt-state--success {
+  color: var(--success);
+}
+.database-receipt-state--warning {
+  color: var(--warning);
+}
+.database-receipt-state--danger {
+  color: var(--danger);
+}
+.database-receipt-state--neutral {
+  color: var(--muted);
+}
+.database-receipt-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-label);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+.database-receipt-overview > .database-receipt-note {
+  margin-top: var(--space-3);
+  color: var(--muted);
+}
+.database-receipt-caution {
+  margin: var(--space-3) 0 0;
+  color: var(--warning);
+  font-size: var(--font-control);
+  line-height: 1.7;
+}
+.database-receipt-section {
+  margin-top: var(--space-6);
+}
+.database-receipt-section > h3 {
+  margin-bottom: var(--space-3);
+}
+.database-receipt-times {
+  margin-top: var(--space-4);
+}
+.database-receipt-times dd {
+  color: var(--muted);
+  font-size: var(--font-control);
+}
+.database-receipt-errors {
+  padding: var(--space-4);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-control);
+}
+.database-receipt-errors code {
+  color: var(--danger);
+}
+.database-receipt-rows {
+  min-width: 0;
+  margin-top: var(--space-5);
+}
+.database-receipt-rows h4 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--font-control);
+  font-weight: 600;
+}
+.database-receipt-empty {
+  margin: 0;
+  padding: var(--space-3);
+  background: var(--surface-subtle);
+  color: var(--muted);
+  font-size: var(--font-control);
+}
+.database-receipt-rows__table {
+  max-height: 360px;
+  overflow: auto;
+}
+.database-receipt-rows__table td {
+  max-width: 320px;
+}
+.database-receipt-rows__table small {
+  display: block;
+  color: var(--muted);
+  font-weight: 400;
+}
+.database-receipt-rows .pagination {
+  margin-top: var(--space-2);
+}
+.database-receipt-technical {
+  margin-top: var(--space-6);
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+.database-receipt-detail .ui-disclosure {
+  margin-block: 0;
+}
+.database-receipt-detail > .json-details {
+  margin-top: var(--space-3);
+}
+.database-receipt-technical .ui-disclosure__content {
+  padding-bottom: var(--space-3);
+}
+.database-receipt-technical code {
+  font-size: var(--font-label);
+}
+@container (min-width: 480px) {
+  .database-receipt-fields > .metadata-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

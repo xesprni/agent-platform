@@ -1,0 +1,56 @@
+/* 复用检查器容器与语义 token，小屏单列；停用表单保持固定快照可读。 */
+.policy-llm {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+}
+.policy-node-form .policy-task-template > .field {
+  margin-bottom: var(--space-1);
+}
+.policy-task-template__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  justify-content: space-between;
+  margin-bottom: var(--space-2);
+}
+.policy-task-template__tools > small {
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+.policy-task-template__tools > .ui-select {
+  width: auto;
+  max-width: 100%;
+}
+.policy-llm section,
+.policy-llm-picker,
+.policy-llm-tools {
+  min-width: 0;
+}
+.policy-llm fieldset {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+}
+.policy-llm-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+.policy-llm-skill {
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.policy-llm .toolbar {
+  flex-wrap: wrap;
+}
+@container (max-width: 380px) {
+  .policy-llm-grid {
+    grid-template-columns: 1fr;
+  }
+}

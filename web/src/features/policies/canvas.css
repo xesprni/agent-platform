@@ -1,0 +1,434 @@
+/* 策略工作区让画布优先占满宽度；属性栏由使用者按需展开。 */
+.policy-canvas-workspace {
+  container-type: inline-size;
+  container-name: policy-canvas;
+  min-width: 0;
+}
+.canvas-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+  min-width: 0;
+}
+.canvas-node-tools,
+.canvas-node-group {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.canvas-node-tools {
+  min-width: 0;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.canvas-toolbar > .ui-tooltip-anchor {
+  flex-shrink: 0;
+}
+.canvas-node-group {
+  flex-shrink: 0;
+}
+.canvas-node-group + .canvas-node-group::before {
+  content: "";
+  height: 16px;
+  border-inline-start: 1px solid var(--border);
+  margin-inline-end: var(--space-1);
+}
+.canvas-toolbar .ui-button {
+  gap: 6px;
+  padding-inline: var(--space-2);
+  flex-shrink: 0;
+}
+.canvas-node-group .ui-button > svg {
+  color: var(--muted);
+}
+.canvas-inspector-toggle[aria-expanded="true"] {
+  color: var(--accent);
+  background: var(--accent-subtle);
+  border-color: var(--accent);
+}
+.canvas-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  min-width: 0;
+}
+.canvas-layout.with-inspector {
+  grid-template-columns: minmax(0, 1fr);
+}
+.canvas {
+  /* JDM 默认把蓝色节点类别绑定到主色，换肤时仍以蓝色区别节点类型。 */
+  --node-color-blue: var(--grl-color-info);
+  --grl-color-primary-bg-fade: var(--surface-subtle);
+  height: clamp(480px, 62vh, 760px);
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-surface);
+  overflow: hidden;
+}
+.policy-canvas-skeleton,
+.policy-canvas-readonly {
+  display: grid;
+  align-content: center;
+  gap: var(--space-3);
+  height: 100%;
+  padding: clamp(20px, 5vw, 64px);
+  background: var(--surface-subtle);
+}
+.policy-canvas-skeleton {
+  justify-items: start;
+}
+.policy-canvas-skeleton .skeleton-bar,
+.policy-canvas-skeleton .skeleton-card {
+  display: block;
+  border-radius: var(--radius-control);
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--border) 42%, var(--surface-subtle)) 0%,
+    color-mix(in srgb, var(--border) 78%, var(--surface-subtle)) 50%,
+    color-mix(in srgb, var(--border) 42%, var(--surface-subtle)) 100%
+  );
+  background-size: 220% 100%;
+  animation: policy-canvas-shimmer var(--motion-shimmer) ease-in-out infinite;
+}
+.policy-canvas-skeleton .skeleton-bar {
+  width: min(60%, 280px);
+  height: 12px;
+}
+.policy-canvas-skeleton .skeleton-bar--short {
+  width: min(38%, 180px);
+}
+.policy-canvas-skeleton .skeleton-card {
+  width: min(100%, 560px);
+  height: 180px;
+}
+.policy-canvas-readonly {
+  align-content: start;
+  overflow: auto;
+}
+.policy-canvas-readonly p {
+  margin: 0;
+}
+.policy-canvas-readonly ol {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding-inline-start: 1.5rem;
+}
+.policy-canvas-readonly li {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  background: var(--page);
+}
+.policy-canvas-readonly li span {
+  color: var(--muted);
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+@keyframes policy-canvas-shimmer {
+  0% {
+    background-position: 100% 0;
+  }
+  100% {
+    background-position: -100% 0;
+  }
+}
+
+.canvas .grl-dt .table tbody tr.selected {
+  /* 决策表选中行与工具栏共用 SDK 变量，仅在选中行切换成强调底色。 */
+  --grl-color-primary-bg-fade: var(--accent-subtle);
+}
+.canvas .grl-ce .cm-tooltip > ul li[aria-selected="true"] {
+  color: var(--accent-foreground);
+  background: var(--accent-subtle);
+}
+.rules-canvas {
+  height: clamp(520px, 70vh, 820px);
+}
+.inspector {
+  background: var(--page);
+  padding: 16px;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  height: clamp(480px, 62vh, 760px);
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-top: 0;
+  min-width: 0;
+}
+.inspector[hidden] {
+  display: none;
+}
+.inspector h3 {
+  margin-bottom: var(--space-3);
+}
+.inspector-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-3);
+  background: var(--page);
+  padding-block: var(--space-3) var(--space-2);
+  margin-top: calc(-1 * var(--space-3));
+  border-bottom: 1px solid var(--border);
+}
+.inspector-header h3 {
+  margin: 0;
+}
+.inspector-node-name {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--font-control);
+}
+.inspector .muted {
+  font-size: var(--font-label);
+}
+.inspector .json-editor textarea {
+  min-height: 180px;
+}
+.node-description {
+  font-size: var(--font-label);
+  color: var(--muted);
+}
+.policy-dependency-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.policy-dependency-item {
+  min-width: 0;
+  padding-block: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.policy-dependency-item:last-child {
+  border-bottom: 0;
+}
+.policy-dependency-item .policy-dependency-target {
+  max-width: 100%;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: start;
+}
+.policy-dependency-item p {
+  margin-block: var(--space-2) 0;
+  overflow-wrap: anywhere;
+}
+/* JDM 1.52 无公开 palette 开关：只隐藏业务 DAG 的 palette，RuleSet 保持完整。 */
+.policy-business-canvas .grl-dg__aside__menu {
+  display: none;
+}
+/* 属性区按实际工作区容器宽度分栏，窗口大小不能代替可用画布宽度。 */
+@container policy-canvas (max-width: 920px) {
+  .canvas-node-group {
+    gap: 0;
+  }
+  .canvas-node-group .ui-button {
+    padding-inline: 6px;
+  }
+}
+@container policy-canvas (max-width: 810px) {
+  .canvas-inspector-toggle span {
+    display: none;
+  }
+}
+@container policy-canvas (max-width: 750px) {
+  .canvas-node-group .ui-button > svg {
+    display: none;
+  }
+}
+@container policy-canvas (max-width: 610px) {
+  .canvas-toolbar {
+    align-items: flex-start;
+  }
+  .canvas-node-tools,
+  .canvas-node-group {
+    flex-wrap: wrap;
+    gap: 0;
+    flex-shrink: 1;
+  }
+  .canvas-node-group + .canvas-node-group {
+    flex-basis: 100%;
+  }
+  .canvas-node-group + .canvas-node-group::before {
+    display: none;
+  }
+}
+@container policy-canvas (min-width: 920px) {
+  .canvas-layout.with-inspector {
+    grid-template-columns: minmax(0, 1fr) clamp(440px, 45%, 680px);
+  }
+  .canvas-layout.with-ruleset-inspector {
+    grid-template-columns: minmax(280px, 1fr) min(960px, max(640px, 65%));
+  }
+  .canvas-layout.with-inspector > .inspector {
+    max-height: clamp(480px, 62vh, 760px);
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+}
+@media (min-width: 761px) and (min-height: 640px) {
+  .policy-canvas-workspace {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 296px;
+    gap: var(--space-1);
+  }
+  .canvas-toolbar {
+    flex-shrink: 0;
+    margin-bottom: 0;
+  }
+  .policy-canvas-workspace .canvas-layout {
+    flex: 1;
+    min-height: 220px;
+    align-items: stretch;
+  }
+  .policy-canvas-workspace .policy-business-canvas {
+    height: 100%;
+    min-height: 220px;
+  }
+  .policy-canvas-workspace .inspector {
+    min-height: 0;
+    height: 100%;
+  }
+  @container policy-canvas (min-width: 920px) {
+    .policy-canvas-workspace .canvas-layout.with-inspector {
+      grid-template-rows: minmax(0, 1fr);
+    }
+    .policy-canvas-workspace .canvas-layout.with-inspector > .inspector {
+      max-height: 100%;
+    }
+  }
+}
+@container policy-canvas (max-width: 919px) {
+  .canvas-layout.with-inspector > .inspector {
+    grid-row: 1;
+    border-top: 1px solid var(--border);
+    height: clamp(420px, 65vh, 680px);
+    padding: var(--space-3);
+  }
+  .canvas-layout.with-inspector {
+    grid-template-rows: auto minmax(280px, 1fr);
+    overflow: auto;
+  }
+}
+@media (max-width: 700px) {
+  .canvas {
+    height: 460px;
+  }
+  .rules-canvas {
+    height: 560px;
+  }
+}
+
+.node-contract-section {
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+.node-contract-section > h4 {
+  margin: 0 0 8px;
+  font-size: var(--font-body);
+}
+.node-contract-section > p {
+  margin-block: 6px;
+}
+
+.node-expression-rules {
+  display: grid;
+  gap: 12px;
+  margin-block: 10px;
+}
+
+.node-expression-rule {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+}
+
+.node-expression-rule > .actions strong {
+  margin-inline-end: auto;
+}
+
+.node-rule-expressions,
+.node-rule-expression-group {
+  display: grid;
+  gap: var(--space-2);
+  align-content: start;
+  min-width: 0;
+}
+
+.node-rule-expressions .field {
+  min-width: 0;
+  margin-bottom: 0;
+  overflow-wrap: anywhere;
+}
+
+@container (min-width: 480px) {
+  .node-rule-expressions {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: var(--space-4);
+    align-items: start;
+  }
+}
+
+.node-expression-rule textarea {
+  font-family: ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+
+.ruleset-input-composer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+.ruleset-input-composer > section {
+  min-width: 0;
+}
+
+.ruleset-input-composer h4 {
+  margin-block: 0 var(--space-2);
+}
+
+.ruleset-input-source {
+  padding: var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-control);
+  margin-block-end: var(--space-2);
+  overflow-wrap: anywhere;
+}
+
+.ruleset-input-fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.ruleset-input-fields button {
+  min-width: 0;
+  height: auto;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ruleset-input-composer .json-view {
+  max-height: clamp(260px, 42vh, 420px);
+  overflow: auto;
+}
+
+@container (min-width: 480px) {
+  .ruleset-input-composer {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

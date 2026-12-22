@@ -1,0 +1,292 @@
+/* 创建表单以字段组分区，避免外层 fieldset 重复加框并压缩栅格宽度。 */
+.policy-create-form > fieldset {
+  display: block;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.policy-create-form > fieldset > .form-grid > .field:last-child {
+  grid-column: 1 / -1;
+}
+.policy-create-form .ui-disclosure {
+  margin-top: var(--space-3);
+}
+.task-form-actions {
+  width: 100%;
+  min-width: 0;
+}
+.task-form-actions .toolbar {
+  justify-content: flex-end;
+  margin: 0;
+}
+.task-form-actions > p {
+  margin-block: var(--space-2);
+}
+.policy-create-form .form-grid {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.policy-detail-workspace {
+  gap: 4px;
+}
+.policy-workspace-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.policy-workspace-back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  white-space: nowrap;
+}
+.policy-workspace-title {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-width: 0;
+}
+.policy-workspace-title h1 {
+  margin: 0;
+  font-size: calc(18px + var(--font-step));
+  overflow-wrap: anywhere;
+}
+.policy-workspace-title p {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-label);
+  overflow-wrap: anywhere;
+}
+.policy-workspace-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.policy-workspace-navigation {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-width: 0;
+  border-bottom: 1px solid var(--border);
+}
+.policy-workspace-navigation .tabs {
+  flex: 1;
+  border-bottom: 0;
+}
+.policy-workspace-navigation .tabs button,
+.change-editor__tabs button {
+  min-height: 36px;
+  padding-block: var(--space-2);
+}
+.policy-context-bar {
+  flex: 0 1 21rem;
+  min-width: 0;
+}
+.policy-context-bar > .field {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+}
+.policy-context-bar > .field > .field__label {
+  margin: 0;
+  white-space: nowrap;
+}
+.change-editor {
+  min-width: 0;
+  container: change-editor / inline-size;
+}
+.change-editor__actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-1);
+}
+.change-editor__facts {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--font-label);
+  color: var(--muted);
+  flex: 1 1 24rem;
+}
+.change-editor__buttons {
+  flex: 0 1 auto;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 100%;
+}
+/* 编排模式下页签和保存动作共用一行，窄屏按内容换行。 */
+.change-editor__actions:has(> .change-editor__tabs) {
+  border-bottom: 1px solid var(--border);
+  row-gap: var(--space-1);
+}
+.change-editor__actions > .change-editor__tabs {
+  min-height: var(--control-height-small);
+  margin: 0;
+  border: 0;
+}
+.change-editor__actions > .change-editor__tabs + .change-editor__buttons {
+  flex-basis: auto;
+  margin: 0 0 var(--space-1) auto;
+}
+.change-editor__gate {
+  color: var(--warning);
+}
+.change-editor__gate--passed {
+  color: var(--accent);
+}
+.change-editor__tabs {
+  gap: var(--space-4);
+  margin-bottom: var(--space-1);
+}
+.change-editor > p {
+  margin-block: var(--space-2);
+}
+.change-editor__body,
+.change-editor__view,
+.change-editor__mode {
+  min-width: 0;
+}
+.policy-contract-current {
+  margin: 0 0 var(--space-1);
+  font-size: var(--font-label);
+}
+.policy-contract-notice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--space-2);
+  margin-bottom: var(--space-1);
+  min-width: 0;
+}
+.policy-contract-notice > .ui-disclosure {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.policy-contract-notice .ui-disclosure__trigger {
+  min-height: 28px;
+  padding-block: var(--space-1);
+  color: var(--warning);
+  font-size: var(--font-label);
+}
+.policy-contract-notice .ui-disclosure__content p {
+  margin: 0 0 var(--space-2);
+  max-width: 72ch;
+}
+.policy-contract-notice > .alert {
+  grid-column: 1 / -1;
+}
+@container change-editor (max-width: 48rem) {
+  .change-editor__facts,
+  .change-editor__buttons {
+    flex-basis: 100%;
+  }
+  .change-editor__buttons {
+    justify-content: flex-start;
+  }
+}
+@media (min-width: 761px) and (min-height: 640px) {
+  .change-editor {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .change-editor > :not(.change-editor__body) {
+    flex-shrink: 0;
+  }
+  .change-editor__body {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+  /* 高度传到真实 JDM 宿主，避免固定画布被外层滚动区截去首屏节点。 */
+  .change-editor__view--graph:not([hidden]),
+  .change-editor__mode--graph {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 330px;
+  }
+  .change-editor__mode--graph > .policy-contract-notice,
+  .change-editor__mode--graph > .policy-contract-current {
+    flex-shrink: 0;
+  }
+}
+@media (max-width: 760px) {
+  .policy-workspace-header {
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--space-2);
+  }
+  .policy-workspace-actions {
+    grid-column: 1 / -1;
+    justify-content: flex-end;
+    flex-wrap: wrap;
+  }
+  .policy-workspace-navigation {
+    flex-direction: column-reverse;
+    align-items: stretch;
+    gap: var(--space-1);
+  }
+  .policy-context-bar {
+    flex-basis: auto;
+  }
+  .change-editor__facts {
+    flex-basis: 100%;
+  }
+  .policy-workspace-navigation .tabs button,
+  .change-editor__tabs button,
+  .policy-contract-notice .ui-disclosure__trigger {
+    min-height: 44px;
+  }
+}
+
+/* 紧凑工具区将高度交由原 flex 画布填满，窄屏保留触控尺寸。 */
+@media (min-width: 761px) {
+  .policy-workspace-header {
+    gap: 8px;
+  }
+  .policy-workspace-header .ui-button,
+  .policy-context-bar .ui-select-trigger,
+  .change-editor__buttons .ui-button,
+  .policy-canvas-workspace .canvas-toolbar .ui-button {
+    min-height: 28px;
+    padding-block: 3px;
+  }
+  .policy-workspace-navigation .tabs,
+  .change-editor__tabs {
+    margin-block: 0;
+    gap: 16px;
+  }
+  .policy-workspace-navigation .tabs button,
+  .change-editor__tabs button {
+    min-height: 28px;
+    padding-block: 3px;
+  }
+  .change-editor__actions {
+    margin: 0;
+    gap: 4px 12px;
+  }
+  .change-editor__buttons {
+    margin: 0;
+  }
+  .policy-workbench {
+    padding: 4px;
+  }
+}

@@ -1,0 +1,42 @@
+# 示例为现有风控 Deployment 的 strategic merge patch，镜像标签由发布流水线更新。
+# 容器名必须与目标清单一致。由 HPA 管理副本数时，从此示例移除 replicas。
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-platform-deployment
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 0
+      maxSurge: 1
+  template:
+    spec:
+      # 示例留出 preStop 以及 Worker 正常退出的时间，按实际最长排空预算调整。
+      terminationGracePeriodSeconds: 120
+      containers:
+        - name: agent-platform
+          command: null
+          args: null
+          startupProbe:
+            httpGet:
+              path: /health/live
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 36
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 8080
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 8080
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 2

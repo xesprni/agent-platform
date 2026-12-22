@@ -1,0 +1,65 @@
+.kafka-inputs-editor,
+.kafka-input-mapping,
+.kafka-input-preview {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.kafka-inputs-choices,
+.kafka-input-source-field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.kafka-input-source-field > .field,
+.kafka-inputs-choices > .field {
+  margin-bottom: 0;
+}
+.kafka-input-heading,
+.kafka-input-add-field,
+.kafka-input-business-field {
+  display: flex;
+  align-items: end;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+.kafka-input-heading {
+  align-items: center;
+}
+.kafka-input-heading h3 {
+  margin: 0;
+}
+.kafka-input-add-field > .field {
+  flex: 1 1 12rem;
+  margin-bottom: 0;
+}
+.kafka-input-business-field > .kafka-input-source-field {
+  flex: 1 1 22rem;
+}
+.kafka-input-standard-fields {
+  display: grid;
+  gap: var(--space-3);
+}
+.kafka-input-mapping,
+.kafka-input-preview {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-4);
+}
+.kafka-input-schema-notice {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.kafka-input-preview .feedback {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 700px) {
+  .kafka-inputs-choices,
+  .kafka-input-source-field {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .kafka-input-business-field > .kafka-input-source-field {
+    flex-basis: 100%;
+  }
+}

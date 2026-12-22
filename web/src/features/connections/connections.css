@@ -1,0 +1,264 @@
+/* 连接目录与长表单各自占据合适宽度；字段按编辑区真实宽度分栏。 */
+.connection-workspace {
+  display: grid;
+  gap: var(--space-6);
+  align-items: start;
+  grid-template-columns: minmax(0, 1fr);
+}
+.connection-workspace > * {
+  min-width: 0;
+}
+.connection-editor-panel {
+  container-type: inline-size;
+  container-name: connection-editor;
+}
+.connection-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.connection-form-grid > * {
+  min-width: 0;
+}
+.connection-config-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  min-width: 0;
+}
+.connection-config-group legend {
+  padding: 0 var(--space-2) 0 0;
+  font-weight: 600;
+}
+.connection-config-group .field {
+  min-width: 0;
+}
+.connection-advanced-fields,
+.connection-configuration-summary {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-6);
+  padding-block: var(--space-3);
+}
+.connection-advanced-fields {
+  container: connection-advanced / inline-size;
+}
+.connection-protocol-summary {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 75ch;
+}
+.connection-protocol-summary strong {
+  font-size: var(--font-subtitle);
+  font-weight: 600;
+}
+.connection-protocol-summary p,
+.connection-parameter-description,
+.connection-configuration-section > p {
+  color: var(--muted);
+  margin: 0;
+  line-height: 1.65;
+}
+.connection-parameter-group {
+  /* 全局 fieldset 使用 flex；此处说明与字段须垂直排列，避免字段网格被挤窄。 */
+  display: block;
+  min-width: 0;
+  width: 100%;
+  margin: 0;
+  padding: var(--space-5) 0 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.connection-parameter-group legend {
+  padding: 0 var(--space-3) 0 0;
+  font-weight: 600;
+}
+.connection-parameter-fields {
+  display: grid;
+  min-width: 0;
+  width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-4) var(--space-5);
+  margin-block: var(--space-4);
+}
+@container connection-advanced (min-width: 560px) {
+  .connection-parameter-fields {
+    grid-template-columns: repeat(2, minmax(0, 22rem));
+  }
+}
+@container connection-advanced (min-width: 920px) {
+  .connection-parameter-fields {
+    grid-template-columns: repeat(3, minmax(0, 22rem));
+  }
+}
+.connection-configuration-section {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-3);
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+.connection-configuration-section h2 {
+  margin: 0;
+  font-size: var(--font-title);
+}
+.connection-configuration-section .metadata-list {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 22rem));
+}
+@media (min-width: 1100px) {
+  .connection-workspace {
+    grid-template-columns: minmax(240px, 280px) minmax(0, 1fr);
+  }
+}
+@container connection-editor (min-width: 560px) {
+  .connection-config-group {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .connection-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* 工作区只让字段区滚动；固定标题、章节与保存区共享剩余高度。 */
+.connection-editor-panel {
+  height: 100%;
+  min-height: 0;
+}
+.connection-task-form {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.connection-task-fields {
+  min-height: 0;
+  min-width: 0;
+  overflow: auto;
+  flex: 1;
+  padding: var(--space-2) 2px var(--space-4);
+  background: transparent;
+}
+.connection-form-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  flex: none;
+  padding: var(--space-3) 0;
+}
+.connection-form-actions > .alert,
+.connection-form-actions > [role="status"] {
+  flex-basis: 100%;
+  order: -1;
+}
+.connection-task-form [hidden],
+.connection-read-section[hidden] {
+  display: none;
+}
+.connection-directory-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+.connection-directory-actions {
+  text-align: end;
+}
+.connection-state-control {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-2);
+  max-width: 26rem;
+}
+.connection-state-control .alert {
+  margin: 0;
+}
+.connection-revision-list {
+  max-height: min(34dvh, 23rem);
+  overflow: auto;
+}
+.connection-revision-row {
+  padding: var(--space-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+.connection-revision-row .choice-row {
+  margin: 0;
+}
+.connection-revision-read {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+}
+.connection-json-reading {
+  max-height: 58dvh;
+  overflow: auto;
+}
+/* 凭据短任务的用户名、密码按当前弹层容器分列。 */
+.form-dialog-content:has(.connection-revision-list) > .connection-config-group {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  padding-top: 0;
+  border: 0;
+}
+@media (max-width: 760px), (max-height: 639px) {
+  .connection-task-form,
+  .connection-editor-panel {
+    height: auto;
+  }
+  .connection-task-fields {
+    overflow: visible;
+  }
+  .connection-form-actions {
+    position: sticky;
+    bottom: 0;
+    background: var(--surface);
+  }
+}
+@media (max-width: 640px) {
+  .form-dialog-content:has(.connection-revision-list)
+    > .connection-config-group {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container connection-editor (min-width: 1040px) {
+  .connection-config-group {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .connection-config-group--address {
+    grid-template-columns: minmax(0, 2fr) minmax(80px, 0.6fr) minmax(0, 1.4fr);
+  }
+  .connection-config-ca {
+    grid-column: 2 / -1;
+  }
+  .connection-credential-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 展开的一级动作可换行，窄工作区保留可阅读的主栏窗口。 */
+.connection-directory-table table {
+  min-width: 46rem;
+  table-layout: fixed;
+}
+.connection-directory-table th:nth-child(2) {
+  width: 12rem;
+}
+.connection-directory-table th:nth-child(3) {
+  width: 7rem;
+}
+
+.connection-directory-table th:last-child {
+  width: 14rem;
+}
+@container (max-width: 42rem) {
+  .connection-directory-table th:last-child {
+    width: 10rem;
+  }
+}

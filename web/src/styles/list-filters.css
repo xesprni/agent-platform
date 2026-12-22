@@ -1,0 +1,131 @@
+/* 目录筛选共用固定尺寸；显式接入，避免影响编辑表单与画布工具条。 */
+.list-filters.list-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px;
+  min-width: 0;
+}
+.list-filters.list-filters
+  > :is(
+    .field,
+    .run-policy-filter,
+    div:has(> .field),
+    div:has(> .run-policy-filter)
+  ) {
+  flex: 0 0 auto;
+  width: var(--list-filter-width, 260px);
+  min-width: 0;
+  max-width: 100%;
+}
+.list-filters.list-filters .field {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 0;
+  min-width: 0;
+}
+.list-filters.list-filters .field__label {
+  height: 20px;
+  margin-bottom: 0;
+  line-height: 20px;
+}
+.list-filters.list-filters
+  :is(.ui-input, .ui-select__trigger, .date-time-range-picker__trigger) {
+  box-sizing: border-box;
+  height: 32px;
+  min-height: 32px;
+  width: 100%;
+  border-radius: var(--radius-control);
+}
+.list-filters.list-filters
+  .ui-button:not(.ui-select__trigger):not(.date-time-range-picker__trigger):not(
+    .ui-icon-button
+  ) {
+  min-width: 64px;
+  height: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-control);
+  white-space: nowrap;
+}
+.list-filters.list-filters
+  > :is(.ui-button, .ui-tooltip-anchor, .ui-checkbox-label) {
+  margin-top: 28px;
+}
+.list-filters.list-filters > :has(> .date-time-range-picker),
+.list-filters.list-filters > .message-filter-range {
+  --list-filter-width: 360px;
+}
+.list-filters.list-filters .date-time-range-picker__trigger > span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+/* 带查询按钮的业务编号表单本身是一组，组内仍按标签高度对齐。 */
+.list-filters.list-filters > .list-filters__inline {
+  flex: 0 0 auto;
+  max-width: 100%;
+}
+.list-filters.list-filters .run-policy-filter {
+  max-width: 100%;
+}
+.list-filters.list-filters > .list-filters__actions {
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  margin-top: 28px;
+}
+.list-filters.list-filters > .message-filter-range {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  align-items: stretch;
+}
+.list-filters.list-filters .message-filter-range > .field,
+.list-filters.list-filters .message-filter-range .date-time-range-picker {
+  flex: none;
+  width: 100%;
+}
+.list-filters.list-filters .message-filter-range .field__label {
+  flex-basis: auto;
+}
+.list-filters.list-filters .message-filter-range .field-error {
+  order: initial;
+}
+/* 列表动作、分页与表格外框使用统一控件圆角，状态标签保留自身语义样式。 */
+.data-table.data-table {
+  border-radius: var(--radius-surface);
+}
+.data-table .ui-button.ui-button,
+.pagination :is(.ui-button, .ui-select__trigger) {
+  border-radius: var(--radius-control);
+}
+@media (max-width: 700px) {
+  .list-filters.list-filters
+    > :is(
+      .field,
+      .run-policy-filter,
+      div:has(> .field),
+      div:has(> .run-policy-filter),
+      .list-filters__inline
+    ) {
+    width: 100%;
+    max-width: 100%;
+  }
+  .list-filters.list-filters
+    :is(.ui-input, .ui-select__trigger, .date-time-range-picker__trigger),
+  .list-filters.list-filters
+    .ui-button:not(.ui-select__trigger):not(
+      .date-time-range-picker__trigger
+    ):not(.ui-icon-button) {
+    height: 40px;
+    min-height: 40px;
+  }
+  .list-filters.list-filters
+    > :is(.ui-button, .ui-tooltip-anchor, .ui-checkbox-label) {
+    margin-top: 0;
+  }
+  .list-filters.list-filters > .list-filters__actions {
+    margin-top: 0;
+  }
+}

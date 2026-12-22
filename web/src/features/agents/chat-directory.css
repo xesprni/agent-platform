@@ -1,0 +1,31 @@
+.chat-directory-table table {
+  min-width: 42rem;
+}
+.chat-directory-table th:first-child {
+  width: 52%;
+}
+.chat-directory-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2, 8px);
+}
+.chat-directory-meta {
+  color: var(--muted);
+  font-size: var(--font-label);
+  margin: 6px 0 0 26px;
+}
+.chat-directory-meta span {
+  margin-left: 12px;
+}
+.chat-directory-empty {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--muted);
+}
+.chat-directory-empty svg {
+  margin: 0 auto 12px;
+}
+.chat-directory-empty h2 {
+  color: var(--text);
+  font-size: var(--font-title);
+}

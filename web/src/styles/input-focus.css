@@ -1,0 +1,99 @@
+/* 输入焦点只绘制既有边框。角度不继承，复合输入不会带动内部按钮。 */
+@property --input-focus-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 120deg;
+}
+
+@keyframes input-focus-flow {
+  to {
+    --input-focus-angle: 480deg;
+  }
+}
+
+.ui-input:not(:disabled):focus,
+.ui-textarea:not(:disabled):focus,
+.ui-select__trigger:not(:disabled):focus,
+.ui-select__search:focus-within,
+.code-editor:has(.cm-content:focus),
+.code-editor--fallback:has(.ui-textarea:not(:disabled):focus),
+.agent-message-composer:has(.ui-textarea:not(:disabled):focus) {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--surface), var(--surface)) padding-box,
+    conic-gradient(
+        from var(--input-focus-angle),
+        var(--focus-start),
+        var(--focus-end),
+        color-mix(in srgb, var(--focus-end) 55%, var(--focus-start)),
+        var(--focus-start)
+      )
+      border-box;
+  outline: none;
+  box-shadow: none;
+  animation: var(--input-focus-animation);
+}
+
+/* 搜索区沿已有底边流动；编辑器和聊天由外壳承载，内层不再重复描边。 */
+.ui-select__search > input:focus,
+.code-editor--fallback .ui-textarea:not(:disabled):focus,
+.agent-message-composer__form .ui-textarea:not(:disabled):focus {
+  border-color: transparent;
+  background: transparent;
+  outline: none;
+  box-shadow: none;
+  animation: none;
+}
+
+/* 错误优先于流动焦点，持续保留原有错误文字与红色边界。 */
+:is(.ui-input, .ui-textarea, .ui-select__trigger)[aria-invalid="true"]:not(
+    :disabled
+  ):focus,
+.code-editor--fallback:has(
+  .ui-textarea[aria-invalid="true"]:not(:disabled):focus
+),
+.agent-message-composer:has(.ui-textarea[aria-invalid="true"]):has(
+    .ui-textarea:not(:disabled):focus
+  ) {
+  border-color: var(--danger);
+  background: var(--surface);
+  animation: none;
+}
+.agent-message-composer:has(.ui-textarea[aria-invalid="true"]) {
+  border-color: var(--danger);
+}
+.agent-message-composer__form
+  .ui-textarea[aria-invalid="true"]:not(:disabled):focus,
+.code-editor--fallback .ui-textarea[aria-invalid="true"]:not(:disabled):focus {
+  border-color: transparent;
+  background: transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --input-focus-animation: none;
+  }
+}
+
+/* 系统强制色彩会移除渐变，使用系统轮廓保证键盘焦点仍可辨认。 */
+@media (forced-colors: active) {
+  .ui-input:not(:disabled):focus,
+  .ui-textarea:not(:disabled):focus,
+  .ui-select__trigger:not(:disabled):focus,
+  .ui-select__search:focus-within,
+  .code-editor:has(.cm-content:focus),
+  .code-editor--fallback:has(.ui-textarea:not(:disabled):focus),
+  .agent-message-composer:has(.ui-textarea:not(:disabled):focus) {
+    border-color: Highlight;
+    background: Canvas;
+    color: CanvasText;
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+    animation: none;
+  }
+  .ui-select__search > input:focus,
+  .code-editor--fallback .ui-textarea:not(:disabled):focus,
+  .agent-message-composer__form .ui-textarea:not(:disabled):focus {
+    outline: none;
+  }
+}

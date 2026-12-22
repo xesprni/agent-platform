@@ -1,0 +1,10 @@
+/* 两行统计只有版本、比例和三个计数，手机可在一个视口里同时核对两组。 */
+.policy-rollout-counts.data-table > table {
+  min-width: 0;
+}
+
+@container data-table (max-width: 28rem) {
+  .policy-rollout-counts :is(th, td) {
+    padding-inline: 0.375rem;
+  }
+}

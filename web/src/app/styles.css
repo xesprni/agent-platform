@@ -1,0 +1,14 @@
+/* 样式入口只组织依赖，各层维护自己的职责与选择器。 */
+@import "../styles/tokens.css";
+@import "../styles/base.css";
+@import "../styles/layout.css";
+@import "../styles/forms.css";
+@import "../styles/tables.css";
+@import "../components/ui.css";
+@import "../styles/input-focus.css";
+@import "../styles/features.css";
+@import "../features/auth/login.css";
+@import "../features/policies/canvas.css";
+@import "../styles/motion.css";
+@import "../styles/list-filters.css";
+@import "../styles/list-actions.css";
