@@ -168,7 +168,7 @@ export function Select({
   const visible = open && surfaceActive;
   const painted = usePopupPresence(visible, popup);
   const [query, setQuery] = useState("");
-  const [active, setActive] = useState(-1);
+  const [activeIndex, setActive] = useState<number | null>(-1);
   const [invalid, setInvalid] = useState(false);
   const [position, setPosition] = useState({
     transformOrigin: "",
@@ -208,6 +208,8 @@ export function Select({
     () => filtered.flatMap((item, index) => (item.disabled ? [] : [index])),
     [filtered],
   );
+  // 搜索后直接使用已过滤结果的首个可用项，避免在输入事件内重复扫描。
+  const active = activeIndex ?? enabled[0] ?? -1;
   const windowed = useOptionWindow({
     list: listbox,
     options: filtered,
@@ -300,23 +302,22 @@ export function Select({
     if (!visible) return;
     function reposition() {
       if (!trigger.current || !popup.current) return;
+      const triggerBounds = trigger.current.getBoundingClientRect();
       setPosition(
         reusePosition(
           positionPopup({
             trigger: trigger.current,
+            triggerBounds,
             popup: popup.current,
             width:
               popupWidth === "trigger"
-                ? Math.max(
-                    trigger.current.getBoundingClientRect().width,
-                    SelectLayout.minWidth,
-                  )
+                ? Math.max(triggerBounds.width, SelectLayout.minWidth)
                 : Math.max(
                     popupWidth === "wide"
                       ? SelectLayout.wideMinWidth
                       : SelectLayout.minWidth,
                     Math.min(
-                      trigger.current.getBoundingClientRect().width,
+                      triggerBounds.width,
                       popupWidth === "wide"
                         ? SelectLayout.wideMaxWidth
                         : SelectLayout.compactMaxWidth,
@@ -521,16 +522,8 @@ export function Select({
                   placeholder={searchPlaceholder}
                   value={query}
                   onChange={(event) => {
-                    const next = event.target.value;
-                    setQuery(next);
-                    const term = next.trim().toLocaleLowerCase();
-                    let index = -1;
-                    const first = available.findIndex((item, position) => {
-                      if (!searchKeys[position].includes(term)) return false;
-                      index++;
-                      return !item.disabled;
-                    });
-                    setActive(first < 0 ? -1 : index);
+                    setQuery(event.target.value);
+                    setActive(null);
                   }}
                 />
               </div>

@@ -80,7 +80,14 @@ export function useRequest<T>(
       controllerRef.current?.abort();
     };
   }, [request, reload, keepPreviousData]);
-  return { data, error, loading, reload, reloadAsync };
+  // 翻页后的首帧也标记加载中，避免旧 total 触发新页码收缩或启动旧轮询。
+  return {
+    data,
+    error,
+    loading: loading || activeLoad.current !== request,
+    reload,
+    reloadAsync,
+  };
 }
 
 export function useMutation() {

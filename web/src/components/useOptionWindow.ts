@@ -43,11 +43,13 @@ export function useOptionWindow({
     });
     return { rows, indices };
   }, [options]);
-  const start = layout
-    ? (layout.indices[Math.max(0, firstRow - overscan)] ?? 0)
+  // 筛选缩短列表时，旧滚动位置可能超过末行。重置滚动前的首帧也必须保持窗口上限。
+  const anchor = layout
+    ? Math.min(firstRow, Math.max(0, layout.indices.length - viewportRows))
     : 0;
+  const start = layout ? layout.indices[Math.max(0, anchor - overscan)] : 0;
   const end =
-    layout?.indices[firstRow + viewportRows + overscan] ?? options.length;
+    layout?.indices[anchor + viewportRows + overscan] ?? options.length;
   const top = layout
     ? layout.rows[start] -
       Number(

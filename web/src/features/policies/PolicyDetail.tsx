@@ -92,18 +92,28 @@ function PolicyDetailSession({ identity }: { identity: string }) {
     dirtyRef.current = value;
     setDirty(value);
   }, []);
+  // 身份或深链切换会重挂会话。首次读取须确认未删除，后续同策略刷新才可并发。
+  const knownActive = useRef(false);
   const query = useRequest(
     useCallback(
       async (signal: AbortSignal) => {
-        // 已删除策略仍展示历史身份，独立的草稿目录失败不应遮挡删除事实。
-        const [policy, result] = await Promise.all([
-          policyApi.detail(id, signal),
+        const detail = policyApi.detail(id, signal);
+        const readChanges = () =>
           policyApi.changes(id, signal).then(
             (changes) => ({ changes }),
             (error: unknown) => ({ error }),
-          ),
+          );
+        const [policy, result] = await Promise.all([
+          detail,
+          knownActive.current
+            ? readChanges()
+            : detail.then((item) =>
+                item.deleted_at || signal.aborted ? null : readChanges(),
+              ),
         ]);
-        if (policy.deleted_at)
+        if (!signal.aborted) knownActive.current = !policy.deleted_at;
+        // 并发刷新期间如已删除，仍以详情为准，只允许阅读历史版本与审计。
+        if (policy.deleted_at || !result)
           return { policy, changes: { items: [], total: 0 } };
         if ("error" in result) throw result.error;
         const changes = result.changes;

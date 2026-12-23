@@ -8,6 +8,7 @@ interface PopupBoundary {
 
 export interface PopupPositionOptions {
   trigger: HTMLElement;
+  triggerBounds?: DOMRect;
   popup: HTMLElement;
   width: number;
   /** 内部滚动列表需提供完整内容高度，避免外壳限高后丢失真实展开需求。 */
@@ -48,6 +49,7 @@ function popupBoundary(trigger: HTMLElement, gap: number): PopupBoundary {
 export function positionPopup({
   trigger,
   popup,
+  triggerBounds,
   width: desiredWidth,
   contentHeight: intrinsicHeight,
   maxHeight = Number.POSITIVE_INFINITY,
@@ -61,7 +63,7 @@ export function positionPopup({
   maxHeight: number;
   transformOrigin: string;
 } {
-  const bounds = trigger.getBoundingClientRect();
+  const bounds = triggerBounds ?? trigger.getBoundingClientRect();
   const boundary = popupBoundary(trigger, viewportGap);
   const width = Math.max(
     0,

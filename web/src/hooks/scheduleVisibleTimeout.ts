@@ -5,6 +5,7 @@ export function scheduleVisibleTimeout(
 ): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active = true;
+  let paused = document.hidden;
   function cancel() {
     active = false;
     clearTimeout(timer);
@@ -16,7 +17,9 @@ export function scheduleVisibleTimeout(
     callback();
   }
   function visibilityChanged() {
-    if (document.hidden) clearTimeout(timer);
+    if (paused === document.hidden) return;
+    paused = document.hidden;
+    if (paused) clearTimeout(timer);
     else run();
   }
   document.addEventListener("visibilitychange", visibilityChanged);

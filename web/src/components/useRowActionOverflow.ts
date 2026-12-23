@@ -1,5 +1,5 @@
 /** 按实际列宽折叠操作，保留原组件挂载及其确认和结果核验状态。 */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ActionMenuItem } from "./ActionMenu";
 
 class RowActionLayout {
@@ -20,14 +20,20 @@ function schedule(host: Element) {
   pending.add(host);
   frame ??= window.requestAnimationFrame(() => {
     frame = undefined;
-    const measurements = Array.from(pending, (element) => ({
-      element,
-      width: element.getBoundingClientRect().width,
-    }));
-    pending.clear();
-    for (const { element, width } of measurements)
-      callbacks.get(element)?.(width);
+    flushWidths();
   });
+}
+function flushWidths() {
+  if (!pending.size) return;
+  if (frame !== undefined) window.cancelAnimationFrame(frame);
+  frame = undefined;
+  const measurements = Array.from(pending, (element) => ({
+    element,
+    width: element.getBoundingClientRect().width,
+  }));
+  pending.clear();
+  for (const { element, width } of measurements)
+    callbacks.get(element)?.(width);
 }
 function scheduleAll() {
   hosts.forEach(schedule);
@@ -133,8 +139,7 @@ export function useRowActionOverflow() {
         "data-action-tone",
       ],
     });
-    // 首次绘制前同步收纳，保证首帧的可达操作与实际列宽一致。
-    update(host.getBoundingClientRect().width);
+    schedule(host);
     return () => {
       stop();
       mutation.disconnect();
@@ -143,5 +148,7 @@ export function useRowActionOverflow() {
         .forEach((node) => node.removeAttribute("data-row-action-overflow"));
     };
   }, []);
+  // 同轮挂载的所有行完成注册后统一初测。若首帧已处理则直接返回。
+  useEffect(flushWidths, []);
   return { root, items };
 }

@@ -460,5 +460,30 @@ it("列表内部滚动不重定位，外部连续滚动按帧合并", async () =
     () =>
       new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
   );
-  expect(bounds).toHaveBeenCalledTimes(2);
+  expect(bounds).toHaveBeenCalledOnce();
+});
+
+it("仅打开且拥有 fieldset 祖先时观察禁用变化，关闭后释放", async () => {
+  const observer = vi.spyOn(MutationObserver.prototype, "observe");
+  const disconnect = vi.spyOn(MutationObserver.prototype, "disconnect");
+  const { container } = render(
+    <fieldset>
+      <Select value="a">
+        <option value="a">甲</option>
+      </Select>
+    </fieldset>,
+  );
+  const fieldset = container.querySelector("fieldset");
+  if (!fieldset) throw new Error("未找到字段组");
+  const observed = () =>
+    observer.mock.calls.some(([node]) => node === fieldset);
+  expect(observed()).toBe(false);
+  fireEvent.click(screen.getByRole("combobox"));
+  expect(observed()).toBe(true);
+  await act(async () => {
+    fieldset.disabled = true;
+  });
+  expect(screen.getByRole("combobox")).toBeDisabled();
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(disconnect).toHaveBeenCalled();
 });
