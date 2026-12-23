@@ -1,0 +1,66 @@
+/* 预设与连接共用语义色；以内容区宽度重排，避免压缩操作触达区域。 */
+.agent-cli .panel {
+  container-type: inline-size;
+  margin-bottom: var(--space-4);
+}
+.agent-cli .cli-presets {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  column-gap: var(--space-6);
+}
+.agent-cli .cli-row,
+.agent-cli .cli-preset {
+  display: grid;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) 0;
+  border-top: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.agent-cli .cli-preset {
+  grid-template-rows: auto auto 1fr auto;
+  align-items: start;
+}
+.agent-cli .cli-preset > :last-child {
+  justify-self: start;
+}
+.agent-cli .cli-controls,
+.agent-cli .cli-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.agent-cli .cli-heading {
+  justify-content: space-between;
+}
+.agent-cli .cli-row {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+}
+.agent-cli .cli-row small,
+.agent-cli .cli-preset small,
+.agent-cli .cli-preset code {
+  display: block;
+  color: var(--muted);
+  font-size: var(--font-label);
+}
+.agent-cli .cli-receipt {
+  padding: var(--space-4);
+  background: var(--surface-subtle);
+  border-radius: var(--radius-surface);
+  margin-bottom: var(--space-4);
+  overflow-wrap: anywhere;
+}
+@container (max-width: 900px) {
+  .agent-cli .cli-presets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .agent-cli .cli-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@container (max-width: 560px) {
+  .agent-cli .cli-presets {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -34,6 +34,7 @@ from agent_platform.adapters.agent_runtime.steering import SteeringCheckpoint
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
 from agent_platform.bootstrap.runtime import Runtime
+from agent_platform.modules.agent_cli.contracts import CliLimits
 from agent_platform.modules.agents.approval_binding import decision_matches, interrupt_payload
 from agent_platform.modules.agents.config_loader import AgentConfigLoader
 from agent_platform.modules.agents.conversation_history import ConversationHistoryProjection
@@ -183,9 +184,10 @@ class AgentWorker:
                 transport=PinnedHTTPX2Transport(), follow_redirects=False, trust_env=False
             ))
                              if model_config.get("provider") == "anthropic" else None)
-            gateway = ModelGateway(RuntimeAssetAccess(self.database, self.settings, claim), claim, config, client, self.model_override, native_client, model_pins)
+            gateway = ModelGateway(RuntimeAssetAccess(self.database, self.settings, claim), claim, config, client, self.model_override, native_client, model_pins, cli=self.runtime.cli)
             middleware = GuardedExecution(gateway=gateway, budget=budget, conversations=self.conversations, claim=claim,
-                allowed_tools=frozenset(tool.name for tool in tools) | RuntimeLimits.file_tools(config),
+                allowed_tools=frozenset() if model_config.get("provider") == CliLimits.PROVIDER else
+                frozenset(tool.name for tool in tools) | RuntimeLimits.file_tools(config),
                 concurrency=config.execution.max_concurrency, metrics=self.runtime.metrics, steering=self.steering,
                 compaction_journal=PersistentCompactionJournal(self.database, claim))
             graph = AgentFactory(self.persistence).create(AgentBuild(claim=claim, config=config, tools=tools,

@@ -3,6 +3,7 @@ import {
   Activity,
   BookOpen,
   Bot,
+  Terminal,
   MessageSquare,
   CalendarClock,
   Cable,
@@ -41,6 +42,7 @@ export const navigation: NavigationGroup[] = [
     items: [
       { path: "/agents", title: "Chat 聊天", icon: MessageSquare },
       { path: "/agents/manage", title: "Agent管理", icon: Bot },
+      { path: "/agent-cli", title: "Agent CLI 接入", icon: Terminal, permission: "connections.manage" },
     ],
   },
   {

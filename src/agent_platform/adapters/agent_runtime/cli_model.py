@@ -1,0 +1,79 @@
+"""把隔离 CLI 适配到 Deep Agents 的非流式模型，凭据和进程对象不进入 SDK 序列化。"""
+
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Self
+
+from langchain_core.callbacks import AsyncCallbackManagerForLLMRun
+from langchain_core.language_models import BaseChatModel
+from langchain_core.messages import AIMessage, BaseMessage
+from langchain_core.outputs import ChatGeneration, ChatResult
+from pydantic import PrivateAttr
+
+from agent_platform.adapters.agent_cli.runtime import CliRuntime
+from agent_platform.modules.agent_cli.contracts import CliBinding
+from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.json import canonical_json
+
+
+@dataclass(frozen=True, kw_only=True)
+class CliEndpoint:
+    """单次物理调用读取固定镜像与实时凭据。"""
+
+    runtime: CliRuntime
+    binding: CliBinding
+    key: str = field(repr=False)
+    max_tokens: int
+
+
+class CliChat(BaseChatModel):
+    """只投影可见文本和角色。无供应商用量回执时，沿用平台保守预留。"""
+
+    _endpoint: CliEndpoint = PrivateAttr()
+
+    def configure(self, endpoint: CliEndpoint) -> None:
+        """模型构造后注入，不把调用参数变成可追踪的公开模型字段。"""
+        self._endpoint = endpoint
+
+    @property
+    def _llm_type(self) -> str:
+        return "agent-cli"
+
+    def bind_tools(self, tools: Sequence[object], **kwargs: object) -> Self:
+        """CLI 不支持 SDK 工具协商，拒绝错误装配。"""
+        if tools:
+            raise DomainError("CLI_TEXT_ONLY", "CLI 连接不允许工具绑定", 409)
+        return self
+
+    def _get_request_payload(
+        self, messages: list[BaseMessage], **kwargs: object
+    ) -> dict[str, object]:
+        return {
+            "model": self._endpoint.binding.model_id,
+            "messages": [{"role": message.type, "text": message.text} for message in messages],
+        }
+
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: object = None,
+        **kwargs: object,
+    ) -> ChatResult:
+        raise DomainError("AGENT_ASYNC_REQUIRED", "CLI 仅支持异步调用", 409)
+
+    async def _agenerate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: object,
+    ) -> ChatResult:
+        endpoint = self._endpoint
+        reply = await endpoint.runtime.complete(
+            endpoint.binding, endpoint.key, canonical_json(self._get_request_payload(messages))
+        )
+        # 各家 CLI 没有统一的服务端输出上限，按 UTF-8 字节保守约束平台接收量。
+        if len(reply.encode()) > endpoint.max_tokens:
+            raise DomainError("CLI_OUTPUT_LIMIT", "CLI 回复超过输出预算，请调整输出上限", 409)
+        return ChatResult(generations=[ChatGeneration(message=AIMessage(content=reply))])

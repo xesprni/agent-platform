@@ -6,7 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
 from agent_platform.bootstrap.identifiers import parse_public_uid
-from agent_platform.modules.agents.assets import AgentAssetService
+from agent_platform.modules.agents.assets import AgentAssetService, AssetKinds
 from agent_platform.modules.agents.config_loader import AgentConfigLoader
 from agent_platform.modules.agents.model_catalog import ModelCatalog
 from agent_platform.modules.agents.models import AgentAsset
@@ -50,7 +50,7 @@ class RuntimeAssetAccess:
             actor = await AgentProfileAccess.require_run(session, self.claim, database=self.database)
             await self._require_skills(session, actor)
             assets = AgentAssetService(session, self.settings)
-            asset = await assets.get(asset_id, kind, actor)
+            asset = await assets.get(asset_id, AssetKinds.AGENT_MODELS if kind == AssetKinds.MODEL else kind, actor)
             current = await assets.revision(asset)
             frozen = TypeAdapter(JsonObject).validate_python(self.claim.bundle["model"]) if kind == "model" else next(
                 (item for item in TypeAdapter(list[JsonObject]).validate_python(self.claim.bundle.get("mcps", []))
@@ -77,4 +77,4 @@ class RuntimeAssetAccess:
                     raise DomainError("MCP_TOOL_DENIED", "MCP 工具不在固定授权交集中", 403)
             if kind == "model":
                 ModelCatalog.require(current.config, config)
-            return await assets.credential(asset_id, kind, actor, capability=capability)
+            return await assets.credential(asset_id, asset.kind, actor, capability=capability)

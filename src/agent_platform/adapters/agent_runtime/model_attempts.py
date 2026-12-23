@@ -26,6 +26,7 @@ from pydantic import PrivateAttr
 
 from agent_platform.adapters.agent_runtime.anthropic_model import ManagedAnthropicEndpoint
 from agent_platform.adapters.agent_runtime.budget import AgentBudget
+from agent_platform.adapters.agent_runtime.cli_model import CliChat
 from agent_platform.adapters.agent_runtime.context_compaction import (
     ContextLimits,
     ContextWindow,
@@ -99,14 +100,14 @@ class ModelAttemptController:
     budget: AgentBudget
     selection: RequestModelSelection
     deadline: datetime | None
-    build_model: Callable[[], Awaitable[ChatOpenAI | ManagedAnthropicEndpoint]]
+    build_model: Callable[[], Awaitable[ChatOpenAI | ManagedAnthropicEndpoint | CliChat]]
     emit: Callable[[str, JsonObject], Awaitable[None]]
     window: ContextWindow | None = None
     purpose: str = "response"
 
     async def _prepare(
         self, messages: list[BaseMessage], stop: list[str] | None, kwargs: dict[str, Any]
-    ) -> tuple[ChatOpenAI | ManagedAnthropicEndpoint, int, dict[str, Any]]:
+    ) -> tuple[ChatOpenAI | ManagedAnthropicEndpoint | CliChat, int, dict[str, Any]]:
         model = await self.build_model()
         payload = model._get_request_payload(messages, stop=stop, **kwargs)
         bound = len(canonical_json(payload).encode()) + ModelAttemptPolicy.ENVELOPE_TOKENS * (
@@ -356,5 +357,11 @@ class BudgetedChatOpenAI(_BudgetedRequests, ChatOpenAI):
 
 class BudgetedChatAnthropic(_BudgetedRequests, ManagedAnthropicEndpoint):
     """Messages 请求使用同一持久预算，并保留 Anthropic SDK 的工具与流式解析。"""
+
+    _attempts: ModelAttemptController = PrivateAttr()
+
+
+class BudgetedCliChat(_BudgetedRequests, CliChat):
+    """CLI 同样逐次预留预算、记录结果并受 deadline 约束。"""
 
     _attempts: ModelAttemptController = PrivateAttr()

@@ -57,7 +57,7 @@ export function AgentModelFields({
     useCallback(
       (signal: AbortSignal) =>
         api.request(
-          `/model-connections?offset=${page * pageSize}&limit=${pageSize}`,
+          `/model-connections?offset=${page * pageSize}&limit=${pageSize}&include_cli=true`,
           listSchema(connection),
           { signal },
         ),
@@ -157,6 +157,11 @@ export function AgentModelFields({
         <p className="muted">
           {catalog.data.provider} · {catalog.data.base_url} · 当前连接 r
           {catalog.data.revision}，发布时固定依赖修订。
+        </p>
+      )}
+      {catalog.data?.provider === "cli" && (
+        <p className="muted">
+          CLI 只支持纯文本。请关闭流式输出、重试及全部工具和技能，采样参数留空，工作区选择只读。
         </p>
       )}
       {current && (

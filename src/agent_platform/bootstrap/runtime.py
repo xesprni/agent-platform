@@ -4,6 +4,7 @@ import asyncio
 
 import httpx
 
+from agent_platform.adapters.agent_cli.runtime import CliRuntime
 from agent_platform.adapters.agent_runtime.grafana import GrafanaMCPClient
 from agent_platform.adapters.agent_runtime.persistence import AgentPersistenceFactory
 from agent_platform.adapters.connectors.base import ConnectorRegistry
@@ -72,6 +73,7 @@ class Runtime:
         self, database: Database, settings: Settings, *, role: ProcessRole = ProcessRole.EMBEDDED
     ) -> None:
         self.database, self.settings = database, settings
+        self.cli = CliRuntime(settings.agent_cli)
         self._workflow_persistence: AgentPersistenceFactory | None = None
         self._workflow_persistence_lock = asyncio.Lock()
         self.metrics = ProcessMetrics(

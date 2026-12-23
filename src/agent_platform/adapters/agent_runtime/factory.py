@@ -37,9 +37,11 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command
 from pydantic import SecretStr, TypeAdapter
 
+from agent_platform.adapters.agent_cli.runtime import CliRuntime
 from agent_platform.adapters.agent_runtime.access import RuntimeAssetAccess
 from agent_platform.adapters.agent_runtime.anthropic_model import ManagedAnthropicEndpoint
 from agent_platform.adapters.agent_runtime.budget import AgentBudget
+from agent_platform.adapters.agent_runtime.cli_model import CliChat, CliEndpoint
 from agent_platform.adapters.agent_runtime.context_compaction import (
     CompactionJournal,
     ContextCompactor,
@@ -58,6 +60,7 @@ from agent_platform.adapters.agent_runtime.managed_filesystem import ManagedFile
 from agent_platform.adapters.agent_runtime.model_attempts import (
     BudgetedChatAnthropic,
     BudgetedChatOpenAI,
+    BudgetedCliChat,
     ModelAttemptController,
 )
 from agent_platform.adapters.agent_runtime.persistence import AgentPersistenceFactory
@@ -66,6 +69,7 @@ from agent_platform.adapters.agent_runtime.steering import (
     SteeringCheckpoint,
 )
 from agent_platform.adapters.agent_runtime.tool_errors import RecoverableToolErrors
+from agent_platform.modules.agent_cli.contracts import CliBinding, CliLimits
 from agent_platform.modules.agents.conversations import ConversationService
 from agent_platform.modules.agents.execution_policy import AgentExecutionPolicy
 from agent_platform.modules.agents.model_limits import ModelRequestLimits
@@ -125,7 +129,8 @@ class ModelGateway:
     def __init__(self, access: RuntimeAssetAccess, claim: RunClaim, config: AgentConfig,
                  client: httpx.AsyncClient, model_override: BaseChatModel | None = None,
                  native_client: httpx2.AsyncClient | None = None,
-                 pins: dict[str, tuple[str, ...]] | None = None) -> None:
+                 pins: dict[str, tuple[str, ...]] | None = None, *, cli: CliRuntime | None = None) -> None:
+        self.cli = cli
         self.access, self.claim, self.config, self.client = access, claim, config, client
         # 仅测试注入模型传输；生产装配不传此值，图、工具和持久化始终是真实实现。
         self.model_override = model_override
@@ -147,7 +152,7 @@ class ModelGateway:
         await self._pin_model_endpoint()
         if budget is None:
             raise DomainError("AGENT_CONFIG_INCOMPLETE", "v3 模型请求缺少预算装配", 409)
-        async def build() -> ChatOpenAI | ManagedAnthropicEndpoint:
+        async def build() -> ChatOpenAI | ManagedAnthropicEndpoint | CliChat:
             ModelRequestLimits.require(self.config, self.access.settings)
             current = await self.access.credential(self.config.model.connection_id, "model", capability=self.config.model.model_id)
             await self._pin_model_endpoint()
@@ -156,7 +161,7 @@ class ModelGateway:
         async def emit(kind: str, payload: JsonObject) -> None:
             await conversations.append_event(self.claim, kind, payload)
         managed = self._raw_model(secret, managed=True)
-        if not isinstance(managed, (BudgetedChatOpenAI, BudgetedChatAnthropic)):
+        if not isinstance(managed, (BudgetedChatOpenAI, BudgetedChatAnthropic, BudgetedCliChat)):
             raise DomainError("AGENT_CONFIG_INCOMPLETE", "模型请求适配器装配失败", 409)
         managed.configure_attempts(ModelAttemptController(budget=budget, selection=self.config.model,
             deadline=self.claim.context.deadline, build_model=build, emit=emit, window=self.window(), purpose=purpose))
@@ -165,6 +170,8 @@ class ModelGateway:
     async def _pin_model_endpoint(self) -> None:
         """Resolve and pin the model endpoint before constructing its SDK client."""
         connection = TypeAdapter(JsonObject).validate_python(self.claim.bundle["model"])
+        if connection.get("provider") == CliLimits.PROVIDER:
+            return
         base_url = str(connection["base_url"])
         addresses = await validate_resolved_target(
             base_url, allowlist=self.access.settings.outbound_host_allowlist
@@ -200,6 +207,7 @@ class ModelGateway:
             self.model_override,
             self.native_client,
             self.pins,
+            cli=self.cli,
         )
         model = await gateway.model(budget, purpose="context_summary")
         if gateway.managed_attempts:
@@ -217,8 +225,16 @@ class ModelGateway:
             await budget.settle_model(reservation, usage["total_tokens"] if usage else None)
         return response.text
 
-    def _raw_model(self, secret: JsonObject, *, managed: bool = False) -> ChatOpenAI | ManagedAnthropicEndpoint:
+    def _raw_model(self, secret: JsonObject, *, managed: bool = False) -> ChatOpenAI | ManagedAnthropicEndpoint | CliChat:
         connection = TypeAdapter(JsonObject).validate_python(self.claim.bundle["model"])
+        if connection.get("provider") == CliLimits.PROVIDER:
+            binding = CliBinding.model_validate(connection["binding"])
+            if self.cli is None or binding.model_id != self.config.model.model_id:
+                raise DomainError("CLI_CONFIG", "CLI 装配或模型绑定无效", 409)
+            model = (BudgetedCliChat if managed else CliChat)(disable_streaming=True, cache=False)
+            model.configure(CliEndpoint(runtime=self.cli, binding=binding, key=str(secret["api_key"]),
+                max_tokens=self.config.model.max_tokens))
+            return model
         if connection.get("provider") == "anthropic":
             if self.native_client is None:
                 raise DomainError("AGENT_CONFIG_INCOMPLETE", "原生模型客户端未装配", 409)

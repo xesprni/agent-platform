@@ -258,7 +258,7 @@ class AgentProfileService:
             *(binding.skill_id for binding in config.skills if binding.enabled)})
         await self.session.execute(select(AgentAsset.id).where(AgentAsset.tenant_id == actor.tenant_id,
             AgentAsset.uid.in_([parse_public_uid(value) for value in asset_ids])).order_by(AgentAsset.id).with_for_update())
-        model = await self.assets.get(config.model.connection_id, AssetKinds.MODEL, actor, lock=True)
+        model = await self.assets.get(config.model.connection_id, AssetKinds.AGENT_MODELS, actor, lock=True)
         self.assets.assert_mutable(model)
         if not model.enabled:
             raise DomainError("ASSET_DISABLED", "模型连接已停用")

@@ -18,6 +18,14 @@ from agent_platform.adapters.policy_llm.model import HttpModelTransport
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import aware, new_id, utcnow
 from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.modules.agent_cli.contracts import (
+    CliBinding,
+    CliConnect,
+    CliLimits,
+    CliToggle,
+    CliUpgrade,
+    version_key,
+)
 from agent_platform.modules.agents.management_schemas import DeleteAssetCommand
 from agent_platform.modules.agents.model_catalog import ModelCatalog
 from agent_platform.modules.agents.model_providers import (
@@ -30,6 +38,7 @@ from agent_platform.modules.agents.schemas import (
     AssetVersionQuery,
     CreateSkillCommand,
     MCPConnectionCommand,
+    ModelCapabilities,
     ModelCatalogQuery,
     ModelConnectionCommand,
     UpdateMCPConnectionCommand,
@@ -55,6 +64,8 @@ class AssetKinds:
     """资产类型参与所有详情查询，避免不同接口串读。"""
 
     MODEL = "model"
+    CLI = "cli"
+    AGENT_MODELS = (MODEL, CLI)
     MCP = "mcp"
     SKILL = "skill"
 
@@ -71,7 +82,7 @@ class AgentAssetService:
         self.autocommit = autocommit
         self.cipher = Fernet(settings.credential_key.get_secret_value().encode())
 
-    async def get(self, asset_id: str, kind: str, actor: Actor, lock: bool = False,
+    async def get(self, asset_id: str, kind: str | tuple[str, ...], actor: Actor, lock: bool = False,
                   *, metadata_only: bool = False) -> AgentAsset:
         """读取可信租户下的资产；轻量视图禁止延迟加载凭据及版本正文。
 
@@ -79,7 +90,7 @@ class AgentAssetService:
         预读的资产；父资源/依赖的锁序仍由用例层负责。
         """
         actor.require(Permission.READ)
-        query = select(AgentAsset).where(AgentAsset.uid == parse_public_uid(asset_id), AgentAsset.tenant_id == actor.tenant_id, AgentAsset.kind == kind)
+        query = select(AgentAsset).where(AgentAsset.uid == parse_public_uid(asset_id), AgentAsset.tenant_id == actor.tenant_id, AgentAsset.kind.in_(kind if isinstance(kind, tuple) else (kind,)))
         if metadata_only:
             query = query.options(load_only(AgentAsset.id, AgentAsset.uid, AgentAsset.name, AgentAsset.description,
                 AgentAsset.revision, AgentAsset.enabled, AgentAsset.deleted_at, raiseload=True))
@@ -114,7 +125,7 @@ class AgentAssetService:
                 "deleted_at": aware(asset.deleted_at).isoformat() if asset.deleted_at else None,
                 "has_credential": bool(asset.encrypted_credential), **(public_model_config(revision.config) if asset.kind == AssetKinds.MODEL else revision.config)}
 
-    async def list(self, kind: str, actor: Actor, offset: int, limit: int, *, include_deleted: bool = False, selected_ids: tuple[str, ...] | None = None) -> JsonObject:
+    async def list(self, kind: str | tuple[str, ...], actor: Actor, offset: int, limit: int, *, include_deleted: bool = False, selected_ids: tuple[str, ...] | None = None) -> JsonObject:
         """批量联表避免N+1；Skill目录仅投影元数据，不载入整包正文。
 
         selected_ids 为调用方可信授权交集，None 表示当前租户全部，空元组不授权；
@@ -122,7 +133,7 @@ class AgentAssetService:
         SkillPackage的canonical JSON，详情/固定版本才返回完整正文。
         """
         actor.require(Permission.READ)
-        predicate = [AgentAsset.tenant_id == actor.tenant_id, AgentAsset.kind == kind]
+        predicate = [AgentAsset.tenant_id == actor.tenant_id, AgentAsset.kind.in_(kind if isinstance(kind, tuple) else (kind,))]
         if selected_ids is not None:
             predicate.append(AgentAsset.uid.in_([parse_public_uid(value) for value in selected_ids]))
         if not include_deleted:
@@ -151,7 +162,7 @@ class AgentAssetService:
 
     async def model_catalog(self, asset_id: str, query: ModelCatalogQuery, actor: Actor) -> JsonObject:
         """固定修订模型目录；有界投影不解密凭据或发送供应商网络请求。"""
-        asset = await self.get(asset_id, AssetKinds.MODEL, actor)
+        asset = await self.get(asset_id, AssetKinds.AGENT_MODELS, actor)
         selected = await self.revision(asset, query.revision)
         identifiers = TypeAdapter(list[str]).validate_python(selected.config["model_ids"])
         overrides = TypeAdapter(JsonObject).validate_python(selected.config.get("model_capabilities", {}))
@@ -169,6 +180,42 @@ class AgentAssetService:
         validate_model_preset(config)
         ModelCatalog.validate(config)
         return await self._create(AssetKinds.MODEL, command.name, "", config, command.credential.model_dump(), actor)
+
+    async def create_cli(self, command: CliConnect, binding: CliBinding, actor: Actor) -> JsonObject:
+        """仅供受管接入用例调用，凭据同模型连接加密，独立类型隔离 HTTP 和策略 LLM。"""
+        actor.require(Permission.CONNECTION_MANAGE)
+        config: JsonObject = {
+            "provider": CliLimits.PROVIDER, "base_url": f"cli://{binding.cli.value}",
+            "model_ids": [binding.model_id], "binding": binding.model_dump(mode="json"),
+            "capabilities": ModelCapabilities.unverified().model_dump(mode="json"),
+        }
+        return await self._create(AssetKinds.CLI, command.name, "", config,
+            {"api_key": command.api_key.get_secret_value()}, actor)
+
+    async def revise_cli(self, asset_id: str, command: CliToggle | CliUpgrade, actor: Actor) -> JsonObject:
+        """行锁内重新定位已批准目标。只允许升级本连接或启停，不覆盖旧修订。"""
+        actor.require(Permission.CONNECTION_MANAGE)
+        asset = await self.get(asset_id, AssetKinds.CLI, actor, lock=True)
+        self.assert_mutable(asset)
+        if asset.revision != command.expected_revision:
+            raise DomainError("REVISION_CONFLICT", "CLI 连接已修改，请刷新后再确认", 409)
+        config = dict((await self.revision(asset)).config)
+        binding = CliBinding.model_validate(config["binding"])
+        if isinstance(command, CliToggle):
+            asset.enabled = command.enabled
+        else:
+            target = self.settings.agent_cli.target(binding.cli, command.target_version)
+            if not asset.enabled or version_key(target.version) <= version_key(binding.release.version):
+                raise DomainError("CLI_UPDATE_INVALID", "连接已停用或没有可升级版本", 409)
+            binding = binding.model_copy(update={"release": target})
+            config["binding"] = binding.model_dump(mode="json")
+        asset.revision += 1
+        self.session.add(AgentAssetRevision(asset_id=asset.id, revision=asset.revision,
+            config=config, digest=digest(config)))
+        record_audit(self.session, actor, AuditEvent(action="agent_asset.cli.update", resource_id=asset.uid,
+            payload={"revision": asset.revision, "enabled": asset.enabled, "version": binding.release.version}))
+        await self._finish()
+        return await self.describe(asset)
 
     async def create_mcp(self, command: MCPConnectionCommand, actor: Actor) -> JsonObject:
         """MCP 地址仅由连接管理员登记，允许工具也在连接端收紧。"""
@@ -360,7 +407,7 @@ class AgentAssetService:
             raise DomainError("ASSET_DISABLED", "连接已停用", 403)
         if capability is not None:
             current = await self.revision(asset)
-            allowed = TypeAdapter(list[str]).validate_python(current.config.get("model_ids" if kind == AssetKinds.MODEL else "allowed_tools", []))
+            allowed = TypeAdapter(list[str]).validate_python(current.config.get("model_ids" if kind in AssetKinds.AGENT_MODELS else "allowed_tools", []))
             if capability not in allowed:
                 raise DomainError("ASSET_CAPABILITY_REVOKED", "连接能力已被撤销", 403)
         return json.loads(self.cipher.decrypt(asset.encrypted_credential.encode())) if asset.encrypted_credential else {}
