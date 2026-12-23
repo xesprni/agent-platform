@@ -56,9 +56,11 @@ const controlFlowExport = spawnSync(
 if (controlFlowExport.error || controlFlowExport.status !== 0) {
   throw new Error("策略节点与分支约束导出失败。");
 }
-const { nodeKinds: policyNodeKinds, ...controlFlowDefaults } = JSON.parse(
-  controlFlowExport.stdout,
-);
+const {
+  nodeKinds: policyNodeKinds,
+  jdmEditorLimits,
+  ...controlFlowDefaults
+} = JSON.parse(controlFlowExport.stdout);
 const permissionCodes = schema.components.schemas.Permission.enum;
 if (
   !Array.isArray(permissionCodes) ||
@@ -385,7 +387,7 @@ const outputs = [
   {
     path: new URL("src/api/generated/controlFlowDefaults.ts", webRoot),
     contents: await format(
-      `/** 自动生成自后端策略节点与分支约束；运行 pnpm api:generate，禁止手改。 */\nexport const policyNodeKinds = ${JSON.stringify(policyNodeKinds)} as const;\nexport const controlFlowDefaults = ${JSON.stringify(controlFlowDefaults)} as const;\n`,
+      `/** 自动生成自后端策略图与编译预算；运行 pnpm api:generate，禁止手改。 */\nexport const policyNodeKinds = ${JSON.stringify(policyNodeKinds)} as const;\nexport const controlFlowDefaults = ${JSON.stringify(controlFlowDefaults)} as const;\nexport const jdmEditorLimits = ${JSON.stringify(jdmEditorLimits)} as const;\n`,
       { parser: "typescript" },
     ),
   },

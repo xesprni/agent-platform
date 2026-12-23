@@ -13,6 +13,8 @@
 
 ## 输入、权限与生命周期
 
+`parseRuleSetForEditor` 在补齐旧边的展示字段和调用 JDM 校验器前检查单条规则。节点最多 1,024 个，紧凑 JSON 按 UTF-8 计最多 4 MiB，边最多 2,048 条，达到上限仍可编辑。上限由 `pnpm api:generate` 从后端编译器与业务图契约导出。后端按整个策略包计算字节数，单条通过不表示整包能通过编译。纯 JDM 在后端没有单独边数预算，编辑器借用外层业务图的边数上限，超限时仍可通过包配置处理。该检查限制进入 JDM 的数据量，无法限制此前网络传输及 JSON 解析的内存消耗。用 `pnpm exec vitest run src/features/policies/jdmContract.test.ts` 验证边界和旧规则兼容。
+
 `PolicyDraftInputs` 汇总未应用 JSON 和新增字段缓冲区。`PolicyJsonEditor` 使用共享 `onDirtyChange` 报告原文，领域校验失败仍保留输入并标记未应用。切模式/节点先确认，已应用 bundle 不因切模式丢失。主容器只注册一次路由 Guard；局部 `FormDialog`/`Drawer` 自行保护关闭，不增加第二个 blocker。
 
 新增 RuleSet、固定连接、operations/connections、高级节点配置都应用到同一个本地 bundle，随后仍需保存。固定连接只复制公开的 id/revision/kind/config/secret_ref，不保存凭据或追踪 latest。证据补充与拒绝原因各自保留错误和输入，使用原 expected_revision。

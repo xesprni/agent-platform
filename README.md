@@ -27,7 +27,7 @@ Agent Platform 是一个融合**可视化规则引擎（ZEN / JDM）**、**受�
 ### 前置依赖
 
 - Python 3.12 + [`uv`](https://docs.astral.sh/uv/)
-- Node.js 20+ + [`pnpm`](https://pnpm.io/)
+- Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（本地推荐版本见 [.node-version](.node-version)） + [`pnpm`](https://pnpm.io/)
 - Docker（用于本地 MySQL 8.4 与 Redis 7）
 
 ### 1. 安装依赖与启动基础服务

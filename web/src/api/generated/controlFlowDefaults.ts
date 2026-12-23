@@ -1,4 +1,4 @@
-/** 自动生成自后端策略节点与分支约束；运行 pnpm api:generate，禁止手改。 */
+/** 自动生成自后端策略图与编译预算；运行 pnpm api:generate，禁止手改。 */
 export const policyNodeKinds = [
   "context",
   "data",
@@ -25,4 +25,9 @@ export const controlFlowDefaults = {
     UNAVAILABLE: "BRANCH_UNAVAILABLE",
   },
   version: 1,
+} as const;
+export const jdmEditorLimits = {
+  maxBundleBytes: 4194304,
+  maxGraphEdges: 2048,
+  maxRuleNodes: 1024,
 } as const;
