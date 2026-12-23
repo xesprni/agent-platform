@@ -1,5 +1,5 @@
 /** 原始证据折叠展示和显式应用 JSON 编辑；不改变数据内容。 */
-import { useEffect, useId, useRef, useState } from "react";
+import { memo, useMemo, useEffect, useId, useRef, useState } from "react";
 import { jsonObject, type JsonObject } from "../api/contracts";
 import { Feedback } from "./feedback";
 import { ConfirmationDialog } from "./overlay/ConfirmationDialog";
@@ -95,7 +95,7 @@ export function CodeBlock({ text, language }: CodeBlockProps) {
     </div>
   );
 }
-export function JsonView({
+export const JsonView = memo(function JsonView({
   value,
   initialExpandedKeys,
 }: {
@@ -106,11 +106,13 @@ export function JsonView({
   const toast = useToast();
   const [copyError, setCopyError] = useState(false);
   const [raw, setRaw] = useState(false);
-  const serialized = JSON.stringify(value, null, 2);
-  const text = serialized ?? "暂无数据";
-  // 结构树与复制展示同一份序列化事实，兼容 Date/toJSON，且不重复执行序列化。
-  const displayValue: unknown =
-    serialized === undefined ? undefined : JSON.parse(serialized);
+  const { text, displayValue } = useMemo(() => {
+    const serialized = JSON.stringify(value, null, 2);
+    // 树和原文复用一次序列化，兼容 Date/toJSON，避免复制与视图切换再次解析。
+    const displayValue: unknown =
+      serialized === undefined ? undefined : JSON.parse(serialized);
+    return { text: serialized ?? "暂无数据", displayValue };
+  }, [value]);
   return (
     <div className="code-block">
       <div className="code-block__toolbar">
@@ -154,7 +156,7 @@ export function JsonView({
       )}
     </div>
   );
-}
+});
 export function JsonDetails({
   value,
   title = "查看原始数据",
@@ -204,7 +206,7 @@ export function JsonEditor({
 }: JsonEditorProps) {
   const toast = useToast();
   const id = useId();
-  const serialized = JSON.stringify(value, null, 2);
+  const serialized = useMemo(() => JSON.stringify(value, null, 2), [value]);
   const [draft, setDraft] = useState<JsonDraft>(() => ({
     text: serialized,
     appliedText: serialized,

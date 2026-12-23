@@ -269,3 +269,28 @@ it("提交历史页时已滚到运行过程，末尾流式增长不被误算为�
   flushFrames();
   expect(viewport.scrollTop).toBe(1500);
 });
+
+it("千条历史锚点以对数次布局读取定位，前插变高后保留可见位置", () => {
+  const { rerender } = render(<Conversation height={24000} />);
+  const viewport = screen.getByTestId("viewport");
+  const list = viewport.firstElementChild;
+  if (!list) throw new Error("缺少消息容器");
+  let reads = 0;
+  let delta = 0;
+  for (let index = 0; index < 1024; index++) {
+    const item = document.createElement("article");
+    item.dataset.messageId = String(index);
+    item.getBoundingClientRect = () => {
+      reads++;
+      return new DOMRect(0, (index - 800) * 20 + delta, 100, 20);
+    };
+    list.append(item);
+  }
+  viewport.scrollTop = 16000;
+  fireEvent.click(screen.getByRole("button", { name: "测试加载更早消息" }));
+  expect(reads).toBeLessThanOrEqual(12);
+  delta = 240;
+  rerender(<Conversation height={24500} version="prepend" />);
+  flushFrames();
+  expect(viewport.scrollTop).toBe(16240);
+});

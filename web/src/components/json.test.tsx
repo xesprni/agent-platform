@@ -3,7 +3,7 @@ import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { CodeBlock, JsonEditor } from "./json";
+import { CodeBlock, JsonEditor, JsonView } from "./json";
 import type { JsonObject } from "../api/contracts";
 
 afterEach(cleanup);
@@ -305,4 +305,13 @@ it("放弃确认期间权威值再次变化作废旧确认，保留原始文本"
   );
   expect(field).toHaveValue('{\n  "revision": 3\n}');
   expect(dirty).toHaveBeenLastCalledWith(false);
+});
+
+it("切换原文和结构视图复用同一份 JSON 快照", () => {
+  const toJSON = vi.fn(() => ({ answer: 42 }));
+  render(<JsonView value={{ toJSON }} />);
+  fireEvent.click(screen.getByRole("button", { name: "原文视图" }));
+  expect(screen.getByText("42")).toBeInTheDocument();
+  fireEvent.click(screen.getByRole("button", { name: "结构视图" }));
+  expect(toJSON).toHaveBeenCalledOnce();
 });

@@ -1,5 +1,5 @@
 /** 有界 JSON 阅读树；折叠仅改变呈现，原文复制由外层保留完整值。 */
-import { useMemo, useState } from "react";
+import { memo, useMemo, useState } from "react";
 import {
   ChevronDown,
   ChevronRight,
@@ -36,7 +36,7 @@ function primitiveClass(value: unknown): string {
 }
 
 /** 默认展示根与首层；超大值降级原文，深层及宽数组使用可见节点预算。 */
-export function JsonTree({
+export const JsonTree = memo(function JsonTree({
   value,
   text,
   initialExpandedKeys = [],
@@ -185,4 +185,4 @@ export function JsonTree({
       </div>
     </div>
   );
-}
+});

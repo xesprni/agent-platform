@@ -95,11 +95,19 @@ export function useConversationScroll({
     captureAnchor.current = () => {
       following = false;
       const viewportTop = viewport.getBoundingClientRect().top;
-      const element = [
-        ...content.querySelectorAll<HTMLElement>(
-          "[data-message-id], [data-conversation-scroll-anchor]",
-        ),
-      ].find((message) => message.getBoundingClientRect().bottom > viewportTop);
+      // 锚点按正常文档流排列，二分定位首个底边越过视口顶部的消息。
+      const messages = content.querySelectorAll<HTMLElement>(
+        "[data-message-id], [data-conversation-scroll-anchor]",
+      );
+      let left = 0;
+      let right = messages.length;
+      while (left < right) {
+        const middle = Math.floor((left + right) / 2);
+        if (messages[middle].getBoundingClientRect().bottom > viewportTop)
+          right = middle;
+        else left = middle + 1;
+      }
+      const element = messages[left];
       anchor = {
         element,
         offset: element?.getBoundingClientRect().top ?? 0,
