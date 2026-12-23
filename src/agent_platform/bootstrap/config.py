@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     database_url: str = Field(default="mysql+asyncmy://risk:risk@127.0.0.1:3306/risk", repr=False)
     environment: DeploymentEnvironment = DeploymentEnvironment.TEST
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
+    agent_notify_timeout_seconds: float = Field(default=0.2, gt=0, le=2)
+    agent_notify_connections: int = Field(default=64, ge=1, le=512)
+    agent_poll_min_seconds: float = Field(default=0.3, ge=0.1, le=1)
+    agent_poll_max_seconds: float = Field(default=2, ge=1, le=10)
+    agent_stream_recheck_seconds: float = Field(default=15, ge=1, le=15)
+    budget_timeout_seconds: float = Field(default=0.2, gt=0, le=2)
+    budget_connections: int = Field(default=16, ge=1, le=128)
     secret_key: SecretStr = Field(min_length=32)
     credential_key: SecretStr
     list_cache_enabled: bool = False
@@ -75,6 +82,7 @@ class Settings(BaseSettings):
     bootstrap_tenant_id: str = "default"
     cors_origins: list[str] = ["http://localhost:5173"]
     run_deadline_seconds: int = Field(default=120, ge=1, le=3600)
+    workflow_approval_wait_seconds: int = Field(default=3600, ge=1, le=86400)
     run_lease_seconds: int = Field(default=30, ge=1, le=300)
     kafka_message_submit_max_attempts: int = Field(default=20, ge=1, le=1000)
     kafka_message_max_bytes: int = Field(default=1048576, ge=1024, le=16777216)

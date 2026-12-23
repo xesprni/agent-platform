@@ -44,7 +44,7 @@ from agent_platform.shared.network import (
     resolve_trusted_ca_file,
     validate_literal_host,
     validate_resolved_host,
-    validate_resolved_target,
+    validate_url_syntax,
 )
 from agent_platform.shared.observability.contracts import (
     MetricName,
@@ -100,6 +100,8 @@ class PoolResource:
     # the deployment policy so sinks can revalidate DNS immediately before use.
     allowed_hosts: tuple[str, ...] | None = field(default=None, repr=False)
 
+    http_transport: PinnedHTTPTransport | None = field(default=None, repr=False)
+
     async def close(self) -> None:
         """仅在无租约或 shutdown 已排空后关闭。"""
         if self.redis is not None:
@@ -135,11 +137,15 @@ class _GuardedRedisSSLConnection(RedisSSLConnection):
     def __init__(
         self,
         *args: Any,
+        tls_context: ssl.SSLContext | None = None,
         allowed_hosts: tuple[str, ...] = (),
         **kwargs: Any,
     ) -> None:
         self._allowed_hosts = tuple(allowed_hosts)
         super().__init__(*args, **kwargs)
+        if tls_context is not None:
+            # 锁版 redis-py 在首次拨号时调用同步 get()，提前填充其上下文缓存。
+            self.ssl_context.context = tls_context
 
     async def _connect(self) -> None:
         with outbound_dns_policy(self._allowed_hosts):
@@ -223,15 +229,24 @@ class DefaultPoolFactory:
             validate_literal_host(endpoint_host, self.allowed_hosts)
         # CA 路径来自持久化连接配置，任何实际创建客户端的协议都必须经过
         # realpath 和部署受控目录校验，不能把任意文件交给 TLS 库读取。
-        ca_file = resolve_trusted_ca_file(config.ca_file, self.trusted_ca_dir)
+        ca_file = await asyncio.to_thread(
+            resolve_trusted_ca_file, config.ca_file, self.trusted_ca_dir
+        ) if config.ca_file else None
+        https = connection.kind == "http" and (config.base_url or "").startswith("https:")
+        use_tls = (
+            "SSL" in config.kafka_security_protocol if connection.kind == "kafka"
+            else connection.kind != "sqlserver" and (config.tls or https)
+        )
+        # 上下文仅随本租户、修订、凭据代际的池存活。新建物理连接不再同步读取证书。
+        tls_context = (
+            await asyncio.to_thread(ssl.create_default_context, cafile=ca_file)
+            if use_tls else None
+        )
         resolved_host = config.host
         resolved_bootstrap: list[str] = []
         http_pins: dict[str, tuple[str, ...]] = {}
         if connection.kind == "http" and config.base_url:
-            addresses = await validate_resolved_target(config.base_url, allowlist=self.allowed_hosts)
-            resolved_host = addresses[0]
-            from urllib.parse import urlsplit
-            http_pins[(urlsplit(config.base_url).hostname or "").lower().rstrip(".")] = addresses
+            validate_url_syntax(config.base_url)
         elif connection.kind == "kafka":
             # 保留 broker 原始域名用于 TLS SNI 与证书主机名校验；
             # 拨号与元数据刷新通过 PinnedKafkaClient + outbound_dns_policy
@@ -273,6 +288,7 @@ class DefaultPoolFactory:
             }
             if config.tls:
                 redis_pool_kwargs["ssl_ca_certs"] = ca_file
+                redis_pool_kwargs["tls_context"] = tls_context
             redis_pool: Any = RedisConnectionPool(
                 connection_class=(
                     _GuardedRedisSSLConnection if config.tls else _GuardedRedisConnection
@@ -292,9 +308,7 @@ class DefaultPoolFactory:
             producer = AIOKafkaProducer(
                 bootstrap_servers=resolved_bootstrap,
                 security_protocol=protocol,
-                ssl_context=ssl.create_default_context(cafile=ca_file)
-                if "SSL" in protocol
-                else None,
+                ssl_context=tls_context,
                 sasl_mechanism=config.kafka_sasl_mechanism,
                 sasl_plain_username=credential.username,
                 sasl_plain_password=credential.password,
@@ -325,11 +339,7 @@ class DefaultPoolFactory:
                 raise
             return PoolResource(producer=producer, credential_generation=credential.generation)
         if connection.kind in {"http", "clickhouse"}:
-            client_verify = (
-                ssl.create_default_context(cafile=ca_file)
-                if config.tls
-                else False
-            )
+            client_verify: ssl.SSLContext | Literal[False] = tls_context or False
             client_limits = httpx.Limits(
                 max_connections=config.capacity("http"),
                 max_keepalive_connections=config.http_max_keepalive_connections
@@ -339,6 +349,8 @@ class DefaultPoolFactory:
             )
             pinned_transport = PinnedHTTPTransport(
                 http_pins,
+                origin=config.base_url if connection.kind == "http" else None,
+                allowed_hosts=self.allowed_hosts,
                 transport=httpx.AsyncHTTPTransport(
                     verify=client_verify, limits=client_limits, trust_env=False
                 ),
@@ -351,7 +363,8 @@ class DefaultPoolFactory:
                     default_port=443 if config.tls else 80,
                 )
             return PoolResource(
-                websocket_ssl_context=ssl.create_default_context(cafile=ca_file) if connection.kind == "http" and (config.base_url or "").startswith("https:") else None,
+                http_transport=pinned_transport,
+                websocket_ssl_context=tls_context if https else None,
                 allowed_hosts=self.allowed_hosts if connection.kind == "http" else None,
                 client=httpx.AsyncClient(
                     base_url=(str(httpx.URL(
@@ -379,9 +392,7 @@ class DefaultPoolFactory:
             # 外部PostgreSQL使用独立驱动及只读事务，不能落入MySQL的握手或参数语义。
             # 每次建连/重连均在 outbound_dns_policy 上下文中拨号，同时保留原始域名供
             # asyncpg 发送 TLS SNI 与证书主机名校验。
-            pg_ssl: ssl.SSLContext | Literal[False] = (
-                ssl.create_default_context(cafile=ca_file) if config.tls else False
-            )
+            pg_ssl: ssl.SSLContext | Literal[False] = tls_context or False
             url = URL.create("postgresql+asyncpg", username=credential.username,
                              password=credential.password, host=resolved_host, port=config.port,
                              database=config.database)
@@ -486,7 +497,7 @@ class DefaultPoolFactory:
             "read_timeout": config.read_timeout_seconds,
         }
         if config.tls:
-            connect_args["ssl"] = ssl.create_default_context(cafile=ca_file)
+            connect_args["ssl"] = tls_context
         return PoolResource(
             engine=create_async_engine(
                 url,
@@ -502,6 +513,7 @@ class DefaultPoolFactory:
                     credential,
                     self.trusted_ca_dir,
                     self.allowed_hosts,
+                    tls_context=tls_context,
                 ),
                 hide_parameters=True,
             ),
@@ -514,6 +526,8 @@ class DefaultPoolFactory:
         credential: Credential,
         trusted_ca_dir: str | None = None,
         allowed_hosts: tuple[str, ...] = (),
+        *,
+        tls_context: ssl.SSLContext | None = None,
     ) -> asyncmy.Connection:
         """锁版 asyncmy 默认开启多语句；握手前清除该能力以支持完整复合 DDL。
 
@@ -523,7 +537,9 @@ class DefaultPoolFactory:
         不增加网络观察，版本不符时关闭本连接，不会发送调用方的业务SQL。
         """
         config = connection.config
-        ca_file = resolve_trusted_ca_file(config.ca_file, trusted_ca_dir)
+        if config.tls and tls_context is None:
+            ca_file = await asyncio.to_thread(resolve_trusted_ca_file, config.ca_file, trusted_ca_dir)
+            tls_context = await asyncio.to_thread(ssl.create_default_context, cafile=ca_file)
         handle = asyncmy.Connection(
             user=credential.username,
             password=credential.password or "",
@@ -532,7 +548,7 @@ class DefaultPoolFactory:
             database=config.database,
             connect_timeout=config.connect_timeout_seconds,
             read_timeout=config.read_timeout_seconds,
-            ssl=ssl.create_default_context(cafile=ca_file) if config.tls else None,
+            ssl=tls_context,
             client_flag=CLIENT.FOUND_ROWS,
         )
         # asyncmy 0.2.17 在构造器强制 OR MULTI_STATEMENTS，连接前必须显式清除。
@@ -834,6 +850,8 @@ class PoolRegistry:
                 finally:
                     entry.creation_lock.release()
                     creation_locked = False
+            if entry.resource is not None and entry.resource.http_transport is not None:
+                await entry.resource.http_transport.prepare()
             if self._authorization is not None:
                 await self._authorization.check(context, connection)
             if entry.draining:

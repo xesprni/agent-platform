@@ -83,6 +83,8 @@ class KafkaResultSink:
 class RedisResultSink:
     """仅独立Redis端点；Lua预留+写入+确认保护追加类操作，保留未知而非盲目重复。"""
 
+    PROBE_SECONDS = 60
+
     async def send(self, request: SinkRequest, resource: PoolResource | None = None) -> JsonObject:
         """校验目标能力后原子写入固定命令，预留未知时拒绝重复追加。"""
         command = request.redis_command
@@ -93,7 +95,7 @@ class RedisResultSink:
             or request.expires_at is None
         ):
             raise DomainError("OUTPUT_CLIENT_MISMATCH", "Redis 输出缺少固定命令或客户端")
-        await validate_redis_target(resource.redis)
+        await validate_redis_target(resource.redis, ttl_seconds=self.PROBE_SECONDS)
         marker = (
             "__ap_delivery:"
             + hashlib.sha256(f"{request.tenant_id}:{request.delivery_id}".encode()).hexdigest()

@@ -2,7 +2,6 @@
 from collections.abc import Sequence
 
 from langgraph.types import Interrupt
-from pydantic import TypeAdapter
 
 from agent_platform.adapters.agent_runtime.event_payloads import EventPayloadSnapshot
 from agent_platform.modules.agents.grafana_mcp import GrafanaMCP
@@ -10,12 +9,13 @@ from agent_platform.modules.agents.schemas import AgentApprovalAction, PendingAg
 from agent_platform.modules.agents.tools.registry import BuiltinToolRegistry
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.json import digest
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 def interrupt_payload(interruptions: Sequence[Interrupt]) -> JsonObject:
     """保留展示值，并绑定 ID 与完整 action/review 配置摘要；仅从真实 SDK 状态构造。"""
-    values = [TypeAdapter(JsonObject).validate_python(item.value) for item in interruptions]
-    return TypeAdapter(JsonObject).validate_python({"interrupts": values,
+    values = [JSON_OBJECT_ADAPTER.validate_python(item.value) for item in interruptions]
+    return JSON_OBJECT_ADAPTER.validate_python({"interrupts": values,
         "interrupt_bindings": {item.id: digest(value) for item, value in zip(interruptions, values, strict=True)}})
 
 

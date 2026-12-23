@@ -66,8 +66,8 @@ class SnapshotStore(Protocol):
         """读取本 run 已持久化的采集证据。"""
         ...
 
-    async def put(self, key: str, value: dict[str, Any]) -> None:
-        """仅在有效 attempt 下写入未固定的快照，已有值不可覆盖。"""
+    async def put(self, key: str, value: dict[str, Any]) -> dict[str, Any] | None:
+        """仅在有效 attempt 下写入未固定的快照，已有值不可覆盖。返回已提交字典，旧适配器返回空时需回读。"""
         ...
 
 

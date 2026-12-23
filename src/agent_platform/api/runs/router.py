@@ -4,6 +4,7 @@ from typing import Annotated, Final
 
 from fastapi import APIRouter, Query
 from sqlalchemy import and_, func, select
+from sqlalchemy.orm import load_only
 
 from agent_platform.api.common.pagination import Limit, Offset
 from agent_platform.api.common.schemas import PageResponse
@@ -99,6 +100,12 @@ async def runs(
     rows = (
         await session.execute(
             select(Run, Policy.name, Policy.uid)
+            .options(load_only(
+                Run.uid, Run.request_id, Run.business_id, Run.request_trace_id, Run.scenario,
+                Run.kind, Run.mode, Run.policy_version, Run.rollout_decision, Run.bundle_digest,
+                Run.status, Run.attempt, Run.result, Run.fallback_result, Run.error,
+                Run.created_at, Run.completed_at, Run.deadline,
+            ))
             .outerjoin(Policy, and_(Policy.id == Run.policy_id, Policy.tenant_id == Run.tenant_id))
             .where(*conditions)
             .order_by(Run.created_at.desc(), Run.id.desc())
@@ -188,18 +195,26 @@ async def graph(
 async def attempts(
     run_id: str,
     actor: ActorDep,
-    database: DatabaseDep,
-    settings: SettingsDep,
     session: SessionDep,
     limit: Limit = 30,
     offset: Offset = 0,
 ) -> dict[str, object]:
     """有界读取实际领取环境与失败证据，复用 trace 的数据权限和私有运行约束。"""
     actor.require(Permission.DATA_READ)
-    row = await RunService(database, settings).get(run_id, actor)
+    actor.require(Permission.READ)
+    row = await session.scalar(
+        select(Run).options(load_only(Run.id)).where(
+            Run.uid == parse_public_uid(run_id), RunService.visible_condition(actor)
+        )
+    )
+    if row is None:
+        raise DomainError("NOT_FOUND", "运行不存在", 404)
     rows = (
         await session.scalars(
-            select(RunAttempt)
+            select(RunAttempt).options(load_only(
+                RunAttempt.attempt, RunAttempt.status, RunAttempt.started_at,
+                RunAttempt.ended_at, RunAttempt.environment, RunAttempt.failure_evidence,
+            ))
             .where(RunAttempt.run_id == row.id)
             .order_by(RunAttempt.attempt.desc())
             .limit(limit)
@@ -216,18 +231,23 @@ async def attempts(
 async def snapshots(
     run_id: str,
     actor: ActorDep,
-    database: DatabaseDep,
-    settings: SettingsDep,
     session: SessionDep,
     limit: Limit = 30,
     offset: Offset = 0,
 ) -> dict[str, object]:
     """消费快照与输入仅授权人员可见；分页不跨租户。"""
     actor.require(Permission.DATA_READ)
-    row = await RunService(database, settings).get(run_id, actor)
+    actor.require(Permission.READ)
+    row = await session.scalar(
+        select(Run).options(load_only(Run.id, Run.inputs)).where(
+            Run.uid == parse_public_uid(run_id), RunService.visible_condition(actor)
+        )
+    )
+    if row is None:
+        raise DomainError("NOT_FOUND", "运行不存在", 404)
     values = (
         await session.scalars(
-            select(RunSnapshot)
+            select(RunSnapshot).options(load_only(RunSnapshot.snapshot_key, RunSnapshot.payload))
             .where(RunSnapshot.run_id == row.id)
             .order_by(RunSnapshot.created_at)
             .limit(limit)

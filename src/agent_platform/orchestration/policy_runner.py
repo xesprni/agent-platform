@@ -7,7 +7,7 @@ import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 
-from pydantic import JsonValue, TypeAdapter, ValidationError
+from pydantic import JsonValue, ValidationError
 
 from agent_platform.adapters.connectors.base import (
     ConnectorRegistry,
@@ -54,6 +54,7 @@ from agent_platform.modules.policies.schemas import (
     DataOperation,
     JsonObject,
     NodeKind,
+    PolicyBundle,
     PolicyNode,
     QualityStatus,
 )
@@ -78,6 +79,7 @@ from agent_platform.shared.observability.contracts import (
     NodeKind as MetricNodeKind,
 )
 from agent_platform.shared.observability.registry import NullMetrics
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -338,7 +340,7 @@ class PolicyRunner:
                             )
                         fixed = await shared_lists[key]
                         result = NodeResult(
-                            value=TypeAdapter(JsonObject).validate_python(
+                            value=JSON_OBJECT_ADAPTER.validate_python(
                                 fixed.result.model_dump(mode="json")
                             ),
                             evidence_key=key,
@@ -547,14 +549,14 @@ class PolicyRunner:
             raise EvaluationError(
                 "DEADLINE_EXCEEDED",
                 "运行超过截止时间",
-                self._trace(plan, results),
+                self._trace(plan, results, bundle),
                 origin=protected,
             ) from error
         except DomainError as error:
             raise EvaluationError(
                 error.code,
                 error.message,
-                self._trace(plan, results),
+                self._trace(plan, results, bundle),
                 origin=ExecutionErrorBoundary.in_node(error),
             ) from error
         finally:
@@ -565,8 +567,8 @@ class PolicyRunner:
                 await asyncio.gather(
                     *shared.values(), *shared_lists.values(), return_exceptions=True
                 )
-        trace = self._trace(plan, results)
-        failure = self._required_failure(plan, results)
+        trace = self._trace(plan, results, bundle)
+        failure = self._required_failure(plan, results, bundle)
         if failure is not None:
             node_id, code = failure
             raise EvaluationError(
@@ -598,7 +600,7 @@ class PolicyRunner:
 
     @staticmethod
     def _required_failure(
-        plan: PreparedPlan, results: dict[str, NodeResult]
+        plan: PreparedPlan, results: dict[str, NodeResult], bundle: PolicyBundle
     ) -> tuple[str, str] | None:
         """按实际失败绑定追溯根因，声明顺序和并发完成先后不影响重试判断。
 
@@ -606,7 +608,6 @@ class PolicyRunner:
         后继消费时才影响终态。传播错误沿绑定追溯，纯调度边不代表消费失败。
         多个独立根因中优先永久错误，再按节点 ID 稳定选择；完整证据仍保留在 trace。
         """
-        bundle = plan.bundle
         nodes = {node.id: node for node in bundle.graph.nodes}
         roots: dict[str, set[str]] = {}
         required_roots: set[str] = set()
@@ -706,10 +707,11 @@ class PolicyRunner:
             context,
         )
         envelope = self._feature_envelope(request, context, response.value, response.truncated)
-        await self._write_snapshot(
+        stored = await self._write_snapshot(
             snapshots, request.snapshot_key, envelope.model_dump(mode="json")
         )
-        stored = await self._read_snapshot(snapshots, request.snapshot_key)
+        if stored is None:
+            stored = await self._read_snapshot(snapshots, request.snapshot_key)
         if stored is None:
             raise DomainError("SNAPSHOT_NOT_PERSISTED", "特征证据未持久化，拒绝消费")
         return self._validated_envelope(request, context, stored)
@@ -719,7 +721,7 @@ class PolicyRunner:
         """持久证据读取/解码失败属于完整性拒绝，不能降级成可消费的业务结果。"""
         try:
             value = await snapshots.get(key)
-            return TypeAdapter(JsonObject).validate_python(value) if value is not None else None
+            return JSON_OBJECT_ADAPTER.validate_python(value) if value is not None else None
         except DomainError as error:
             raise ClassifiedExecutionError(error, FailureOrigin.INTEGRITY) from error
         except Exception as error:
@@ -728,10 +730,11 @@ class PolicyRunner:
             ) from error
 
     @staticmethod
-    async def _write_snapshot(snapshots: SnapshotStore, key: str, value: JsonObject) -> None:
+    async def _write_snapshot(snapshots: SnapshotStore, key: str, value: JsonObject) -> JsonObject | None:
         """证据提交失败不能当成普通来源错误兜底，也不推断原写入是否成功。"""
         try:
-            await snapshots.put(key, value)
+            stored = await snapshots.put(key, value)
+            return JSON_OBJECT_ADAPTER.validate_python(stored) if stored is not None else None
         except DomainError as error:
             raise ClassifiedExecutionError(error, FailureOrigin.INTEGRITY) from error
         except Exception as error:
@@ -819,7 +822,7 @@ class PolicyRunner:
             )
         try:
             validate_value(
-                TypeAdapter(JsonObject).validate_python(result.model_dump(mode="json")),
+                JSON_OBJECT_ADAPTER.validate_python(result.model_dump(mode="json")),
                 list_output_schema(request.binding),
             )
         except DomainError as error:
@@ -938,8 +941,8 @@ class PolicyRunner:
                 raise DomainError("FEATURE_EVIDENCE_MISMATCH", "字段契约证据不匹配，禁止重新采集")
 
     @staticmethod
-    def _trace(plan: PreparedPlan, results: dict[str, NodeResult]) -> list[JsonObject]:
-        node_kinds = {node.id: node.kind.value for node in plan.bundle.graph.nodes}
+    def _trace(plan: PreparedPlan, results: dict[str, NodeResult], bundle: PolicyBundle) -> list[JsonObject]:
+        node_kinds = {node.id: node.kind.value for node in bundle.graph.nodes}
         return [
             {
                 **(

@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from typing import Final, Literal
 
-from pydantic import Field, TypeAdapter
+from pydantic import Field
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -14,6 +14,7 @@ from agent_platform.modules.connections.models import Connection, ConnectionRevi
 from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.modules.policies.schemas import JsonObject, StrictModel
 from agent_platform.shared.contracts import DomainError, InputRejectedError
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class ConnectionDirectoryLimits:
@@ -213,7 +214,7 @@ class ConnectionDirectoryReader:
             kind=row.kind,
             active_revision=row.active_revision,
             revision=revision.revision,
-            config=TypeAdapter(JsonObject).validate_python(revision.config),
+            config=JSON_OBJECT_ADAPTER.validate_python(revision.config),
             secret_ref=row.uid,
             credential_generation=row.credential_generation,
             has_credential=configured,

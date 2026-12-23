@@ -8,7 +8,7 @@ from pydantic import TypeAdapter
 from agent_platform.modules.policies.llm.runtime_contracts import ModelResponse, ModelToolCall
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import canonical_json
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 
 def auth_headers(provider: str, api_key: str) -> dict[str, str]:
@@ -76,7 +76,7 @@ def request_payload(payload: JsonObject) -> JsonObject:
         result["output_config"] = {
             "format": {"type": "json_schema", "schema": schema["json_schema"]["schema"]}
         }
-    return TypeAdapter(JsonObject).validate_python(result)
+    return JSON_OBJECT_ADAPTER.validate_python(result)
 
 
 def parse_message(raw: JsonObject, request_id: str | None) -> ModelResponse:

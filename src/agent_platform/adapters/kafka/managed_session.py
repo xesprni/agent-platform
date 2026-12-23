@@ -8,12 +8,14 @@ from aiokafka import ConsumerRebalanceListener, TopicPartition
 from agent_platform.adapters.kafka.managed_ports import (
     ConsumerDriver,
     IngressReceiver,
+    PartitionReceiver,
     SubscriptionCatalog,
 )
 from agent_platform.modules.kafka_triggers.contracts import (
     IngressStatus,
     InitializePositionsCommand,
     InitialPosition,
+    KafkaTriggerLimits,
     ReceiveKafkaCommand,
     SubscriptionRuntime,
 )
@@ -37,6 +39,7 @@ class ManagedConsumerSession(ConsumerRebalanceListener):
         self.catalog = catalog
         self.ingress = ingress
         self.ready_partitions: set[TopicPartition] = set()
+        self.assignment_epoch = 0
         self.assignment_error: Exception | None = None
         self.assignment_ready = asyncio.Event()
 
@@ -72,6 +75,7 @@ class ManagedConsumerSession(ConsumerRebalanceListener):
 
     async def on_partitions_revoked(self, revoked: set[TopicPartition]) -> None:
         """已提交的分区位置由 broker 保留，未确认记录交由新持有者幂等接收。"""
+        self.assignment_epoch += 1
         self.ready_partitions.difference_update(revoked)
         self.assignment_ready.clear()
 
@@ -140,35 +144,64 @@ class ManagedConsumerSession(ConsumerRebalanceListener):
         await self.current()
         await self.wait_assignment()
         batches = await self.driver.getmany()
+        epoch = self.assignment_epoch
         if self.assignment_error is not None:
             raise self.assignment_error
         processed = 0
         try:
             for partition, records in batches.items():
-                for record in records:
-                    if (
-                        partition not in self.ready_partitions
-                        or partition not in self.driver.assignment()
+                # 原单条接收端没有批内共享锁，仍逐条校验并提交，避免凭据轮换后越权。
+                batched = isinstance(self.ingress, PartitionReceiver)
+                size = KafkaTriggerLimits.PARTITION_BATCH if batched else 1
+                for start in range(0, len(records), size):
+                    self._require_partition(partition, epoch)
+                    chunk = records[start : start + size]
+                    if any(
+                        record.partition != partition.partition
+                        or record.topic != partition.topic
+                        or (
+                            start + index > 0 and record.offset <= records[start + index - 1].offset
+                        )
+                        for index, record in enumerate(chunk)
                     ):
-                        raise DomainError("KAFKA_ASSIGNMENT_CHANGED", "Kafka 分区已转移", 409)
-                    runtime = await self.current()
-                    receipt = await self.ingress.receive(
+                        raise DomainError("KAFKA_SOURCE_CONFLICT", "分区坐标不一致或顺序异常", 409)
+                    runtime = self.subscription if batched else await self.current()
+                    commands = tuple(
                         ReceiveKafkaCommand(
                             subscription_id=runtime.id,
                             expected_revision=runtime.revision,
                             record=record,
                             expected_credential_generation=runtime.credential_generation,
                         )
+                        for record in chunk
                     )
-                    if receipt.status not in {IngressStatus.STORED, IngressStatus.FILTERED}:
+                    if isinstance(self.ingress, PartitionReceiver):
+                        receipts = await self.ingress.receive_batch(commands)
+                    else:
+                        receipts = (await self.ingress.receive(commands[0]),)
+                    if len(receipts) != len(chunk) or any(
+                        receipt.status not in {IngressStatus.STORED, IngressStatus.FILTERED}
+                        for receipt in receipts
+                    ):
                         raise DomainError(
                             "KAFKA_SUBSCRIPTION_CHANGED", "消息已不匹配启用的 Kafka 触发器", 409
                         )
-                    if partition not in self.driver.assignment():
-                        raise DomainError("KAFKA_ASSIGNMENT_CHANGED", "Kafka 分区已转移", 409)
-                    await self.driver.commit({partition: record.offset + 1})
-                    processed += 1
+                    self._require_partition(partition, epoch)
+                    # 只提交连续成功的已拉取前缀，压缩主题本身允许数字位点有空隙。
+                    if not batched or start + size >= len(records):
+                        await self.driver.commit({partition: chunk[-1].offset + 1})
+                    processed += len(chunk)
         except BaseException:
-            self.rewind(batches)
+            if epoch == self.assignment_epoch:
+                self.rewind(batches)
             raise
         return processed
+
+    def _require_partition(self, partition: TopicPartition, epoch: int) -> None:
+        """即使同名分区重新分配，旧批次也不能提交新一代位点。"""
+        if (
+            epoch != self.assignment_epoch
+            or partition not in self.ready_partitions
+            or partition not in self.driver.assignment()
+        ):
+            raise DomainError("KAFKA_ASSIGNMENT_CHANGED", "Kafka 分区已转移", 409)

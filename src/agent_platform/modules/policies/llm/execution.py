@@ -6,7 +6,7 @@ import time
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from agent_platform.adapters.policy_llm.skills import FixedSkillReader
@@ -42,7 +42,7 @@ from agent_platform.shared.contracts import (
     ToolFeedbackError,
 )
 from agent_platform.shared.json import canonical_json, check_size, digest
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 if TYPE_CHECKING:
     from agent_platform.bootstrap.runtime import Runtime
@@ -95,8 +95,8 @@ class PolicyLlmExecution:
             await access.check()
             fixed = await snapshots.get(key)
             if fixed is not None:
-                await LlmEvidence.verify_support(TypeAdapter(JsonObject).validate_python(fixed), snapshots, prefix)
-                return LlmEvidence.validate(TypeAdapter(JsonObject).validate_python(fixed), identity, request, key)
+                await LlmEvidence.verify_support(JSON_OBJECT_ADAPTER.validate_python(fixed), snapshots, prefix)
+                return LlmEvidence.validate(JSON_OBJECT_ADAPTER.validate_python(fixed), identity, request, key)
             journal = DbLlmJournal(self.database, claim, access, prefix)
             deadline = datetime.fromisoformat(await journal.start())
             access.node_deadline, access.journal_prefix = deadline, prefix
@@ -115,7 +115,7 @@ class PolicyLlmExecution:
                 stored = await snapshots.get(key)
                 if stored is None:
                     raise DomainError("SNAPSHOT_NOT_PERSISTED", "模型结果尚未持久化，禁止消费", 409)
-                result = LlmEvidence.validate(TypeAdapter(JsonObject).validate_python(stored), identity, request, key)
+                result = LlmEvidence.validate(JSON_OBJECT_ADAPTER.validate_python(stored), identity, request, key)
                 return LlmNodeResult(value=result.value, evidence={**result.evidence, "reused": False}, evidence_key=key)
         except TimeoutError as error:
             raise LlmExecutionError(DomainError("DEADLINE_EXCEEDED", "模型节点总时限已耗尽；未确认步骤禁止重发", 408), evidence, key) from error
@@ -234,7 +234,7 @@ class PolicyLlmExecution:
                     complete = await journal.complete(reservation, {"status": status, "output": output, "error_code": error_code, "elapsed_ms": round((time.monotonic()-started)*1000, 3)})
                 else:
                     complete = reservation.completed
-                output = TypeAdapter(JsonObject).validate_python(complete["output"])
+                output = JSON_OBJECT_ADAPTER.validate_python(complete["output"])
                 self._step(evidence, {"kind": kind, "index": tool_index, "name": call.name, "status": complete["status"], "elapsed_ms": complete.get("elapsed_ms"), "evidence_key": reservation.key, "input": call_input, "output": output, "error_code": complete.get("error_code")})
                 tool_index += 1
                 evidence["tool_calls"] = tool_index
@@ -261,7 +261,7 @@ class PolicyLlmExecution:
         if config.output_mode == LlmOutputMode.TEXT:
             return {"text": content}
         try:
-            value = TypeAdapter(JsonObject).validate_python(json.loads(content))
+            value = JSON_OBJECT_ADAPTER.validate_python(json.loads(content))
             check_size(value, LlmLimits.MAX_BYTES)
             validate_value(value, llm_output_schema(request.node))
             return value

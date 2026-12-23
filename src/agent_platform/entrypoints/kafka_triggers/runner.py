@@ -2,6 +2,7 @@
 
 import asyncio
 import logging
+import time
 
 from agent_platform.adapters.kafka.managed_config import ManagedKafkaSettings
 from agent_platform.adapters.kafka.managed_ports import RouteSubmitter
@@ -26,10 +27,16 @@ class ManagedKafkaRunner:
         self.options = options
 
     async def _consume_loop(self) -> None:
+        # 注册表的变更不能与同一消费者的分区处理并行，在批间独立按单调时钟调度。
+        next_reconcile = 0.0
         while True:
             try:
-                await self.registry.reconcile_once()
-                await self.registry.poll_once()
+                if time.monotonic() >= next_reconcile:
+                    next_reconcile = time.monotonic() + self.options.reconcile_seconds
+                    await self.registry.reconcile_once()
+                if await self.registry.poll_once():
+                    await asyncio.sleep(0)
+                    continue
             except Exception as error:
                 code = error.code if isinstance(error, DomainError) else type(error).__name__
                 logger.warning("kafka_ingress_cycle_failed code=%s", code)
@@ -38,7 +45,9 @@ class ManagedKafkaRunner:
     async def _submit_loop(self) -> None:
         while True:
             try:
-                await self.routes.tick(limit=self.options.submit_batch_size)
+                if await self.routes.tick(limit=self.options.submit_batch_size):
+                    await asyncio.sleep(0)
+                    continue
             except Exception as error:
                 code = error.code if isinstance(error, DomainError) else type(error).__name__
                 logger.warning("kafka_route_cycle_failed code=%s", code)

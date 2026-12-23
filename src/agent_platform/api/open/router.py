@@ -3,17 +3,24 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Query, Request, Response
 from sqlalchemy.exc import SQLAlchemyError
 
 from agent_platform.api.dependencies import DatabaseDep, SettingsDep
 from agent_platform.api.open.dependencies import ApplicationDep, EvaluationBodyDep, OpenApiError
-from agent_platform.modules.applications.evaluations import ApplicationEvaluationService
+from agent_platform.modules.applications.evaluations import (
+    AcceptanceRolledBack,
+    ApplicationEvaluationService,
+)
 from agent_platform.modules.applications.schemas import (
     EvaluationPage,
     EvaluationQuery,
     EvaluationSummary,
     ExternalEvaluationResult,
+)
+from agent_platform.modules.audit.http_rejection import (
+    record_acceptance_rollback,
+    record_http_rejection,
 )
 from agent_platform.shared.contracts import DomainError
 
@@ -72,6 +79,7 @@ async def evaluate(
     database: DatabaseDep,
     settings: SettingsDep,
     response: Response,
+    request: Request,
 ) -> EvaluationSummary:
     """202只证明持久受理；幂等命中仍不在POST返回结果。"""
     try:
@@ -82,7 +90,11 @@ async def evaluate(
         return result
     except DomainError as error:
         raise safe_error(error) from None
-    except SQLAlchemyError:
+    except SQLAlchemyError as failure:
+        if isinstance(failure, AcceptanceRolledBack):
+            record_acceptance_rollback(request, access.proof.application_uid)
+        else:
+            await record_http_rejection(request, 503, "ACCEPTANCE_RESULT_UNKNOWN")
         raise OpenApiError(
             "ACCEPTANCE_UNAVAILABLE", "受理结果无法确认，请用原请求标识核验", 503
         ) from None

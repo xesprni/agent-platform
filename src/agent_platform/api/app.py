@@ -46,12 +46,15 @@ from agent_platform.api.security import router as security
 from agent_platform.api.skills import router as skills
 from agent_platform.api.workflow_triggers import inbound as workflow_inbound
 from agent_platform.api.workflow_triggers import router as workflow_triggers
+from agent_platform.bootstrap.broker import BrokerOptions
 from agent_platform.bootstrap.component_status import ComponentMonitor
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
 from agent_platform.bootstrap.runtime import Runtime
 from agent_platform.bootstrap.schema import check_schema
 from agent_platform.entrypoints.runtime_health import RuntimeHealth
+from agent_platform.entrypoints.worker.dispatch import attach_dispatch
+from agent_platform.modules.applications.budgets import RedisBudget
 from agent_platform.modules.applications.schemas import ExternalEvaluationCommand
 from agent_platform.modules.audit.http_rejection import record_http_rejection
 from agent_platform.modules.identity.constants import ConsoleSessionError
@@ -104,8 +107,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         signing_provider.validate()
         app.state.auth_ready = True
         database = Database(configuration)
+        dispatch = attach_dispatch(database)
         runtime = Runtime(database, configuration, role=ProcessRole.API)
         runtime.start_metrics()
+        app.state.redis_budget = RedisBudget(configuration, BrokerOptions())
         app.state.database = database
         app.state.runtime = runtime
         app.state.policy_runner = runtime.policy_runner
@@ -129,10 +134,12 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         finally:
             try:
                 await monitor.close()
+                await app.state.redis_budget.close()
             finally:
                 try:
                     await runtime.close()
                 finally:
+                    await dispatch.close()
                     await database.close()
 
     app = RiskApi(

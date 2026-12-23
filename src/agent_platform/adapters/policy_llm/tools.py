@@ -3,7 +3,7 @@
 import json
 from typing import TYPE_CHECKING
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from agent_platform.adapters.agent_runtime.grafana import GrafanaMCPClient
 from agent_platform.adapters.policy_llm.skills import FixedSkillReader, SkillReadCommand
@@ -15,7 +15,7 @@ from agent_platform.modules.policies.llm.runtime_contracts import ModelToolCall
 from agent_platform.modules.runs.snapshots import DbSnapshotStore
 from agent_platform.shared.contracts import InputRejectedError
 from agent_platform.shared.input_validation import InputValidation
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 if TYPE_CHECKING:
     from agent_platform.modules.agents.tools.builtin_dispatcher import BuiltinToolDispatcher
@@ -45,7 +45,7 @@ class PolicyToolDispatcher:
         result: list[JsonObject] = []
         for wire, name in self.names.items():
             descriptor = PolicyToolEligibility.require(name)
-            schema = TypeAdapter(JsonObject).validate_python(descriptor.schema.model_json_schema())
+            schema = JSON_OBJECT_ADAPTER.validate_python(descriptor.schema.model_json_schema())
             if name == "database.execute":
                 schema = self.shared.database_schema(schema)
             result.append({"type": "function", "function": {"name": wire,
@@ -73,7 +73,7 @@ class PolicyToolDispatcher:
         """输入拒绝可作为明确反馈；其余故障保持原类型，不能推断工具未执行。"""
         await self.access.check()
         try:
-            payload = TypeAdapter(JsonObject).validate_python(json.loads(call.arguments))
+            payload = JSON_OBJECT_ADAPTER.validate_python(json.loads(call.arguments))
         except (ValueError, ValidationError) as error:
             raise InputRejectedError("LLM_TOOL_ARGUMENTS_INVALID", "工具参数必须为 JSON 对象") from error
         if self.grafana_available and call.name in GrafanaMCP.DESCRIPTIONS:

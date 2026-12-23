@@ -4,7 +4,7 @@ import asyncio
 from dataclasses import dataclass
 from enum import StrEnum
 
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -43,6 +43,7 @@ from agent_platform.shared.contracts import DomainError, InputRejectedError, Too
 from agent_platform.shared.input_validation import InputValidation
 from agent_platform.shared.json import check_size, digest
 from agent_platform.shared.observability.contracts import MetricsRecorder
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 HISTORY_TOOL_SCHEMAS: dict[str, type[BaseModel]] = {
     "history.list": HistoryListQuery,
@@ -179,7 +180,7 @@ class AgentHistoryGateway:
         # 固定子运行与 PENDING 已原子持久化；重试只执行该 ID，绝不重新选候选。
         try:
             report = await self.replay.execute(child_id, actor)
-            result = TypeAdapter(JsonObject).validate_python(
+            result = JSON_OBJECT_ADAPTER.validate_python(
                 {
                     **report,
                     "receipt_status": HistoryReceiptStatus.COMPLETED,

@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
-from pydantic import TypeAdapter
 from sqlalchemy import select
+from sqlalchemy.orm import load_only
 
 from agent_platform.bootstrap.identifiers import parse_public_uid
 from agent_platform.modules.applications.execution import ApplicationExecutionGuard
@@ -17,21 +17,61 @@ from agent_platform.modules.policies.llm.access import PolicyNodeAccess, current
 from agent_platform.modules.policies.llm.runtime_contracts import LlmNodeRequest, LlmNodeResult
 from agent_platform.modules.policies.llm.validation import render_template
 from agent_platform.modules.runs.llm_journal import DbLlmJournal
-from agent_platform.modules.runs.models import Run, RunSnapshot
+from agent_platform.modules.runs.models import Run, RunSnapshot, RunStatus
 from agent_platform.modules.runs.schemas import RunClaim
 from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError, ExecutionContext, SnapshotStore
 from agent_platform.shared.json import digest
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 if TYPE_CHECKING:
     from agent_platform.bootstrap.runtime import Runtime
 
 
+class _ChildPolling:
+    """一次子运行独占等待状态。父期限为空时，连续待审批也有明确的单调时钟上限。"""
+
+    POLL_SECONDS: Final = 1
+    APPROVAL_POLL_MAX_SECONDS: Final = 15
+
+    def __init__(self, *, deadline: datetime | None, approval_wait_seconds: int) -> None:
+        self.deadline = deadline
+        self.approval_wait_seconds = approval_wait_seconds
+        self._approval_until: float | None = None
+        self._delay = self.POLL_SECONDS
+
+    async def wait(self, status: str) -> None:
+        """不捕获取消，不改变子运行审批状态。普通状态清除上一轮等待时间。"""
+        if status == RunStatus.WAITING_APPROVAL:
+            self._delay = min(self._delay * 2, self.APPROVAL_POLL_MAX_SECONDS)
+            if self.deadline is None and self._approval_until is None:
+                self._approval_until = asyncio.get_running_loop().time() + self.approval_wait_seconds
+        else:
+            self._delay = self.POLL_SECONDS
+            self._approval_until = None
+        if self.deadline is not None:
+            remaining = (self.deadline - datetime.now(UTC)).total_seconds()
+            if remaining <= 0:
+                raise DomainError("DEADLINE_EXCEEDED", "Workflow 等待子运行超时", 504)
+            await asyncio.sleep(min(remaining, self._delay))
+        elif self._approval_until is not None:
+            remaining = self._approval_until - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                raise DomainError("WORKFLOW_APPROVAL_TIMEOUT", "Workflow 等待子运行审批超时", 504)
+            await asyncio.sleep(min(remaining, self._delay))
+        else:
+            await asyncio.sleep(self._delay)
+
+
 class WorkflowExecution:
     """节点结束前保留父运行心跳；子 Agent 由原单写入者协议领取和恢复。"""
 
-    POLL_SECONDS = 1
+    def _polling(self, claim: RunClaim) -> _ChildPolling:
+        return _ChildPolling(
+            deadline=claim.context.deadline,
+            approval_wait_seconds=self.runtime.settings.workflow_approval_wait_seconds,
+        )
+
     SIMULATION_MODES = frozenset(
         {"SIMULATION", "SNAPSHOT_REPLAY", "AGENT_SIMULATION", "AGENT_REPLAY", "REPLAY"}
     )
@@ -64,7 +104,7 @@ class WorkflowExecution:
         fixed = await snapshots.get(key)
         if not isinstance(fixed, dict) or fixed.get("identity") != identity:
             raise DomainError("SNAPSHOT_MISSING", "Workflow 节点缺少匹配证据，禁止回放补发", 409)
-        value = TypeAdapter(JsonObject).validate_python(fixed.get("value"))
+        value = JSON_OBJECT_ADAPTER.validate_python(fixed.get("value"))
         validate_value(value, request.node.config.output_schema)
         return LlmNodeResult(value=value, evidence={"reused": True}, evidence_key=key)
 
@@ -81,10 +121,10 @@ class WorkflowExecution:
         key = f"workflow:{request.node.id}:{identity}:final"
         fixed = await snapshots.get(key)
         if fixed is not None and replay:
-            stored = TypeAdapter(JsonObject).validate_python(fixed)
+            stored = JSON_OBJECT_ADAPTER.validate_python(fixed)
             if stored.get("identity") != identity or not isinstance(stored.get("value"), dict):
                 raise DomainError("WORKFLOW_EVIDENCE_MISMATCH", "节点证据与固定输入不一致", 409)
-            value = TypeAdapter(JsonObject).validate_python(stored["value"])
+            value = JSON_OBJECT_ADAPTER.validate_python(stored["value"])
             validate_value(value, request.node.config.output_schema)
             return LlmNodeResult(value=value, evidence={"reused": True}, evidence_key=key)
         if replay:
@@ -150,7 +190,7 @@ class WorkflowExecution:
                         "tool", 0, {"name": config.name, "arguments": request.inputs}
                     )
                     if pending.completed is not None:
-                        value = TypeAdapter(JsonObject).validate_python(pending.completed["value"])
+                        value = JSON_OBJECT_ADAPTER.validate_python(pending.completed["value"])
                     else:
                         dispatcher = BuiltinToolDispatcher(
                             db,
@@ -160,7 +200,7 @@ class WorkflowExecution:
                             config=access.fixed(claim),
                             access=access,
                         )
-                        value = TypeAdapter(JsonObject).validate_python(
+                        value = JSON_OBJECT_ADAPTER.validate_python(
                             await dispatcher.execute(
                                 config.name,
                                 request.inputs,
@@ -190,7 +230,7 @@ class WorkflowExecution:
         if saved is None:
             raise DomainError("SNAPSHOT_NOT_PERSISTED", "Workflow 节点结果未持久化", 409)
         return LlmNodeResult(
-            value=TypeAdapter(JsonObject).validate_python(saved["value"]),
+            value=JSON_OBJECT_ADAPTER.validate_python(saved["value"]),
             evidence={"node_kind": request.node.kind, "reused": False},
             evidence_key=key,
         )
@@ -247,11 +287,12 @@ class WorkflowExecution:
             self.runtime.database, self.runtime.settings, self.runtime, persistence
         )
         await worker.execute(run_id)
+        polling = self._polling(claim)
         while True:
             execute_resumed = False
             async with self.runtime.database.sessions() as session:
                 child = await session.scalar(
-                    select(Run).where(
+                    select(Run).options(load_only(Run.status, Run.result, Run.next_attempt_at)).where(
                         Run.uid == parse_public_uid(run_id), Run.tenant_id == actor.tenant_id
                     )
                 )
@@ -265,7 +306,7 @@ class WorkflowExecution:
             if execute_resumed:
                 # 确认后的恢复仍由原 Worker 争用单写入者，避免父流程占满队列。
                 await worker.execute(run_id)
-            await asyncio.sleep(self.POLL_SECONDS)
+            await polling.wait(child.status)
 
     async def _require_depth(self, claim: RunClaim, target_policy_id: str | None = None) -> None:
         """沿规范化父关系限制递归，旧标记只能兼容且不得与其冲突。
@@ -423,11 +464,12 @@ class WorkflowExecution:
             run_id, "RULE"
         )
         child_worker = WorkerExecutor(self.runtime.database, self.runtime.settings, self.runtime)
+        polling = self._polling(claim)
         while True:
             resume = False
             async with self.runtime.database.sessions() as session:
                 result = await session.scalar(
-                    select(Run).where(
+                    select(Run).options(load_only(Run.status, Run.result, Run.next_attempt_at)).where(
                         Run.uid == parse_public_uid(run_id), Run.tenant_id == actor.tenant_id
                     )
                 )
@@ -443,4 +485,4 @@ class WorkflowExecution:
                     resume = result.next_attempt_at is None or aware(result.next_attempt_at) <= datetime.now(UTC)
             if resume:
                 await child_worker.execute(run_id, "RULE")
-            await asyncio.sleep(self.POLL_SECONDS)
+            await polling.wait(result.status)

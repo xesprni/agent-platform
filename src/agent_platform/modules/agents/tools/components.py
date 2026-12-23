@@ -1,6 +1,6 @@
 """候选组件工具适配；共享领域服务，不建立Agent独有的规则与取数状态机。"""
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.config import Settings
@@ -43,6 +43,7 @@ from agent_platform.modules.policies.schemas import (
     StrictModel,
 )
 from agent_platform.shared.contracts import DomainError, InputRejectedError
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class ComponentTargetInput(StrictModel):
@@ -341,7 +342,7 @@ class CandidateToolAdapter:
             result = await service.validate_operation(OperationQuery.model_validate(payload), actor)
         else:
             raise DomainError("TOOL_NOT_ALLOWED", "候选组件工具未实现", 403)
-        return TypeAdapter(JsonObject).validate_python(result.model_dump(mode="json"))
+        return JSON_OBJECT_ADAPTER.validate_python(result.model_dump(mode="json"))
 
     @staticmethod
     def _reject_kafka_source(error: DomainError) -> None:

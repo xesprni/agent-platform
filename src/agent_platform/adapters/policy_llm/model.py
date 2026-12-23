@@ -5,14 +5,14 @@ import json
 from urllib.parse import urlsplit
 
 import httpx
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from agent_platform.adapters.policy_llm import anthropic_messages
 from agent_platform.modules.policies.llm.contracts import LlmLimits
 from agent_platform.modules.policies.llm.runtime_contracts import ModelResponse, ModelToolCall
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.network import pin_resolved_url, validate_resolved_target
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 
 class HttpModelTransport:
@@ -54,7 +54,7 @@ class HttpModelTransport:
                         if len(chunks) + len(chunk) > self.max_bytes:
                             raise DomainError("LLM_RESPONSE_TOO_LARGE", "模型响应超过字节预算", 502)
                         chunks.extend(chunk)
-                    raw = TypeAdapter(JsonObject).validate_python(json.loads(chunks))
+                    raw = JSON_OBJECT_ADAPTER.validate_python(json.loads(chunks))
                     if provider == "anthropic":
                         return anthropic_messages.parse_message(raw, response.headers.get("request-id"))
                     return self._parse(raw, response.headers.get("x-request-id"))
@@ -85,7 +85,7 @@ class HttpModelTransport:
         for call in raw_calls:
             if not isinstance(call, dict) or call.get("type") != "function" or not isinstance(call.get("function"), dict):
                 raise DomainError("LLM_RESPONSE_INVALID", "模型工具调用不是具名函数", 502)
-            function = TypeAdapter(JsonObject).validate_python(call["function"])
+            function = JSON_OBJECT_ADAPTER.validate_python(call["function"])
             calls.append(ModelToolCall.model_validate({"id": call.get("id"), "name": function.get("name"), "arguments": function.get("arguments")}))
         if bool(calls) != (reason == "tool_calls") or len({call.id for call in calls}) != len(calls):
             raise DomainError("LLM_RESPONSE_INVALID", "模型工具结束标志或调用标识不一致", 502)

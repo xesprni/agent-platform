@@ -6,6 +6,7 @@ import sys
 import httpx
 
 from agent_platform.bootstrap.apollo import ApolloConfigError, runtime_environment
+from agent_platform.entrypoints.runtime_health import CombinedRuntimeEnv
 
 
 def main() -> int:
@@ -17,6 +18,13 @@ def main() -> int:
     try:
         with httpx.Client() as client:
             environment = runtime_environment(os.environ, client)
+        if command[1:] == ["-m", CombinedRuntimeEnv.CONTAINER_MODULE]:
+            # 镜像始终分队列。Apollo 和进程中显式设置的各队列并发优先；
+            # 旧总并发只为 rule 和 agent 提供缺省值，不改变运维命令的环境。
+            environment.setdefault(
+                CombinedRuntimeEnv.CONTROL_CONCURRENCY,
+                str(CombinedRuntimeEnv.DEFAULT_CONTROL_CONCURRENCY),
+            )
         os.execvpe(command[0], command, environment)
     except ApolloConfigError as error:
         print(error, file=sys.stderr)

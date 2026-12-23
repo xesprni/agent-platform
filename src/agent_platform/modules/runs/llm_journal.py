@@ -5,7 +5,6 @@ from datetime import datetime, timedelta
 from typing import TYPE_CHECKING
 from uuid import uuid4
 
-from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,7 +15,7 @@ from agent_platform.modules.runs.schemas import RunClaim
 from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import check_size, digest
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 if TYPE_CHECKING:
     from agent_platform.modules.policies.llm.access import PolicyNodeAccess
@@ -41,7 +40,7 @@ class DbLlmJournal:
         self.config = access.config
 
     async def _authorize(self, session: AsyncSession) -> None:
-        await RunService.fenced(session, self.claim)
+        await RunService.lock_attempt(session, self.claim)
         await self.access.authorize(session, self.claim)
 
     @classmethod
@@ -52,7 +51,7 @@ class DbLlmJournal:
         ).limit(cls.MAX_RECORDS + 1))).all()
         if len(rows) > cls.MAX_RECORDS:
             raise DomainError("LLM_EVIDENCE_LIMIT", "节点执行证据数量超过上限", 409)
-        result = {key: TypeAdapter(JsonObject).validate_python(payload) for key, payload in rows}
+        result = {key: JSON_OBJECT_ADAPTER.validate_python(payload) for key, payload in rows}
         check_size(result, LlmLimits.MAX_EVIDENCE_BYTES)
         return result
 
@@ -154,7 +153,7 @@ class DbLlmJournal:
             if row is None:
                 raise DomainError("SNAPSHOT_NOT_PERSISTED", "节点步骤结果未持久化", 409)
             self._budget(await self._records(session, self.claim, self.prefix), self.config)
-            return TypeAdapter(JsonObject).validate_python(row.payload)
+            return JSON_OBJECT_ADAPTER.validate_python(row.payload)
 
     async def manifest(self) -> JsonObject:
         """最终结果引用完整步骤摘要；缺任一步完成记录都不能声称成功。"""

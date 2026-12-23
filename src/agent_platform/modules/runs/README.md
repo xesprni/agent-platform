@@ -104,3 +104,9 @@ HTTP 请求的关联 ID 由服务端纯 ASGI 中间件生成，不采信客户�
 模拟首轮与重读都显示已固定兜底和原失败；回放继续以真实成功结果判断 behavior_changed，另展示 effective_result_changed，不把相同兜底视为验证通过。模拟和回放不外发，缺快照仍拒绝重新采集。部署需独立核验 Run 新增可空 JSON 列，不在应用启动或请求中改表，不回填历史运行。
 
 验证入口：`tests/unit/test_policy_fallback.py` 覆盖配置、同码不同阶段、缺失/损坏证据与空对象；`tests/integration/test_run_fallback.py` 使用真实 MySQL 验证 Worker、超时入口、有限重试、旧 token、模拟/回放和持久投影。
+
+### 运行读取与缓存
+
+Agent 的 profile 引用由不可变快照派生，读取仍须校验当前会话拥有者、租户、Profile 可见范围与原始引用。未回填及损坏的引用拒绝访问。列表保留公开结果，快照端点保留 inputs。只读 fencing 使用共享锁和六个契约字段，首次写入、续租继续用窄列排他锁。内置 DbSnapshotStore.put 成功后返回已提交值，旧适配器返回 None 时仍回读。
+
+PolicyCompiler 复算摘要后按编译器版本和摘要缓存 64 个不可变计划，Runner 每轮解包一次。Schema 校验器、只读 SQL 改写各最多 512 项。均为进程内 LRU，进程更新丢弃。只缓存纯结构和校验逻辑，不共享绑定值、可变执行对象或权限结果。验证见 tests/unit/test_backend_hot_paths.py。

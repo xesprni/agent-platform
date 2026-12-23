@@ -11,6 +11,7 @@ from agent_platform.bootstrap.identifiers import parse_public_uid
 from agent_platform.modules.changes.component_schemas import CandidateComponentLimits
 from agent_platform.modules.changes.models import Change, ChangeStatus
 from agent_platform.modules.identity.schemas import Actor, Permission
+from agent_platform.modules.policies.contract_version import PolicyContractVersion
 from agent_platform.modules.policies.models import Policy, PolicyVersion
 from agent_platform.modules.policies.schemas import JsonObject, StrictModel
 from agent_platform.shared.contracts import DomainError
@@ -115,30 +116,16 @@ class PolicyDirectoryReader:
         conditions = [
             Change.tenant_id == actor.tenant_id,
             Change.status != ChangeStatus.ARCHIVED,
-            Change.bundle["schema_version"].as_integer() == 2,
-            select(Policy.id)
-            .where(
-                Policy.id == Change.policy_id,
-                Policy.tenant_id == actor.tenant_id,
-                Policy.deleted_at.is_(None),
-            )
-            .correlate(Change)
-            .exists(),
+            Change.schema_version == PolicyContractVersion.CURRENT,
+            Policy.tenant_id == actor.tenant_id,
+            Policy.deleted_at.is_(None),
         ]
         if selected_policy_ids is not None:
             conditions.append(
-                Change.policy_id.in_(
-                    select(Policy.id).where(
-                        Policy.uid.in_([parse_public_uid(value) for value in selected_policy_ids])
-                    )
-                )
+                Policy.uid.in_([parse_public_uid(value) for value in selected_policy_ids])
             )
         if query.policy_id is not None:
-            conditions.append(
-                Change.policy_id.in_(
-                    select(Policy.id).where(Policy.uid == parse_public_uid(query.policy_id))
-                )
-            )
+            conditions.append(Policy.uid == parse_public_uid(query.policy_id))
         if query.status is not None:
             conditions.append(Change.status == query.status)
         if query.change_id is not None:
@@ -235,7 +222,7 @@ class PolicyDirectoryReader:
             .limit(query.limit)
         )
         total = await self.session.scalar(
-            select(func.count()).select_from(Change).where(*conditions)
+            select(func.count()).select_from(Change).join(Policy, Policy.id == Change.policy_id).where(*conditions)
         )
         return DirectoryPage(
             items=[ChangeDirectoryItem.model_validate(row._mapping) for row in rows],
@@ -256,7 +243,7 @@ class PolicyDirectoryReader:
             .limit(query.limit)
         )
         total = await self.session.scalar(
-            select(func.count()).select_from(Change).where(*conditions)
+            select(func.count()).select_from(Change).join(Policy, Policy.id == Change.policy_id).where(*conditions)
         )
         return DirectoryPage(
             items=[

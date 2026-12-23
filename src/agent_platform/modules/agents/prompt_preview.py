@@ -1,5 +1,4 @@
 """提示词纯预览用例：复用正式校验与渲染，不调用模型或写入运行状态。"""
-from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -17,6 +16,7 @@ from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.modules.policies.models import Policy
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class PromptPreviewService:
@@ -51,7 +51,7 @@ class PromptPreviewService:
             scenario=command.config.basic.scenario if command.config.basic else "general")
         value = PromptInput(content=command.sample.content, structured_input=command.sample.structured_input)
         PromptContractService.input(command.config, value)
-        return TypeAdapter(JsonObject).validate_python({"protocol_version": command.config.prompt.protocol_version,
+        return JSON_OBJECT_ADAPTER.validate_python({"protocol_version": command.config.prompt.protocol_version,
                 "input_mode": command.config.prompt.input_mode,
                 "rendered_task": PromptRenderer.task(command.config, value, context),
                 "example_messages": PromptRenderer.examples(command.config, context),

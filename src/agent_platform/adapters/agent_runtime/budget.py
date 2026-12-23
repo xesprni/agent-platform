@@ -45,7 +45,7 @@ class AgentBudget:
     async def start(self) -> datetime | None:
         """显式null不设活动时限；有期限时扣除历史耗时并服从父运行期限。"""
         async with self.database.sessions.begin() as session:
-            await RunService.fenced(session, self.claim)
+            await RunService.lock_attempt(session, self.claim)
             row = await session.get(AgentRun, self.claim.internal_id)
             if row is None:
                 raise DomainError("AGENT_RUN_MISSING", "Agent 运行扩展不存在", 409)
@@ -81,7 +81,7 @@ class AgentBudget:
             raise DomainError("AGENT_CONFIG_INCOMPLETE", "模型输出预留额度无效", 409)
         tokens = input_tokens_bound + output_bound
         async with self.database.sessions.begin() as session:
-            await RunService.fenced(session, self.claim)
+            await RunService.lock_attempt(session, self.claim)
             row = await session.get(AgentRun, self.claim.internal_id)
             if row is None:
                 raise DomainError("AGENT_RUN_MISSING", "Agent 运行扩展不存在", 409)
@@ -112,7 +112,7 @@ class AgentBudget:
         if not 1 <= output_bound <= self.config.model.max_tokens:
             raise DomainError("AGENT_CONFIG_INCOMPLETE", "模型输出预留额度无效", 409)
         async with self.database.sessions.begin() as session:
-            await RunService.fenced(session, self.claim)
+            await RunService.lock_attempt(session, self.claim)
             row = await session.get(AgentRun, self.claim.internal_id)
             if row is not None and self._time_exhausted(row, await database_now(session)):
                 raise DomainError("AGENT_TIME_BUDGET", "Agent 活动时间预算耗尽", 409)
@@ -145,7 +145,7 @@ class AgentBudget:
             raise DomainError("AGENT_USAGE_INVALID", "模型报告用量无效", 409)
         exceeded = False
         async with self.database.sessions.begin() as session:
-            await RunService.fenced(session, self.claim)
+            await RunService.lock_attempt(session, self.claim)
             row = await session.get(AgentRun, self.claim.internal_id)
             if row is None:
                 raise DomainError("AGENT_RUN_MISSING", "Agent 运行扩展不存在", 409)
@@ -223,7 +223,7 @@ class AgentBudget:
     async def reserve_tool(self) -> None:
         """所有工具（含沙盒文件操作）统一计数，重放也不能重置额度。"""
         async with self.database.sessions.begin() as session:
-            await RunService.fenced(session, self.claim)
+            await RunService.lock_attempt(session, self.claim)
             row = await session.get(AgentRun, self.claim.internal_id)
             if row is None:
                 raise DomainError("AGENT_RUN_MISSING", "Agent 运行扩展不存在", 409)

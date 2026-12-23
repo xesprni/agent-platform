@@ -7,10 +7,11 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from pydantic import JsonValue, TypeAdapter, ValidationError
+from pydantic import ValidationError
 from sqlalchemy import ColumnElement, and_, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, aware, database_now
@@ -71,6 +72,7 @@ from agent_platform.shared.observability.contracts import (
 )
 from agent_platform.shared.observability.registry import NullMetrics
 from agent_platform.shared.request_context import request_trace_id
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -81,6 +83,35 @@ class _EvaluationSnapshot:
     policy: Policy
     selection: SelectedVersion
     origin: RunOrigin
+
+
+@dataclass(frozen=True, kw_only=True)
+class _AcceptedVersion:
+    """同一事务内复用的已确认版本、投递快照与数据库时钟。"""
+
+    policy_id: int | None
+    bundle_digest: str
+    delivery: JsonObject | None
+    now: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
+class _GenericRequest:
+    """一次内部接受的输入事实，来源仅由可信调用者传入。"""
+
+    command: GenericRunCommand
+    origin: RunOrigin
+    request_digest: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class _ScanOrigin(RunOrigin):
+    """仅批处理内部使用。授权和版本不能脱离原事务、调用身份和已核验命令复用。"""
+
+    request: _GenericRequest
+    version: _AcceptedVersion
+    session: AsyncSession
+    actor: Actor
 
 
 class KafkaEvaluationFailure(DomainError):
@@ -163,6 +194,8 @@ class RunService:
             try:
                 row = await self.accept_evaluation(session, command, actor, origin=origin)
                 await session.commit()
+                if row.status == RunStatus.QUEUED:
+                    self.database.wake_run(row.kind, row.uid)
                 return row
             except IntegrityError:
                 await session.rollback()
@@ -209,7 +242,7 @@ class RunService:
                 Policy.scenario == command.scenario,
                 *([Policy.uid == parse_public_uid(target.policy_id)] if target is not None else []),
             )
-            .with_for_update()
+            .with_for_update(read=True)
             .execution_options(populate_existing=True)
         )
         if policy is None:
@@ -311,6 +344,17 @@ class RunService:
         evidence = KafkaInputEvidence(trigger_revision=command.trigger_revision)
         try:
             actor.require(Permission.EXECUTE)
+            if len(command.raw_value) > command.message_max_bytes:
+                raise DomainError("INVALID_KAFKA_PAYLOAD", "Kafka 消息为空或体积超限")
+            try:
+                raw = json.loads(command.raw_value)
+                canonical_json(raw).encode("utf-8")
+                sample = JSON_OBJECT_ADAPTER.validate_python(raw)
+            except (ValueError, RecursionError):
+                raise DomainError("INVALID_KAFKA_PAYLOAD", "Kafka 消息不是有效JSON对象") from None
+            if command.source_schema is not None:
+                evidence.trigger_schema_digest = digest(command.source_schema)
+                MessageSchemaContract.validate_value(command.source_schema, sample)
             policy = await session.scalar(
                 select(Policy)
                 .where(
@@ -318,7 +362,7 @@ class RunService:
                     Policy.tenant_id == actor.tenant_id,
                     Policy.scenario == command.scenario,
                 )
-                .with_for_update()
+                .with_for_update(read=True)
                 .execution_options(populate_existing=True)
             )
             if policy is None:
@@ -332,17 +376,6 @@ class RunService:
                     version.version,
                     version.content_digest,
                 )
-            if len(command.raw_value) > command.message_max_bytes:
-                raise DomainError("INVALID_KAFKA_PAYLOAD", "Kafka 消息为空或体积超限")
-            try:
-                raw = json.loads(command.raw_value)
-                canonical_json(raw).encode("utf-8")
-                sample = TypeAdapter(dict[str, JsonValue]).validate_python(raw)
-            except (ValueError, RecursionError):
-                raise DomainError("INVALID_KAFKA_PAYLOAD", "Kafka 消息不是有效JSON对象") from None
-            if command.source_schema is not None:
-                evidence.trigger_schema_digest = digest(command.source_schema)
-                MessageSchemaContract.validate_value(command.source_schema, sample)
             baseline_mapping = KafkaInputs.by_trigger(version.bundle.get("kafka_inputs")).get(
                 command.trigger_id
             )
@@ -459,49 +492,121 @@ class RunService:
         """
         origin = origin or RunOrigin()
         actor.require(Permission.EXECUTE)
+        if isinstance(origin, _ScanOrigin):
+            if origin.session is not session or origin.actor is not actor or origin.request.command is not command:
+                raise DomainError("SCAN_BATCH_INVALID", "不能跨事务或请求复用扫描授权", 409)
+            # 子批已在当前事务统一核验幂等键和值，批末统一 flush、固定扩展及审计。
+            return await self._stage_generic(session, origin.request, actor, origin.version)
+        request_digest = self._generic_digest(command)
+        lookup = select(Run).where(
+            Run.tenant_id == actor.tenant_id,
+            Run.client_id == actor.internal_id,
+            Run.kind == command.kind,
+            Run.scenario == command.scenario,
+            Run.request_id == command.request_id,
+        )
+        existing = await session.scalar(lookup)
+        if existing:
+            return self._same_request(existing, request_digest)
+        policy = await self._lock_policy(session, command, actor)
+        if command.policy_id is not None:
+            # 等待管理写锁时可能有相同请求完成，优先返回原始事实。
+            repeated = await session.scalar(lookup)
+            if repeated is not None:
+                return self._same_request(repeated, request_digest)
+        version = await self._published_version(session, command, actor, policy)
+        request = _GenericRequest(command=command, origin=origin, request_digest=request_digest)
+        row = await self._stage_generic(session, request, actor, version)
+        await session.flush()
+        self._record_accepted(session, row, actor)
+        return row
+
+    def _generic_digest(self, command: GenericRunCommand) -> str:
         # 非策略任务没有此业务字段，不能因新增默认 null 改变已有请求摘要。
         data = command.model_dump(
             mode="json", exclude={"business_id"} if command.business_id is None else set()
         )
         check_size(data, self.settings.payload_max_bytes)
-        request_digest = digest(data)
-        existing = await session.scalar(
-            select(Run).where(
-                Run.tenant_id == actor.tenant_id,
-                Run.client_id == actor.internal_id,
-                Run.kind == command.kind,
-                Run.scenario == command.scenario,
-                Run.request_id == command.request_id,
+        return digest(data)
+
+    async def accept_scan_batch(
+        self, session: AsyncSession, commands: tuple[GenericRunCommand, ...], actor: Actor
+    ) -> None:
+        """调用方已锁定计划并核验父租约。子批同策略、同版本，重复事件须匹配原请求。
+
+        每批只冻结一次投递目标。全部写入与审计同事务提交，异常回滚整批；
+        下一次重读通过稳定事件键跳过已提交的子批。
+        """
+        actor.require(Permission.EXECUTE)
+        if not commands or len(commands) > RunLimits.SCAN_ACCEPT_BATCH:
+            raise DomainError("SCAN_BATCH_INVALID", "扫描接受批次大小无效")
+        first = commands[0]
+        requests: dict[str, _GenericRequest] = {}
+        for command in commands:
+            if (
+                command.kind != "RULE" or command.mode != "DATA_SCAN_EVENT"
+                or command.policy_id != first.policy_id
+                or command.policy_version != first.policy_version
+                or command.scenario != first.scenario
+                or command.candidate_change_id is not None
+                or command.candidate_revision is not None
+            ):
+                raise DomainError("SCAN_BATCH_INVALID", "扫描批次必须引用同一发布版本")
+            request = _GenericRequest(
+                command=command, origin=RunOrigin(kind=RunSourceKind.SCHEDULE),
+                request_digest=self._generic_digest(command),
+            )
+            previous = requests.get(command.request_id)
+            if previous and previous.request_digest != request.request_digest:
+                raise DomainError("IDEMPOTENCY_CONFLICT", "同一事件标识已绑定不同输入", 409)
+            requests[command.request_id] = request
+        existing = await session.scalars(
+            select(Run).options(load_only(Run.request_id, Run.input_digest)).where(
+                Run.tenant_id == actor.tenant_id, Run.client_id == actor.internal_id,
+                Run.kind == first.kind, Run.scenario == first.scenario,
+                Run.request_id.in_(requests.keys()),
             )
         )
-        if existing:
-            return self._same_request(existing, request_digest)
-        business_id = command.business_id
-        if command.kind in BusinessIdLimits.POLICY_RUN_KINDS:
-            business_id = require_business_id(business_id)
-        policy: Policy | None = None
+        for row in existing:
+            self._same_request(row, requests.pop(row.request_id).request_digest)
+        if not requests:
+            return
+        initial = next(iter(requests.values()))
+        policy = await self._lock_policy(session, initial.command, actor)
+        version = await self._published_version(session, initial.command, actor, policy)
+        staged: list[Run] = []
+        for item in requests.values():
+            if item is not initial and digest(item.command.snapshot) != version.bundle_digest:
+                raise DomainError("VERSION_NOT_PUBLISHED", "扫描批次策略快照不一致", 409)
+            origin = _ScanOrigin(
+                kind=RunSourceKind.SCHEDULE, request=item, version=version, session=session, actor=actor
+            )
+            staged.append(await self.accept_generic(session, item.command, actor, origin=origin))
+        await session.flush()
+        for accepted in staged:
+            self._record_accepted(session, accepted, actor)
+
+    @staticmethod
+    async def _lock_policy(
+        session: AsyncSession, command: GenericRunCommand, actor: Actor
+    ) -> Policy | None:
+        if command.policy_id is None:
+            return None
+        return await session.scalar(
+            select(Policy)
+            .where(
+                Policy.uid == parse_public_uid(command.policy_id),
+                Policy.tenant_id == actor.tenant_id,
+            )
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        )
+
+    @staticmethod
+    async def _published_version(
+        session: AsyncSession, command: GenericRunCommand, actor: Actor, policy: Policy | None
+    ) -> _AcceptedVersion:
         if command.policy_id is not None:
-            # 新接受与删除共用父策略锁；等待期间可能已有同请求提交，先重读幂等事实。
-            policy = await session.scalar(
-                select(Policy)
-                .where(
-                    Policy.uid == parse_public_uid(command.policy_id),
-                    Policy.tenant_id == actor.tenant_id,
-                )
-                .with_for_update()
-                .execution_options(populate_existing=True)
-            )
-            repeated = await session.scalar(
-                select(Run).where(
-                    Run.tenant_id == actor.tenant_id,
-                    Run.client_id == actor.internal_id,
-                    Run.kind == command.kind,
-                    Run.scenario == command.scenario,
-                    Run.request_id == command.request_id,
-                )
-            )
-            if repeated is not None:
-                return self._same_request(repeated, request_digest)
             if policy is None:
                 raise DomainError("POLICY_NOT_FOUND", "策略不存在", 404)
             require_policy_available(policy)
@@ -511,11 +616,12 @@ class RunService:
             require_current_policy(command.snapshot)
         if command.kind in {"RULE", "SCHEDULE"} and policy is not None:
             require_policy_executable(policy)
+        bundle_digest = digest(command.snapshot)
         if command.kind == "RULE":
             if policy is None:
                 raise DomainError("POLICY_NOT_FOUND", "策略不存在", 404)
             fixed = await session.scalar(
-                select(PolicyVersion)
+                select(PolicyVersion.content_digest)
                 .join(Policy, Policy.id == PolicyVersion.policy_id)
                 .where(
                     PolicyVersion.policy_id == policy.id,
@@ -524,11 +630,24 @@ class RunService:
                     Policy.scenario == command.scenario,
                 )
             )
-            if fixed is None or fixed.bundle != command.snapshot:
+            if fixed != bundle_digest:
                 raise DomainError(
                     "VERSION_NOT_PUBLISHED", "调度规则必须引用本租户已发布的完整版本", 409
                 )
-        now = await database_now(session)
+        return _AcceptedVersion(
+            policy_id=policy.id if policy else None, bundle_digest=bundle_digest,
+            delivery=await DestinationBindings.freeze(session, command.snapshot, actor.tenant_id)
+            if RunService._should_freeze_delivery(command) else None,
+            now=await database_now(session),
+        )
+
+    async def _stage_generic(
+        self, session: AsyncSession, request: _GenericRequest, actor: Actor, version: _AcceptedVersion
+    ) -> Run:
+        command, origin, now = request.command, request.origin, version.now
+        business_id = command.business_id
+        if command.kind in BusinessIdLimits.POLICY_RUN_KINDS:
+            business_id = require_business_id(business_id)
         row = Run(
             tenant_id=actor.tenant_id,
             client_id=actor.internal_id,
@@ -542,20 +661,16 @@ class RunService:
             source_kind=origin.kind,
             source_message_id=await self._message_id(session, origin.message_id, actor),
             source_run_id=await self._source_id(session, origin.run_id, actor),
-            input_digest=request_digest,
-            policy_id=policy.id if policy else None,
+            input_digest=request.request_digest,
+            policy_id=version.policy_id,
             policy_version=command.policy_version,
             candidate_change_id=await self._candidate_id(
-                session, command.candidate_change_id, actor, policy.id if policy else None
+                session, command.candidate_change_id, actor, version.policy_id
             ),
             candidate_revision=command.candidate_revision,
-            delivery_snapshot=await DestinationBindings.freeze(
-                session, command.snapshot, actor.tenant_id
-            )
-            if self._should_freeze_delivery(command)
-            else None,
+            delivery_snapshot=version.delivery,
             bundle=command.snapshot,
-            bundle_digest=digest(command.snapshot),
+            bundle_digest=version.bundle_digest,
             # 回放保持原消费输入，编号只作新运行关联；其他策略输入以显式编号为准。
             inputs={**command.payload, "business_id": business_id}
             if command.kind in BusinessIdLimits.INPUT_RUN_KINDS
@@ -571,7 +686,9 @@ class RunService:
             next_attempt_at=now,
         )
         session.add(row)
-        await session.flush()
+        return row
+
+    def _record_accepted(self, session: AsyncSession, row: Run, actor: Actor) -> None:
         self._pin_default_mcp(session, row)
         record_audit(
             session,
@@ -587,7 +704,6 @@ class RunService:
                 },
             ),
         )
-        return row
 
     async def accept_reprocessing(
         self, session: AsyncSession, command: ReprocessRunCommand, actor: Actor
@@ -835,14 +951,7 @@ class RunService:
         return claim, receipt
 
     @staticmethod
-    async def fenced(session: AsyncSession, claim: RunClaim) -> Run:
-        """所有可接受写入必须验证 token、状态、租约与总 deadline，旧 Worker 不得提交。"""
-        row = await session.scalar(
-            select(Run)
-            .where(Run.id == claim.internal_id, Run.tenant_id == claim.context.tenant_id)
-            .with_for_update()
-        )
-        now = await database_now(session)
+    def _validate_fence(row: Run | None, claim: RunClaim, now: datetime) -> Run:
         if (
             row is None
             or row.uid != claim.run_id
@@ -857,6 +966,38 @@ class RunService:
             raise DomainError("STALE_ATTEMPT", "执行令牌已失效，拒绝写入", 409)
         return row
 
+    @staticmethod
+    async def assert_fenced(session: AsyncSession, claim: RunClaim) -> None:
+        """只读校验使用共享锁，坚持锁后数据库时间，不阻塞同一 attempt 的并行读取。"""
+        row = await session.scalar(
+            select(Run).options(load_only(
+                Run.uid, Run.status, Run.attempt, Run.attempt_token, Run.lease_until, Run.deadline
+            )).where(Run.id == claim.internal_id, Run.tenant_id == claim.context.tenant_id)
+            .with_for_update(read=True).execution_options(populate_existing=True)
+        )
+        RunService._validate_fence(row, claim, await database_now(session))
+
+    @staticmethod
+    async def lock_attempt(session: AsyncSession, claim: RunClaim) -> Run:
+        """需串行化快照首次写或续租时独占，禁止依赖其他未加载字段。"""
+        row = await session.scalar(
+            select(Run).options(load_only(
+                Run.uid, Run.status, Run.attempt, Run.attempt_token, Run.lease_until, Run.deadline
+            )).where(Run.id == claim.internal_id, Run.tenant_id == claim.context.tenant_id)
+            .with_for_update().execution_options(populate_existing=True)
+        )
+        return RunService._validate_fence(row, claim, await database_now(session))
+
+    @staticmethod
+    async def fenced(session: AsyncSession, claim: RunClaim) -> Run:
+        """所有可接受写入必须验证 token、状态、租约与总 deadline，旧 Worker 不得提交。"""
+        row = await session.scalar(
+            select(Run)
+            .where(Run.id == claim.internal_id, Run.tenant_id == claim.context.tenant_id)
+            .with_for_update()
+        )
+        return RunService._validate_fence(row, claim, await database_now(session))
+
     def _lease_deadline(self, now: datetime, deadline: datetime | None) -> datetime:
         """无总时限不等于永久租约，仍按短租约持续续租并验证writer。"""
         lease = now + timedelta(seconds=self.settings.run_lease_seconds)
@@ -865,7 +1006,7 @@ class RunService:
     async def heartbeat(self, claim: RunClaim) -> None:
         """只有有效 attempt 可续租，无法复活过期或取消的运行。"""
         async with self.database.sessions.begin() as session:
-            row = await self.fenced(session, claim)
+            row = await self.lock_attempt(session, claim)
             now = await database_now(session)
             row.lease_until = self._lease_deadline(now, row.deadline)
 
@@ -1086,7 +1227,7 @@ class RunService:
             .where(
                 AgentRun.run_id == Run.id,
                 func.lower(func.hex(AgentProfile.uid))
-                == func.replace(Run.bundle["profile_id"].as_string(), "-", ""),
+                == Run.agent_profile_ref,
                 AgentThread.tenant_id == actor.tenant_id,
                 AgentThread.actor_id == actor.internal_id,
                 AgentProfileAccess.visible_condition(actor),
@@ -1096,7 +1237,7 @@ class RunService:
         # 无Profile事实的旧通用Agent记录保留原owner证据访问；已绑定记录绝不走此兼容分支。
         unbound_legacy = and_(
             ~select(AgentRun.run_id).where(AgentRun.run_id == Run.id).exists(),
-            Run.bundle["profile_id"].as_string().is_(None),
+            Run.agent_profile_ref.is_(None),
         )
         return and_(
             Run.tenant_id == actor.tenant_id,
@@ -1355,19 +1496,23 @@ class RunService:
         """有界扫描过期 Agent；不认定旧 writer 死亡，不清除 thread 活动锁或自动重投。"""
         async with self.database.sessions.begin() as session:
             now = await database_now(session)
-            rows = (
-                await session.scalars(
-                    select(Run)
-                    .where(
-                        Run.kind == "AGENT",
-                        Run.status == RunStatus.RUNNING,
-                        or_(Run.lease_until <= now, Run.lease_until.is_(None), Run.deadline <= now),
-                    )
-                    .order_by(Run.lease_until)
-                    .limit(max(1, min(limit, 1000)))
-                    .with_for_update(skip_locked=True)
-                )
-            ).all()
+            budget = max(1, min(limit, 1000))
+            base = (Run.kind == "AGENT", Run.status == RunStatus.RUNNING)
+            expired = (Run.lease_until.is_(None), Run.lease_until <= now, Run.deadline <= now)
+            candidates: set[int] = set()
+            for condition in expired:
+                candidates.update(await session.scalars(
+                    select(Run.id).where(*base, condition).limit(budget)
+                ))
+            if not candidates:
+                return 0
+            # 首轮仅扫描索引，锁定主键时重验心跳、状态和截止，不能接管已续租任务。
+            rows = (await session.scalars(
+                select(Run).options(load_only(
+                    Run.uid, Run.actor_id, Run.tenant_id, Run.attempt, Run.permissions
+                )).where(Run.id.in_(candidates), *base, or_(*expired))
+                .order_by(Run.id).limit(budget).with_for_update(skip_locked=True)
+            )).all()
             for row in rows:
                 await self._mark_agent_recovery(session, row)
             return len(rows)
@@ -1377,16 +1522,24 @@ class RunService:
         receipts: list[RunMetricReceipt] = []
         async with self.database.sessions.begin() as session:
             now = await database_now(session)
-            rows = (
-                await session.scalars(
-                    select(Run)
-                    .where(
-                        Run.kind != "AGENT", Run.status == RunStatus.RUNNING, Run.lease_until <= now
-                    )
-                    .limit(max(1, min(limit, 1000)))
-                    .with_for_update(skip_locked=True)
-                )
-            ).all()
+            expired = (Run.kind != "AGENT", Run.status == RunStatus.RUNNING, Run.lease_until <= now)
+            candidates = (await session.scalars(
+                select(Run.id).where(*expired).limit(max(1, min(limit, 1000)))
+            )).all()
+            if not candidates:
+                return 0
+            rows = (await session.scalars(
+                select(Run).options(load_only(
+                    Run.deadline, Run.attempt, Run.max_attempts
+                )).where(Run.id.in_(candidates), *expired).order_by(Run.id)
+                .with_for_update(skip_locked=True)
+            )).all()
+            # 只有终态分支需要兜底和投递正文，批量加载避免逐行懒读取。
+            terminal = [row.id for row in rows if (
+                (row.deadline is not None and row.deadline <= now) or row.attempt >= row.max_attempts
+            )]
+            if terminal:
+                (await session.scalars(select(Run).where(Run.id.in_(terminal)))).all()
             for row in rows:
                 await self._finish_attempt(session, row, "LEASE_EXPIRED", now)
                 if row.deadline is not None and row.deadline <= now:

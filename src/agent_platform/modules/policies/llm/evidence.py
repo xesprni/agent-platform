@@ -1,6 +1,6 @@
 """LLM 最终证据的纯校验与回放；此模块不依赖数据库和外部客户端。"""
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from agent_platform.modules.policies.compiler import validate_value
 from agent_platform.modules.policies.llm.contracts import LlmLimits
@@ -13,7 +13,7 @@ from agent_platform.shared.contracts import (
     SnapshotStore,
 )
 from agent_platform.shared.json import check_size, digest
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 
 class LlmEvidence:
@@ -42,8 +42,8 @@ class LlmEvidence:
     def validate(fixed: JsonObject, identity: JsonObject, request: LlmNodeRequest, key: str) -> LlmNodeResult:
         """固定结果、原始依赖和摘要必须完整；损坏证据不能触发重新生成。"""
         try:
-            value = TypeAdapter(JsonObject).validate_python(fixed.get("value"))
-            evidence = TypeAdapter(JsonObject).validate_python(fixed.get("evidence"))
+            value = JSON_OBJECT_ADAPTER.validate_python(fixed.get("value"))
+            evidence = JSON_OBJECT_ADAPTER.validate_python(fixed.get("evidence"))
             if (fixed.get("schema_version") != LlmLimits.EVIDENCE_VERSION
                 or fixed.get("identity") != identity
                 or fixed.get("result_digest") != digest({"value": value, "evidence": evidence, "support": fixed.get("support")})):
@@ -85,6 +85,6 @@ class LlmEvidence:
         fixed = await snapshots.get(key)
         if fixed is None:
             raise DomainError("SNAPSHOT_MISSING", "回放缺少模型完成证据，禁止调用模型或工具", 409)
-        parsed = TypeAdapter(JsonObject).validate_python(fixed)
+        parsed = JSON_OBJECT_ADAPTER.validate_python(fixed)
         await cls.verify_support(parsed, snapshots, cls.prefix(identity))
         return cls.validate(parsed, identity, request, key)

@@ -214,6 +214,8 @@ CREATE TABLE agent_thread (
 	CONSTRAINT uq_agent_thread_uid UNIQUE (uid)
 ) COMMENT='会话与清理状态';
 
+CREATE INDEX ix_agent_thread_active_run ON agent_thread (active_run_id);
+
 CREATE INDEX ix_agent_thread_actor_id ON agent_thread (actor_id);
 
 CREATE INDEX ix_agent_thread_owner ON agent_thread (tenant_id, actor_id, created_at);
@@ -338,6 +340,10 @@ CREATE TABLE audit_record (
 	CONSTRAINT pk_audit_record PRIMARY KEY (id),
 	CONSTRAINT uq_audit_record_uid UNIQUE (uid)
 ) COMMENT='业务与安全审计';
+
+CREATE INDEX ix_audit_category_resource_time ON audit_record (tenant_id, category, resource_id, created_at, id);
+
+CREATE INDEX ix_audit_category_time ON audit_record (tenant_id, category, created_at, id);
 
 CREATE INDEX ix_audit_record_actor_id ON audit_record (actor_id);
 
@@ -908,6 +914,7 @@ CREATE TABLE policy_change (
 	status VARCHAR(24) NOT NULL COMMENT '业务状态',
 	origin VARCHAR(24) NOT NULL COMMENT '可信候选来源' DEFAULT 'HUMAN_UI',
 	base_version INTEGER COMMENT '候选基线版本号',
+	schema_version INTEGER COMMENT '候选固定格式版本；旧未声明为空',
 	bundle JSON NOT NULL COMMENT '可编辑候选策略包',
 	content_digest VARCHAR(64) NOT NULL COMMENT '规范化内容摘要',
 	check_report JSON COMMENT '固定检查报告',
@@ -916,6 +923,10 @@ CREATE TABLE policy_change (
 	CONSTRAINT pk_policy_change PRIMARY KEY (id),
 	CONSTRAINT uq_policy_change_uid UNIQUE (uid)
 ) COMMENT='受管理候选';
+
+CREATE INDEX ix_change_policy_schema_created ON policy_change (tenant_id, policy_id, schema_version, created_at, id);
+
+CREATE INDEX ix_change_schema_created ON policy_change (tenant_id, schema_version, created_at, id);
 
 CREATE INDEX ix_policy_change_created_by ON policy_change (created_by);
 
@@ -1015,6 +1026,8 @@ CREATE TABLE result_delivery (
 	output_id VARCHAR(64) NOT NULL COMMENT '策略内输出标识',
 	kind VARCHAR(16) NOT NULL COMMENT '资源或执行类型',
 	event_id VARCHAR(80) NOT NULL COMMENT '稳定外部事件标识',
+	last_attempt_at DATETIME(6) COMMENT '最近一次实际投递尝试开始时间；UTC',
+	destination_uid VARCHAR(36) COMMENT '冻结目标公开标识',
 	target JSON NOT NULL COMMENT '固定输出配置与连接快照',
 	payload JSON NOT NULL COMMENT '固定业务载荷',
 	redis_command JSON COMMENT '固定Redis命令',
@@ -1037,7 +1050,13 @@ CREATE TABLE result_delivery (
 
 CREATE INDEX ix_result_delivery_actor_id ON result_delivery (actor_id);
 
+CREATE INDEX ix_result_delivery_created ON result_delivery (tenant_id, created_at, id);
+
+CREATE INDEX ix_result_delivery_destination ON result_delivery (tenant_id, destination_uid, created_at, id);
+
 CREATE INDEX ix_result_delivery_due ON result_delivery (status, next_attempt_at, lease_until);
+
+CREATE INDEX ix_result_delivery_next ON result_delivery (next_attempt_at, status, id);
 
 CREATE INDEX ix_result_delivery_policy ON result_delivery (tenant_id, policy_id, created_at);
 
@@ -1210,6 +1229,7 @@ CREATE TABLE run (
 	candidate_revision INTEGER COMMENT '候选固定修订号',
 	bundle_digest VARCHAR(64) NOT NULL COMMENT '策略包内容摘要',
 	delivery_snapshot JSON COMMENT '接受时冻结的独立投递目标；不改写流程包摘要' DEFAULT NULL,
+	agent_profile_ref VARCHAR(33) COMMENT '固定快照的去连字符Profile标识；空值仅表示旧无绑定运行' DEFAULT '!',
 	bundle JSON NOT NULL COMMENT '不可变策略包正文',
 	inputs JSON NOT NULL COMMENT '接受时固定的输入',
 	permissions JSON NOT NULL COMMENT '接受时固定的权限快照',
@@ -1237,17 +1257,27 @@ CREATE TABLE run (
 
 CREATE INDEX ix_run_actor_id ON run (actor_id);
 
+CREATE INDEX ix_run_agent_profile ON run (tenant_id, agent_profile_ref, actor_id);
+
 CREATE INDEX ix_run_business_lookup ON run (tenant_id, business_id, kind, scenario, created_at, id);
 
 CREATE INDEX ix_run_client_id ON run (client_id);
 
 CREATE INDEX ix_run_dispatch ON run (kind, status, next_attempt_at, last_dispatch_at);
 
+CREATE INDEX ix_run_kind_status_created ON run (tenant_id, kind, status, created_at, id);
+
+CREATE INDEX ix_run_kind_status_deadline ON run (kind, status, deadline);
+
+CREATE INDEX ix_run_policy_created ON run (tenant_id, policy_id, created_at, id);
+
 CREATE INDEX ix_run_policy_id ON run (policy_id);
 
 CREATE INDEX ix_run_rollout_publication_id ON run (rollout_publication_id);
 
-CREATE INDEX ix_run_tenant_created ON run (tenant_id, created_at);
+CREATE INDEX ix_run_status_lease ON run (status, lease_until, kind, id);
+
+CREATE INDEX ix_run_tenant_created ON run (tenant_id, created_at, id);
 
 CREATE TABLE run_access_context (
 	run_id BIGINT UNSIGNED NOT NULL COMMENT '共享Run内部主键',
@@ -1269,6 +1299,8 @@ CREATE INDEX ix_run_access_application_policy ON run_access_context (application
 CREATE INDEX ix_run_access_context_credential_id ON run_access_context (credential_id);
 
 CREATE INDEX ix_run_access_context_policy_id ON run_access_context (policy_id);
+
+CREATE INDEX ix_run_access_deadline_tenant_app ON run_access_context (deadline, tenant_id, application_id, run_id);
 
 CREATE TABLE run_attempt (
 	id BIGINT UNSIGNED NOT NULL COMMENT '内部物理行键' AUTO_INCREMENT,

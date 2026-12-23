@@ -35,7 +35,7 @@ from langgraph.graph.message import REMOVE_ALL_MESSAGES
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.runtime import Runtime
 from langgraph.types import Command
-from pydantic import SecretStr, TypeAdapter
+from pydantic import SecretStr
 
 from agent_platform.adapters.agent_runtime.access import RuntimeAssetAccess
 from agent_platform.adapters.agent_runtime.anthropic_model import ManagedAnthropicEndpoint
@@ -82,6 +82,7 @@ from agent_platform.shared.json import canonical_json, check_size
 from agent_platform.shared.network import pin_resolved_url, validate_resolved_target
 from agent_platform.shared.observability.agent import ToolCallMetrics
 from agent_platform.shared.observability.contracts import MetricsRecorder
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JSON_OBJECT_LIST_ADAPTER
 
 FileToolName = Literal["ls", "read_file", "write_file", "edit_file", "glob", "grep"]
 
@@ -164,7 +165,7 @@ class ModelGateway:
 
     async def _pin_model_endpoint(self) -> None:
         """Resolve and pin the model endpoint before constructing its SDK client."""
-        connection = TypeAdapter(JsonObject).validate_python(self.claim.bundle["model"])
+        connection = JSON_OBJECT_ADAPTER.validate_python(self.claim.bundle["model"])
         base_url = str(connection["base_url"])
         addresses = await validate_resolved_target(
             base_url, allowlist=self.access.settings.outbound_host_allowlist
@@ -175,7 +176,7 @@ class ModelGateway:
 
     def window(self) -> ContextWindow:
         """只读取接受时固定的能力声明，不拿当前模型配置覆盖旧运行。"""
-        connection = TypeAdapter(JsonObject).validate_python(self.claim.bundle["model"])
+        connection = JSON_OBJECT_ADAPTER.validate_python(self.claim.bundle["model"])
         overrides = connection.get("model_capabilities", {})
         capability = overrides.get(self.config.model.model_id) if isinstance(overrides, dict) else None
         selected = ModelCapabilities.model_validate(capability or connection.get("capabilities", {}))
@@ -218,7 +219,7 @@ class ModelGateway:
         return response.text
 
     def _raw_model(self, secret: JsonObject, *, managed: bool = False) -> ChatOpenAI | ManagedAnthropicEndpoint:
-        connection = TypeAdapter(JsonObject).validate_python(self.claim.bundle["model"])
+        connection = JSON_OBJECT_ADAPTER.validate_python(self.claim.bundle["model"])
         if connection.get("provider") == "anthropic":
             if self.native_client is None:
                 raise DomainError("AGENT_CONFIG_INCOMPLETE", "原生模型客户端未装配", 409)
@@ -483,7 +484,7 @@ class AgentFactory:
         if self.persistence.checkpointer is None or self.persistence.store is None:
             raise DomainError("AGENT_PERSISTENCE_CLOSED", "Agent 持久化尚未打开", 503)
         backend = StateBackend()
-        sources = SkillPresentationPlan.create(TypeAdapter(list[JsonObject]).validate_python(build.claim.bundle.get("skills", []))).sources
+        sources = SkillPresentationPlan.create(JSON_OBJECT_LIST_ADAPTER.validate_python(build.claim.bundle.get("skills", []))).sources
         return create_deep_agent(model=build.model, tools=build.tools,
             system_prompt=build.config.prompt.system_prompt,
             backend=backend, checkpointer=self.persistence.checkpointer, store=self.persistence.store,

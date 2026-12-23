@@ -5,9 +5,9 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+from functools import lru_cache
 
 import httpx
-from pydantic import TypeAdapter
 from sqlglot import exp
 
 from agent_platform.adapters.connectors.base import (
@@ -22,14 +22,21 @@ from agent_platform.adapters.pools.registry import PoolRegistry
 from agent_platform.modules.policies.compiler import canonical_json
 from agent_platform.modules.policies.schemas import ConnectionSnapshot, JsonObject
 from agent_platform.shared.contracts import DomainError, ExecutionContext, InputRejectedError
+from agent_platform.shared.schemas import JSON_OBJECT_LIST_ADAPTER
+
+
+@lru_cache(maxsize=512)
+def _render_read(source: str) -> tuple[str, frozenset[str]]:
+    """缓存只读 SQL 和占位符集合，隔离参数与本次读取预算。"""
+    query = validate_read_query(source, dialect="clickhouse")
+    return query.sql(dialect="clickhouse"), frozenset(item.name for item in query.find_all(exp.Placeholder))
 
 
 async def read_clickhouse(
     client: httpx.AsyncClient, connection: ConnectionSnapshot, request: QueryRequest,
 ) -> ConnectorResult:
     """固定JSON输出和只读设置；值通过param_传输，绝不拼入SQL。"""
-    query = validate_read_query(request.sql, dialect="clickhouse")
-    names = {item.name for item in query.find_all(exp.Placeholder)}
+    rendered, names = _render_read(request.sql)
     if names != set(request.parameters):
         raise InputRejectedError("SQL_PARAMETER_MISMATCH", "SQL参数必须与绑定占位符一致")
     params = {
@@ -43,7 +50,7 @@ async def read_clickhouse(
             raise InputRejectedError("SQL_PARAMETER_MISMATCH", "ClickHouse当前仅支持有限数值、布尔或字符串参数")
         params[f"param_{name}"] = str(int(value)) if isinstance(value, bool) else str(value)
     sql = (
-        f"SELECT * FROM ({query.sql(dialect='clickhouse')}) AS _bounded_query "
+        f"SELECT * FROM ({rendered}) AS _bounded_query "
         f"LIMIT {request.max_rows + 1} FORMAT JSON"
     )
     # 外层仍约束总时间；超大单元格和源端错误追加正文均不作为成功结果。
@@ -69,7 +76,7 @@ async def read_clickhouse(
         columns = [item["name"] for item in meta]
         if len(columns) != len(set(columns)):
             raise ValueError("duplicate columns")
-        data = TypeAdapter(list[JsonObject]).validate_python(payload["data"])
+        data = JSON_OBJECT_LIST_ADAPTER.validate_python(payload["data"])
         if "exception" in payload or any(set(row) != set(columns) for row in data):
             raise ValueError("invalid rows")
     except (ValueError, KeyError, TypeError) as error:

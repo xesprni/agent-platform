@@ -6,7 +6,7 @@ import asyncio
 from collections import OrderedDict
 
 import zen
-from pydantic import JsonValue, RootModel, TypeAdapter
+from pydantic import JsonValue, RootModel
 
 from agent_platform.adapters.connectors.base import remaining_seconds
 from agent_platform.adapters.engines.base import RuleResult as RuleResult
@@ -14,6 +14,7 @@ from agent_platform.modules.policies.compiler import PreparedPlan, canonical_jso
 from agent_platform.modules.policies.jdm_contract import JdmContract
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError, ExecutionContext
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class EmbeddedZenExecutor:
@@ -53,7 +54,7 @@ class EmbeddedZenExecutor:
                 response = await engine.async_evaluate(
                     rule_ref, inputs, {"trace": True, "max_depth": JdmContract.MAX_RULE_DEPTH}
                 )
-            value = TypeAdapter(JsonObject).validate_python(response["result"])
+            value = JSON_OBJECT_ADAPTER.validate_python(response["result"])
             trace: JsonValue = RootModel[JsonValue].model_validate(response.get("trace")).root
             return RuleResult(value=value, trace=trace)
         except DomainError:

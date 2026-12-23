@@ -1,8 +1,13 @@
 """开放策略用例；复用RunService固定发布事实，授权与运行同事务接受。"""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import timedelta
 
-from sqlalchemy import ColumnElement, and_, false, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, false, func, or_, select
+from sqlalchemy.dialects.mysql import insert as mysql_insert
+from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
 from agent_platform.bootstrap.config import Settings
@@ -13,6 +18,7 @@ from agent_platform.modules.applications.access import ApplicationAccessService
 from agent_platform.modules.applications.constants import ApplicationLimits, ApplicationScope
 from agent_platform.modules.applications.models import (
     Application,
+    ApplicationCredential,
     ApplicationPolicyGrant,
     ApplicationRateBucket,
     RunAccessContext,
@@ -33,6 +39,7 @@ from agent_platform.modules.applications.schemas import (
     ExternalEvaluationResult,
 )
 from agent_platform.modules.audit.service import AuditEvent, record_audit
+from agent_platform.modules.identity.models import ApiKey, Identity
 from agent_platform.modules.policies.models import Policy
 from agent_platform.modules.runs.models import TERMINAL_STATUSES, Run, RunStatus
 from agent_platform.modules.runs.schemas import (
@@ -78,32 +85,31 @@ SUMMARY_COLUMNS = (
 )
 
 
+class AcceptanceRolledBack(SQLAlchemyError):
+    """仅表示进入受理事务后、调用 COMMIT 之前的持久化异常。"""
+
+
 class ApplicationEvaluationService:
     """不另建运行服务、队列或状态机，可信目标禁止由正文切换。"""
 
     def __init__(self, database: Database, settings: Settings) -> None:
         self.database, self.settings = database, settings
 
+    @asynccontextmanager
+    async def _acceptance_transaction(self) -> AsyncIterator[AsyncSession]:
+        """只标识事务体的数据库错误。提交或回滚本身异常时必须保留结果未知语义。"""
+        async with self.database.sessions.begin() as session:
+            try:
+                yield session
+            except SQLAlchemyError as error:
+                raise AcceptanceRolledBack() from error
+
     async def accept(
         self, policy_uid: str, command: ExternalEvaluationCommand, access: ApplicationAccessContext,
         *, gate: EvaluationAcceptanceGate | None = None,
     ) -> EvaluationSummary:
-        """固定锁顺序：全入口预算、租户预算、应用、策略；幂等不扩大第一次上限。"""
-        async with self.database.sessions.begin() as session:
-            # 同时作为所有应用接受并发的短锁，跨实例COUNT后插入不会超发。
-            for key in (
-                f"{ApplicationLimits.GLOBAL_BUCKET_PREFIX}:api",
-                f"tenant:{access.actor.tenant_id}:api",
-            ):
-                if (
-                    await session.scalar(
-                        select(ApplicationRateBucket)
-                        .where(ApplicationRateBucket.key == key)
-                        .with_for_update()
-                    )
-                    is None
-                ):
-                    raise DomainError("BUDGET_UNAVAILABLE", "共享接受预算未初始化", 503)
+        """同应用保留幂等互斥。冻结配置和插入后才进入短并发检查，超限整笔回滚。"""
+        async with self._acceptance_transaction() as session:
             current = await ApplicationAccessService(session, self.settings).current(
                 access.proof, lock=True
             )
@@ -130,32 +136,6 @@ class ApplicationEvaluationService:
                 )
             )
             now = await database_now(session)
-            if repeated is None:
-                active = (
-                    select(func.count())
-                    .select_from(RunAccessContext)
-                    .join(Run, Run.id == RunAccessContext.run_id)
-                    .where(Run.status.not_in(TERMINAL_STATUSES), RunAccessContext.deadline > now)
-                )
-                checks = (
-                    (active, ApplicationLimits.GLOBAL_CONCURRENT),
-                    (
-                        active.where(RunAccessContext.tenant_id == current.actor.tenant_id),
-                        ApplicationLimits.TENANT_CONCURRENT,
-                    ),
-                    (
-                        active.where(
-                            RunAccessContext.tenant_id == current.actor.tenant_id,
-                            RunAccessContext.application_id == current.application_id,
-                        ),
-                        current.budgets.max_concurrent,
-                    ),
-                )
-                for query, maximum in checks:
-                    if (await session.scalar(query) or 0) >= maximum:
-                        raise DomainError(
-                            "APPLICATION_CONCURRENCY_LIMIT", "受理中运行已达到共享并发上限", 429
-                        )
             evaluation = EvaluationCommand(scenario=policy.scenario, **command.model_dump())
             run = await RunService(self.database, self.settings).accept_evaluation(
                 session,
@@ -210,15 +190,54 @@ class ApplicationEvaluationService:
             if gate is not None:
                 await gate.record(session, run, is_new=repeated is None)
             await session.flush()
-            return summary(run, policy.uid)
+            if repeated is None:
+                await self._check_capacity(session, current, run.id)
+            result = summary(run, policy.uid)
+        if repeated is None:
+            self.database.wake_run(run.kind, run.uid)
+        return result
+
+    @staticmethod
+    async def _check_capacity(
+        session: AsyncSession, access: ApplicationAccessContext, run_id: int
+    ) -> None:
+        """READ COMMITTED 下锁后新语句读取所有已提交和本事务的事实。
+
+        仅在提交前串行化最后一次计数，专用互斥行不参与令牌补充和扣减。
+        不能使用 Redis 短租约代替事务锁，进程挂起或回滚也必须保持上限。
+        """
+        key = ApplicationLimits.ADMISSION_GATE
+        await session.execute(
+            mysql_insert(ApplicationRateBucket)
+            .values(key=key, tokens=0)
+            .on_duplicate_key_update(key=ApplicationRateBucket.key)
+        )
+        tenant = RunAccessContext.tenant_id == access.actor.tenant_id
+        application = and_(tenant, RunAccessContext.application_id == access.application_id)
+        counts = (await session.execute(
+            select(
+                func.count(),
+                func.count(case((tenant, 1))),
+                func.count(case((application, 1))),
+            ).select_from(RunAccessContext)
+            .join(Run, Run.id == RunAccessContext.run_id)
+            .where(
+                RunAccessContext.deadline > func.utc_timestamp(6),
+                RunAccessContext.run_id != run_id,
+                Run.status.not_in(TERMINAL_STATUSES),
+            )
+        )).one()
+        if (counts[0] >= ApplicationLimits.GLOBAL_CONCURRENT
+                or counts[1] >= ApplicationLimits.TENANT_CONCURRENT
+                or counts[2] >= access.budgets.max_concurrent):
+            raise DomainError("APPLICATION_CONCURRENCY_LIMIT", "受理中运行已达到共享并发上限", 429)
 
     async def page(
         self, query: EvaluationQuery, access: ApplicationAccessContext
     ) -> EvaluationPage:
         """列表和计数共用同租户、本应用、当前具体策略读取授权，结果正文不加载。"""
         async with self.database.sessions() as session:
-            current = await ApplicationAccessService(session, self.settings).current(access.proof)
-            conditions = self._visible(current)
+            conditions = self._visible(access)
             if query.policy_id is not None:
                 conditions.append(Policy.uid == str(query.policy_id))
             if query.request_id is not None:
@@ -254,7 +273,6 @@ class ApplicationEvaluationService:
     async def detail(self, uid: str, access: ApplicationAccessContext) -> ExternalEvaluationResult:
         """成功结果按接受字段与当前字段交集重建；撤权后无原文降级。"""
         async with self.database.sessions() as session:
-            current = await ApplicationAccessService(session, self.settings).current(access.proof)
             row = (
                 await session.execute(
                     select(Run, RunAccessContext, ApplicationPolicyGrant, Policy.uid)
@@ -265,7 +283,7 @@ class ApplicationEvaluationService:
                         (ApplicationPolicyGrant.application_id == RunAccessContext.application_id)
                         & (ApplicationPolicyGrant.policy_id == RunAccessContext.policy_id),
                     )
-                    .where(*self._visible(current), Run.uid == parse_public_uid(uid))
+                    .where(*self._visible(access), Run.uid == parse_public_uid(uid))
                     .options(load_only(*SUMMARY_COLUMNS, Run.result))
                 )
             ).one_or_none()
@@ -280,7 +298,7 @@ class ApplicationEvaluationService:
                         "RESULT_PROJECTION_UNAVAILABLE", "固定结果投影无法安全读取", 503
                     )
                 accepted = ApplicationBudgets.model_validate(fixed.budgets)
-                maximum = min(accepted.max_result_bytes, current.budgets.max_result_bytes)
+                maximum = min(accepted.max_result_bytes, access.budgets.max_result_bytes)
                 if BusinessResultReader.is_business_mode(fixed.fixed_projection):
                     result = BusinessResultReader.read(run.result, fixed.fixed_projection, maximum)
                 else:
@@ -305,7 +323,35 @@ class ApplicationEvaluationService:
     @staticmethod
     def _visible(access: ApplicationAccessContext) -> list[ColumnElement[bool]]:
         """同一条件用于列表、计数和详情；旧无应用归属运行自然不可见。"""
+        # 只复用本次请求已认证的身份。SQL 仍同时过滤凭据轮换、服务停用及当前归属。
+        valid = (
+            select(Application.id)
+            .join(ApplicationCredential, ApplicationCredential.application_id == Application.id)
+            .join(ApiKey, ApiKey.id == ApplicationCredential.api_key_id)
+            .join(Identity, Identity.id == Application.service_identity_id)
+            .where(
+                Application.id == access.application_id,
+                Application.tenant_id == access.actor.tenant_id,
+                Application.enabled.is_(True),
+                Application.uid == parse_public_uid(access.proof.application_uid),
+                ApplicationCredential.id == access.credential_id,
+                ApplicationCredential.uid == parse_public_uid(access.proof.credential_uid),
+                ApplicationCredential.enabled.is_(True),
+                ApplicationCredential.revoked_at.is_(None),
+                or_(ApplicationCredential.expires_at.is_(None),
+                    ApplicationCredential.expires_at > func.utc_timestamp(6)),
+                ApiKey.identity_id == access.actor.internal_id,
+                ApiKey.enabled.is_(True),
+                ApiKey.token_hash == access.proof.token_hash,
+                Identity.id == access.actor.internal_id,
+                Identity.tenant_id == access.actor.tenant_id,
+                Identity.kind == "service",
+                Identity.service_purpose == "application",
+                Identity.enabled.is_(True),
+            ).exists()
+        )
         return [
+            valid,
             Run.tenant_id == access.actor.tenant_id,
             RunAccessContext.tenant_id == access.actor.tenant_id,
             RunAccessContext.application_id == access.application_id,
@@ -315,7 +361,13 @@ class ApplicationEvaluationService:
                     RunAccessContext.fixed_projection["mode"].as_string() == "business_result",
                     RunAccessContext.fixed_projection["version"].as_integer() == 2,
                 ),
-                ApplicationPolicyGrant.can_read.is_(True)
+                and_(
+                    ApplicationPolicyGrant.can_read.is_(True),
+                    select(Application.id).where(
+                        Application.id == access.application_id,
+                        func.json_contains(Application.scopes, func.json_quote(ApplicationScope.READ)) == 1,
+                    ).exists(),
+                )
                 if ApplicationScope.READ in access.legacy_scopes
                 else false(),
             ),

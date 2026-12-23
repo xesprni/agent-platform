@@ -1,6 +1,6 @@
 """策略生命周期工具的窄适配；业务状态与版本仍由RuleService维护。"""
 
-from pydantic import BaseModel, Field, TypeAdapter
+from pydantic import BaseModel, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.config import Settings
@@ -23,6 +23,7 @@ from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.modules.policies.schemas import JsonObject, StrictModel
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.observability.contracts import MetricsRecorder
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class PolicyTargetInput(StrictModel):
@@ -109,13 +110,13 @@ class PolicyManagementAdapter:
             versions = await PolicyDirectoryReader(session).versions(
                 PolicyVersionDirectoryQuery.model_validate(arguments.model_dump()), actor
             )
-            return TypeAdapter(JsonObject).validate_python(versions.model_dump(mode="json"))
+            return JSON_OBJECT_ADAPTER.validate_python(versions.model_dump(mode="json"))
         if isinstance(arguments, ListPolicyDraftsInput):
             drafts = await PolicyDirectoryReader(session).drafts(
                 ChangeDirectoryQuery.model_validate(arguments.model_dump()), actor,
                 selected_policy_ids=None if config.permissions.policy_scope == "tenant" else frozenset(config.permissions.policy_ids),
             )
-            return TypeAdapter(JsonObject).validate_python(drafts.model_dump(mode="json"))
+            return JSON_OBJECT_ADAPTER.validate_python(drafts.model_dump(mode="json"))
         if isinstance(arguments, RollbackPolicyInput):
             publication = await rules.rollback(
                 arguments.policy_id,

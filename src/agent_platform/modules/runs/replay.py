@@ -93,7 +93,7 @@ class ReplaySnapshotStore:
         if len(keys) > DbLlmJournal.MAX_RECORDS:
             raise DomainError("LLM_EVIDENCE_LIMIT", "回放证据数量超过上限", 409)
         async with self.database.sessions.begin() as session:
-            await RunService.fenced(session, self.claim)
+            await RunService.assert_fenced(session, self.claim)
             rows = (await session.execute(select(RunSnapshot.snapshot_key, RunSnapshot.payload).where(
                 RunSnapshot.run_id == self.claim.internal_id, RunSnapshot.snapshot_key.in_(keys)))).all()
             found = {key: payload for key, payload in rows}

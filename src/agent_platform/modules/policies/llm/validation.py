@@ -18,7 +18,7 @@ from agent_platform.modules.policies.llm.contracts import (
 from agent_platform.modules.policies.schemas import NodeKind, PolicyBundle, PolicyNode
 from agent_platform.shared.contracts import DomainError, InputRejectedError
 from agent_platform.shared.json import canonical_json, check_size, digest
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import STRING_LIST_ADAPTER, JsonObject
 
 _PolicyAssetBindings = Annotated[dict[str, PolicyAssetBinding], Field(max_length=LlmLimits.MAX_BINDINGS)]
 _ASSET_BINDINGS_ADAPTER = TypeAdapter(_PolicyAssetBindings)
@@ -99,7 +99,7 @@ def validate_llm_bundle(bundle: PolicyBundle) -> None:
         render_template(config.task_template, {name: "" for name in node.bindings})
         binding = bundle.model_bindings[config.model_ref]
         try:
-            model_ids = TypeAdapter(list[str]).validate_python(binding.config.get("model_ids"))
+            model_ids = STRING_LIST_ADAPTER.validate_python(binding.config.get("model_ids"))
             if config.model_id not in model_ids:
                 raise InputRejectedError("LLM_MODEL_UNREGISTERED", "所选模型不在固定连接目录中")
             ModelCatalog.require_capabilities(binding.config, model_requirements(config))

@@ -5,6 +5,7 @@ import asyncio
 import httpx
 
 from agent_platform.adapters.agent_runtime.grafana import GrafanaMCPClient
+from agent_platform.adapters.agent_runtime.notifications import AgentNotifications
 from agent_platform.adapters.agent_runtime.persistence import AgentPersistenceFactory
 from agent_platform.adapters.connectors.base import ConnectorRegistry
 from agent_platform.adapters.connectors.clickhouse import ClickHouseConnector
@@ -52,8 +53,13 @@ class DatabaseCredentialResolver:
         self, connection: ConnectionSnapshot, context: ExecutionContext
     ) -> Credential:
         """解析服务端有效凭据，generation 用于池轮换隔离。"""
-        await PoolLeaseGuard(self.database).check(context, connection)
+        guard = PoolLeaseGuard(self.database)
         async with self.database.sessions() as session:
+            if isinstance(context, DeliveryLeaseContext):
+                await guard.delivery.check_in_session(session, context, connection)
+            await guard.execution.check_in_session(
+                session, context, sending_result=isinstance(context, DeliveryLeaseContext)
+            )
             value, generation = await ConnectionService(session, self.settings).resolve_credentials(
                 connection, context.tenant_id
             )
@@ -72,6 +78,9 @@ class Runtime:
         self, database: Database, settings: Settings, *, role: ProcessRole = ProcessRole.EMBEDDED
     ) -> None:
         self.database, self.settings = database, settings
+        self.notifications = AgentNotifications(settings)
+        if role == ProcessRole.WORKER:
+            database.agent_publisher = self.notifications.publish
         self._workflow_persistence: AgentPersistenceFactory | None = None
         self._workflow_persistence_lock = asyncio.Lock()
         self.metrics = ProcessMetrics(
@@ -171,6 +180,7 @@ class Runtime:
 
     async def close(self) -> None:
         """等待宿主排空任务后关闭数据源池，最后输出该进程的部分观测。"""
+        await self.notifications.close()
         if self._workflow_persistence is not None:
             await self._workflow_persistence.close()
         try:

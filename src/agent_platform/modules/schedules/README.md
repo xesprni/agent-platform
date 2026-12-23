@@ -60,3 +60,7 @@ AGENT_ANALYSIS 每次创建独立分析会话并固定 Profile，服务身份与
 重试闭包仅包含 ORM 和确定性计算。已逐一检查目标解析、AgentProfile.snapshot、ConnectionService.snapshot 和 ConversationService.accept_scheduled：读取固定配置并在同事务接受，不调用网络 probe、模型、通知或 Broker。新增外部 I/O 必须移出闭包；不能将这套机制用于任意应用方法。失败事务生成的内部 ID 全部随事务回滚；外部幂等键和 CAS 预期修订不变。tick 对单个计划重试，已成功提交的前序计划不重新执行。
 
 `tests/integration/test_schedule_transactions.py` 使用两条合成计划行在真实 MySQL 形成相反锁序，实际触发死锁并证明新 Session 重试；1205/1213 在真实持久化之后注入，证明触发、Run 和审计整笔回滚且最终仅一份。另覆盖耗尽次数、非锁错误不重试和 CAS 冲突；1205 注入不冒充真实源服务器锁等待超时实测。
+
+### 扫描子批
+
+每页按最多 32 个事件划分子批。每个子批在独立事务复核活动计划、父运行租约和服务身份，批量核验事件幂等键，按同一已发布版本的内容摘要校验策略，复用共享锁及冻结投递配置。任一事件失败会回滚整个子批。整页完成后才单独锁定计划并比较原游标，重跑跳过已提交且输入摘要一致的事件。验证见 `tests/unit/test_backend_runtime.py` 与 `tests/integration/test_schedules.py`。

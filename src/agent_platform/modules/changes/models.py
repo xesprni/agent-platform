@@ -4,9 +4,9 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
-from sqlalchemy import JSON, Integer, String, UniqueConstraint
+from sqlalchemy import JSON, Index, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.mysql import DATETIME
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from agent_platform.bootstrap.database import Base, new_id, utcnow
 from agent_platform.bootstrap.identifiers import PublicUUID, internal_id_type
@@ -58,12 +58,16 @@ class Change(Base):
     """可编辑候选；任何修改递增 revision 并撤销原检查/审批。"""
 
     __tablename__ = "policy_change"
-    __table_args__ = {
-        "mysql_engine": "InnoDB",
-        "mysql_charset": "utf8mb4",
-        "mysql_collate": "utf8mb4_bin",
-        "comment": "受管理候选",
-    }
+    __table_args__ = (
+        Index("ix_change_schema_created", "tenant_id", "schema_version", "created_at", "id"),
+        Index("ix_change_policy_schema_created", "tenant_id", "policy_id", "schema_version", "created_at", "id"),
+        {
+            "mysql_engine": "InnoDB",
+            "mysql_charset": "utf8mb4",
+            "mysql_collate": "utf8mb4_bin",
+            "comment": "受管理候选",
+        },
+    )
     id: Mapped[int] = mapped_column(
         internal_id_type(), primary_key=True, autoincrement=True, comment="内部物理行键"
     )
@@ -87,6 +91,25 @@ class Change(Base):
         String(24), default=ChangeOrigin.HUMAN_UI, server_default="HUMAN_UI", comment="可信候选来源"
     )
     base_version: Mapped[int | None] = mapped_column(Integer, comment="候选基线版本号")
+    schema_version: Mapped[int | None] = mapped_column(Integer, comment="候选固定格式版本；旧未声明为空")
+
+    @validates("bundle")
+    def _fixed_version(self, key: str, value: dict[str, Any]) -> dict[str, Any]:
+        """按首次正文固定格式。历史缺省保持空，不推断为当前格式。"""
+        version = value.get("schema_version")
+        fixed = version if type(version) is int else None
+        self.schema_version = fixed
+        return value
+
+    @validates("schema_version")
+    def _immutable_format(self, key: str, version: int | None) -> int | None:
+        """已知格式只能随新候选创建，存量投影由停写升级统一回填。"""
+        if "schema_version" in self.__dict__ and self.schema_version != version:
+            from agent_platform.shared.contracts import DomainError
+
+            raise DomainError("POLICY_CONTRACT_UNSUPPORTED", "既有候选不可切换格式版本", 409)
+        return version
+
     bundle: Mapped[dict[str, Any]] = mapped_column(JSON, comment="可编辑候选策略包")
     content_digest: Mapped[str] = mapped_column(String(64), comment="规范化内容摘要")
     check_report: Mapped[dict[str, Any] | None] = mapped_column(JSON, comment="固定检查报告")

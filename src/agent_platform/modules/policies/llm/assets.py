@@ -1,6 +1,5 @@
 """模型/Skill 固定依赖核验；公开快照与当前存活状态分别验证。"""
 
-from pydantic import TypeAdapter
 from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -18,7 +17,7 @@ from agent_platform.modules.policies.llm.contracts import (
 from agent_platform.modules.policies.llm.validation import model_requirements, validate_asset_digest
 from agent_platform.modules.policies.schemas import NodeKind, PolicyBundle
 from agent_platform.shared.contracts import DomainError
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import STRING_LIST_ADAPTER, JsonObject
 
 
 class PolicyLlmAssets:
@@ -94,7 +93,7 @@ class PolicyLlmAssets:
             raise DomainError("LLM_ASSET_NOT_FOUND", "模型连接当前修订不可用", 404)
         if any(binding.config.get(key) != current.get(key) for key in ("provider", "base_url")):
             raise DomainError("ASSET_ENDPOINT_CHANGED", "模型连接端点已变化，请重新选择修订", 409)
-        if config.model_id not in TypeAdapter(list[str]).validate_python(current.get("model_ids", [])):
+        if config.model_id not in STRING_LIST_ADAPTER.validate_python(current.get("model_ids", [])):
             raise DomainError("ASSET_CAPABILITY_REVOKED", "模型已从当前连接撤销", 403)
         requirements = model_requirements(config)
         ModelCatalog.require_capabilities(binding.config, requirements)

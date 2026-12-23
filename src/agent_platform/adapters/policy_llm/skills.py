@@ -3,14 +3,14 @@
 from typing import Final
 
 from deepagents.backends.utils import create_file_data, file_data_to_string, slice_read_response
-from pydantic import Field, TypeAdapter
+from pydantic import Field
 
 from agent_platform.adapters.agent_runtime.skill_files import SkillFileProjection
 from agent_platform.modules.agents.skill_plan import SkillPresentationPlan
 from agent_platform.modules.policies.llm.contracts import LlmLimits
 from agent_platform.shared.contracts import InputRejectedError
 from agent_platform.shared.json import check_size
-from agent_platform.shared.schemas import JsonObject, StrictModel
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject, StrictModel
 
 
 class SkillReadCommand(StrictModel):
@@ -40,7 +40,7 @@ class FixedSkillReader:
         """仅注册一个只读操作；不接受shell、任意文件写入或资产管理。"""
         return {"type": "function", "function": {"name": self.TOOL_NAME,
             "description": "读取本节点已绑定 Skill 的正文或文本附件；路径必须来自固定 Skill 目录，支持分页。",
-            "parameters": TypeAdapter(JsonObject).validate_python(SkillReadCommand.model_json_schema())}}
+            "parameters": JSON_OBJECT_ADAPTER.validate_python(SkillReadCommand.model_json_schema())}}
 
     def read(self, command: SkillReadCommand) -> JsonObject:
         """缺文件及错误行号均为未执行副作用的输入拒绝；响应不泄漏其他文件。"""

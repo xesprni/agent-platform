@@ -1,13 +1,17 @@
 """会话 API 与可续传 SSE；浏览器断开不取消已经接受的执行。"""
 import asyncio
 import json
+from collections.abc import Sequence
+from contextlib import nullcontext
 from datetime import UTC
 from typing import Annotated
 
 from fastapi import APIRouter, Header, Query, Request
 from fastapi.responses import StreamingResponse
 from sqlalchemy import select
+from sqlalchemy.orm import load_only
 
+from agent_platform.adapters.agent_runtime.notifications import AgentWakeup
 from agent_platform.api.common.pagination import Limit, Offset
 from agent_platform.api.dependencies import (
     ActorDep,
@@ -127,9 +131,21 @@ async def event_page(run_id: str, query: Annotated[AgentEventPageQuery, Query()]
 async def events(run_id: str, request: Request, database: DatabaseDep, settings: SettingsDep, actor: ActorDep,
                  session: SessionDep, last_event_id: Annotated[str | None, Header()] = None) -> StreamingResponse:
     """事件序号绑定当前 run，实时复验账号；流式等待期间不占用数据库连接。"""
-    service = ConversationService(database, settings)
-    await service.get_run(run_id, actor)
-    internal_id = await session.scalar(select(Run.id).where(Run.uid == parse_public_uid(run_id), Run.tenant_id == actor.tenant_id))
+    actor.require(Permission.READ)
+    visible = (
+        select(Run, AgentThread.uid, AgentRun.profile_revision, AgentRun.writer_stopped,
+               AgentRun.event_sequence)
+        .options(load_only(Run.uid, Run.status, Run.result, Run.error, Run.attempt, Run.pause_payload))
+        .join(AgentRun, AgentRun.run_id == Run.id)
+        .join(AgentThread, AgentThread.id == AgentRun.thread_id)
+        .join(AgentProfile, AgentProfile.id == AgentThread.profile_id)
+        .where(
+            Run.uid == parse_public_uid(run_id), Run.tenant_id == actor.tenant_id,
+            AgentThread.purge_state == PurgeState.ACTIVE, AgentThread.tenant_id == actor.tenant_id,
+            AgentThread.actor_id == actor.internal_id, AgentProfileAccess.visible_condition(actor),
+        )
+    )
+    internal_id = await session.scalar(visible.with_only_columns(Run.id))
     if internal_id is None:
         raise DomainError("RUN_NOT_FOUND", "Agent 运行不存在", 404)
     await session.rollback()
@@ -149,45 +165,64 @@ async def events(run_id: str, request: Request, database: DatabaseDep, settings:
     async def stream():
         sequence = cursor
         token = request.headers.get("authorization", "").removeprefix("Bearer ").removeprefix("bearer ")
-        while not await request.is_disconnected():
-            async with database.sessions() as db_session:
-                try:
-                    current_actor = await IdentityService(db_session, settings).authenticate(token)
-                    current_actor.require(Permission.READ)
-                except DomainError:
-                    return
-                if current_actor.id != actor.id or current_actor.tenant_id != actor.tenant_id:
-                    return
-                visible = await db_session.scalar(select(AgentThread.id).join(AgentRun, AgentRun.thread_id == AgentThread.id)
-                    .where(AgentRun.run_id == internal_id, AgentThread.purge_state == PurgeState.ACTIVE,
-                           AgentThread.tenant_id == actor.tenant_id, AgentThread.actor_id == actor.internal_id,
-                           select(AgentProfile.id).where(AgentProfile.id == AgentThread.profile_id,
-                               AgentProfileAccess.visible_condition(current_actor)).exists()))
-                if visible is None:
-                    return
-                rows = (await db_session.scalars(select(AgentEvent).where(AgentEvent.run_id == internal_id,
-                    AgentEvent.sequence > sequence).order_by(AgentEvent.sequence).limit(100))).all()
-                frames = []
+        delay = settings.agent_poll_min_seconds
+        loop = asyncio.get_running_loop()
+        keepalive_at = loop.time() + settings.agent_stream_recheck_seconds
+        notifications = getattr(getattr(request.app.state, "runtime", None), "notifications", None)
+        subscription = (notifications.subscribe(run_id) if notifications is not None
+                        else nullcontext(AgentWakeup(None)))
+        async with subscription as wakeup:
+            while not await request.is_disconnected():
+                async with database.sessions() as db_session:
+                    state = (await db_session.execute(visible)).one_or_none()
+                    if state is None:
+                        return
+                    row, thread_uid, revision, stopped, last_sequence = state
+                    finished = row.status in {
+                        *TERMINAL_STATUSES, RunStatus.WAITING_APPROVAL, RunStatus.RECOVERY_PENDING
+                    }
+                    due = loop.time() >= keepalive_at
+                    # 空闲期间仍检查所有权和可见性。每个有正文的批次均需实时核验令牌。
+                    if due or finished or last_sequence > sequence:
+                        try:
+                            current = await IdentityService(db_session, settings).authenticate(token)
+                            current.require(Permission.READ)
+                        except DomainError:
+                            return
+                        if current.id != actor.id or current.tenant_id != actor.tenant_id:
+                            return
+                    rows: Sequence[AgentEvent] = []
+                    if last_sequence > sequence:
+                        rows = (await db_session.scalars(
+                            select(AgentEvent).where(
+                                AgentEvent.run_id == internal_id, AgentEvent.sequence > sequence,
+                                AgentEvent.sequence <= last_sequence,
+                            ).order_by(AgentEvent.sequence).limit(100)
+                        )).all()
+                # 所有 yield 和 Redis 等待都在会话外，慢客户端不会占用 MySQL 连接。
                 for event in rows:
                     sequence = event.sequence
                     payload = {"id": f"{run_id}:{sequence}", "sequence": sequence, "type": event.type,
-                        "payload": event.payload, "created_at": event.created_at.replace(tzinfo=UTC).isoformat()}
-                    frames.append(f"id: {run_id}:{sequence}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n")
-            for frame in frames:
-                yield frame
-            if len(rows) == 100:
-                continue
-            current = await service.get_run(run_id, actor)
-            if current["status"] in {*TERMINAL_STATUSES, RunStatus.WAITING_APPROVAL, RunStatus.RECOVERY_PENDING}:
-                # 终态直接从权威 run 投影，不推进持久事件游标，避免恢复后漏事件。
-                # 确认卡片通过运行明细读取，状态帧不重复携带整批参数预览。
-                current.pop("pending_approval", None)
-                payload = {"id": f"{run_id}:{sequence}:status:{current['status']}", "sequence": sequence,
-                           "type": "run.status", "payload": current}
-                yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
-                return
-            yield ": keepalive\n\n"
-            await asyncio.sleep(0.5)
+                               "payload": event.payload, "created_at": event.created_at.replace(tzinfo=UTC).isoformat()}
+                    yield f"id: {run_id}:{sequence}\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                if len(rows) == 100:
+                    continue
+                if finished:
+                    detail = {"id": row.uid, "run_id": row.uid, "thread_id": thread_uid,
+                              "status": row.status, "profile_revision": revision, "writer_stopped": stopped,
+                              "result": row.result, "error": row.error}
+                    payload = {"id": f"{run_id}:{sequence}:status:{row.status}", "sequence": sequence,
+                               "type": "run.status", "payload": detail}
+                    yield f"data: {json.dumps(payload, ensure_ascii=False)}\n\n"
+                    return
+                if due:
+                    yield ": keepalive\n\n"
+                    keepalive_at = loop.time() + settings.agent_stream_recheck_seconds
+                if rows:
+                    delay = settings.agent_poll_min_seconds
+                notified = await wakeup.wait(min(delay, max(0, keepalive_at - loop.time())))
+                delay = (settings.agent_poll_min_seconds if notified
+                         else min(settings.agent_poll_max_seconds, delay * 2))
 
     return StreamingResponse(stream(), media_type="text/event-stream",
                              headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
