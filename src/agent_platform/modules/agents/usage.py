@@ -133,17 +133,26 @@ class AgentUsageService:
         """只读本人运行：全账本摘要与明细页分离，缺省保留首100条兼容调用。"""
         actor.require(Permission.READ)
         page = query or AgentUsageQuery()
+        marker_field = Run.bundle["config"]["schema_version"]
+        budget_field = Run.bundle["config"]["memory"]["context_token_budget"]
         found = (
             await self.session.execute(
                 select(
-                    Run, AgentRun, Run.bundle["config"]["schema_version"],
+                    Run,
+                    AgentRun,
+                    case((func.json_type(marker_field) == "INTEGER", marker_field.as_integer())),
                     Run.bundle["config"]["execution"],
-                    Run.bundle["config"]["memory"]["context_token_budget"],
+                    case((func.json_type(budget_field) == "INTEGER", budget_field.as_integer())),
                 )
                 .join(AgentRun, AgentRun.run_id == Run.id)
                 .options(
                     load_only(
-                        Run.id, Run.uid, Run.created_at, Run.completed_at, Run.attempt, raiseload=True
+                        Run.id,
+                        Run.uid,
+                        Run.created_at,
+                        Run.completed_at,
+                        Run.attempt,
+                        raiseload=True,
                     ),
                     load_only(
                         AgentRun.model_calls,

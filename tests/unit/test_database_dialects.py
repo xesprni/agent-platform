@@ -101,7 +101,7 @@ def test_sqlserver_lock_clock_pagination_and_unicode() -> None:
         assert hint in sql and "SYSUTCDATETIME()" in sql and "NVARCHAR(MAX)" in sql
         assert "CONVERT(VARCHAR(32)" in sql and " OFFSET " in sql and " FETCH " in sql
     subscription = select(KafkaTopicSubscription)
-    assert LockHints.EXCLUSIVE in str(subscription.with_for_update().compile(dialect=dialect))
+    assert LockHints.UPDATE in str(subscription.with_for_update().compile(dialect=dialect))
     assert LockHints.SHARED in str(subscription.with_for_update(read=True).compile(dialect=dialect))
     assert "ROWLOCK" not in LockHints.SKIP
     assert "FOR UPDATE SKIP LOCKED" in str(
@@ -141,6 +141,6 @@ def test_packaged_upgrade_plan_and_orm_are_identical() -> None:
     for path, content in generated.items():
         assert root.joinpath(path).read_bytes() == content
     for sqlserver, dialect in ((True, mssql.dialect()), (False, mysql.dialect())):
-        assert [item.version for item in revisions(sqlserver)] == list(range(1, 7))
+        assert [item.version for item in revisions(sqlserver)] == list(range(1, 8))
         for plan in UPGRADES:
             assert all(step.sql for step in upgrade_steps(plan, dialect))

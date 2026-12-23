@@ -24,11 +24,12 @@ from langgraph.store.mysql.asyncmy import AsyncMyStore
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import DDL, Integer, String, column, false, func, inspect, select, table
-from sqlalchemy.exc import DBAPIError, SQLAlchemyError
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from agent_platform.adapters.agent_runtime.sqlserver_models import StateBase
 from agent_platform.adapters.agent_runtime.store_json import deserialize_store_value
+from agent_platform.bootstrap.db_errors import DatabaseErrors
 from agent_platform.bootstrap.migration_lock import migration_lock
 from agent_platform.bootstrap.schema import SchemaDefaults, SchemaError
 from agent_platform.shared.contracts import DomainError
@@ -118,7 +119,6 @@ class SdkSchemaService:
     )
     _COLLATION_CONFLICT: Final = 1267
     _STRUCTURE_ERRORS: Final = frozenset((1054, 1146, _COLLATION_CONFLICT))
-    _PERMISSION_ERRORS: Final = frozenset((1044, 1045, 1142, 1143, 1227))
     _CATALOG: Final = table(
         "TABLES",
         column("TABLE_SCHEMA", String),
@@ -167,15 +167,13 @@ class SdkSchemaService:
         可公开的 DomainError。异常或取消时销毁当前物理连接，避免命名锁留在池中。
         """
         try:
-            if self.engine.dialect.name == "mssql":
-                async with migration_lock(
-                    self.engine, self.settings.lock_wait_seconds
-                ) as connection:
-                    return await self.initialize_on(connection)
-            async with (
-                asyncio.timeout(self.settings.initialize_timeout_seconds),
-                self._connection() as connection,
-            ):
+            budget = asyncio.timeout(self.settings.initialize_timeout_seconds)
+            target = (
+                migration_lock(self.engine, self.settings.lock_wait_seconds, deadline=budget.when())
+                if self.engine.dialect.name == "mssql"
+                else self._connection()
+            )
+            async with budget, target as connection:
                 return await self.initialize_on(connection)
         except (SQLAlchemyError, SchemaError, MySQLError, OSError, TimeoutError) as error:
             report = self._error_report(error)
@@ -345,8 +343,8 @@ class SdkSchemaService:
     @classmethod
     def _confirms_read_failure(cls, error: MySQLError) -> bool:
         """结构或权限错误可以确认读取失败；断连和超时只说明未取得读数。"""
-        errno = cls._mysql_errno(error)
-        return errno in cls._STRUCTURE_ERRORS or errno in cls._PERMISSION_ERRORS
+        errno = DatabaseErrors.code(error)
+        return errno in cls._STRUCTURE_ERRORS or errno in DatabaseErrors.PERMISSION
 
     @staticmethod
     async def _driver(connection: AsyncConnection) -> Connection:
@@ -356,27 +354,27 @@ class SdkSchemaService:
             raise TypeError("SDK 表检查需要 asyncmy 驱动")
         return raw.driver_connection
 
-    @staticmethod
-    def _mysql_errno(error: Exception) -> int | None:
-        cause = error.orig if isinstance(error, DBAPIError) else error
-        return cause.args[0] if cause and cause.args and isinstance(cause.args[0], int) else None
-
     @classmethod
     def _error_report(cls, error: Exception) -> SdkSchemaReport:
         """只公开数字错误码与分类，不带 SQL、主机、账号或底层异常详情。"""
-        errno = cls._mysql_errno(error)
+        errno = DatabaseErrors.code(error)
+        vendor = "SQL Server" if DatabaseErrors.sqlstate(error) else "MySQL"
+        if isinstance(error, SchemaError):
+            return SdkSchemaReport(
+                SdkSchemaState.INCONSISTENT, "SDK 结构检查失败，请核对版本和表结构。"
+            )
         if errno == cls._COLLATION_CONFLICT:
             return SdkSchemaReport(
                 SdkSchemaState.INCONSISTENT,
                 "SDK 读取时排序规则冲突（MySQL 1267）。请核对 checkpoint_blobs.channel 与当前数据库默认 utf8mb4 排序规则一致。",
             )
-        if errno in cls._STRUCTURE_ERRORS:
+        if errno in cls._STRUCTURE_ERRORS or errno in (207, 208):
             return SdkSchemaReport(
-                SdkSchemaState.INCONSISTENT, f"SDK 读取发现表结构不匹配（MySQL {errno}）。"
+                SdkSchemaState.INCONSISTENT, f"SDK 读取发现表结构不匹配（{vendor} {errno}）。"
             )
-        if errno in cls._PERMISSION_ERRORS:
+        if errno in DatabaseErrors.PERMISSION:
             return SdkSchemaReport(
-                SdkSchemaState.UNAVAILABLE, f"数据库账号权限不足（MySQL {errno}）。"
+                SdkSchemaState.UNAVAILABLE, f"数据库账号权限不足（{vendor} {errno}）。"
             )
-        code = f"（MySQL {errno}）" if errno is not None else ""
+        code = f"（{vendor} {errno}）" if errno is not None else ""
         return SdkSchemaReport(SdkSchemaState.UNAVAILABLE, f"数据库操作超时或失败{code}。")

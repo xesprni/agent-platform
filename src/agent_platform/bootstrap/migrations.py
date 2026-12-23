@@ -12,9 +12,16 @@ from agent_platform.adapters.agent_runtime.sqlserver_models import StateBase
 from agent_platform.bootstrap.backfill import Backfill
 from agent_platform.bootstrap.database import Base, database_now
 from agent_platform.bootstrap.db_errors import DatabaseErrors
-from agent_platform.bootstrap.ddl import UPGRADES, Upgrade, sqlserver_metadata, upgrade_steps
+from agent_platform.bootstrap.ddl import (
+    UPGRADES,
+    Upgrade,
+    check_sqlserver,
+    sqlserver_metadata,
+    upgrade_steps,
+)
 from agent_platform.bootstrap.migration_lock import migration_lock
 from agent_platform.bootstrap.migration_plan import (
+    LEGACY,
     MigrationBase,
     MigrationRecord,
     Revision,
@@ -33,7 +40,11 @@ def _tables(connection: Connection) -> set[str]:
 def _upgrade(connection: Connection, plan: Upgrade) -> None:
     """每步重新反射目标。MySQL DDL 隐式提交，断线重启时不可仅按版本重放整文件。"""
     prefix = "sqlserver/" if connection.dialect.name == "mssql" else ""
-    script = sql_resources().joinpath(f"{prefix}upgrades/{plan.name}.sql").read_bytes()
+    script = (
+        sql_resources()
+        .joinpath(f"revisions/{LEGACY}/{prefix}upgrades/{plan.name}.sql")
+        .read_bytes()
+    )
     steps = tuple(upgrade_steps(plan, connection.dialect))
     # 每行均来自受信 ORM 导出，禁止换入手写 DML、事务控制或未登记的 DDL。
     if script != "".join(step.sql + ";\n" for step in steps).encode():
@@ -89,6 +100,23 @@ class SchemaMigrator:
             set(StateBase.metadata.tables) if self.sqlserver else SchemaDefaults.SDK_TABLES
         )
 
+    async def preflight(self) -> None:
+        """运维离线只读核对业务表、SDK 和已有回执。即使已是最新版本，也反射列及索引。"""
+        async with self.engine.connect() as connection:
+            known = await connection.run_sync(_tables)
+            completed = await self._completed(connection, known)
+            if completed and completed != len(self.plan):
+                raise SchemaError("迁移尚未完成")
+            await connection.run_sync(check_schema)
+            if self.sqlserver:
+                if not set(StateBase.metadata.tables).issubset(known):
+                    raise SchemaError("缺少 SQL Server 持久化表")
+                await connection.run_sync(check_sqlserver, StateBase.metadata)
+        # SDK 探针自行借用物理连接。先归还上面的连接以支持单连接预检池。
+        report = await self.sdk.inspect()
+        if report.state is not SdkSchemaState.READY:
+            raise SchemaError(report.detail)
+
     async def prepare(self, *, enabled: bool = True) -> None:
         """关闭自动迁移时只读校验，允许 DBA 直接安装无版本表的完整结构。"""
         stage = "检查版本"
@@ -121,19 +149,29 @@ class SchemaMigrator:
                     stage = "创建迁移记录表"
                     await connection.run_sync(MigrationBase.metadata.create_all)
                 await connection.commit()
+                if not known:
+                    # 空库直接安装当前结构并一次登记全部版本，不扫描历史数据。MySQL 中断后
+                    # 即使只留下回执表，下一次也会按存量分支反射每个步骤。
+                    stage = "空库初始化"
+                    await self._apply(connection, self.plan[0])
+                    await self._initialize_state(connection)
+                    await self._record(connection, self.plan)
+                    return
+                projected = False
                 for revision in self.plan[completed:]:
                     stage = revision.name
-                    await self._apply(connection, revision)
-                    async with AsyncSession(connection) as session, session.begin():
-                        session.add(
-                            MigrationRecord(
-                                version=revision.version,
-                                name=revision.name,
-                                checksum=revision.checksum,
-                                engine=revision.engine,
-                                executed_at=await database_now(session),
-                            )
-                        )
+                    if revision.name == "projection_and_state":
+                        if not projected:
+                            await Backfill.apply(connection)
+                        if self.sqlserver:
+                            await connection.run_sync(_upgrade_state)
+                            await connection.run_sync(check_sqlserver, StateBase.metadata)
+                            await connection.commit()
+                    else:
+                        await self._apply(connection, revision)
+                        if revision.name == "perf_backfill":
+                            projected = True
+                    await self._record(connection, (revision,))
         except (SQLAlchemyError, MySQLError, OSError, TimeoutError) as error:
             code = DatabaseErrors.code(error)
             reason = (
@@ -176,13 +214,52 @@ class SchemaMigrator:
             await connection.commit()
             await Backfill.apply(connection)
         elif revision.name == "agent_persistence":
-            report = await self.sdk.initialize_on(connection)
-            if report.state is not SdkSchemaState.READY:
-                raise SchemaError(report.detail)
-            await connection.commit()
-            if not self.sqlserver:
-                await connection.execution_options(isolation_level="READ COMMITTED")
+            # 无平台回执的手工安装也可能含旧版 SDK 表，先完成兼容转换再验证。
+            if self.sqlserver:
+                await connection.run_sync(_upgrade_state)
+                await connection.commit()
+            await self._initialize_state(connection)
         else:
             plan = next(item for item in UPGRADES if item.name == revision.name)
             await connection.run_sync(_upgrade, plan)
         await connection.commit()
+
+    async def _initialize_state(self, connection: AsyncConnection) -> None:
+        report = await self.sdk.initialize_on(connection)
+        if report.state is not SdkSchemaState.READY:
+            raise SchemaError(report.detail)
+        await connection.commit()
+        if not self.sqlserver:
+            await connection.execution_options(isolation_level="READ COMMITTED")
+
+    async def _record(self, connection: AsyncConnection, steps: tuple[Revision, ...]) -> None:
+        """仅在结构和回填提交后插入成功记录，空库多条回执必须同时可见。"""
+        async with AsyncSession(connection) as session, session.begin():
+            now = await database_now(session)
+            session.add_all(
+                MigrationRecord(
+                    version=step.version,
+                    name=step.name,
+                    checksum=step.checksum,
+                    engine=step.engine,
+                    executed_at=now,
+                )
+                for step in steps
+            )
+
+
+def _upgrade_state(connection: Connection) -> None:
+    """SQL Server 在同一事务内修复旧聚集键及命名空间索引。仅允许已发布的列序。"""
+    known = _tables(connection)
+    if not known.intersection(StateBase.metadata.tables):
+        return
+    if "lg_write" in known:
+        pk = inspect(connection).get_pk_constraint("lg_write")
+        order = tuple(pk["constrained_columns"])
+        wanted = tuple(StateBase.metadata.tables["lg_write"].primary_key.columns.keys())
+        old = ("task_id", "position", "thread_id", "namespace_hash", "checkpoint_id")
+        if order and order not in (old, wanted):
+            raise SchemaError("未知的 lg_write 主键定义，拒绝替换")
+    script = sql_resources().joinpath("revisions/v7/state.sql").read_text(encoding="utf-8")
+    for batch in script.split("\nGO\n"):
+        connection.execute(DDL(batch))

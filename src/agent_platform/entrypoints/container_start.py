@@ -4,6 +4,7 @@
 直接运行 Uvicorn/Celery 时不经过本模块。Supervisor 的原生信号处理负责回收子进程。
 """
 
+import asyncio
 import os
 import signal
 import sys
@@ -39,9 +40,8 @@ class ContainerOptions(CombinedRoleSettings):
     def split_workers(self) -> bool:
         """保留显式旧池部署的资源上限，默认或指定任何分队列配置时隔离。"""
         return "worker_concurrency" not in self.model_fields_set or any(
-            value is not None for value in (
-                self.rule_concurrency, self.agent_concurrency, self.control_concurrency
-            )
+            value is not None
+            for value in (self.rule_concurrency, self.agent_concurrency, self.control_concurrency)
         )
 
     stop_seconds: int = Field(
@@ -68,6 +68,18 @@ def _shutdown_on_fatal() -> None:
     signal.pause()
 
 
+async def prepare_database() -> None:
+    """PID 1 在 Supervisor 及重试监控启动前完成迁移。子进程仍独立核对版本。"""
+    from agent_platform.bootstrap.config import Settings
+    from agent_platform.bootstrap.database import Database
+
+    database = Database(Settings())
+    try:
+        await database.prepare()
+    finally:
+        await database.close()
+
+
 def main() -> int:
     """在当前 PID 前台运行 Supervisor；正常停止返回 0，永久启动失败返回非零。"""
     try:
@@ -83,6 +95,9 @@ def main() -> int:
             "旧版直接启动方式使用混合 Worker。设置 AGENT_PLATFORM_WORKER_CONTROL_CONCURRENCY=1 可隔离三队列。",
             file=sys.stderr,
         )
+    print("组合容器开始检查应用库", flush=True)
+    asyncio.run(prepare_database())
+    print("组合容器应用库已就绪，开始启动服务", flush=True)
     with TemporaryDirectory(prefix="agent-platform-runtime-") as directory:
         os.environ.update(
             {
@@ -95,8 +110,12 @@ def main() -> int:
                 "AGENT_PLATFORM_WORKER_CONCURRENCY": str(options.worker_concurrency),
                 "AGENT_PLATFORM_COMBINED_SPLIT_WORKERS": str(options.split_workers).lower(),
                 "AGENT_PLATFORM_COMBINED_LEGACY_WORKER": str(not options.split_workers).lower(),
-                "AGENT_PLATFORM_WORKER_RULE_CONCURRENCY": str(options.rule_concurrency or options.worker_concurrency),
-                "AGENT_PLATFORM_WORKER_AGENT_CONCURRENCY": str(options.agent_concurrency or options.worker_concurrency),
+                "AGENT_PLATFORM_WORKER_RULE_CONCURRENCY": str(
+                    options.rule_concurrency or options.worker_concurrency
+                ),
+                "AGENT_PLATFORM_WORKER_AGENT_CONCURRENCY": str(
+                    options.agent_concurrency or options.worker_concurrency
+                ),
                 CombinedRuntimeEnv.CONTROL_CONCURRENCY: str(
                     options.control_concurrency or CombinedRuntimeEnv.DEFAULT_CONTROL_CONCURRENCY
                 ),

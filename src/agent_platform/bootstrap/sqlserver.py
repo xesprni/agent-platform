@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from sqlalchemy import Boolean, Integer, String, Text
+from sqlalchemy import Boolean, Integer, String, Text, func, literal_column
 from sqlalchemy.dialects.mssql.base import MSSQLCompiler
 from sqlalchemy.sql import Select, operators
 
@@ -19,8 +19,7 @@ from sqlalchemy.sql.visitors import Visitable
 class LockHints:
     """RCSI 下 READPAST 必须配 READCOMMITTEDLOCK，不能再混用同组的 ROWLOCK。"""
 
-    UPDATE: Final = "WITH (UPDLOCK, ROWLOCK)"
-    EXCLUSIVE: Final = "WITH (XLOCK, ROWLOCK)"
+    UPDATE: Final = "WITH (XLOCK, ROWLOCK)"
     SHARED: Final = "WITH (HOLDLOCK, ROWLOCK)"
     SKIP: Final = "WITH (UPDLOCK, READPAST, READCOMMITTEDLOCK)"
     UPSERT: Final = "WITH (UPDLOCK, HOLDLOCK)"
@@ -44,13 +43,8 @@ class PlatformCompiler(MSSQLCompiler):
                 hint = LockHints.SKIP
             for source in select_stmt.get_final_froms():
                 for target in _targets(source):
-                    # U 锁与 S 锁兼容。需要在真正更新之前排斥共享读取的行必须显式加 X 锁。
-                    exclusive = hint == LockHints.UPDATE and getattr(target, "info", {}).get(
-                        "exclusive_on_update", False
-                    )
-                    select_stmt = select_stmt.with_hint(
-                        target, LockHints.EXCLUSIVE if exclusive else hint, "mssql"
-                    )
+                    # U 锁兼容共享锁。父键删除和状态转换要求在真正写入前排斥共享读。
+                    select_stmt = select_stmt.with_hint(target, hint, "mssql")
         return super().visit_select(select_stmt, *args, **kw)
 
     def visit_binary(self, binary: BinaryExpression, *args: object, **kw: object) -> str:
@@ -63,6 +57,23 @@ class PlatformCompiler(MSSQLCompiler):
             return (
                 f"{self.process(binary.left, **kw)} {comparison} {self.process(binary.right, **kw)}"
             )
+        if (
+            binary.operator
+            in (
+                operators.contains_op,
+                operators.startswith_op,
+                operators.endswith_op,
+                operators.not_contains_op,
+                operators.not_startswith_op,
+                operators.not_endswith_op,
+            )
+            and binary.modifiers.get("escape") == "/"
+        ):
+            # 在数据库中额外转义左方括号，不能在编译时改写绑定值，否则语句缓存会复用旧参数。
+            binary = binary._clone()
+            binary.right = func.replace(
+                binary.right, literal_column("N'['"), literal_column("N'/['")
+            )
         return super().visit_binary(binary, *args, **kw)
 
     def visit_collation(self, element: object, **kw: object) -> str:
@@ -74,6 +85,10 @@ class PlatformCompiler(MSSQLCompiler):
     def visit_cast(self, cast: Cast, **kw: object) -> str:
         """正文检索必须保留 Unicode，避免 SQL Server 默认 VARCHAR(30) 截断。"""
         if isinstance(cast.type, (String, Text)) and not cast.type.length:
+            field = cast.clause
+            if isinstance(field, BinaryExpression) and field.operator is operators.json_getitem_op:
+                # OPENJSON 的 value 同时支持标量及对象、数组，也能保留超过 4000 字符的预览源。
+                return self._json_value(field, **kw)
             return f"CAST({self.process(cast.clause, **kw)} AS NVARCHAR(MAX))"
         return super().visit_cast(cast, **kw)
 
@@ -96,20 +111,28 @@ class PlatformCompiler(MSSQLCompiler):
             raise ValueError("SQL Server 不支持此正则表达式")
         return f"{self.process(binary.left, **kw)} LIKE (N'%[^ ' + NCHAR(9) + NCHAR(10) + NCHAR(11) + NCHAR(12) + NCHAR(13) + N']%')"
 
+    @staticmethod
+    def _safe_json(expr: str) -> str:
+        """JSON null、标量、损坏文本都不交给仅接受对象或数组的解析器。"""
+        return f"CASE WHEN ISJSON({expr})=1 THEN {expr} END"
+
+    def _json_value(self, field: BinaryExpression, **kw: object) -> str:
+        source = self._safe_json(self.process(field.left, **kw))
+        path = self.process(field.right, **kw)
+        return f"(SELECT [value] FROM OPENJSON({source}) WHERE [key]=SUBSTRING({path},4,LEN({path})-4))"
+
     def _render_json_extract_from_binary(
         self, binary: BinaryExpression, operator: object, **kw: object
     ) -> str:
-        """OPENJSON 返回长字符串，避免 JSON_VALUE 对超过 4000 字符的值静默返回 NULL。"""
-        if isinstance(binary.type, (String, Integer, Boolean)):
-            source = self.process(binary.left, **kw)
-            # ORM JSON 默认将 Python None 序列化为 JSON null。SQL Server 只接受对象或数组。
-            source = f"CASE WHEN ISJSON({source})=1 THEN {source} END"
-            path = self.process(binary.right, **kw)
-            if isinstance(binary.type, String):
-                return f"(SELECT [value] FROM OPENJSON({source}) WHERE [key]=SUBSTRING({path},4,LEN({path})-4))"
+        """嵌套路径的每一层都可能是 JSON null，先确保父值为有效容器。"""
+        if isinstance(binary.type, String):
+            return self._json_value(binary, **kw)
+        source = self._safe_json(self.process(binary.left, **kw))
+        path = self.process(binary.right, **kw)
+        if isinstance(binary.type, (Integer, Boolean)):
             target = "BIT" if isinstance(binary.type, Boolean) else "INT"
             return f"TRY_CONVERT({target}, JSON_VALUE({source}, {path}))"
-        return super()._render_json_extract_from_binary(binary, operator, **kw)
+        return f"JSON_QUERY({source}, {path})"
 
     def visit_function(
         self, func: Function, add_to_result_map: _ResultMapAppender | None = None, **kw: object
@@ -142,7 +165,7 @@ class PlatformCompiler(MSSQLCompiler):
             return "JSON_OBJECT(" + ",".join(pairs) + ")"
         if name == "json_type" and isinstance(args[0], BinaryExpression):
             field = args[0]
-            source = self.process(field.left, **kw)
+            source = self._safe_json(self.process(field.left, **kw))
             path = self.process(field.right, **kw)
             return f"(SELECT CASE [type] WHEN 0 THEN 'NULL' WHEN 1 THEN 'STRING' WHEN 2 THEN CASE WHEN [value] NOT LIKE '%[.eE]%' THEN 'INTEGER' ELSE 'DOUBLE' END WHEN 3 THEN 'BOOLEAN' WHEN 5 THEN 'OBJECT' WHEN 4 THEN 'ARRAY' END FROM OPENJSON({source}) WHERE [key]=SUBSTRING({path},4,LEN({path})-4))"
         source = self.process(args[0], **kw)
@@ -158,18 +181,28 @@ class PlatformCompiler(MSSQLCompiler):
             return f"(LEN({source} + N'.') - 1)"
         if name == "json_type":
             return f"CASE LEFT(LTRIM({source}),1) WHEN '{{' THEN 'OBJECT' WHEN '[' THEN 'ARRAY' END"
-        if name == "json_length":
-            path_arg = f", {self.process(args[1], **kw)}" if len(args) > 1 else ""
-            return f"(SELECT COUNT(*) FROM OPENJSON({source}{path_arg}))"
-        if name == "json_keys":
-            return f"""(SELECT CONCAT('[',STRING_AGG(CONVERT(NVARCHAR(MAX),'"'+STRING_ESCAPE([key],'json')+'"'),','),']') FROM OPENJSON({source}))"""
+        source = self._safe_json(source)
+        if name in ("json_length", "json_keys"):
+            if len(args) > 1:
+                path = self.process(args[1], **kw)
+                source = self._safe_json(f"JSON_QUERY({source}, {path})")
+            # 路径不存在时保持 SQL NULL，空数组和空对象仍有长度 0。
+            aggregate = (
+                "COUNT(*)"
+                if name == "json_length"
+                else (
+                    """CONCAT('[',STRING_AGG(CONVERT(NVARCHAR(MAX),'"'+STRING_ESCAPE([key],'json')+'"'),','),']')"""
+                )
+            )
+            return f"CASE WHEN {source} IS NOT NULL THEN (SELECT {aggregate} FROM OPENJSON({source})) END"
         candidate = args[1]
         if isinstance(candidate, Function) and candidate.name == "json_quote":
             predicate = "[value]=" + self.process(list(candidate.clauses)[0], **kw)
         else:
             # 平台只查询标量数组或含 kind 的输出对象数组。
             value = self.process(candidate, **kw)
-            predicate = f"""EXISTS (SELECT 1 FROM OPENJSON(CONCAT('[',{value},']')) requested WHERE
+            requested = self._safe_json(f"CONCAT('[',{value},']')")
+            predicate = f"""EXISTS (SELECT 1 FROM OPENJSON({requested}) requested WHERE
                 (requested.[type]=1 AND element.[type]=1 AND element.[value]=requested.[value]) OR
                 (requested.[type]=5 AND element.[type]=5 AND JSON_VALUE(CASE WHEN element.[type]=5 THEN element.[value] END,'$.kind')=JSON_VALUE(CASE WHEN requested.[type]=5 THEN requested.[value] END,'$.kind')))"""
         return f"CASE WHEN EXISTS (SELECT 1 FROM OPENJSON({source}) element WHERE {predicate}) THEN 1 ELSE 0 END"
@@ -180,7 +213,7 @@ class PlatformCompiler(MSSQLCompiler):
             raise ValueError("不支持的证据引用表达式")
         column, pattern = extract.clauses
         path = getattr(pattern, "value", "")
-        source = self.process(column, **kw)
+        source = self._safe_json(self.process(column, **kw))
         if path == "$.evidence.fixed_sample_runs.*":
             rows = f"OPENJSON({source},'$.evidence.fixed_sample_runs') evidence"
             ref = "evidence.[value]"
@@ -189,7 +222,7 @@ class PlatformCompiler(MSSQLCompiler):
             ref = "evidence.[value]"
         else:
             if path.startswith("$.checks[*].samples[*]."):
-                rows = f"OPENJSON({source},'$.checks') checks CROSS APPLY OPENJSON(checks.[value],'$.samples') evidence"
+                rows = f"OPENJSON({source},'$.checks') checks CROSS APPLY OPENJSON({self._safe_json('checks.[value]')},'$.samples') evidence"
             elif path.startswith("$.evidence[*]."):
                 rows = f"OPENJSON({source},'$.evidence') evidence"
             else:
@@ -197,5 +230,5 @@ class PlatformCompiler(MSSQLCompiler):
             key = path.rsplit(".", 1)[1]
             if key not in ("run_id", "source_run_id", "replay_run_id"):
                 raise ValueError("不支持的证据引用键")
-            ref = f"JSON_VALUE(evidence.[value],'$.{key}')"
-        return f"CASE WHEN EXISTS (SELECT 1 FROM {rows} JOIN OPENJSON({self.process(identifiers, **kw)}) ids ON {ref}=ids.[value]) THEN 1 ELSE 0 END"
+            ref = f"JSON_VALUE({self._safe_json('evidence.[value]')},'$.{key}')"
+        return f"CASE WHEN EXISTS (SELECT 1 FROM {rows} JOIN OPENJSON({self._safe_json(self.process(identifiers, **kw))}) ids ON {ref}=ids.[value]) THEN 1 ELSE 0 END"

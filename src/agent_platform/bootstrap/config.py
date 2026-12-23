@@ -41,6 +41,16 @@ class Settings(MigrationOptions):
     )
     database_engine: DatabaseEngine = DatabaseEngine.MYSQL
     database_driver: str | None = None
+    database_statement_timeout_seconds: int = Field(default=180, ge=1, le=7200)
+    state_statement_timeout_seconds: int = Field(default=30, ge=1, le=600)
+    state_pool_size: int = Field(default=4, ge=1, le=32)
+
+    @field_validator("database_driver", "database_dsn", mode="before")
+    @classmethod
+    def empty_database_option(cls, value: object) -> object:
+        """模板留空时使用默认驱动及主地址，密码中的空格不得被裁掉。"""
+        return None if isinstance(value, str) and not value.strip() else value
+
     database_dsn: str | None = Field(default=None, repr=False)
     database_url: str = Field(default="mysql+asyncmy://risk:risk@127.0.0.1:3306/risk", repr=False)
     environment: DeploymentEnvironment = DeploymentEnvironment.TEST

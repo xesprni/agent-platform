@@ -68,7 +68,10 @@ class Database:
         load_models()
         self.settings = settings
         self.engine = application_engine(
-            settings.database_url, pool_size=settings.db_pool_size, overflow=settings.db_max_overflow
+            settings.database_url,
+            pool_size=settings.db_pool_size,
+            overflow=settings.db_max_overflow,
+            statement_timeout=settings.database_statement_timeout_seconds,
         )
         self.sessions = async_sessionmaker(
             self.engine, expire_on_commit=False, sync_session_class=ApplicationSession

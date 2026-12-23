@@ -119,7 +119,11 @@ def prepare_database(**kwargs: object) -> None:
         asyncio.run(_prepare_database())
     except Exception as error:
         from agent_platform.bootstrap.schema import SchemaError
+        from agent_platform.shared.contracts import DomainError
+
         detail = str(error) if isinstance(error, SchemaError) else type(error).__name__
+        if isinstance(error, DomainError):
+            detail = error.message
         raise SystemExit(f"数据库启动检查失败：{detail}") from None
 
 

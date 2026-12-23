@@ -14,10 +14,9 @@ from typing import Final
 from sqlalchemy import CheckConstraint, Index, MetaData, Table, UniqueConstraint, inspect
 from sqlalchemy.engine import URL, Connection, Dialect, make_url
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy.pool import NullPool
 
 from agent_platform.bootstrap.database import Base
+from agent_platform.bootstrap.engine import application_engine
 from agent_platform.bootstrap.models import load_models
 
 
@@ -48,6 +47,8 @@ def explicit_url(variable: str) -> URL:
     value = os.environ.get(variable)
     if variable == "AGENT_PLATFORM_DATABASE_URL":
         dsn = os.environ.get("AGENT_PLATFORM_DATABASE_DSN")
+        if dsn is not None and not dsn.strip():
+            dsn = None
         if value and dsn and value != dsn:
             raise SchemaError("DATABASE_URL 与 DATABASE_DSN 不能指向不同目标")
         value = value or dsn
@@ -67,12 +68,14 @@ def explicit_url(variable: str) -> URL:
             engine = DatabaseEngine(os.getenv("AGENT_PLATFORM_DATABASE_ENGINE", "mysql"))
             return make_url(
                 application_url(
-                    value, engine, os.getenv("AGENT_PLATFORM_DATABASE_DRIVER", ODBC_DRIVER)
+                    value,
+                    engine,
+                    os.getenv("AGENT_PLATFORM_DATABASE_DRIVER", "").strip() or ODBC_DRIVER,
                 )
             )
         except ValueError:
             raise SchemaError("请核对 SQL Server 引擎和显式地址") from None
-    if os.getenv("AGENT_PLATFORM_DATABASE_DRIVER", "asyncmy") != "asyncmy":
+    if os.getenv("AGENT_PLATFORM_DATABASE_DRIVER", "").strip() not in ("", "asyncmy"):
         raise SchemaError("MySQL 数据库驱动必须为 asyncmy")
     if (
         url.drivername != "mysql+asyncmy"
@@ -407,8 +410,18 @@ def check_schema(connection: Connection) -> None:
 
 async def run(action: str, url: URL) -> None:
     """连接明确目标并释放资源；不打印 URL 或底层数据库错误正文。"""
-    engine = create_async_engine(url, poolclass=NullPool, hide_parameters=True)
+    engine = application_engine(url, pool_size=1, overflow=0)
     try:
+        if action == "preflight":
+            from agent_platform.bootstrap.migrations import SchemaMigrator
+            from agent_platform.bootstrap.schema import SchemaError as MigrationSchemaError
+
+            try:
+                await SchemaMigrator(engine, wait_seconds=0).preflight()
+            except MigrationSchemaError as error:
+                # -m 会把当前模块加载为 __main__，将导入模块的同类异常归一到 CLI。
+                raise SchemaError(str(error)) from None
+            return
         async with engine.begin() as connection:
             await connection.run_sync(create_schema if action == "create" else check_schema)
     finally:
@@ -418,7 +431,7 @@ async def run(action: str, url: URL) -> None:
 def main() -> int:
     """退出码 0 表示成功，1 表示配置/结构/连接失败；参数错误返回 2。"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("create", "check"))
+    parser.add_argument("action", choices=("create", "check", "preflight"))
     parser.add_argument("--url-env", default="AGENT_PLATFORM_DATABASE_URL")
     options = parser.parse_args()
     try:

@@ -10,7 +10,8 @@ from sqlalchemy.dialects import mssql, mysql
 from agent_platform.adapters.agent_runtime.sqlserver_models import StateBase
 from agent_platform.bootstrap import backfill
 from agent_platform.bootstrap.ddl import UPGRADES, render_ddl, sqlserver_metadata, upgrade_steps
-from agent_platform.bootstrap.migration_plan import MigrationBase, sources
+from agent_platform.bootstrap.migration_plan import MigrationBase, frozen_resources, sources
+from agent_platform.bootstrap.schema import SchemaError
 
 # sqlcmd 默认关闭 QUOTED_IDENTIFIER。过滤唯一索引要求安装连接启用以下会话选项。
 FILTERED_INDEX_OPTIONS: Final = (
@@ -52,4 +53,7 @@ def migration_artifacts(mysql_schema: bytes) -> dict[str, bytes]:
     names.update({"schema_migration.sql", "sqlserver/schema_migration.sql"})
     checksums = {key: hashlib.sha256(content[key]).hexdigest() for key in sorted(names)}
     result["migration_checksums.json"] = (json.dumps(checksums, indent=2) + "\n").encode()
+    result.update(frozen_resources(root))
+    if result["revisions/v7/backfill.py.txt"] != content["backfill.py"]:
+        raise SchemaError("当前回填实现已改变，请先追加不可变迁移版本")
     return result

@@ -5,6 +5,7 @@ from typing import Final
 
 from langgraph.store.base import BaseStore
 
+from agent_platform.adapters.agent_runtime.sqlserver_store import SqlServerStore
 from agent_platform.modules.agents.prompt_contract import PromptContractService, PromptInput
 from agent_platform.modules.agents.schemas import AgentConfig
 from agent_platform.modules.policies.schemas import JsonObject
@@ -101,7 +102,14 @@ class ScopedAgentMemory:
         values: list[JsonObject] = []
         scan_truncated = True
         for offset in range(0, self.MAX_SCAN_ENTRIES, self.PAGE_SIZE):
-            items = await self.store.asearch(self.namespace, limit=self.PAGE_SIZE, offset=offset)
+            if isinstance(self.store, SqlServerStore):
+                items = await self.store.search_exact(
+                    self.namespace, limit=self.PAGE_SIZE, offset=offset
+                )
+            else:
+                items = await self.store.asearch(
+                    self.namespace, limit=self.PAGE_SIZE, offset=offset
+                )
             for item in items:
                 # SDK 的查询是 prefix，不能将子 namespace 当作本协议的数据。
                 if item.namespace != self.namespace:

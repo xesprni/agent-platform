@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Final, cast
 
 import asyncmy
@@ -18,7 +18,8 @@ from sqlalchemy.pool import NullPool
 
 from agent_platform.adapters.agent_runtime.checkpoint_metrics import ObservedAsyncMySaver
 from agent_platform.adapters.agent_runtime.store_json import deserialize_store_value
-from agent_platform.bootstrap.engine import application_engine
+from agent_platform.bootstrap.config import Settings
+from agent_platform.bootstrap.engine import DatabaseEngine, application_engine
 from agent_platform.bootstrap.sdk_schema import SdkSchemaService
 from agent_platform.shared.observability.contracts import MetricsRecorder
 from agent_platform.shared.observability.registry import NullMetrics
@@ -28,10 +29,22 @@ from agent_platform.shared.observability.registry import NullMetrics
 class PersistenceOptions:
     """仅由部署配置创建；MySQL 两池分别限额，SQL Server 共用一个有界状态池。"""
 
-    database_url: str
+    database_url: str = field(repr=False)
+    statement_timeout_seconds: int = 30
     max_connections: int = 2
     connect_timeout_seconds: int = 5
     recycle_seconds: int = 900
+
+    @classmethod
+    def from_settings(cls, settings: Settings) -> PersistenceOptions:
+        """SQL Server 共用状态池默认四连接，匹配原 MySQL 两个各两连接池的总预算。"""
+        return cls(
+            database_url=settings.database_url,
+            statement_timeout_seconds=settings.state_statement_timeout_seconds,
+            max_connections=settings.state_pool_size
+            if settings.database_engine is DatabaseEngine.SQLSERVER
+            else 2,
+        )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -86,9 +99,10 @@ class AgentPersistenceFactory:
                     overflow=0,
                     recycle=self.options.recycle_seconds,
                     timeout=self.options.connect_timeout_seconds,
+                    statement_timeout=self.options.statement_timeout_seconds,
                 )
                 sessions = async_sessionmaker(self._state_engine, expire_on_commit=False)
-                self.checkpointer = SqlServerSaver(sessions)
+                self.checkpointer = SqlServerSaver(sessions, metrics=self.metrics)
                 self.store = SqlServerStore(sessions)
                 self._owner = owner
                 return self
@@ -146,7 +160,11 @@ class AgentPersistenceFactory:
             await self.open()
             if self._state_engine is None:
                 raise RuntimeError("持久化连接池未打开")
-            await SdkSchemaService(self._state_engine).initialize()
+            try:
+                await SdkSchemaService(self._state_engine).initialize()
+            except BaseException:
+                await self.close()
+                raise
             return
         engine = create_async_engine(
             make_url(self.options.database_url).set(drivername="mysql+asyncmy"),

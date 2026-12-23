@@ -2,7 +2,7 @@
 name: agent-platform-sqlserver-dev
 services:
   sqlserver:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
     platform: linux/amd64
     environment:
       ACCEPT_EULA: "Y"
@@ -22,7 +22,7 @@ services:
       timeout: 5s
       retries: 40
   create-database:
-    image: mcr.microsoft.com/mssql/server:2022-latest
+    image: mcr.microsoft.com/mssql/server:2022-CU28-GDR1-ubuntu-22.04
     platform: linux/amd64
     depends_on:
       sqlserver:

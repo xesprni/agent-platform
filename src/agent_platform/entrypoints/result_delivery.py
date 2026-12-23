@@ -7,7 +7,7 @@ from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
 from agent_platform.bootstrap.runtime import Runtime
 from agent_platform.entrypoints.async_role import run_role
-from agent_platform.entrypoints.runtime_health import Role
+from agent_platform.entrypoints.runtime_health import Role, RolePhase, RuntimeHealth
 from agent_platform.modules.deliveries.service import DeliveryService
 from agent_platform.modules.deliveries.worker import DeliveryWorker, DeliveryWorkerSettings
 
@@ -41,6 +41,7 @@ async def serve() -> None:
                 tasks.create_task(consume())
 
     try:
+        RuntimeHealth.from_environment().report(Role.RESULT_DELIVERY, RolePhase.STARTING)
         await database.prepare()
         await run_role(Role.RESULT_DELIVERY, start_workers)
     finally:

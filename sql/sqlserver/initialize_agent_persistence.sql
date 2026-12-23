@@ -11,6 +11,7 @@ CREATE TABLE lg_checkpoint (
 );
 
 CREATE TABLE lg_store (
+	namespace_hash BINARY(32) NOT NULL,
 	identity_hash BINARY(32) NOT NULL,
 	namespace NVARCHAR(max) COLLATE Latin1_General_100_BIN2_UTF8 NOT NULL,
 	item_key NVARCHAR(max) COLLATE Latin1_General_100_BIN2_UTF8 NOT NULL,
@@ -19,6 +20,8 @@ CREATE TABLE lg_store (
 	updated_at DATETIME2(6) NOT NULL,
 	PRIMARY KEY (identity_hash)
 );
+
+CREATE INDEX ix_lg_store_namespace_updated ON lg_store (namespace_hash, updated_at, identity_hash);
 
 CREATE INDEX ix_lg_store_updated ON lg_store (updated_at, identity_hash);
 
@@ -33,5 +36,5 @@ CREATE TABLE lg_write (
 	namespace NVARCHAR(max) COLLATE Latin1_General_100_BIN2_UTF8 NOT NULL,
 	encoding NVARCHAR(128) NOT NULL,
 	content VARBINARY(max) NOT NULL,
-	PRIMARY KEY (task_id, position, thread_id, namespace_hash, checkpoint_id)
+	CONSTRAINT pk_lg_write PRIMARY KEY (thread_id, namespace_hash, checkpoint_id, task_id, position)
 );

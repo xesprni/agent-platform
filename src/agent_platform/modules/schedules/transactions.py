@@ -28,10 +28,8 @@ class ScheduleTransactionRunner:
                 async with self.database.sessions.begin() as session:
                     return await operation(session)
             except DBAPIError as error:
-                code = DatabaseErrors.code(error)
                 if (
-                    not isinstance(code, int)
-                    or code not in DatabaseErrors.LOCK
+                    not DatabaseErrors.is_lock(error)
                     or attempt + 1 >= self.settings.schedule_transaction_attempts
                 ):
                     raise

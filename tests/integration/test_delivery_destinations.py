@@ -204,10 +204,13 @@ async def test_accepted_run_freezes_target_and_credentials_before_update_and_dis
         )
         await socket.send(json.dumps({"event_id": payload["event_id"], "status": "accepted"}))
 
+    from isolated_callback import callback_host
+
+    host = callback_host()
     server = (
-        await asyncio.start_server(receiver, "127.0.0.1", 0)
+        await asyncio.start_server(receiver, host, 0)
         if kind == "http"
-        else await serve(ws_receiver, "127.0.0.1", 0)
+        else await serve(ws_receiver, host, 0)
     )
     async with server:
         port = server.sockets[0].getsockname()[1]
@@ -218,7 +221,7 @@ async def test_accepted_run_freezes_target_and_credentials_before_update_and_dis
                 name="回调目标",
                 configuration={
                     "kind": kind,
-                    "url": f"{'http' if kind == 'http' else 'ws'}://127.0.0.1:{port}/v1",
+                    "url": f"{'http' if kind == 'http' else 'ws'}://{host}:{port}/v1",
                     "auth": {"mode": "bearer", "token": "old-token"},
                 },
             ),
@@ -283,7 +286,7 @@ async def test_accepted_run_freezes_target_and_credentials_before_update_and_dis
                 name=target.name,
                 configuration={
                     "kind": kind,
-                    "url": f"{'http' if kind == 'http' else 'ws'}://127.0.0.1:{port}/v2",
+                    "url": f"{'http' if kind == 'http' else 'ws'}://{host}:{port}/v2",
                     "auth": {"mode": "bearer", "token": "new-token"},
                 },
             ),

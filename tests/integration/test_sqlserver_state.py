@@ -1,25 +1,42 @@
 """真实 SQL Server 预迁移隔离库的就绪和 SDK 恢复验证。"""
 
 import asyncio
+import json
 import os
+from datetime import UTC, datetime
+from decimal import Decimal
+from hashlib import sha256
+from typing import Annotated, TypedDict
+from unittest.mock import MagicMock
+from uuid import uuid4
 
 import httpx
 import pytest
 from langgraph.checkpoint.base import empty_checkpoint
+from langgraph.graph import END, START, StateGraph
+from langgraph.store.base import ListNamespacesOp, MatchCondition
+from langgraph.types import Command, interrupt
+from sqlalchemy import event, update
 from sqlalchemy.engine import make_url
 
 from agent_platform.adapters.agent_runtime.persistence import (
     AgentPersistenceFactory,
     PersistenceOptions,
 )
+from agent_platform.adapters.agent_runtime.sqlserver_models import MemoryItem
+from agent_platform.adapters.agent_runtime.sqlserver_store import SqlServerStore
 from agent_platform.api.app import create_app
 from agent_platform.bootstrap.config import Settings
-from agent_platform.bootstrap.database import new_id
+from agent_platform.bootstrap.database import Database, new_id
+from agent_platform.bootstrap.migration_lock import migration_lock
+from agent_platform.bootstrap.sdk_schema import SdkSchemaService, SdkSchemaSettings
+from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.observability.contracts import CheckpointOperation, MetricsRecorder
 
 pytestmark = pytest.mark.integration
 
 
-async def test_sqlserver_sdk_and_ready() -> None:
+def _isolated() -> Settings:
     target = os.getenv("AGENT_PLATFORM_TEST_SQLSERVER_DATABASE")
     if not target:
         pytest.skip("需显式 SQL Server 本机隔离数据库")
@@ -27,6 +44,11 @@ async def test_sqlserver_sdk_and_ready() -> None:
     url = make_url(settings.database_url)
     assert url.drivername == "mssql+aioodbc" and url.host == "127.0.0.1" and url.port == 1433
     assert url.database == target and target.startswith("ap_") and "dsn" not in url.query
+    return settings
+
+
+async def test_sqlserver_sdk_and_ready() -> None:
+    settings = _isolated()
     app = create_app(settings)
     async with (
         app.router.lifespan_context(app),
@@ -67,3 +89,184 @@ async def test_sqlserver_sdk_and_ready() -> None:
         await state.store.adelete(namespace, "其他")
         await state.store.adelete(namespace, "同键")
         assert await state.checkpointer.aget_tuple(config) is None
+
+
+class ReviewState(TypedDict):
+    """两个并行节点各追加一条输出，恢复后不能重复已完成节点。"""
+
+    values: Annotated[list[str], list.__add__]
+
+
+async def test_parallel_interrupt_survives_restart_and_reuses_writes() -> None:
+    options = PersistenceOptions.from_settings(_isolated())
+    thread = new_id()
+    config = {"configurable": {"thread_id": thread}}
+    completed = []
+
+    def first(state: ReviewState) -> dict[str, list[str]]:
+        completed.append("已完成")
+        return {"values": ["已完成"]}
+
+    def approval(state: ReviewState) -> dict[str, list[str]]:
+        return {"values": [interrupt("是否继续")]}
+
+    builder = StateGraph(ReviewState)
+    builder.add_node("first", first)
+    builder.add_node("approval", approval)
+    for name in ("first", "approval"):
+        builder.add_edge(START, name)
+        builder.add_edge(name, END)
+    async with AgentPersistenceFactory(options) as state:
+        graph = builder.compile(checkpointer=state.checkpointer)
+        result = await graph.ainvoke({"values": []}, config)
+        assert result["__interrupt__"][0].value == "是否继续"
+    async with AgentPersistenceFactory(options) as state:
+        assert state.checkpointer
+        saved = await state.checkpointer.aget_tuple(config)
+        assert saved and saved.pending_writes
+        assert any(
+            channel == "values" and value == ["已完成"]
+            for _, channel, value in saved.pending_writes
+        )
+        graph = builder.compile(checkpointer=state.checkpointer)
+        resumed = await graph.ainvoke(Command(resume="已批准"), config)
+        assert sorted(resumed["values"]) == sorted(["已批准", "已完成"])
+        assert completed == ["已完成"]
+        await state.checkpointer.adelete_thread(thread)
+
+
+async def test_filtered_list_metadata_projection_keyset_and_metrics() -> None:
+    thread = new_id()
+    config = {"configurable": {"thread_id": thread, "checkpoint_ns": None}}
+    metrics = MagicMock(spec=MetricsRecorder)
+    identifier = uuid4()
+    async with AgentPersistenceFactory(
+        PersistenceOptions.from_settings(_isolated()), metrics=metrics
+    ) as state:
+        saver = state.checkpointer
+        assert saver and state._state_engine
+        first = await saver.aput(
+            config,
+            empty_checkpoint(),
+            {"key": True, "none": None, "uuid": identifier, "decimal": Decimal("2.30")},
+            {},
+        )
+        await saver.aput_writes(first, [("a", 1)], "a", "z")
+        await saver.aput_writes(first, [("b", 2), ("c", 3)], "z", "a")
+        for _ in range(33):
+            await saver.aput(config, empty_checkpoint(), {"key": 1}, {})
+        sql = []
+        event.listen(
+            state._state_engine.sync_engine,
+            "before_cursor_execute",
+            lambda conn, cursor, statement, *args: sql.append(statement),
+        )
+        assert not [row async for row in saver.alist(config, limit=0)]
+        assert not [row async for row in saver.alist({"configurable": {}})]
+        assert not sql
+        rows = [
+            row async for row in saver.alist(config, filter={"key": True, "none": None}, limit=1)
+        ]
+        assert len(rows) == 1 and rows[0].config == first
+        assert rows[0].metadata["uuid"] == str(identifier) and rows[0].metadata["decimal"] == "2.30"
+        assert rows[0].pending_writes == [("z", "b", 2), ("z", "c", 3), ("a", "a", 1)]
+        assert len(sql) == 4 and all("OFFSET" not in stmt for stmt in sql)
+        assert all("content" not in stmt and "attributes" in stmt for stmt in sql[:2])
+        assert "lg_checkpoint.content" in sql[2] and "lg_write.content" in sql[3]
+        assert not [row async for row in saver.alist(config, filter={"missing": None})]
+        assert len([row async for row in saver.alist(config, filter={"key": 1})]) == 33
+        assert await saver.aget_tuple(config)
+        await saver.adelete_thread(thread)
+        operations = [call.args[0].labels.operation for call in metrics.observe.call_args_list]
+        assert operations.count(CheckpointOperation.PUT) == 68
+        assert operations.count(CheckpointOperation.PUT_WRITES) == 4
+        assert (
+            operations.count(CheckpointOperation.GET)
+            == operations.count(CheckpointOperation.DELETE)
+            == 2
+        )
+        assert operations.count(CheckpointOperation.LIST) == 10
+
+
+async def test_store_namespace_index_order_strict_filters_and_pagination() -> None:
+    root = ("审查", new_id())
+    spaces = [root, (*root, "a"), (*root, "a", "x"), (*root, "a0"), (*root, '"')]
+    values = [True, 1, 2, 3, "2"]
+    async with AgentPersistenceFactory(PersistenceOptions.from_settings(_isolated())) as state:
+        store = state.store
+        assert isinstance(store, SqlServerStore) and state._state_engine
+        for i, value in enumerate(values):
+            await store.aput(root, str(i), {"v": value})
+        for ns in spaces[1:]:
+            await store.aput(ns, "child", {"v": -1})
+        digest = sha256(
+            json.dumps(root, ensure_ascii=False, separators=(",", ":")).encode()
+        ).digest()
+        async with store.sessions.begin() as session:
+            await session.execute(
+                update(MemoryItem)
+                .where(MemoryItem.namespace_hash == digest)
+                .values(updated_at=datetime.now(UTC).replace(tzinfo=None))
+            )
+        sql = []
+        event.listen(
+            state._state_engine.sync_engine,
+            "before_cursor_execute",
+            lambda conn, cursor, statement, *args: sql.append(statement),
+        )
+        actual = await store.search_exact(root, limit=10, offset=0)
+
+        def key_hash(key):
+            return sha256(
+                json.dumps((*root, key), ensure_ascii=False, separators=(",", ":")).encode()
+            ).digest()
+
+        assert [row.key for row in actual] == sorted(map(str, range(5)), key=key_hash, reverse=True)
+        assert "lg_store.namespace_hash =" in sql[-1] and "lg_store.identity_hash DESC" in sql[-1]
+        assert len(await store.asearch(root)) == 9
+        for op, expected in [
+            ({"$eq": 1}, {"1"}),
+            ({"$eq": True}, {"0"}),
+            ({"$ne": 2}, {"0", "1", "3", "4"}),
+            ({"$gt": 1}, {"2", "3"}),
+            ({"$gte": 2}, {"2", "3"}),
+            ({"$lt": 2}, {"1"}),
+            ({"$lte": 2}, {"1", "2"}),
+            ({"$gte": 1, "$lt": 3}, {"1", "2"}),
+        ]:
+            rows = await store.asearch(root, filter={"v": op})
+            assert {row.key for row in rows if row.namespace == root} == expected
+        rows = await store.asearch(root, filter={"v": {"$gte": 1}}, offset=1, limit=1)
+        assert [row.key for row in rows] == [r.key for r in actual if r.key in ("1", "2", "3")][1:2]
+        assert await store.alist_namespaces(prefix=root, suffix=()) == sorted(spaces)
+        assert await store.alist_namespaces(prefix=root, offset=1, limit=2) == sorted(spaces)[1:3]
+        assert await store.alist_namespaces(prefix=root, max_depth=3) == sorted(
+            set(ns[:3] for ns in spaces)
+        )
+        result = await store.abatch(
+            [ListNamespacesOp((MatchCondition("prefix", root), MatchCondition("suffix", ())))]
+        )
+        assert result == [sorted(spaces)]
+        with pytest.raises(ValueError, match="前缀"):
+            await store.abatch([ListNamespacesOp((MatchCondition("invalid", ()),))])
+        for i in range(5):
+            await store.adelete(root, str(i))
+        for ns in spaces[1:]:
+            await store.adelete(ns, "child")
+
+
+async def test_sdk_budget_also_bounds_driver_app_lock_wait() -> None:
+    """真实阻塞 sp_getapplock，异步取消后底层 ODBC 也须及时退出。"""
+    db = Database(_isolated())
+    settings = SdkSchemaSettings(initialize_timeout_seconds=0.4, lock_wait_seconds=5)
+    try:
+        async with migration_lock(db.engine, 1):
+            start = asyncio.get_running_loop().time()
+            with pytest.raises(DomainError) as failure:
+                await SdkSchemaService(db.engine, settings).initialize()
+            assert failure.value.code == "SDK_INITIALIZATION_FAILED"
+            assert asyncio.get_running_loop().time() - start < 2.5
+        async with migration_lock(db.engine, 1):
+            pass
+    finally:
+        await db.close()

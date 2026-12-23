@@ -195,6 +195,10 @@ class RuntimeHealth:
         if role != Role.WORKER or not self.settings.split_workers:
             return self._sample(role, str(role))
         samples = [self._sample(role, f"worker_{queue}") for queue in ("control", "rule", "agent")]
+        # 启动中的队列不能遮蔽另一队列的进程退出或心跳丢失。
+        for sample in samples:
+            if sample.phase in (RolePhase.MISSING, RolePhase.STOPPED, RolePhase.STALE):
+                return sample
         for sample in samples:
             if sample.phase != RolePhase.ACTIVE:
                 return sample
@@ -233,11 +237,10 @@ class RuntimeHealth:
         age = time.monotonic() - record.observed_at
         if not math.isfinite(age) or age < 0:
             return RoleObservation(phase=RolePhase.STALE)
-        # Celery 在启动与重新连 Broker 时会阻塞在连接退避，此时消费循环尚不能写心跳。
-        # 只要进程活着，就让它继续重连；就绪检查始终拒绝这两种状态。
-        retrying = role == Role.WORKER and record.phase in (
-            RolePhase.STARTING,
-            RolePhase.UNAVAILABLE,
+        # 初次迁移或长连接重试可能超过心跳窗口。PID、启动代数和进程生日仍须匹配，
+        # 仅保留 STARTING 供存活探针使用，就绪探针继续拒绝尚未可用的角色。
+        retrying = record.phase == RolePhase.STARTING or (
+            role == Role.WORKER and record.phase == RolePhase.UNAVAILABLE
         )
         if age > self.settings.heartbeat_timeout_seconds:
             return RoleObservation(

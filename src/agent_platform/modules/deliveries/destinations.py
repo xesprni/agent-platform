@@ -74,7 +74,7 @@ class DeliveryDestinationService:
     async def response(session: AsyncSession, row: DeliveryDestination) -> DestinationResponse:
         version = await DeliveryDestinationService.version(session, row)
         credential = await session.scalar(
-            select(Connection.credential_ciphertext.is_not(None)).where(
+            select(Connection.credential_configured()).where(
                 Connection.id == version.connection_id
             )
         )
@@ -138,7 +138,7 @@ class DeliveryDestinationService:
             versions = (
                 await session.execute(
                     select(
-                        DeliveryDestinationVersion, Connection.credential_ciphertext.is_not(None)
+                        DeliveryDestinationVersion, Connection.credential_configured()
                     )
                     .join(Connection, Connection.id == DeliveryDestinationVersion.connection_id)
                     .join(

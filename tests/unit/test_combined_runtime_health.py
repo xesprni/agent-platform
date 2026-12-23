@@ -237,3 +237,27 @@ def test_worker_telemetry_degrades_independently_from_original_health(health: Ru
     update_record(health, Role.WORKER, generation="other-generation")
     missing = health.observations()[Role.WORKER]
     assert missing.phase == RolePhase.MISSING and missing.heartbeat_age_seconds is None
+
+
+@pytest.mark.parametrize("role", list(Role))
+async def test_slow_start_is_live_only_while_process_identity_matches(health, role):
+    import time
+
+    for active in Role:
+        health.report(active, RolePhase.ACTIVE)
+    health.report(role, RolePhase.STARTING)
+    update_record(health, role, observed_at=time.monotonic() - 90)
+    assert probe_roles(health, readiness=False).healthy
+    assert not probe_roles(health, readiness=True).healthy
+    update_record(health, role, process_birth=0.0)
+    assert not probe_roles(health, readiness=False).healthy
+    health.report(role, RolePhase.ACTIVE)
+    assert probe_roles(health, readiness=True).healthy
+
+
+def test_starting_queue_does_not_hide_a_missing_worker(health):
+    split = RuntimeHealth(
+        health.settings.model_copy(update={"split_workers": True, "worker_queue": "control"})
+    )
+    split.report(Role.WORKER, RolePhase.STARTING)
+    assert split.observe()[Role.WORKER] == RolePhase.MISSING

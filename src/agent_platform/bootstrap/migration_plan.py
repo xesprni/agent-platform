@@ -1,5 +1,6 @@
 """可离线校验的双引擎迁移版本和打包资源，回执独立于业务版本及 SDK 自有版本。"""
 
+import json
 from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
@@ -7,12 +8,12 @@ from hashlib import sha256
 from importlib.resources import files
 from importlib.resources.abc import Traversable
 from pathlib import Path
+from typing import Final
 
 from sqlalchemy import String
 from sqlalchemy.dialects import mssql, mysql
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
-from agent_platform.bootstrap.ddl import UPGRADES
 from agent_platform.bootstrap.schema import SchemaError
 
 
@@ -54,35 +55,68 @@ def sources(sqlserver: bool) -> dict[str, str]:
     prefix = "sqlserver/" if sqlserver else ""
     return {
         "baseline": f"{prefix}schema.sql",
-        **{step.name: f"{prefix}upgrades/{step.name}.sql" for step in UPGRADES},
+        **{name: f"{prefix}upgrades/{name}.sql" for name in ("perf_p0", "perf_p1", "perf_p2")},
         "perf_backfill": "backfill.py",
         "agent_persistence": f"{prefix}initialize_agent_persistence.sql",
     }
 
 
-@lru_cache(maxsize=2)
-def revisions(sqlserver: bool) -> tuple[Revision, ...]:
-    """每进程首次校验完整资源，文件缺失或打包不一致时禁止初始化。"""
-    import json
+# 此摘要只在追加版本时显式更新，导出器无权重写。旧快照保留原发布字节。
+REVISION_MANIFEST: Final = "5ab5f87bd0b12a6d444462385c607fc33f8d4f37a9cabeed530542f9db59f528"
+LEGACY: Final = "v1-v6"
 
-    root = sql_resources()
+
+def frozen_resources(root: Traversable) -> dict[str, bytes]:
+    """核对全部不可变资源，包括离线交付目录，避免导出覆盖或接受被篡改的旧摘要。"""
+    directory = root.joinpath("revisions")
+    raw = directory.joinpath("checksums.json").read_bytes()
+    if sha256(raw).hexdigest() != REVISION_MANIFEST:
+        raise SchemaError("不可变迁移清单校验和冲突")
+    result = {"revisions/checksums.json": raw}
+    for path, expected in json.loads(raw).items():
+        content = directory.joinpath(path).read_bytes()
+        if sha256(content).hexdigest() != expected:
+            raise SchemaError(f"不可变迁移校验和冲突：{path}")
+        result[f"revisions/{path}"] = content
+    return result
+
+
+def revision_chain(root: Traversable, sqlserver: bool) -> tuple[Revision, ...]:
+    """v1..v6 严格复用 0380a61 的原算法。全量脚本的变化只影响新装校验。"""
+    snapshots = frozen_resources(root)
+    prefix = "sqlserver/" if sqlserver else ""
     engine = "sqlserver" if sqlserver else "mysql"
-    checks = json.loads(root.joinpath("migration_checksums.json").read_bytes())
-    ledger = "sqlserver/schema_migration.sql" if sqlserver else "schema_migration.sql"
-    ledger_digest = sha256(root.joinpath(ledger).read_bytes()).hexdigest()
-    if checks.get(ledger) != ledger_digest:
-        raise SchemaError("迁移回执结构校验和不一致")
+    checks = json.loads(snapshots[f"revisions/{LEGACY}/migration_checksums.json"])
     result = []
     for version, (name, path) in enumerate(sources(sqlserver).items(), start=1):
+        digest = checks[path]
+        if name == "baseline":
+            digest = sha256((digest + checks[prefix + "schema_migration.sql"]).encode()).hexdigest()
+        result.append(Revision(version, name, digest, engine))
+    material = snapshots["revisions/v7/backfill.py.txt"]
+    if sqlserver:
+        material += snapshots["revisions/v7/state.sql"]
+    result.append(Revision(7, "projection_and_state", sha256(material).hexdigest(), engine))
+    return tuple(result)
+
+
+@lru_cache(maxsize=2)
+def revisions(sqlserver: bool) -> tuple[Revision, ...]:
+    """当前全量文件另行核验，不能将它们的摘要写入已发布版本。"""
+    root = sql_resources()
+    checks = json.loads(root.joinpath("migration_checksums.json").read_bytes())
+    ledger = "sqlserver/schema_migration.sql" if sqlserver else "schema_migration.sql"
+    for path in (*sources(sqlserver).values(), ledger):
         resource = (
             files("agent_platform.bootstrap").joinpath(path)
             if path == "backfill.py"
             else root.joinpath(path)
         )
-        digest = sha256(resource.read_bytes()).hexdigest()
-        if checks.get(path) != digest:
-            raise SchemaError(f"迁移资源校验和不一致：{path}")
-        if name == "baseline":
-            digest = sha256((digest + ledger_digest).encode()).hexdigest()
-        result.append(Revision(version, name, digest, engine))
-    return tuple(result)
+        if checks.get(path) != sha256(resource.read_bytes()).hexdigest():
+            raise SchemaError(f"当前安装资源校验和不一致：{path}")
+    if (
+        checks.get("backfill.py")
+        != sha256(root.joinpath("revisions/v7/backfill.py.txt").read_bytes()).hexdigest()
+    ):
+        raise SchemaError("当前回填实现与已登记版本不一致，请追加迁移")
+    return revision_chain(root, sqlserver)

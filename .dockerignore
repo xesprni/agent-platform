@@ -6,9 +6,6 @@
 !src/**
 !sql/
 !sql/**
-!tools/
-tools/*
-!tools/perf_backfill.py
 # 放行父目录后重新排除其子项，避免把前端依赖、源码和环境配置一并纳入。
 !web/
 web/*

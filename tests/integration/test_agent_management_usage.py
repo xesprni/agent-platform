@@ -63,7 +63,7 @@ def local_target_before_fixtures():
     assert url.drivername == "mysql+asyncmy" and url.host == "127.0.0.1" and url.port == int(os.environ.get("AGENT_PLATFORM_TEST_MYSQL_PORT", "13306"))
 
 
-async def accepted(environment):
+async def accepted(environment, *, context_token_budget: int | None = None):
     database, settings, actor = environment
     async with database.sessions() as session:
         asset = await AgentAssetService(session, settings).create_model(
@@ -79,6 +79,8 @@ async def accepted(environment):
             actor,
         )
         config = CreateAgentCommand(name="账本v4").config
+        if context_token_budget is not None:
+            config.memory.context_token_budget = context_token_budget
         config.model.connection_id = asset["id"]
         config.model.model_id = "fake"
         profiles = AgentProfileService(session, settings)

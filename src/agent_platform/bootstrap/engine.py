@@ -5,8 +5,12 @@ from __future__ import annotations
 from enum import StrEnum
 from typing import Final
 
+from sqlalchemy import event
+from sqlalchemy.connectors.aioodbc import AsyncAdapt_aioodbc_connection
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+from agent_platform.shared.odbc import odbc_value
 
 
 class DatabaseEngine(StrEnum):
@@ -56,6 +60,15 @@ def application_url(value: str, engine: DatabaseEngine, driver: str = ODBC_DRIVE
         for char in ("\x00", "\r", "\n")
     ):
         raise ValueError("SQL Server 配置不能包含控制字符")
+    if query.get("LongAsMax", "yes") != "yes":
+        raise ValueError("SQL Server 要求 LongAsMax=yes")
+    for component in (url.database, query.get("dsn"), query.get("HostNameInCertificate")):
+        if component is not None and (
+            not isinstance(component, str)
+            or not component.strip()
+            or any(c in component for c in ";{}=")
+        ):
+            raise ValueError("SQL Server 目标或证书名称包含非法字符")
     if bool(url.host) == bool(query.get("dsn")) or (query.get("dsn") and url.port):
         raise ValueError("SQL Server 须明确指定主机或单个 ODBC DSN")
     if query.get("Encrypt", "yes") not in ("yes", "strict") or query.get(
@@ -75,17 +88,59 @@ def application_url(value: str, engine: DatabaseEngine, driver: str = ODBC_DRIVE
     ).render_as_string(hide_password=False)
 
 
+def odbc_string(url: URL) -> str:
+    """仅用于连接工厂闭包，绝不放入 URL 查询或错误详情。"""
+    if not url.username or not url.password or not url.database:
+        raise ValueError("SQL Server 须提供明确账号、密码和数据库")
+    values = {k: v for k, v in url.query.items() if isinstance(v, str)}
+    driver = values.pop("driver", ODBC_DRIVER)
+    if "dsn" in values:
+        address = {"DSN": values.pop("dsn")}
+    else:
+        server = f"{url.host},{url.port}" if url.port else str(url.host)
+        address = {"DRIVER": driver, "Server": server}
+    fields = (
+        address
+        | {
+            "Database": url.database,
+            "UID": url.username,
+            "PWD": url.password,
+            "Encrypt": "yes",
+            "TrustServerCertificate": "no",
+            "LongAsMax": "yes",
+        }
+        | values
+    )
+    return "".join(f"{k}={odbc_value(v)};" for k, v in fields.items())
+
+
 def application_engine(
-    url: str | URL, *, pool_size: int, overflow: int, recycle: int = 1800, timeout: int = 10
+    url: str | URL,
+    *,
+    pool_size: int,
+    overflow: int,
+    recycle: int = 1800,
+    timeout: int = 10,
+    statement_timeout: int = 180,
 ) -> AsyncEngine:
     """每个循环独占有界池。禁用 ODBC 二次池化，断线时物理会话的迁移锁随之释放。"""
     sqlserver = make_url(url).get_backend_name() == "mssql"
+    options: dict[str, object] = {}
     if sqlserver:
+        if statement_timeout < 1:
+            raise ValueError("ODBC 语句超时必须为正秒数")
         try:
+            import aioodbc
             import pyodbc
         except ImportError:
             raise RuntimeError("SQL Server 需要 unixODBC、pyodbc 和配置的 ODBC 驱动") from None
         pyodbc.pooling = False
+        dsn = odbc_string(make_url(url))
+
+        async def connect_sqlserver() -> object:
+            return await aioodbc.connect(dsn=dsn, timeout=timeout)
+
+        options = {"async_creator": connect_sqlserver, "use_setinputsizes": False}
     engine = create_async_engine(
         url,
         pool_size=pool_size,
@@ -94,13 +149,25 @@ def application_engine(
         pool_recycle=recycle,
         pool_timeout=timeout,
         isolation_level="READ COMMITTED",
-        connect_args={"timeout": timeout} if sqlserver else {},
+        connect_args={} if sqlserver else {"connect_timeout": timeout},
         hide_parameters=True,
         # 通用 String 预绑定为 SQL_VARCHAR 会按字节截断中文，让 pyodbc 使用宽字符绑定。
-        **({"use_setinputsizes": False} if sqlserver else {}),
+        **options,
     )
     if sqlserver:
         from agent_platform.bootstrap.sqlserver import PlatformCompiler
 
         engine.sync_engine.dialect.statement_compiler = PlatformCompiler
+
+        @event.listens_for(engine.sync_engine, "connect")
+        def configure(dbapi_connection: AsyncAdapt_aioodbc_connection, record: object) -> None:
+            # aioodbc.timeout 只读，需设置底层 pyodbc 连接，影响随后创建的每个游标。
+            raw = dbapi_connection.driver_connection._conn
+            raw.timeout = statement_timeout
+            cursor = dbapi_connection.cursor()
+            try:
+                cursor.execute("SET QUOTED_IDENTIFIER ON; SET ANSI_NULLS ON;")
+            finally:
+                cursor.close()
+
     return engine

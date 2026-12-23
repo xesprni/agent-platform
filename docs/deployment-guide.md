@@ -43,6 +43,9 @@ docker build -t agent-platform:latest .
 | `AGENT_PLATFORM_DATABASE_URL` | 选定引擎的完整 mysql+asyncmy 或 mssql+aioodbc 地址。也可设置 AGENT_PLATFORM_DATABASE_DSN，详见[双引擎示例](../sql/README.md)。 |
 | `AGENT_PLATFORM_DATABASE_AUTO_MIGRATE` | 默认 true。DBA 已单独完成升级时可设置 false。 |
 | `AGENT_PLATFORM_DATABASE_MIGRATION_LOCK_SECONDS` | 争锁超时，默认 120 秒，范围 0 到 3600。 |
+| `AGENT_PLATFORM_DATABASE_STATEMENT_TIMEOUT_SECONDS` | SQL Server 主池 ODBC 单语句预算，默认 180 秒，范围 1 到 7200。迁移时须覆盖争锁以及最长单条 DDL。 |
+| `AGENT_PLATFORM_STATE_STATEMENT_TIMEOUT_SECONDS` | SQL Server 状态池单语句预算，默认 30 秒，范围 1 到 600。 |
+| `AGENT_PLATFORM_STATE_POOL_SIZE` | 每个事件循环的 SQL Server 检查点与记忆共用连接数，默认 4，范围 1 到 32。 |
 | `AGENT_PLATFORM_REDIS_URL` | Celery Broker 连接串；生产建议启用 TLS（`rediss://...`）。 |
 | `AGENT_PLATFORM_SECRET_KEY` | 至少 32 字符随机密钥，用于 CSRF 签名等；同环境所有副本保持一致。 |
 | `AGENT_PLATFORM_CREDENTIAL_KEY` | Fernet 密钥，用于加密保存外部连接与资产凭据，须长期持久化保存。 |
@@ -85,6 +88,8 @@ AGENT_PLATFORM_LIST_CACHE_CLUSTER_ENABLED=true
 留空 `AGENT_PLATFORM_GRAFANA_MCP_URL` 或 `AGENT_PLATFORM_GRAFANA_MCP_TOKEN` 即停用默认连接。
 
 ## 3. 新库初始化与首次登录
+
+组合容器先在 PID 1 完成数据库迁移，再启动 Supervisor 和各服务。独立部署时每个角色仍在就绪前执行 prepare。旧库迁移期间尚无 HTTP 监听，请给 Kubernetes startupProbe 预留全部首次初始化时间。角色已启动但仍处于 STARTING 时，存活探针核对进程身份，就绪探针继续拒绝流量。低权限 MySQL 账号部署先用迁移账号执行 initialize 和只读 schema preflight，再切回日常账号并关闭自动迁移，详见[低权限升级步骤](../sql/README.md)。
 
 1. 准备空应用库并配置连接。各角色在就绪前自动建表、补齐增量、回填投影和初始化持久化。旧库先备份并停止旧实例写入，详见[迁移说明](../sql/README.md)。
 2. 选择以下任一方式创建首次管理员。

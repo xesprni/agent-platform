@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Final
 
-from sqlalchemy import BINARY, Index, Integer, Unicode
+from sqlalchemy import BINARY, Index, Integer, PrimaryKeyConstraint, Unicode
 from sqlalchemy.dialects.mssql import DATETIME2, VARBINARY
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -37,6 +37,16 @@ class PendingWrite(CheckpointKey, StateBase):
     """允许图先写 pending writes 后写快照，按任务和写入序号保持幂等。"""
 
     __tablename__ = "lg_write"
+    __table_args__ = (
+        PrimaryKeyConstraint(
+            "thread_id",
+            "namespace_hash",
+            "checkpoint_id",
+            "task_id",
+            "position",
+            name="pk_lg_write",
+        ),
+    )
     task_id: Mapped[str] = mapped_column(Unicode(150, collation=COLLATION), primary_key=True)
     position: Mapped[int] = mapped_column(Integer, primary_key=True)
     task_path: Mapped[str] = mapped_column(Unicode(None))
@@ -47,7 +57,12 @@ class MemoryItem(StateBase):
     """命名空间与键的联合身份，保留创建和更新时刻供 SDK 搜索分页。"""
 
     __tablename__ = "lg_store"
-    __table_args__ = (Index("ix_lg_store_updated", "updated_at", "identity_hash"),)
+    # 两个索引均支持按时间、摘要同时倒序的反向扫描。
+    __table_args__ = (
+        Index("ix_lg_store_updated", "updated_at", "identity_hash"),
+        Index("ix_lg_store_namespace_updated", "namespace_hash", "updated_at", "identity_hash"),
+    )
+    namespace_hash: Mapped[bytes] = mapped_column(BINARY(32))
     identity_hash: Mapped[bytes] = mapped_column(BINARY(32), primary_key=True)
     namespace: Mapped[str] = mapped_column(Unicode(None, collation=COLLATION))
     item_key: Mapped[str] = mapped_column(Unicode(None, collation=COLLATION))

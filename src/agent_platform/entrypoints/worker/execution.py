@@ -244,7 +244,7 @@ class ProcessWorker:
         if self._persistence is None:
             _, runtime = await self.resources()
             candidate = AgentPersistenceFactory(
-                PersistenceOptions(database_url=self.settings.database_url), metrics=runtime.metrics
+                PersistenceOptions.from_settings(self.settings), metrics=runtime.metrics
             )
             await candidate.open()
             self._persistence = candidate

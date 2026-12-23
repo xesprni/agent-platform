@@ -18,10 +18,11 @@ from langgraph.store.base import (
     SearchItem,
     SearchOp,
 )
-from sqlalchemy import func, or_, select
+from sqlalchemy import ColumnElement, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from agent_platform.adapters.agent_runtime.sqlserver_models import MemoryItem
+from agent_platform.adapters.agent_runtime.state_json import compare
 from agent_platform.bootstrap.database import database_now
 from agent_platform.bootstrap.sqlserver import LockHints
 
@@ -33,6 +34,8 @@ def _encode(parts: tuple[str, ...]) -> str:
 def _match(namespace: tuple[str, ...], op: ListNamespacesOp) -> bool:
     for condition in op.match_conditions or ():
         path = condition.path
+        if not path:
+            continue
         part = (
             namespace[: len(path)] if condition.match_type == "prefix" else namespace[-len(path) :]
         )
@@ -106,6 +109,7 @@ class SqlServerStore(BaseStore):
                 row = MemoryItem(
                     identity_hash=key,
                     namespace=_encode(op.namespace),
+                    namespace_hash=sha256(_encode(op.namespace).encode()).digest(),
                     item_key=op.key,
                     created_at=now,
                 )
@@ -114,18 +118,33 @@ class SqlServerStore(BaseStore):
             row.content = json.dumps(dict(op.value), ensure_ascii=False, allow_nan=False)
         return None
 
-    async def _search(self, session: AsyncSession, op: SearchOp) -> list[SearchItem]:
+    async def search_exact(
+        self, namespace: tuple[str, ...], *, limit: int, offset: int
+    ) -> list[SearchItem]:
+        """平台已授权的完整命名空间走复合索引，清理器及 SDK 的前缀搜索仍包含子空间。"""
+        async with self.sessions() as session:
+            return await self._search(
+                session, SearchOp(namespace, limit=limit, offset=offset), exact=True
+            )
+
+    async def _search(
+        self, session: AsyncSession, op: SearchOp, *, exact: bool = False
+    ) -> list[SearchItem]:
         if op.query:
             raise ValueError("未配置向量检索")
-        stmt = select(MemoryItem).order_by(MemoryItem.updated_at.desc(), MemoryItem.identity_hash)
+        stmt = select(MemoryItem).order_by(
+            MemoryItem.updated_at.desc(), MemoryItem.identity_hash.desc()
+        )
         if op.namespace_prefix:
             prefix = _encode(op.namespace_prefix)
-            stmt = stmt.where(
-                or_(
-                    MemoryItem.namespace == prefix,
-                    func.left(MemoryItem.namespace, func.len(prefix)) == prefix[:-1] + ",",
+            match: ColumnElement[bool] = (
+                MemoryItem.namespace_hash == sha256(prefix.encode()).digest()
+            ) & (MemoryItem.namespace == prefix)
+            if not exact:
+                match = or_(
+                    match, func.left(MemoryItem.namespace, func.len(prefix)) == prefix[:-1] + ","
                 )
-            )
+            stmt = stmt.where(match)
         offset = 0 if op.filter else op.offset
         remaining = op.offset if op.filter else 0
         items: list[SearchItem] = []
@@ -134,7 +153,9 @@ class SqlServerStore(BaseStore):
             rows = (await session.scalars(stmt.offset(offset).limit(size))).all()
             for row in rows:
                 value = json.loads(row.content)
-                if op.filter and any(value.get(k) != v for k, v in op.filter.items()):
+                if op.filter and any(
+                    k not in value or not compare(value[k], v) for k, v in op.filter.items()
+                ):
                     continue
                 if remaining:
                     remaining -= 1
@@ -158,27 +179,27 @@ class SqlServerStore(BaseStore):
     async def _namespaces(
         self, session: AsyncSession, op: ListNamespacesOp
     ) -> list[tuple[str, ...]]:
+        # JSON 字符串顺序与元组字典序不同。按页归并前 offset+limit 个唯一前缀，
+        # 防止转义字符、子空间和 max_depth 截断使平台跨页漏项。
+        if op.limit <= 0:
+            return []
+        if any(
+            condition.match_type not in ("prefix", "suffix")
+            for condition in op.match_conditions or ()
+        ):
+            raise ValueError("命名空间只支持前缀或后缀过滤")
         stmt = select(MemoryItem.namespace).distinct().order_by(MemoryItem.namespace)
-        items: list[tuple[str, ...]] = []
-        previous = None
-        offset, skip = 0, op.offset
-        while len(items) < op.limit:
+        size = op.offset + op.limit
+        best: list[tuple[str, ...]] = []
+        offset = 0
+        while True:
             rows = (await session.scalars(stmt.offset(offset).limit(self.PAGE))).all()
+            candidates = set(best)
             for value in rows:
                 namespace = tuple(json.loads(value))
-                if not _match(namespace, op):
-                    continue
-                truncated = namespace[: op.max_depth]
-                if truncated == previous:
-                    continue
-                previous = truncated
-                if skip:
-                    skip -= 1
-                else:
-                    items.append(truncated)
-                if len(items) == op.limit:
-                    break
-            offset += len(rows)
+                if _match(namespace, op):
+                    candidates.add(namespace[: op.max_depth])
+            best = sorted(candidates)[:size]
             if len(rows) < self.PAGE:
-                break
-        return items
+                return best[op.offset :]
+            offset += len(rows)

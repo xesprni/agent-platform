@@ -18,6 +18,7 @@ from sqlglot import exp
 
 from agent_platform.bootstrap.database import Base
 from agent_platform.bootstrap.models import load_models
+from agent_platform.bootstrap.schema import SchemaError
 from tools.schema_export_mysql import ExportError
 from tools.sql_delivery import (
     CreateDefinition,
@@ -157,6 +158,8 @@ def write_or_check(output: Path, generated: dict[str, bytes], *, check: bool) ->
     output.mkdir(parents=True, exist_ok=True)
     for name, content in generated.items():
         target = output / name
+        if name.startswith("revisions/") and target.exists() and target.read_bytes() != content:
+            raise ExportError(f"拒绝覆盖已发布迁移：{name}")
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.is_file() or target.read_bytes() != content:
             target.write_bytes(content)
@@ -175,7 +178,7 @@ def main() -> int:
         generated = artifacts(Base.metadata)
         generated.update(migration_artifacts(generated["schema.sql"]))
         write_or_check(options.output_dir, generated, check=options.check)
-    except ExportError as error:
+    except (ExportError, SchemaError, OSError) as error:
         print(str(error))
         return 1
     print("结构交付检查通过" if options.check else "已生成单库最新结构及摘要清单")

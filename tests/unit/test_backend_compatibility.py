@@ -48,9 +48,12 @@ from agent_platform.shared.contracts import DomainError
 def test_image_command_isolates_queues(monkeypatch, overrides, expected):
     """沿 Dockerfile 的入口链渲染实际配置，不启动外部进程。"""
     environment = {f"AGENT_PLATFORM_WORKER_{key}": value for key, value in overrides.items()}
+    prepared = AsyncMock()
+    monkeypatch.setattr(container_start, "prepare_database", prepared)
     commands = {}
 
     def capture_supervisor(arguments):
+        prepared.assert_awaited_once()
         options = ServerOptions()
         options.realize(arguments)
         for group in options.process_group_configs:
@@ -80,6 +83,7 @@ def test_image_command_isolates_queues(monkeypatch, overrides, expected):
 
 
 def test_direct_legacy_entrypoint_warns(monkeypatch, capsys):
+    monkeypatch.setattr(container_start, "prepare_database", AsyncMock())
     with patch.dict(os.environ, {"AGENT_PLATFORM_WORKER_CONCURRENCY": "3"}, clear=True):
         monkeypatch.setattr(container_start.supervisord, "main", lambda arguments: None)
         assert container_start.main() == 0
@@ -174,6 +178,7 @@ async def test_exhausted_second_dimension_leaves_first_untouched():
 async def test_message_page_keeps_only_page_keys_and_counts_all_batches():
     """检查真实查询的键集游标、匹配边界和批量预算，末批命中计入总数。"""
     session = AsyncMock()
+    session.get_bind = lambda: SimpleNamespace(dialect=mysql.dialect())
     now = datetime.now(UTC)
     batch_size = DeliveryDefaults.MESSAGE_BATCH_SIZE
     total_rows = 5005
@@ -234,7 +239,9 @@ async def test_authenticated_rate_rejection_fits_index_and_keeps_safe_evidence(t
     record = session.add.call_args.args[0]
     assert record.tenant_id == "t" and record.actor_id == 42
     assert record.category == "security" and record.outcome == "rejected"
-    assert record.resource_id == (template or path)[: AuditRecord.__table__.c.resource_id.type.length]
+    assert (
+        record.resource_id == (template or path)[: AuditRecord.__table__.c.resource_id.type.length]
+    )
     assert record.payload["path"] == path + "/token/[redacted]"
     assert record.payload["status"] == 429
 
@@ -289,3 +296,15 @@ async def test_confirmed_rollback_and_uncertain_commit_audit(monkeypatch, phase)
         audit_session.add.assert_not_called()
         log.assert_not_called()
         audit.assert_awaited_once_with(request, 503, "ACCEPTANCE_RESULT_UNKNOWN")
+
+
+async def test_sqlserver_delivery_search_does_not_raise_isolation():
+    """保持 RCSI 的 READ COMMITTED，分页期间不以 REPEATABLE READ 长持共享锁。"""
+    session = AsyncMock()
+    session.get_bind = lambda: SimpleNamespace(dialect=SimpleNamespace(name="mssql"))
+    session.execute.return_value = SimpleNamespace(all=lambda: [])
+    search = _MessageSearch(
+        tenant_id="t", message="[a]", conditions=(ResultDelivery.tenant_id == "t",)
+    )
+    assert await search.page(session, limit=1, offset=0) == ([], 0)
+    session.connection.assert_not_awaited()

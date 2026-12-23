@@ -121,10 +121,8 @@ class DeliveryWorker:
                     return
                 except (DBAPIError, PoolTimeout) as error:
                     if isinstance(error, DBAPIError) and not error.connection_invalidated:
-                        code = DatabaseErrors.code(error)
-                        if (
-                            code not in DatabaseErrors.LOCK
-                            and code not in DatabaseErrors.CONNECTION_LOST
+                        if not DatabaseErrors.is_lock(error) and not DatabaseErrors.connection_lost(
+                            error
                         ):
                             raise
                     if attempt == self.settings.confirmation_attempts:
@@ -135,7 +133,11 @@ class DeliveryWorker:
     def _send_failure(error: Exception, kind: str | None = None) -> DeliveryOutcome:
         """仅分类发送阶段异常，保留目标系统原有的重试与拒绝语义。"""
         if isinstance(error, SinkUncertain):
-            if error.code in {"HTTP_CALLBACK_TIMEOUT", "HTTP_CALLBACK_UNKNOWN", "WEBSOCKET_TIMEOUT"}:
+            if error.code in {
+                "HTTP_CALLBACK_TIMEOUT",
+                "HTTP_CALLBACK_UNKNOWN",
+                "WEBSOCKET_TIMEOUT",
+            }:
                 return DeliveryOutcome(error_code=error.code, uncertain=True)
             return DeliveryOutcome(
                 error_code=error.code,
@@ -153,9 +155,13 @@ class DeliveryWorker:
             code = DatabaseErrors.code(error)
             if code in DatabaseErrors.REJECTED:
                 return DeliveryOutcome(error_code="MYSQL_OUTPUT_REJECTED")
-            if code in DatabaseErrors.LOCK:
+            if DatabaseErrors.is_lock(error):
                 return DeliveryOutcome(error_code="MYSQL_OUTPUT_TRANSACTION_RETRY", retryable=True)
-            if not isinstance(error, OperationalError) and not error.connection_invalidated:
+            if (
+                not isinstance(error, OperationalError)
+                and not error.connection_invalidated
+                and not DatabaseErrors.connection_lost(error)
+            ):
                 return DeliveryOutcome(error_code="MYSQL_OUTPUT_REJECTED")
             return DeliveryOutcome(
                 error_code="OUTPUT_CONFIRMATION_UNKNOWN",

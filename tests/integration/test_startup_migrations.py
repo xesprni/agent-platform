@@ -14,6 +14,7 @@ from sqlalchemy.engine import Connection, make_url
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from agent_platform.bootstrap.backfill import Backfill
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, database_now, new_id, utcnow
 from agent_platform.bootstrap.db_errors import DatabaseErrors
@@ -115,6 +116,35 @@ async def _assert_history(database: Database, history: tuple[str, str, datetime]
         }
         delivery = (await session.scalars(select(ResultDelivery))).one()
         assert (delivery.destination_uid, delivery.last_attempt_at) == (destination, started)
+
+
+async def _assert_projections(database: Database) -> None:
+    """旧数据不变时三张表均零写入。区分缺失、非字符串、越界和合法 INT 边界。"""
+    assert await Backfill.apply(database.engine) == 0
+    for raw, expected in [
+        (2147483648, None),
+        (-2147483649, None),
+        (2147483647, 2147483647),
+        (-2147483648, -2147483648),
+        ("2", None),
+        (True, None),
+    ]:
+        async with AsyncSession(database.engine) as session, session.begin():
+            await session.execute(update(Change).values(bundle={"schema_version": raw}))
+            await session.execute(
+                update(Run).values(bundle={"profile_id": 123}, agent_profile_ref="bad")
+            )
+            await session.execute(
+                update(ResultDelivery).values(
+                    target={"destination_id": True}, destination_uid="bad"
+                )
+            )
+        assert await Backfill.apply(database.engine) >= 2
+        assert await Backfill.apply(database.engine) == 0
+        async with database.sessions() as session:
+            assert await session.scalar(select(Change.schema_version)) == expected
+            assert await session.scalar(select(Run.agent_profile_ref)) == "!"
+            assert await session.scalar(select(ResultDelivery.destination_uid)) is None
 
 
 async def _assert_locks(database: Database) -> None:
@@ -245,6 +275,7 @@ async def test_startup_contract() -> None:
             await connection.run_sync(check_schema)
         if history:
             await _assert_history(database, history)
+            await _assert_projections(database)
         statements: list[str] = []
 
         def capture(conn, cursor, statement, parameters, context, executemany):

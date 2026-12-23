@@ -108,21 +108,32 @@ class SessionService:
         """两个数据库窗口跨进程原子预留；并发满额先拒绝再散列。"""
         now = await database_now(self.session)
         allowed = True
-        for kind, value, maximum in (
-            ("account", account, self.settings.auth_account_attempts),
-            ("source", source or "internal", self.settings.auth_source_attempts),
-        ):
-            key = opaque_digest(f"{self.settings.bootstrap_tenant_id}:{kind}:{value}")
-            await ensure_rows(
-                self.session,
-                AuthThrottle.bucket_hash,
-                [{"bucket_hash": key, "window_start": now, "attempts": 0}],
+        # 所有请求按同一顺序锁定账号、来源的缺失范围和已有行，防止首次登录交叉升级锁。
+        limits = {
+            opaque_digest(f"{self.settings.bootstrap_tenant_id}:{kind}:{value}"): maximum
+            for kind, value, maximum in (
+                ("account", account, self.settings.auth_account_attempts),
+                ("source", source or "internal", self.settings.auth_source_attempts),
             )
-            bucket = await self.session.scalar(
-                select(AuthThrottle).where(AuthThrottle.bucket_hash == key).with_for_update()
+        }
+        keys = sorted(limits)
+        await ensure_rows(
+            self.session,
+            AuthThrottle.bucket_hash,
+            [{"bucket_hash": key, "window_start": now, "attempts": 0} for key in keys],
+        )
+        buckets = (
+            await self.session.scalars(
+                select(AuthThrottle)
+                .where(AuthThrottle.bucket_hash.in_(keys))
+                .order_by(AuthThrottle.bucket_hash)
+                .with_for_update()
             )
-            if bucket is None:
-                raise RuntimeError("认证预算未建立")
+        ).all()
+        if len(buckets) != len(keys):
+            raise RuntimeError("认证预算未建立")
+        for bucket in buckets:
+            maximum = limits[bucket.bucket_hash]
             if bucket.window_start <= now - timedelta(seconds=self.settings.auth_window_seconds):
                 bucket.window_start, bucket.attempts = now, 0
             bucket.attempts += 1
