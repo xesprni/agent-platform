@@ -6,6 +6,7 @@ import {
   type PolicyBundle,
   type PolicyNode,
 } from "../../api/contracts";
+import { isSameRuleSetView } from "./editorEquality";
 import { normalizeEditorCopies } from "./graphCopies";
 import { layoutGraphNodes } from "./graphLayout";
 import { withControlVersion } from "./branching/draft";
@@ -268,4 +269,32 @@ export function fromEditorGraph(
       };
     });
   return withControlVersion({ ...original, nodes, edges });
+}
+
+/** 与领域转换消费的字段保持一致。拖拽只改 position，无需重新解析节点、绑定和依赖。 */
+export function sameGraphStructure(
+  next: DecisionGraphType,
+  previous: DecisionGraphType,
+): boolean {
+  return (
+    next.nodes.length === previous.nodes.length &&
+    next.edges.length === previous.edges.length &&
+    next.nodes.every((node, index) => {
+      const old = previous.nodes[index];
+      return (
+        node.id === old.id &&
+        node.type === old.type &&
+        node.name === old.name &&
+        isSameRuleSetView(node.content, old.content)
+      );
+    }) &&
+    next.edges.every((edge, index) => {
+      const old = previous.edges[index];
+      return (
+        edge.id === old.id &&
+        edge.sourceId === old.sourceId &&
+        edge.targetId === old.targetId
+      );
+    })
+  );
 }

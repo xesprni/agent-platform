@@ -1,5 +1,6 @@
 /** 在节点内编辑 ZEN 表达式，保留既有规则的命中顺序及运行配置。 */
 import "./jdmSetup";
+import { memo, useMemo, useRef, useLayoutEffect } from "react";
 import {
   DecisionGraph,
   JdmConfigProvider,
@@ -45,10 +46,26 @@ function comparisonExpression(column: RuleColumn, value: string) {
   return `${field} ${value.trim()}`;
 }
 
-function expressionError(value: string, unary = false) {
-  if (!value.trim()) return undefined;
-  const validate = unary ? validateUnaryExpression : validateExpression;
-  return validate(value) ? "ZEN 表达式语法有误" : undefined;
+/** 每个表实例独享有界语法结果，键包含一元/普通语境和未经修改的原文。卸载即释放。 */
+class ExpressionChecks {
+  private static readonly capacity = 500;
+  private readonly cache = new Map<string, boolean>();
+  readonly error = (value: string, unary = false): string | undefined => {
+    if (!value.trim()) return undefined;
+    const key = (unary ? "unary:" : "expression:") + value;
+    let invalid = this.cache.get(key);
+    if (invalid === undefined) {
+      invalid = Boolean(
+        unary ? validateUnaryExpression(value) : validateExpression(value),
+      );
+      if (this.cache.size >= ExpressionChecks.capacity) {
+        const oldest = this.cache.keys().next();
+        if (!oldest.done) this.cache.delete(oldest.value);
+      }
+      this.cache.set(key, invalid);
+    }
+    return invalid ? "ZEN 表达式语法有误" : undefined;
+  };
 }
 
 function ExpressionRules({
@@ -61,6 +78,18 @@ function ExpressionRules({
   onChange: (content: DecisionTableType) => void;
 }) {
   const { rules, inputs, outputs, hitPolicy } = table;
+  const checks = useMemo(() => new ExpressionChecks(), []);
+  // 行组件跨编辑复用，事件统一读取最新已提交表，不能用旧闭包覆盖邻行修改。
+  const actions = useRef({ moveRule, replaceRule, removeRule });
+  useLayoutEffect(() => {
+    actions.current = { moveRule, replaceRule, removeRule };
+  });
+  function removeRule(index: number) {
+    onChange({
+      ...table,
+      rules: rules.filter((_, position) => position !== index),
+    });
+  }
 
   function replaceRule(index: number, row: RuleRow, nextInputs = inputs) {
     onChange({
@@ -98,7 +127,6 @@ function ExpressionRules({
     onChange({ ...table, rules: next });
   }
 
-  const expressions = inputs.filter((column) => !column.field);
   return (
     <div className="node-expression-rules">
       <div className="actions">
@@ -112,147 +140,181 @@ function ExpressionRules({
         </span>
       </div>
       {rules.length === 0 && <p className="muted">暂无规则</p>}
-      {rules.map((row, index) => {
-        const legacy = legacyComparisons(inputs, row);
-        const comparisons = legacy.map((column) =>
-          comparisonExpression(column, row[column.id]),
-        );
-        const canCombine =
-          expressions.length <= 1 && comparisons.every((item) => item !== null);
-        const condition = expressions[0];
-        const existingCondition = condition && row[condition.id];
-        const combined = [
-          ...comparisons,
-          ...(existingCondition?.trim() ? [existingCondition] : []),
-        ];
-        const conditionValue =
-          combined.length > 1
-            ? combined.map((item) => `(${item})`).join(" and ")
-            : (combined[0] ?? existingCondition ?? "");
-        return (
-          <section
-            key={row._id}
-            className="node-expression-rule"
-            aria-label={`规则 ${index + 1}`}
-          >
-            <div className="actions">
-              <strong>规则 {index + 1}</strong>
-              {!disabled && (
-                <>
-                  <Button
-                    disabled={index === 0}
-                    onClick={() => moveRule(index, -1)}
-                  >
-                    上移
-                  </Button>
-                  <Button
-                    disabled={index === rules.length - 1}
-                    onClick={() => moveRule(index, 1)}
-                  >
-                    下移
-                  </Button>
-                  <Button
-                    onClick={() =>
-                      onChange({
-                        ...table,
-                        rules: rules.filter(
-                          (_, position) => position !== index,
-                        ),
-                      })
-                    }
-                  >
-                    移除
-                  </Button>
-                </>
-              )}
-            </div>
-            <div className="node-rule-expressions">
-              <div className="node-rule-expression-group">
-                {canCombine ? (
-                  <Field
-                    label="条件表达式"
-                    error={expressionError(conditionValue)}
-                  >
-                    <Textarea
-                      rows={2}
-                      disabled={disabled}
-                      placeholder="留空时始终匹配"
-                      value={conditionValue}
-                      onChange={(event) => {
-                        const nextInputs = withExpressionColumn(inputs);
-                        const nextCondition = nextInputs.find(
-                          (column) => !column.field,
-                        );
-                        if (!nextCondition) return;
-                        const next = {
-                          ...row,
-                          [nextCondition.id]: event.target.value,
-                        };
-                        for (const column of legacy) delete next[column.id];
-                        replaceRule(index, next, nextInputs);
-                      }}
-                    />
-                  </Field>
-                ) : (
-                  [...expressions, ...legacy].map((column) => (
-                    <Field
-                      key={column.id}
-                      error={expressionError(
-                        row[column.id] ?? "",
-                        !!column.field,
-                      )}
-                      label={
-                        column.field
-                          ? `${column.field} 的条件表达式`
-                          : column.name
-                      }
-                    >
-                      <Textarea
-                        rows={2}
-                        disabled={disabled}
-                        value={row[column.id] ?? ""}
-                        onChange={(event) =>
-                          replaceRule(index, {
-                            ...row,
-                            [column.id]: event.target.value,
-                          })
-                        }
-                      />
-                    </Field>
-                  ))
-                )}
-              </div>
-              {outputs.length > 0 && (
-                <div className="node-rule-expression-group">
-                  {outputs.map((column) => (
-                    <Field
-                      key={column.id}
-                      label={`输出表达式 · ${column.field}`}
-                      error={expressionError(row[column.id] ?? "")}
-                    >
-                      <Textarea
-                        rows={2}
-                        disabled={disabled}
-                        placeholder='例如 "REVIEW" 或 amount * 0.05'
-                        value={row[column.id] ?? ""}
-                        onChange={(event) =>
-                          replaceRule(index, {
-                            ...row,
-                            [column.id]: event.target.value,
-                          })
-                        }
-                      />
-                    </Field>
-                  ))}
-                </div>
-              )}
-            </div>
-          </section>
-        );
-      })}
+      {rules.map((row, index) => (
+        <ExpressionRuleRow
+          key={row._id}
+          row={row}
+          index={index}
+          count={rules.length}
+          inputs={inputs}
+          outputs={outputs}
+          disabled={disabled}
+          actions={actions}
+          expressionError={checks.error}
+        />
+      ))}
     </div>
   );
 }
+
+interface ExpressionRuleRowProps {
+  row: RuleRow;
+  index: number;
+  count: number;
+  inputs: RuleColumn[];
+  outputs: DecisionTableType["outputs"];
+  disabled: boolean;
+  actions: React.RefObject<{
+    moveRule: (index: number, direction: -1 | 1) => void;
+    replaceRule: (index: number, row: RuleRow, inputs?: RuleColumn[]) => void;
+    removeRule: (index: number) => void;
+  }>;
+  expressionError: ExpressionChecks["error"];
+}
+const ExpressionRuleRow = memo(
+  function ExpressionRuleRow({
+    row,
+    index,
+    count,
+    inputs,
+    outputs,
+    disabled,
+    actions,
+    expressionError,
+  }: ExpressionRuleRowProps) {
+    const moveRule = (index: number, direction: -1 | 1) =>
+      actions.current?.moveRule(index, direction);
+    const replaceRule = (index: number, row: RuleRow, inputs?: RuleColumn[]) =>
+      actions.current?.replaceRule(index, row, inputs);
+    const removeRule = (index: number) => actions.current?.removeRule(index);
+    const expressions = inputs.filter((column) => !column.field);
+    const legacy = legacyComparisons(inputs, row);
+    const comparisons = legacy.map((column) =>
+      comparisonExpression(column, row[column.id]),
+    );
+    const canCombine =
+      expressions.length <= 1 && comparisons.every((item) => item !== null);
+    const condition = expressions[0];
+    const existingCondition = condition && row[condition.id];
+    const combined = [
+      ...comparisons,
+      ...(existingCondition?.trim() ? [existingCondition] : []),
+    ];
+    const conditionValue =
+      combined.length > 1
+        ? combined.map((item) => `(${item})`).join(" and ")
+        : (combined[0] ?? existingCondition ?? "");
+    return (
+      <section
+        className="node-expression-rule"
+        aria-label={`规则 ${index + 1}`}
+      >
+        <div className="actions">
+          <strong>规则 {index + 1}</strong>
+          {!disabled && (
+            <>
+              <Button
+                disabled={index === 0}
+                onClick={() => moveRule(index, -1)}
+              >
+                上移
+              </Button>
+              <Button
+                disabled={index === count - 1}
+                onClick={() => moveRule(index, 1)}
+              >
+                下移
+              </Button>
+              <Button onClick={() => removeRule(index)}>移除</Button>
+            </>
+          )}
+        </div>
+        <div className="node-rule-expressions">
+          <div className="node-rule-expression-group">
+            {canCombine ? (
+              <Field label="条件表达式" error={expressionError(conditionValue)}>
+                <Textarea
+                  rows={2}
+                  disabled={disabled}
+                  placeholder="留空时始终匹配"
+                  value={conditionValue}
+                  onChange={(event) => {
+                    const nextInputs = withExpressionColumn(inputs);
+                    const nextCondition = nextInputs.find(
+                      (column) => !column.field,
+                    );
+                    if (!nextCondition) return;
+                    const next = {
+                      ...row,
+                      [nextCondition.id]: event.target.value,
+                    };
+                    for (const column of legacy) delete next[column.id];
+                    replaceRule(index, next, nextInputs);
+                  }}
+                />
+              </Field>
+            ) : (
+              [...expressions, ...legacy].map((column) => (
+                <Field
+                  key={column.id}
+                  error={expressionError(row[column.id] ?? "", !!column.field)}
+                  label={
+                    column.field ? `${column.field} 的条件表达式` : column.name
+                  }
+                >
+                  <Textarea
+                    rows={2}
+                    disabled={disabled}
+                    value={row[column.id] ?? ""}
+                    onChange={(event) =>
+                      replaceRule(index, {
+                        ...row,
+                        [column.id]: event.target.value,
+                      })
+                    }
+                  />
+                </Field>
+              ))
+            )}
+          </div>
+          {outputs.length > 0 && (
+            <div className="node-rule-expression-group">
+              {outputs.map((column) => (
+                <Field
+                  key={column.id}
+                  label={`输出表达式 · ${column.field}`}
+                  error={expressionError(row[column.id] ?? "")}
+                >
+                  <Textarea
+                    rows={2}
+                    disabled={disabled}
+                    placeholder='例如 "REVIEW" 或 amount * 0.05'
+                    value={row[column.id] ?? ""}
+                    onChange={(event) =>
+                      replaceRule(index, {
+                        ...row,
+                        [column.id]: event.target.value,
+                      })
+                    }
+                  />
+                </Field>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+    );
+  },
+  (previous, next) =>
+    previous.actions === next.actions &&
+    previous.expressionError === next.expressionError &&
+    previous.disabled === next.disabled &&
+    previous.index === next.index &&
+    previous.count === next.count &&
+    isSameRuleSetView(previous.row, next.row) &&
+    isSameRuleSetView(previous.inputs, next.inputs) &&
+    isSameRuleSetView(previous.outputs, next.outputs),
+);
 
 export default function RuleSetEditor({
   rule,
@@ -260,7 +322,7 @@ export default function RuleSetEditor({
   disabled,
 }: RuleSetEditorProps) {
   const theme = useJdmTheme();
-  const parsed = parseRuleSetForEditor(rule);
+  const parsed = useMemo(() => parseRuleSetForEditor(rule), [rule]);
   if (!parsed.success)
     return (
       <Feedback

@@ -24,6 +24,7 @@ import {
   GraphViewDefaults,
   bindingDependencies,
   fromEditorGraph,
+  sameGraphStructure,
   toEditorGraph,
 } from "./graphAdapter";
 import { nextNodeId } from "./editors/nodeIdentity";
@@ -134,10 +135,11 @@ export default function PolicyCanvas({
   useEffect(() => {
     nodesRef.current = bundle.graph.nodes;
   }, [bundle.graph.nodes]);
-  const [layout, setLayout] = useState<DecisionGraphType>();
+  // 坐标是 JDM 视图状态。领域变化重建时按节点 id 回填最近位置。
+  const layout = useRef<DecisionGraphType>();
   const graph = useMemo(
-    () => toEditorGraph(bundle.graph, layout),
-    [bundle.graph, layout],
+    () => toEditorGraph(bundle.graph, layout.current),
+    [bundle.graph],
   );
   const editor = useRef<DecisionGraphRef>(null);
   const [selectedId, setSelectedId] = useState(bundle.graph.nodes[0]?.id ?? "");
@@ -337,7 +339,8 @@ export default function PolicyCanvas({
                 editorRef={editor}
                 onNodeSelected={selectFromGraph}
                 onChange={(next) => {
-                  setLayout(next);
+                  layout.current = next;
+                  if (sameGraphStructure(next, graph)) return;
                   try {
                     const domain = fromEditorGraph(next, bundle.graph);
                     if (JSON.stringify(domain) !== JSON.stringify(bundle.graph))
