@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Final
 
 from sqlalchemy import select
 from sqlalchemy.orm import load_only
@@ -17,7 +17,7 @@ from agent_platform.modules.policies.llm.access import PolicyNodeAccess, current
 from agent_platform.modules.policies.llm.runtime_contracts import LlmNodeRequest, LlmNodeResult
 from agent_platform.modules.policies.llm.validation import render_template
 from agent_platform.modules.runs.llm_journal import DbLlmJournal
-from agent_platform.modules.runs.models import Run, RunSnapshot
+from agent_platform.modules.runs.models import Run, RunSnapshot, RunStatus
 from agent_platform.modules.runs.schemas import RunClaim
 from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError, ExecutionContext, SnapshotStore
@@ -28,26 +28,49 @@ if TYPE_CHECKING:
     from agent_platform.bootstrap.runtime import Runtime
 
 
+class _ChildPolling:
+    """一次子运行独占等待状态。父期限为空时，连续待审批也有明确的单调时钟上限。"""
+
+    POLL_SECONDS: Final = 1
+    APPROVAL_POLL_MAX_SECONDS: Final = 15
+
+    def __init__(self, *, deadline: datetime | None, approval_wait_seconds: int) -> None:
+        self.deadline = deadline
+        self.approval_wait_seconds = approval_wait_seconds
+        self._approval_until: float | None = None
+        self._delay = self.POLL_SECONDS
+
+    async def wait(self, status: str) -> None:
+        """不捕获取消，不改变子运行审批状态。普通状态清除上一轮等待时间。"""
+        if status == RunStatus.WAITING_APPROVAL:
+            self._delay = min(self._delay * 2, self.APPROVAL_POLL_MAX_SECONDS)
+            if self.deadline is None and self._approval_until is None:
+                self._approval_until = asyncio.get_running_loop().time() + self.approval_wait_seconds
+        else:
+            self._delay = self.POLL_SECONDS
+            self._approval_until = None
+        if self.deadline is not None:
+            remaining = (self.deadline - datetime.now(UTC)).total_seconds()
+            if remaining <= 0:
+                raise DomainError("DEADLINE_EXCEEDED", "Workflow 等待子运行超时", 504)
+            await asyncio.sleep(min(remaining, self._delay))
+        elif self._approval_until is not None:
+            remaining = self._approval_until - asyncio.get_running_loop().time()
+            if remaining <= 0:
+                raise DomainError("WORKFLOW_APPROVAL_TIMEOUT", "Workflow 等待子运行审批超时", 504)
+            await asyncio.sleep(min(remaining, self._delay))
+        else:
+            await asyncio.sleep(self._delay)
+
+
 class WorkflowExecution:
     """节点结束前保留父运行心跳；子 Agent 由原单写入者协议领取和恢复。"""
 
-    POLL_SECONDS = 1
-    APPROVAL_POLL_MAX_SECONDS = 15
-
-    @classmethod
-    async def _sleep(cls, status: str, previous: int, claim: RunClaim) -> int:
-        """等待批准时指数退避，不越过父运行的总截止。无限期父运行由外层取消。"""
-        delay = (min(previous * 2, cls.APPROVAL_POLL_MAX_SECONDS)
-                 if status == "WAITING_APPROVAL" else cls.POLL_SECONDS)
-        deadline = claim.context.deadline
-        if deadline is not None:
-            remaining = (deadline - datetime.now(UTC)).total_seconds()
-            if remaining <= 0:
-                raise DomainError("DEADLINE_EXCEEDED", "Workflow 等待子运行超时", 504)
-            await asyncio.sleep(min(remaining, delay))
-        else:
-            await asyncio.sleep(delay)
-        return delay
+    def _polling(self, claim: RunClaim) -> _ChildPolling:
+        return _ChildPolling(
+            deadline=claim.context.deadline,
+            approval_wait_seconds=self.runtime.settings.workflow_approval_wait_seconds,
+        )
 
     SIMULATION_MODES = frozenset(
         {"SIMULATION", "SNAPSHOT_REPLAY", "AGENT_SIMULATION", "AGENT_REPLAY", "REPLAY"}
@@ -264,7 +287,7 @@ class WorkflowExecution:
             self.runtime.database, self.runtime.settings, self.runtime, persistence
         )
         await worker.execute(run_id)
-        delay = self.POLL_SECONDS
+        polling = self._polling(claim)
         while True:
             execute_resumed = False
             async with self.runtime.database.sessions() as session:
@@ -283,7 +306,7 @@ class WorkflowExecution:
             if execute_resumed:
                 # 确认后的恢复仍由原 Worker 争用单写入者，避免父流程占满队列。
                 await worker.execute(run_id)
-            delay = await self._sleep(child.status, delay, claim)
+            await polling.wait(child.status)
 
     async def _require_depth(self, claim: RunClaim, target_policy_id: str | None = None) -> None:
         """沿规范化父关系限制递归，旧标记只能兼容且不得与其冲突。
@@ -441,7 +464,7 @@ class WorkflowExecution:
             run_id, "RULE"
         )
         child_worker = WorkerExecutor(self.runtime.database, self.runtime.settings, self.runtime)
-        delay = self.POLL_SECONDS
+        polling = self._polling(claim)
         while True:
             resume = False
             async with self.runtime.database.sessions() as session:
@@ -462,4 +485,4 @@ class WorkflowExecution:
                     resume = result.next_attempt_at is None or aware(result.next_attempt_at) <= datetime.now(UTC)
             if resume:
                 await child_worker.execute(run_id, "RULE")
-            delay = await self._sleep(result.status, delay, claim)
+            await polling.wait(result.status)

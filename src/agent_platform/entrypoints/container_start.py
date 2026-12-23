@@ -32,7 +32,7 @@ class ContainerOptions(CombinedRoleSettings):
         default=None, validation_alias="AGENT_PLATFORM_WORKER_AGENT_CONCURRENCY", ge=1, le=64
     )
     control_concurrency: int | None = Field(
-        default=None, validation_alias="AGENT_PLATFORM_WORKER_CONTROL_CONCURRENCY", ge=1, le=64
+        default=None, validation_alias=CombinedRuntimeEnv.CONTROL_CONCURRENCY, ge=1, le=64
     )
 
     @property
@@ -77,6 +77,12 @@ def main() -> int:
             "组合容器启动参数无效，请核对角色开关、API 端口、Worker 并发和停机时限", file=sys.stderr
         )
         return 2
+    if not options.split_workers:
+        # 直接运行旧入口需兼容已有 PID 数量和混合队列契约。镜像公共入口总会设置 control。
+        print(
+            "旧版直接启动方式使用混合 Worker。设置 AGENT_PLATFORM_WORKER_CONTROL_CONCURRENCY=1 可隔离三队列。",
+            file=sys.stderr,
+        )
     with TemporaryDirectory(prefix="agent-platform-runtime-") as directory:
         os.environ.update(
             {
@@ -91,7 +97,9 @@ def main() -> int:
                 "AGENT_PLATFORM_COMBINED_LEGACY_WORKER": str(not options.split_workers).lower(),
                 "AGENT_PLATFORM_WORKER_RULE_CONCURRENCY": str(options.rule_concurrency or options.worker_concurrency),
                 "AGENT_PLATFORM_WORKER_AGENT_CONCURRENCY": str(options.agent_concurrency or options.worker_concurrency),
-                "AGENT_PLATFORM_WORKER_CONTROL_CONCURRENCY": str(options.control_concurrency or 1),
+                CombinedRuntimeEnv.CONTROL_CONCURRENCY: str(
+                    options.control_concurrency or CombinedRuntimeEnv.DEFAULT_CONTROL_CONCURRENCY
+                ),
                 "AGENT_PLATFORM_CONTAINER_STOP_SECONDS": str(options.stop_seconds),
             }
         )

@@ -82,6 +82,7 @@ class Settings(BaseSettings):
     bootstrap_tenant_id: str = "default"
     cors_origins: list[str] = ["http://localhost:5173"]
     run_deadline_seconds: int = Field(default=120, ge=1, le=3600)
+    workflow_approval_wait_seconds: int = Field(default=3600, ge=1, le=86400)
     run_lease_seconds: int = Field(default=30, ge=1, le=300)
     kafka_message_submit_max_attempts: int = Field(default=20, ge=1, le=1000)
     kafka_message_max_bytes: int = Field(default=1048576, ge=1024, le=16777216)
