@@ -95,10 +95,18 @@ function PolicyDetailSession({ identity }: { identity: string }) {
   const query = useRequest(
     useCallback(
       async (signal: AbortSignal) => {
-        const policy = await policyApi.detail(id, signal);
+        // 已删除策略仍展示历史身份，独立的草稿目录失败不应遮挡删除事实。
+        const [policy, result] = await Promise.all([
+          policyApi.detail(id, signal),
+          policyApi.changes(id, signal).then(
+            (changes) => ({ changes }),
+            (error: unknown) => ({ error }),
+          ),
+        ]);
         if (policy.deleted_at)
           return { policy, changes: { items: [], total: 0 } };
-        const changes = await policyApi.changes(id, signal);
+        if ("error" in result) throw result.error;
+        const changes = result.changes;
         // 报告中的草稿可能不在当前列表页，单独读取并验证归属，不能误展示最新草稿。
         if (
           requestedChangeId &&

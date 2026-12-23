@@ -44,22 +44,7 @@ export function ThreadProfileRevision({
   onDirtyChange,
 }: ThreadProfileRevisionProps) {
   const [open, setOpen] = useState(false);
-  const { page, setPage, pageSize, setPageSize } = usePagination();
-  const versions = useRequest(
-    useCallback(
-      (signal: AbortSignal) =>
-        api.request(
-          `/agents/${profileId}/versions?published=true&offset=${page * pageSize}&limit=${pageSize}`,
-          versionsSchema,
-          {
-            signal,
-          },
-        ),
-      [profileId, page, pageSize],
-    ),
-  );
-  const [selection, setSelection] =
-    useState<z.infer<typeof versionsSchema>["items"][number]>();
+  const [selection, setSelection] = useState<Version>();
   const target = selection?.revision ?? 0;
   const [reason, setReason] = useState("");
   const [confirming, setConfirming] = useState(false);
@@ -78,7 +63,6 @@ export function ThreadProfileRevision({
     },
     [],
   );
-  const options = versions.data?.items.filter((item) => item.published);
   const selected = selection;
   return (
     <>
@@ -110,38 +94,12 @@ export function ThreadProfileRevision({
         <p className="muted">
           新发布配置不会自动改变此会话。选择曾发布版本后，下一轮才采用；当前运行须先结束并确认停写。可分页查找所有曾发布修订。
         </p>
-        <Loading {...versions} retry={versions.reload} />
-        <Field label="采用已发布修订">
-          <Select
-            value={target}
-            disabled={committed}
-            onChange={(event) =>
-              setSelection(
-                options?.find(
-                  (item) => item.revision === Number(event.target.value),
-                ),
-              )
-            }
-          >
-            <option value={0}>请选择版本</option>
-            {selected && !options?.some((item) => item.revision === target) && (
-              <option value={target}>r{target}（已选择）</option>
-            )}
-            {options?.map((item) => (
-              <option key={item.revision} value={item.revision}>
-                r{item.revision}
-                {item.dependency_notice ? "（需检查）" : ""}
-              </option>
-            ))}
-          </Select>
-        </Field>
-        {versions.data && (
-          <Pagination
-            pageSize={pageSize}
-            onPageSizeChange={setPageSize}
-            page={page}
-            total={versions.data.total}
-            onChange={setPage}
+        {open && (
+          <PublishedVersions
+            profileId={profileId}
+            selected={selected}
+            committed={committed}
+            setSelection={setSelection}
           />
         )}
         {selected?.dependency_notice && (
@@ -211,6 +169,76 @@ export function ThreadProfileRevision({
           }}
         />
       </FormDialog>
+    </>
+  );
+}
+
+type Version = z.infer<typeof versionsSchema>["items"][number];
+
+/** 采用对话框负责选择与提交，只有打开时才读取分页的已发布目录。 */
+function PublishedVersions({
+  profileId,
+  selected,
+  committed,
+  setSelection,
+}: {
+  profileId: string;
+  selected?: Version;
+  committed: boolean;
+  setSelection: (value?: Version) => void;
+}) {
+  const { page, setPage, pageSize, setPageSize } = usePagination();
+  const versions = useRequest(
+    useCallback(
+      (signal: AbortSignal) =>
+        api.request(
+          `/agents/${profileId}/versions?published=true&offset=${page * pageSize}&limit=${pageSize}`,
+          versionsSchema,
+          {
+            signal,
+          },
+        ),
+      [profileId, page, pageSize],
+    ),
+  );
+  const options = versions.data?.items.filter((item) => item.published);
+  const target = selected?.revision ?? 0;
+  return (
+    <>
+      <Loading {...versions} retry={versions.reload} />
+      <Field label="采用已发布修订">
+        <Select
+          value={target}
+          disabled={committed}
+          onChange={(event) =>
+            setSelection(
+              options?.find(
+                (item) => item.revision === Number(event.target.value),
+              ),
+            )
+          }
+        >
+          <option value={0}>请选择版本</option>
+          {selected && !options?.some((item) => item.revision === target) && (
+            <option value={target}>r{target}（已选择）</option>
+          )}
+          {options?.map((item) => (
+            <option key={item.revision} value={item.revision}>
+              r{item.revision}
+              {item.dependency_notice ? "（需检查）" : ""}
+            </option>
+          ))}
+        </Select>
+      </Field>
+      {versions.data && (
+        <Pagination
+          pageSize={pageSize}
+          onPageSizeChange={setPageSize}
+          page={page}
+          total={versions.data.total}
+          onChange={setPage}
+        />
+      )}
     </>
   );
 }

@@ -34,10 +34,12 @@ export function PolicyFilter({
       [page, pageSize],
     ),
   );
+  const inPage = directory.data?.items.some((policy) => policy.id === value);
+  const missing = Boolean(value) && !directory.loading && !inPage;
   const selected = useRequest(
     useCallback(
       async (signal: AbortSignal) => {
-        if (!value) return null;
+        if (!missing) return null;
         const policy = await api.request(
           `/policies/${encodeURIComponent(value)}`,
           policyOptionSchema,
@@ -47,7 +49,7 @@ export function PolicyFilter({
           throw new Error("返回的策略与筛选编号不一致。");
         return policy;
       },
-      [value],
+      [value, missing],
     ),
   );
   const selectedName =
@@ -63,10 +65,7 @@ export function PolicyFilter({
           onChange={(event) => onChange(event.target.value)}
         >
           <option value="">{allLabel}</option>
-          {value &&
-            !directory.data?.items.some((policy) => policy.id === value) && (
-              <option value={value}>{selectedName}</option>
-            )}
+          {value && !inPage && <option value={value}>{selectedName}</option>}
           {directory.data?.items.map((policy) => (
             <option key={policy.id} value={policy.id}>
               {policy.name}

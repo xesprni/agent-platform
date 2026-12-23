@@ -298,6 +298,7 @@ export function AgentChat({
     scopeKey: selectionKey,
     profileId,
     revision,
+    publishedRevision,
     debug: debug && canDebug,
     threadId,
     thread: selectedThread,

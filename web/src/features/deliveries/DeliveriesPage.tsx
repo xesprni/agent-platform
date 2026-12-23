@@ -154,7 +154,6 @@ function DeliveryDirectory() {
       }
       toolbar={
         <DeliveryRecordFilters
-          key={`${search.get("message")}:${search.get("policy_id")}:${search.get("start_at")}:${search.get("end_at")}`}
           search={search}
           canReadData={auth.can("data.read")}
           onApply={(values) => {
@@ -213,8 +212,10 @@ function DeliveryRecordFilters({
 }) {
   const startTime = readDeliveryTimeFilter(search.get("start_at"), "开始时间");
   const endTime = readDeliveryTimeFilter(search.get("end_at"), "结束时间");
-  const [message, setMessage] = useState(search.get("message") ?? ""),
-    [workflow, setWorkflow] = useState(search.get("policy_id") ?? "");
+  const appliedMessage = search.get("message") ?? "";
+  const appliedWorkflow = search.get("policy_id") ?? "";
+  const [message, setMessage] = useState(appliedMessage),
+    [workflow, setWorkflow] = useState(appliedWorkflow);
   const [range, setRange] = useState<DateTimeRangeValue>({
     start: startTime.local,
     end: endTime.local,
@@ -222,6 +223,20 @@ function DeliveryRecordFilters({
   const [error, setError] = useState(
     [startTime.error, endTime.error].filter(Boolean).join(" "),
   );
+  // 仅在已提交的筛选变化时同步草稿，分页与历史导航保留同一策略目录实例。
+  useEffect(() => {
+    setMessage(appliedMessage);
+    setWorkflow(appliedWorkflow);
+    setRange({ start: startTime.local, end: endTime.local });
+    setError([startTime.error, endTime.error].filter(Boolean).join(" "));
+  }, [
+    appliedMessage,
+    appliedWorkflow,
+    startTime.local,
+    endTime.local,
+    startTime.error,
+    endTime.error,
+  ]);
   return (
     <form
       className="delivery-record-filters list-filters"
