@@ -133,7 +133,7 @@ class AgentWorker:
             if began and budget is not None:
                 await budget.finish(time.monotonic() - started)
                 if await self.writers.confirm_stopped(claim):
-                    await self.conversations.reconcile_terminal()
+                    await self.conversations.release_run_thread(claim.internal_id)
 
     @staticmethod
     def _verify_versions(claim: RunClaim) -> None:

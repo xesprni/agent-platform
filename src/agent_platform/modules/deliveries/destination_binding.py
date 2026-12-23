@@ -53,7 +53,7 @@ class DestinationBindings:
             .order_by(DeliveryDestination.id)
         )
         if lock:
-            query = query.with_for_update()
+            query = query.with_for_update(read=True).execution_options(populate_existing=True)
         rows = (await session.execute(query)).all()
         result = {row[0].uid: tuple(row) for row in rows}
         if set(result) != identifiers:

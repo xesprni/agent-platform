@@ -214,6 +214,8 @@ CREATE TABLE agent_thread (
 	CONSTRAINT uq_agent_thread_uid UNIQUE (uid)
 ) COMMENT='会话与清理状态';
 
+CREATE INDEX ix_agent_thread_active_run ON agent_thread (active_run_id);
+
 CREATE INDEX ix_agent_thread_actor_id ON agent_thread (actor_id);
 
 CREATE INDEX ix_agent_thread_owner ON agent_thread (tenant_id, actor_id, created_at);
@@ -1243,9 +1245,13 @@ CREATE INDEX ix_run_client_id ON run (client_id);
 
 CREATE INDEX ix_run_dispatch ON run (kind, status, next_attempt_at, last_dispatch_at);
 
+CREATE INDEX ix_run_kind_status_deadline ON run (kind, status, deadline);
+
 CREATE INDEX ix_run_policy_id ON run (policy_id);
 
 CREATE INDEX ix_run_rollout_publication_id ON run (rollout_publication_id);
+
+CREATE INDEX ix_run_status_lease ON run (status, lease_until, kind, id);
 
 CREATE INDEX ix_run_tenant_created ON run (tenant_id, created_at);
 
@@ -1269,6 +1275,8 @@ CREATE INDEX ix_run_access_application_policy ON run_access_context (application
 CREATE INDEX ix_run_access_context_credential_id ON run_access_context (credential_id);
 
 CREATE INDEX ix_run_access_context_policy_id ON run_access_context (policy_id);
+
+CREATE INDEX ix_run_access_deadline_tenant_app ON run_access_context (deadline, tenant_id, application_id, run_id);
 
 CREATE TABLE run_attempt (
 	id BIGINT UNSIGNED NOT NULL COMMENT '内部物理行键' AUTO_INCREMENT,

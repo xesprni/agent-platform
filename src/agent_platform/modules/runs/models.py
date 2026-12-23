@@ -39,6 +39,8 @@ class Run(Base):
     __tablename__ = "run"
     __table_args__ = (
         UniqueConstraint("tenant_id", "client_id", "kind", "scenario", "request_id"),
+        Index("ix_run_status_lease", "status", "lease_until", "kind", "id"),
+        Index("ix_run_kind_status_deadline", "kind", "status", "deadline"),
         Index("ix_run_dispatch", "kind", "status", "next_attempt_at", "last_dispatch_at"),
         Index("ix_run_tenant_created", "tenant_id", "created_at"),
         Index(

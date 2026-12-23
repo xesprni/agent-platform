@@ -38,6 +38,7 @@ class ApplicationLimits:
     DEFAULT_RESULT_BYTES: Final = 262144
     DEFAULT_TOKEN_REQUESTS: Final = 30
     DEFAULT_DEADLINE_SECONDS: Final = 120
+    ADMISSION_GATE: Final = "admission:commit"
     GLOBAL_BUCKET_PREFIX: Final = "global"
     GLOBAL_REQUESTS: Final = 12000
     GLOBAL_BURST: Final = 1000

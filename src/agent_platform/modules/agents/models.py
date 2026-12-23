@@ -178,6 +178,7 @@ class AgentThread(Base):
     __tablename__ = "agent_thread"
     __table_args__ = (
         UniqueConstraint("tenant_id", "actor_id", "profile_id", "creation_key_digest", name="uq_agent_thread_creation_key"),
+        Index("ix_agent_thread_active_run", "active_run_id"),
         Index("ix_agent_thread_owner", "tenant_id", "actor_id", "created_at"),
         Index("ix_agent_thread_purge_due", "purge_state", "purge_lease_until"),
         {

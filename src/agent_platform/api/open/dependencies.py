@@ -48,7 +48,7 @@ async def get_application(
 ) -> ApplicationAccessContext:
     """限入口及当前应用调用量；每请求独立Session，数据库失败不使用旧授权。"""
     try:
-        budgets = ApplicationBudgetService(database)
+        budgets = ApplicationBudgetService(database, getattr(request.app.state, "redis_budget", None))
         await budgets.charge(token=False)
         headers = request.headers.getlist("authorization")
         if len(headers) != 1:

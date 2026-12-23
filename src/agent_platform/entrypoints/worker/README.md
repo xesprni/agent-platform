@@ -40,3 +40,9 @@ uv run mypy src/agent_platform/modules/schedules src/agent_platform/entrypoints/
 集成测试会创建独立队列和 Celery prefork 子进程，仅终止自身创建的进程组。强杀测试使用本地 HTTP 源阻塞一次真实取数，杀死测试 worker，等待短 lease 后重投，检查 attempt 历史及仅新 attempt 保存快照。共享 MySQL/Redis 不会被测试停止。测试中的显式 HTTP 故障源不等于真实 Doris 验证。
 
 源连接池的预算环境变量、指标口径和日志采集方式见 [外部适配器说明](../../adapters/README.md#worker-指标与部署预算)。各子进程独立记录查询占用与等待；连接 API 不聚合 Worker。
+
+### 队列隔离与快速唤醒
+
+组合部署默认分别启动 control、rule、agent，环境变量为 `AGENT_PLATFORM_WORKER_{CONTROL,RULE,AGENT}_CONCURRENCY`，默认分别为 1、2、2。只显式配置旧 `AGENT_PLATFORM_WORKER_CONCURRENCY` 的部署保留原混合池和原进程预算。移除旧变量或设置任意分队列并发即可启用隔离，旧值作为 rule 和 agent 的缺省值。隔离时本机心跳分别核验，管理台聚合忙闲计数。请按全部子进程的连接上限调整资源。
+
+API 与 Kafka 在事务提交后异步唤醒。失败、进程退出或满载时保留原派发意图，重复唤醒通过领取事务去重。控制轮询每类每轮最多 `AGENT_PLATFORM_WORKER_DISPATCH_MAX_BATCHES` 批（默认 10），每批最多 100，发送和即时任务的并发分别受进程级 `AGENT_PLATFORM_WORKER_DISPATCH_CONCURRENCY` 限制（默认 16）。

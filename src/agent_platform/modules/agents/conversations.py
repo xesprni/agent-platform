@@ -319,7 +319,9 @@ class ConversationService:
             record_audit(session, actor, AuditEvent(action="agent.message.accept", resource_id=row.uid,
                 payload={"thread_id": thread.uid, "profile_revision": revision_number}))
             await session.flush()
-            return await self._describe_run(session, extension)
+            result = await self._describe_run(session, extension)
+        self.database.wake_run(row.kind, row.uid)
+        return result
 
     @staticmethod
     async def _bind_workflow_child(
@@ -496,13 +498,15 @@ class ConversationService:
                 await self._validate_reviews(session, run, command, actor)
             config = AgentConfigLoader.load(run.bundle["config"]).config
             bindings = (run.pause_payload or {}).get("interrupt_bindings", {})
-            await self.runs.resume_in_transaction(session, run_id, actor, config.execution.timeout_seconds)
+            resumed = await self.runs.resume_in_transaction(session, run_id, actor, config.execution.timeout_seconds)
             extension.resume_payload = {"decision": command.decision, "review_id": command.review_id,
                 "checkpoint_id": extension.checkpoint_id,
                 "interrupt_bindings": bindings}
             # 恢复只是重新排队；新执行器须先持有效 fencing 注册自身，再置为 False。
             # 这样等待态或恢复排队态取消不依赖一个尚不存在的执行器释放占用。
-            return await self._describe_run(session, extension)
+            result = await self._describe_run(session, extension)
+        self.database.wake_run(resumed.kind, resumed.uid)
+        return result
 
     @staticmethod
     async def _validate_reviews(session: AsyncSession, run: Run, command: ResumeAgentCommand, actor: Actor) -> None:
@@ -628,13 +632,23 @@ class ConversationService:
         thread.active_run_id = None
         return True
 
+    async def release_run_thread(self, run_id: int) -> None:
+        """仅释放当前运行仍占用的会话。并发补偿跳锁时交给下一轮。"""
+        async with self.database.sessions.begin() as session:
+            thread = await session.scalar(
+                select(AgentThread).where(AgentThread.active_run_id == run_id)
+                .with_for_update(skip_locked=True)
+            )
+            if thread is not None:
+                await self._release_terminal_locked(session, thread)
+
     async def reconcile_terminal(self, limit: int = 100) -> int:
         """补偿排队超时及等待态取消；永不推断失联进程已退出。"""
         async with self.database.sessions() as session:
             identifiers = (await session.scalars(select(AgentThread.id)
                 .join(Run, Run.id == AgentThread.active_run_id)
                 .join(AgentRun, AgentRun.run_id == Run.id)
-                .where(Run.status.in_(TERMINAL_STATUSES), or_(Run.attempt == 0, AgentRun.writer_stopped.is_(True)))
+                .where(AgentThread.active_run_id.is_not(None), Run.status.in_(TERMINAL_STATUSES), or_(Run.attempt == 0, AgentRun.writer_stopped.is_(True)))
                 .order_by(AgentThread.id).limit(max(1, min(limit, 1000))))).all()
         released = 0
         for thread_id in identifiers:

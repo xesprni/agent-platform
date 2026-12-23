@@ -43,6 +43,8 @@ class WorkerOptions(BrokerOptions):
     只限制诊断采样，不能延长运行 deadline 或变成业务派发的重试条件。
     """
 
+    dispatch_concurrency: int = Field(default=16, ge=1, le=64)
+    dispatch_max_batches: int = Field(default=10, ge=1, le=100)
     tick_seconds: float = Field(default=5, ge=1, le=60)
     beat_lease_seconds: float = Field(default=BeatDefaults.LEASE_SECONDS, ge=3, le=300)
     queue_sample_interval_seconds: float = Field(default=30, ge=5, le=300)
@@ -222,7 +224,10 @@ async def _control_tick() -> dict[str, int]:
         except Exception:
             # 采样独立只读会话失败不阻断业务补投；旧样本按观察时间自然变为 stale。
             logger.warning("队列观测采样失败，本轮未更新指标")
-    dispatched = await ControlDispatcher(runs, CeleryTaskSender(), runtime.metrics).dispatch()
+    dispatched = await ControlDispatcher(
+        runs, CeleryTaskSender(), runtime.metrics,
+        concurrency=options.dispatch_concurrency, max_batches=options.dispatch_max_batches,
+    ).dispatch()
     released = await ConversationService(database, worker.settings).reconcile_terminal()
     memory = await _cleanup_memory(worker)
     from agent_platform.modules.agents.purge_worker import AgentThreadPurgeWorker

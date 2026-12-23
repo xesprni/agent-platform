@@ -53,3 +53,7 @@ mysql --defaults-extra-file="$MYSQL_CLIENT_CONFIG" \
 ```sh
 uv run pytest tests/unit/test_schema_export.py tests/unit/test_database_identity.py -q
 ```
+
+## 存量库升级
+
+从 `3fe119d` 版本升级时，先停止写入并备份。选定应用库并按顺序执行 `upgrades/perf_p0.sql`，再做 ORM 结构校验。增量脚本只执行一次，不能与空库初始化重复执行。应用入口限流的切换等待要求见[应用说明](../src/agent_platform/modules/applications/README.md)。

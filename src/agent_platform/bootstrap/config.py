@@ -32,6 +32,8 @@ class Settings(BaseSettings):
     database_url: str = Field(default="mysql+asyncmy://risk:risk@127.0.0.1:3306/risk", repr=False)
     environment: DeploymentEnvironment = DeploymentEnvironment.TEST
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
+    budget_timeout_seconds: float = Field(default=0.2, gt=0, le=2)
+    budget_connections: int = Field(default=16, ge=1, le=128)
     secret_key: SecretStr = Field(min_length=32)
     credential_key: SecretStr
     list_cache_enabled: bool = False

@@ -67,7 +67,7 @@ class ApplicationAccessService:
                 ApplicationCredentialProof(
                     application_uid=candidate[0], credential_uid=candidate[1], token_hash=digest
                 ),
-                lock=lock,
+                lock=lock, record_use=not lock,
             )
         except DomainError:
             if not lock:
@@ -85,8 +85,6 @@ class ApplicationAccessService:
                 )
                 await self.session.commit()
             raise
-        if not lock:
-            await self._record_use(access)
         return access
 
     async def _record_use(self, access: ApplicationAccessContext) -> None:
@@ -127,7 +125,7 @@ class ApplicationAccessService:
         await self.session.commit()
 
     async def current(
-        self, proof: ApplicationCredentialProof, *, lock: bool = False
+        self, proof: ApplicationCredentialProof, *, lock: bool = False, record_use: bool = False
     ) -> ApplicationAccessContext:
         """统一约束可信部署租户与摘要绑定；锁顺序应用、凭据、ApiKey，锁后刷新状态。"""
         application_query = select(Application).where(
@@ -183,7 +181,7 @@ class ApplicationAccessService:
         if identity is None:
             raise self.invalid()
         actor = await AuthorizationReader(self.session).actor(identity)
-        return ApplicationAccessContext(
+        access = ApplicationAccessContext(
             proof=proof,
             actor=actor,
             application_id=application.id,
@@ -191,3 +189,11 @@ class ApplicationAccessService:
             budgets=ApplicationBudgets(),
             legacy_scopes=frozenset(application.scopes),
         )
+        cutoff = now - timedelta(seconds=ApplicationLimits.RATE_PERIOD_SECONDS)
+        if record_use and not lock and any(
+            used is None or used <= cutoff
+            for used in (application.last_used_at, credential.last_used_at)
+        ):
+            # 多副本可能同时越过阈值，锁内仍刷新并复查，避免重复审计。
+            await self._record_use(access)
+        return access

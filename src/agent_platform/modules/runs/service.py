@@ -11,6 +11,7 @@ from pydantic import JsonValue, TypeAdapter, ValidationError
 from sqlalchemy import ColumnElement, and_, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, aware, database_now
@@ -163,6 +164,8 @@ class RunService:
             try:
                 row = await self.accept_evaluation(session, command, actor, origin=origin)
                 await session.commit()
+                if row.status == RunStatus.QUEUED:
+                    self.database.wake_run(row.kind, row.uid)
                 return row
             except IntegrityError:
                 await session.rollback()
@@ -209,7 +212,7 @@ class RunService:
                 Policy.scenario == command.scenario,
                 *([Policy.uid == parse_public_uid(target.policy_id)] if target is not None else []),
             )
-            .with_for_update()
+            .with_for_update(read=True)
             .execution_options(populate_existing=True)
         )
         if policy is None:
@@ -311,6 +314,17 @@ class RunService:
         evidence = KafkaInputEvidence(trigger_revision=command.trigger_revision)
         try:
             actor.require(Permission.EXECUTE)
+            if len(command.raw_value) > command.message_max_bytes:
+                raise DomainError("INVALID_KAFKA_PAYLOAD", "Kafka 消息为空或体积超限")
+            try:
+                raw = json.loads(command.raw_value)
+                canonical_json(raw).encode("utf-8")
+                sample = TypeAdapter(dict[str, JsonValue]).validate_python(raw)
+            except (ValueError, RecursionError):
+                raise DomainError("INVALID_KAFKA_PAYLOAD", "Kafka 消息不是有效JSON对象") from None
+            if command.source_schema is not None:
+                evidence.trigger_schema_digest = digest(command.source_schema)
+                MessageSchemaContract.validate_value(command.source_schema, sample)
             policy = await session.scalar(
                 select(Policy)
                 .where(
@@ -318,7 +332,7 @@ class RunService:
                     Policy.tenant_id == actor.tenant_id,
                     Policy.scenario == command.scenario,
                 )
-                .with_for_update()
+                .with_for_update(read=True)
                 .execution_options(populate_existing=True)
             )
             if policy is None:
@@ -332,17 +346,6 @@ class RunService:
                     version.version,
                     version.content_digest,
                 )
-            if len(command.raw_value) > command.message_max_bytes:
-                raise DomainError("INVALID_KAFKA_PAYLOAD", "Kafka 消息为空或体积超限")
-            try:
-                raw = json.loads(command.raw_value)
-                canonical_json(raw).encode("utf-8")
-                sample = TypeAdapter(dict[str, JsonValue]).validate_python(raw)
-            except (ValueError, RecursionError):
-                raise DomainError("INVALID_KAFKA_PAYLOAD", "Kafka 消息不是有效JSON对象") from None
-            if command.source_schema is not None:
-                evidence.trigger_schema_digest = digest(command.source_schema)
-                MessageSchemaContract.validate_value(command.source_schema, sample)
             baseline_mapping = KafkaInputs.by_trigger(version.bundle.get("kafka_inputs")).get(
                 command.trigger_id
             )
@@ -488,7 +491,7 @@ class RunService:
                     Policy.uid == parse_public_uid(command.policy_id),
                     Policy.tenant_id == actor.tenant_id,
                 )
-                .with_for_update()
+                .with_for_update(read=True)
                 .execution_options(populate_existing=True)
             )
             repeated = await session.scalar(
@@ -1355,19 +1358,23 @@ class RunService:
         """有界扫描过期 Agent；不认定旧 writer 死亡，不清除 thread 活动锁或自动重投。"""
         async with self.database.sessions.begin() as session:
             now = await database_now(session)
-            rows = (
-                await session.scalars(
-                    select(Run)
-                    .where(
-                        Run.kind == "AGENT",
-                        Run.status == RunStatus.RUNNING,
-                        or_(Run.lease_until <= now, Run.lease_until.is_(None), Run.deadline <= now),
-                    )
-                    .order_by(Run.lease_until)
-                    .limit(max(1, min(limit, 1000)))
-                    .with_for_update(skip_locked=True)
-                )
-            ).all()
+            budget = max(1, min(limit, 1000))
+            base = (Run.kind == "AGENT", Run.status == RunStatus.RUNNING)
+            expired = (Run.lease_until.is_(None), Run.lease_until <= now, Run.deadline <= now)
+            candidates: set[int] = set()
+            for condition in expired:
+                candidates.update(await session.scalars(
+                    select(Run.id).where(*base, condition).limit(budget)
+                ))
+            if not candidates:
+                return 0
+            # 首轮仅扫描索引，锁定主键时重验心跳、状态和截止，不能接管已续租任务。
+            rows = (await session.scalars(
+                select(Run).options(load_only(
+                    Run.uid, Run.actor_id, Run.tenant_id, Run.attempt, Run.permissions
+                )).where(Run.id.in_(candidates), *base, or_(*expired))
+                .order_by(Run.id).limit(budget).with_for_update(skip_locked=True)
+            )).all()
             for row in rows:
                 await self._mark_agent_recovery(session, row)
             return len(rows)
@@ -1377,16 +1384,24 @@ class RunService:
         receipts: list[RunMetricReceipt] = []
         async with self.database.sessions.begin() as session:
             now = await database_now(session)
-            rows = (
-                await session.scalars(
-                    select(Run)
-                    .where(
-                        Run.kind != "AGENT", Run.status == RunStatus.RUNNING, Run.lease_until <= now
-                    )
-                    .limit(max(1, min(limit, 1000)))
-                    .with_for_update(skip_locked=True)
-                )
-            ).all()
+            expired = (Run.kind != "AGENT", Run.status == RunStatus.RUNNING, Run.lease_until <= now)
+            candidates = (await session.scalars(
+                select(Run.id).where(*expired).limit(max(1, min(limit, 1000)))
+            )).all()
+            if not candidates:
+                return 0
+            rows = (await session.scalars(
+                select(Run).options(load_only(
+                    Run.deadline, Run.attempt, Run.max_attempts
+                )).where(Run.id.in_(candidates), *expired).order_by(Run.id)
+                .with_for_update(skip_locked=True)
+            )).all()
+            # 只有终态分支需要兜底和投递正文，批量加载避免逐行懒读取。
+            terminal = [row.id for row in rows if (
+                (row.deadline is not None and row.deadline <= now) or row.attempt >= row.max_attempts
+            )]
+            if terminal:
+                (await session.scalars(select(Run).where(Run.id.in_(terminal)))).all()
             for row in rows:
                 await self._finish_attempt(session, row, "LEASE_EXPIRED", now)
                 if row.deadline is not None and row.deadline <= now:

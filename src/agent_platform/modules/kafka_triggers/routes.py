@@ -276,7 +276,9 @@ class KafkaRouteService:
                     ),
                 )
                 return
-            await self.process_locked(session, message, route, actor)
+            run = await self.process_locked(session, message, route, actor)
+        if run is not None:
+            self.database.wake_run(run.kind, run.uid)
 
     async def tick(self, *, limit: int = KafkaTriggerLimits.PAGE_SIZE) -> int:
         """扫描有界待提交任务；MySQL 是权威，确认 Kafka 后退出也不会丢失分支。"""

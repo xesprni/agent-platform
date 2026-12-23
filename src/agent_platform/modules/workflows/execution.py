@@ -8,6 +8,7 @@ from typing import TYPE_CHECKING
 
 from pydantic import TypeAdapter
 from sqlalchemy import select
+from sqlalchemy.orm import load_only
 
 from agent_platform.bootstrap.identifiers import parse_public_uid
 from agent_platform.modules.applications.execution import ApplicationExecutionGuard
@@ -32,6 +33,23 @@ class WorkflowExecution:
     """节点结束前保留父运行心跳；子 Agent 由原单写入者协议领取和恢复。"""
 
     POLL_SECONDS = 1
+    APPROVAL_POLL_MAX_SECONDS = 15
+
+    @classmethod
+    async def _sleep(cls, status: str, previous: int, claim: RunClaim) -> int:
+        """等待批准时指数退避，不越过父运行的总截止。无限期父运行由外层取消。"""
+        delay = (min(previous * 2, cls.APPROVAL_POLL_MAX_SECONDS)
+                 if status == "WAITING_APPROVAL" else cls.POLL_SECONDS)
+        deadline = claim.context.deadline
+        if deadline is not None:
+            remaining = (deadline - datetime.now(UTC)).total_seconds()
+            if remaining <= 0:
+                raise DomainError("DEADLINE_EXCEEDED", "Workflow 等待子运行超时", 504)
+            await asyncio.sleep(min(remaining, delay))
+        else:
+            await asyncio.sleep(delay)
+        return delay
+
     SIMULATION_MODES = frozenset(
         {"SIMULATION", "SNAPSHOT_REPLAY", "AGENT_SIMULATION", "AGENT_REPLAY", "REPLAY"}
     )
@@ -247,11 +265,12 @@ class WorkflowExecution:
             self.runtime.database, self.runtime.settings, self.runtime, persistence
         )
         await worker.execute(run_id)
+        delay = self.POLL_SECONDS
         while True:
             execute_resumed = False
             async with self.runtime.database.sessions() as session:
                 child = await session.scalar(
-                    select(Run).where(
+                    select(Run).options(load_only(Run.status, Run.result, Run.next_attempt_at)).where(
                         Run.uid == parse_public_uid(run_id), Run.tenant_id == actor.tenant_id
                     )
                 )
@@ -265,7 +284,7 @@ class WorkflowExecution:
             if execute_resumed:
                 # 确认后的恢复仍由原 Worker 争用单写入者，避免父流程占满队列。
                 await worker.execute(run_id)
-            await asyncio.sleep(self.POLL_SECONDS)
+            delay = await self._sleep(child.status, delay, claim)
 
     async def _require_depth(self, claim: RunClaim, target_policy_id: str | None = None) -> None:
         """沿规范化父关系限制递归，旧标记只能兼容且不得与其冲突。
@@ -423,11 +442,12 @@ class WorkflowExecution:
             run_id, "RULE"
         )
         child_worker = WorkerExecutor(self.runtime.database, self.runtime.settings, self.runtime)
+        delay = self.POLL_SECONDS
         while True:
             resume = False
             async with self.runtime.database.sessions() as session:
                 result = await session.scalar(
-                    select(Run).where(
+                    select(Run).options(load_only(Run.status, Run.result, Run.next_attempt_at)).where(
                         Run.uid == parse_public_uid(run_id), Run.tenant_id == actor.tenant_id
                     )
                 )
@@ -443,4 +463,4 @@ class WorkflowExecution:
                     resume = result.next_attempt_at is None or aware(result.next_attempt_at) <= datetime.now(UTC)
             if resume:
                 await child_worker.execute(run_id, "RULE")
-            await asyncio.sleep(self.POLL_SECONDS)
+            delay = await self._sleep(result.status, delay, claim)
