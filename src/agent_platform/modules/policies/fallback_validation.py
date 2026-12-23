@@ -1,11 +1,12 @@
 """未完成草稿的独立兜底校验，不要求整个图已经可编译。"""
 
 from jsonschema import Draft202012Validator
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from agent_platform.modules.policies.compiler import validate_schema, validate_value
 from agent_platform.modules.policies.schemas import JsonObject, PolicyFallback
 from agent_platform.shared.contracts import DomainError, InputRejectedError
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 def validate_fallback_output(fallback: PolicyFallback, schema: JsonObject) -> None:
@@ -34,7 +35,7 @@ def validate_fallback_configuration(raw: JsonObject) -> None:
         return
     try:
         fallback = PolicyFallback.model_validate(raw["fallback"])
-        schema = TypeAdapter(JsonObject).validate_python(raw.get("output_schema", {}))
+        schema = JSON_OBJECT_ADAPTER.validate_python(raw.get("output_schema", {}))
         validate_fallback_output(fallback, schema)
     except (ValidationError, ValueError, TypeError, DomainError) as error:
         raise InputRejectedError(

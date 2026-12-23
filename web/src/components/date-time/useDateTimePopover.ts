@@ -7,7 +7,11 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useOverlayActivity } from "../overlay/ModalSurface";
-import { positionPopup } from "../popupPosition";
+import {
+  positionPopup,
+  observePopupViewport,
+  reusePosition,
+} from "../popupPosition";
 
 class PopoverLayout {
   static readonly maxHeight = 720;
@@ -32,6 +36,7 @@ export function useDateTimePopover({
   activity.current = active;
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({
+    transformOrigin: "",
     top: 0,
     left: 0,
     width,
@@ -51,6 +56,7 @@ export function useDateTimePopover({
     if (!active || disabled) setOpen(false);
   }, [active, disabled]);
   useLayoutEffect(() => {
+    if (!visible || !root.current?.closest("fieldset")) return;
     const observer = new MutationObserver(() => {
       if (trigger.current?.matches(":disabled")) setOpen(false);
     });
@@ -64,22 +70,24 @@ export function useDateTimePopover({
       ancestor = ancestor.parentElement;
     }
     return () => observer.disconnect();
-  }, []);
+  }, [visible]);
   useLayoutEffect(() => {
     if (!visible) return;
     function reposition() {
       const fillHeight = fillHeightOnNarrow && window.innerWidth <= 700;
       if (root.current && popup.current)
         setPosition(
-          positionPopup({
-            trigger: root.current,
-            popup: popup.current,
-            width,
-            maxHeight: fillHeight
-              ? Number.POSITIVE_INFINITY
-              : PopoverLayout.maxHeight,
-            fillHeight,
-          }),
+          reusePosition(
+            positionPopup({
+              trigger: root.current,
+              popup: popup.current,
+              width,
+              maxHeight: fillHeight
+                ? Number.POSITIVE_INFINITY
+                : PopoverLayout.maxHeight,
+              fillHeight,
+            }),
+          ),
         );
     }
     function outside(event: Event) {
@@ -93,8 +101,7 @@ export function useDateTimePopover({
     reposition();
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
-    window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition, true);
+    const stopViewport = observePopupViewport(popup.current, reposition);
     const observer =
       typeof ResizeObserver === "undefined"
         ? null
@@ -104,8 +111,7 @@ export function useDateTimePopover({
     return () => {
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
-      window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
+      stopViewport();
       observer?.disconnect();
     };
   }, [visible, width, close, fillHeightOnNarrow]);

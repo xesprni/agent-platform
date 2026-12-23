@@ -1,7 +1,7 @@
 """关键状态与审计同事务提交，禁止凭据进入审计 payload。"""
 
 from datetime import datetime
-from typing import Any
+from typing import Any, Final
 
 from sqlalchemy import JSON, Index, String
 from sqlalchemy.dialects.mysql import DATETIME
@@ -11,11 +11,20 @@ from agent_platform.bootstrap.database import Base, new_id, utcnow
 from agent_platform.bootstrap.identifiers import PublicUUID, internal_id_type
 
 
+class AuditLimits:
+    """审计索引列容量与脱敏路径取证上限。"""
+
+    RESOURCE_ID_CHARS: Final = 64
+    REJECTION_PATH_CHARS: Final = 160
+
+
 class AuditRecord(Base):
     """租户内可追踪的业务动作。"""
 
     __tablename__ = "audit_record"
     __table_args__ = (
+        Index("ix_audit_category_time", "tenant_id", "category", "created_at", "id"),
+        Index("ix_audit_category_resource_time", "tenant_id", "category", "resource_id", "created_at", "id"),
         Index("ix_audit_tenant_time", "tenant_id", "created_at"),
         {
             "mysql_engine": "InnoDB",
@@ -58,7 +67,9 @@ class AuditRecord(Base):
         PublicUUID(), comment="外部应用公开UUID；匿名事件可空"
     )
     action: Mapped[str] = mapped_column(String(80), comment="操作类型")
-    resource_id: Mapped[str] = mapped_column(String(64), index=True, comment="多态资源公开标识")
+    resource_id: Mapped[str] = mapped_column(
+        String(AuditLimits.RESOURCE_ID_CHARS), index=True, comment="多态资源公开标识"
+    )
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, comment="固定业务载荷")
     created_at: Mapped[datetime] = mapped_column(
         DATETIME(fsp=6), default=utcnow, comment="创建时间；UTC"

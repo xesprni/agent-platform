@@ -6,7 +6,7 @@ import os
 from datetime import UTC, datetime
 
 import pytest
-from httpx import ASGITransport, AsyncClient, BasicAuth
+from httpx import ASGITransport, AsyncClient, BasicAuth, Request, Response
 from identity_fixtures import enroll_test_account
 from sqlalchemy import delete, func, select
 from sqlalchemy.engine import make_url
@@ -599,11 +599,28 @@ async def test_shared_persistent_rate_budget_and_atomic_acceptance_rollback(appl
             )
             == 0
         )
+        # 受理失败必须回滚全部业务审计。独立拒绝事务只允许新增本次 503 的安全记录。
+        rejected = (
+            await session.scalars(
+                select(AuditRecord).where(
+                    AuditRecord.tenant_id == access.actor.tenant_id,
+                    AuditRecord.trace_id == failed.headers["x-trace-id"],
+                )
+            )
+        ).one()
+        assert rejected.trace_id == failed.json()["trace_id"]
+        assert rejected.action == "http.request.rejected"
+        assert rejected.category == "security" and rejected.outcome == "failure"
+        assert rejected.resource_id == "/rpc-api/riskcenter/policies/{policy_id}/evaluations"
+        assert rejected.payload == {"method": "POST", "status": 503, "error_code": "HTTP_503"}
         assert (
             await session.scalar(
                 select(func.count())
                 .select_from(AuditRecord)
-                .where(AuditRecord.tenant_id == access.actor.tenant_id)
+                .where(
+                    AuditRecord.tenant_id == access.actor.tenant_id,
+                    AuditRecord.id != rejected.id,
+                )
             )
             == audit_before
         )
@@ -614,7 +631,7 @@ async def test_shared_persistent_rate_budget_and_atomic_acceptance_rollback(appl
 
 @pytest.mark.parametrize("revocation", ["application", "policy", "service"])
 async def test_pool_wait_revocation_sends_zero_http_requests_and_releases_gates(
-    application_qa, monkeypatch, revocation
+    application_qa, monkeypatch, revocation, offline_endpoint_ip: str
 ):
     """真实HTTP池等待期间撤权，等待后复验拒绝交付资源，恢复后同池可再次使用。"""
     from agent_platform.adapters.connectors.base import FetchRequest
@@ -675,7 +692,7 @@ async def test_pool_wait_revocation_sends_zero_http_requests_and_releases_gates(
                     name="隔离HTTP",
                     kind="http",
                     config=ConnectionConfig(
-                        base_url=f"http://127.0.0.1:{port}",
+                        base_url=f"http://source.test:{port}",
                         http_max_connections=1,
                         source_max_connections=1,
                         source_max_concurrency=1,
@@ -686,8 +703,21 @@ async def test_pool_wait_revocation_sends_zero_http_requests_and_releases_gates(
             snapshot = await service.snapshot(connection["id"], 1, actor)
         baseline = len(seen)
 
-        async def hold():
-            async with runtime.pools.lease(snapshot, claim.context):
+        async def hold() -> None:
+            async with runtime.pools.lease(snapshot, claim.context) as resource:
+                # 只转送该租约已校验并固定的合成地址，保留真实 HTTP、池等待及发送前撤权检查。
+                assert resource.http_transport is not None
+                transport = resource.http_transport.transport
+                send = transport.handle_async_request
+
+                async def forward(request: Request) -> Response:
+                    assert request.url.host == offline_endpoint_ip and request.url.port == port
+                    assert request.headers["host"] == f"source.test:{port}"
+                    assert request.extensions["sni_hostname"] == "source.test"
+                    request.url = request.url.copy_with(host="127.0.0.1")
+                    return await send(request)
+
+                monkeypatch.setattr(transport, "handle_async_request", forward)
                 held.set()
                 await release.wait()
 
@@ -715,8 +745,9 @@ async def test_pool_wait_revocation_sends_zero_http_requests_and_releases_gates(
     finally:
         release.set()
         for task in (first, waiting):
-            if task is not None and not task.done():
-                task.cancel()
+            if task is not None:
+                if not task.done():
+                    task.cancel()
                 await asyncio.gather(task, return_exceptions=True)
         await runtime.close()
         server.close()

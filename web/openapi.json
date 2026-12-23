@@ -1751,6 +1751,437 @@
         "title": "CheckRequirements",
         "type": "object"
       },
+      "CliCheck": {
+        "additionalProperties": false,
+        "description": "检查只执行无网络的版本探测。",
+        "properties": {
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CliState"
+          },
+          "target_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Version"
+          },
+          "update_available": {
+            "title": "Update Available",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "state",
+          "guidance",
+          "target_version",
+          "update_available"
+        ],
+        "title": "CliCheck",
+        "type": "object"
+      },
+      "CliConnect": {
+        "additionalProperties": false,
+        "description": "只接受模型名称和独立凭据。版本用于确认，不能覆盖服务端选择。",
+        "properties": {
+          "api_key": {
+            "format": "password",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Api Key",
+            "type": "string",
+            "writeOnly": true
+          },
+          "cli": {
+            "$ref": "#/components/schemas/CliId"
+          },
+          "model_id": {
+            "maxLength": 96,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": ".*\\S.*",
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cli",
+          "name",
+          "model_id",
+          "version",
+          "api_key"
+        ],
+        "title": "CliConnect",
+        "type": "object"
+      },
+      "CliConnection": {
+        "additionalProperties": false,
+        "description": "当前租户的 CLI 模型连接，独立于已发布 Agent 固定的修订。",
+        "properties": {
+          "cli": {
+            "$ref": "#/components/schemas/CliId"
+          },
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "model_id": {
+            "title": "Model Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "cli",
+          "version",
+          "model_id",
+          "revision",
+          "enabled"
+        ],
+        "title": "CliConnection",
+        "type": "object"
+      },
+      "CliHealth": {
+        "additionalProperties": false,
+        "description": "仅携带白名单生成的提示，不传出外部程序原文。",
+        "properties": {
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CliState"
+          }
+        },
+        "required": [
+          "state",
+          "guidance"
+        ],
+        "title": "CliHealth",
+        "type": "object"
+      },
+      "CliId": {
+        "description": "稳定的适配器标识，同时作为部署清单的键。",
+        "enum": [
+          "claude",
+          "codex",
+          "gemini",
+          "opencode",
+          "cursor",
+          "aider"
+        ],
+        "title": "CliId",
+        "type": "string"
+      },
+      "CliPage": {
+        "additionalProperties": false,
+        "description": "分页连接目录。",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/CliConnection"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "CliPage",
+        "type": "object"
+      },
+      "CliPreset": {
+        "additionalProperties": false,
+        "description": "适配器目录及当前执行环境的非秘密信息。",
+        "properties": {
+          "cli": {
+            "$ref": "#/components/schemas/CliId"
+          },
+          "connectable": {
+            "title": "Connectable",
+            "type": "boolean"
+          },
+          "credential": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credential"
+          },
+          "executable": {
+            "title": "Executable",
+            "type": "string"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "model_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Hint"
+          },
+          "model_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Id"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CliState"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Version"
+          }
+        },
+        "required": [
+          "state",
+          "guidance",
+          "cli",
+          "name",
+          "executable",
+          "model_id",
+          "credential",
+          "connectable",
+          "version"
+        ],
+        "title": "CliPreset",
+        "type": "object"
+      },
+      "CliProgress": {
+        "additionalProperties": false,
+        "description": "更新流的一行。只有最后的 receipt 证明已提交，断流须核验修订。",
+        "properties": {
+          "error_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Code"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "receipt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CliReceipt"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maximum": 599.0,
+                "minimum": 400.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "CliProgress",
+        "type": "object"
+      },
+      "CliReceipt": {
+        "additionalProperties": false,
+        "description": "接入和更新结果。复检失败时保留已提交的修订号。",
+        "properties": {
+          "connection": {
+            "$ref": "#/components/schemas/CliConnection"
+          },
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "logs": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Logs",
+            "type": "array"
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          },
+          "state": {
+            "$ref": "#/components/schemas/CliState"
+          }
+        },
+        "required": [
+          "state",
+          "guidance",
+          "connection",
+          "profile_id",
+          "logs"
+        ],
+        "title": "CliReceipt",
+        "type": "object"
+      },
+      "CliRevision": {
+        "additionalProperties": false,
+        "description": "写入和付费验证均针对页面确认过的修订。",
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision"
+        ],
+        "title": "CliRevision",
+        "type": "object"
+      },
+      "CliState": {
+        "description": "本地发现不推断认证成功，只有实际推理回执可以证明可用。",
+        "enum": [
+          "unknown",
+          "installed",
+          "missing",
+          "unauthenticated",
+          "error",
+          "available",
+          "disabled"
+        ],
+        "title": "CliState",
+        "type": "string"
+      },
+      "CliToggle": {
+        "additionalProperties": false,
+        "description": "停用后禁止执行和升级，历史修订仍可查询。",
+        "properties": {
+          "enabled": {
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "enabled"
+        ],
+        "title": "CliToggle",
+        "type": "object"
+      },
+      "CliUpgrade": {
+        "additionalProperties": false,
+        "description": "目标须仍为服务端清单中最高的已批准版本。",
+        "properties": {
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "target_version": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Target Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_revision",
+          "target_version"
+        ],
+        "title": "CliUpgrade",
+        "type": "object"
+      },
       "Completed": {
         "description": "单次操作已提交；响应丢失需重新核验。",
         "properties": {
@@ -15675,6 +16106,376 @@
         ]
       }
     },
+    "/admin/riskcenter/agent-cli/connections": {
+      "get": {
+        "description": "分页读取当前租户的连接。",
+        "operationId": "connections_admin_riskcenter_agent_cli_connections_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Connections",
+        "tags": [
+          "Agent CLI"
+        ]
+      },
+      "post": {
+        "description": "验证并原子保存连接与私有草稿。",
+        "operationId": "connect_admin_riskcenter_agent_cli_connections_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CliConnect"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Connect",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/riskcenter/agent-cli/connections/{asset_id}/check": {
+      "post": {
+        "description": "检查批准目标和版本优先级。",
+        "operationId": "check_admin_riskcenter_agent_cli_connections__asset_id__check_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CliRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/riskcenter/agent-cli/connections/{asset_id}/enabled": {
+      "post": {
+        "description": "按预期修订启停租户范围的 CLI 连接。",
+        "operationId": "enabled_admin_riskcenter_agent_cli_connections__asset_id__enabled_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CliToggle"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliConnection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Enabled",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/riskcenter/agent-cli/connections/{asset_id}/upgrade": {
+      "post": {
+        "description": "首条进度前完成授权、目标及并发预检，HTTP 拒绝由统一异常处理器审计。",
+        "operationId": "upgrade_admin_riskcenter_agent_cli_connections__asset_id__upgrade_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CliUpgrade"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliProgress"
+                }
+              }
+            },
+            "description": "逐行发送 CliProgress，最终回执表示提交事实"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upgrade",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/riskcenter/agent-cli/connections/{asset_id}/verify": {
+      "post": {
+        "description": "验证指定连接，可能产生模型费用。",
+        "operationId": "verify_admin_riskcenter_agent_cli_connections__asset_id__verify_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CliRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliHealth"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Verify",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/riskcenter/agent-cli/presets": {
+      "get": {
+        "description": "在 API 隔离运行环境检测预设，Worker 调用前独立复核。",
+        "operationId": "presets_admin_riskcenter_agent_cli_presets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CliPreset"
+                  },
+                  "title": "Response Presets Admin Riskcenter Agent Cli Presets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Presets",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
     "/admin/riskcenter/agent-resources/database": {
       "get": {
         "description": "列出账号执行可选连接；不要求旧 Doris Grant，也不向外部源发送探测。",
@@ -26520,6 +27321,7 @@
     },
     "/admin/riskcenter/model-connections": {
       "get": {
+        "description": "只有 Agent 模型选择器显式请求 CLI，旧目录和 Workflow 保留 HTTP 协议。",
         "operationId": "models_admin_riskcenter_model_connections_get",
         "parameters": [
           {
@@ -26552,6 +27354,16 @@
             "schema": {
               "default": false,
               "title": "Include Deleted",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_cli",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Cli",
               "type": "boolean"
             }
           }
@@ -26703,7 +27515,7 @@
         ]
       },
       "get": {
-        "description": "默认保留完整公开详情；轻量模式仅返回资产元数据。",
+        "description": "完整详情限 HTTP 模型。metadata_only 同时可解析 CLI 标签，绝不加载绑定或凭据。",
         "operationId": "model_admin_riskcenter_model_connections__asset_id__get",
         "parameters": [
           {

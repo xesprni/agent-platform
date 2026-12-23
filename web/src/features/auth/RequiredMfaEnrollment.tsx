@@ -1,6 +1,7 @@
 /** 受限会话在此绑定本人因子。绑定成功后先保存恢复码，再进入原业务路由。 */
 import { useState } from "react";
-import { Button, CodeBlock } from "../../components/ui";
+import { Button } from "../../components/Button";
+import { CodeBlock } from "../../components/json";
 import { MfaPanel } from "../security/MfaPanel";
 import { AuthLayout } from "./AuthLayout";
 import { useAuth } from "./AuthProvider";

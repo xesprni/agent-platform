@@ -43,6 +43,11 @@ from agent_platform.modules.policies.models import Policy
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import check_size, digest
+from agent_platform.shared.schemas import (
+    JSON_OBJECT_ADAPTER,
+    JSON_OBJECT_LIST_ADAPTER,
+    STRING_LIST_ADAPTER,
+)
 
 
 class AgentProfileService:
@@ -72,7 +77,23 @@ class AgentProfileService:
                 "deleted_at": aware(profile.deleted_at).isoformat() if profile.deleted_at else None, "config": revision.config,
                 "owner_id": await self.session.scalar(select(Identity.uid).where(Identity.id == profile.owner_id)), "visibility": profile.visibility, "schema_version": revision.schema_version,
                 "dependency_bindings": revision.dependency_bindings,
-                "dependency_notice": self._dependency_notice(revision), "execution_available": profile.deleted_at is None and self._execution_available(revision)}
+                "dependency_notice": await self._detail_notice(profile, revision), "execution_available": profile.deleted_at is None and self._execution_available(revision)}
+
+    async def _detail_notice(self, profile: AgentProfile, revision: AgentProfileRevision) -> str | None:
+        """仅编辑详情额外查询已固定的 CLI 最新修订，列表不逐行查依赖，历史绑定不变。"""
+        notice = self._dependency_notice(revision)
+        if notice or not revision.dependency_bindings:
+            return notice
+        fixed = AgentDependencyBindings.model_validate(revision.dependency_bindings)
+        model = AgentConfigLoader.load(revision.config, revision.schema_version).config.model
+        latest = await self.session.scalar(select(AgentAsset.revision).where(
+            AgentAsset.tenant_id == profile.tenant_id, AgentAsset.kind == AssetKinds.CLI,
+            AgentAsset.uid == parse_public_uid(model.connection_id),
+            AgentAsset.enabled.is_(True), AgentAsset.deleted_at.is_(None)))
+        if latest is not None and latest > fixed.model_revision:
+            return (f"当前 CLI 固定在 r{fixed.model_revision}，连接最新为 r{latest}。"
+                    "请先保存草稿再发布，已有会话需显式升级或新建会话。")
+        return None
 
     async def list(self, actor: Actor, query: AgentListQuery) -> JsonObject:
         """数据库先筛选再分页，计数与列表共用条件；协作资格只看生效修订。
@@ -110,7 +131,7 @@ class AgentProfileService:
         total = await self.session.scalar(select(func.count()).select_from(statement.subquery()))
         rows = (await self.session.execute(statement.order_by(AgentProfile.created_at.desc(), AgentProfile.id.desc())
             .offset(query.offset).limit(query.limit))).all()
-        return TypeAdapter(JsonObject).validate_python({"items": [{"id": row.uid, "name": row.name, "description": row.description, "enabled": row.enabled,
+        return JSON_OBJECT_ADAPTER.validate_python({"items": [{"id": row.uid, "name": row.name, "description": row.description, "enabled": row.enabled,
             "revision": row.revision, "active_revision": row.active_revision,
             "deleted_at": aware(row.deleted_at).isoformat() if row.deleted_at else None, "config": revision.config,
             "owner_id": owner_uid, "visibility": row.visibility, "schema_version": revision.schema_version,
@@ -177,8 +198,8 @@ class AgentProfileService:
         snapshot = await self.snapshot(profile, expected_revision, actor, debug=True)
         revision = await self.revision(profile, expected_revision)
         if revision.dependency_bindings is None:
-            model = TypeAdapter(JsonObject).validate_python(snapshot["model"])
-            mcps = TypeAdapter(list[JsonObject]).validate_python(snapshot["mcps"])
+            model = JSON_OBJECT_ADAPTER.validate_python(snapshot["model"])
+            mcps = JSON_OBJECT_LIST_ADAPTER.validate_python(snapshot["mcps"])
             revision.dependency_bindings = AgentDependencyBindings(
                 model_revision=TypeAdapter(int).validate_python(model["revision"]),
                 mcp_revisions={str(item["id"]): TypeAdapter(int).validate_python(item["revision"]) for item in mcps},
@@ -258,13 +279,13 @@ class AgentProfileService:
             *(binding.skill_id for binding in config.skills if binding.enabled)})
         await self.session.execute(select(AgentAsset.id).where(AgentAsset.tenant_id == actor.tenant_id,
             AgentAsset.uid.in_([parse_public_uid(value) for value in asset_ids])).order_by(AgentAsset.id).with_for_update())
-        model = await self.assets.get(config.model.connection_id, AssetKinds.MODEL, actor, lock=True)
+        model = await self.assets.get(config.model.connection_id, AssetKinds.AGENT_MODELS, actor, lock=True)
         self.assets.assert_mutable(model)
         if not model.enabled:
             raise DomainError("ASSET_DISABLED", "模型连接已停用")
         model_revision = await self.assets.revision(model, bindings.model_revision if bindings else None)
         model_config = model_revision.config
-        if config.model.model_id not in TypeAdapter(list[str]).validate_python(model_config["model_ids"]):
+        if config.model.model_id not in STRING_LIST_ADAPTER.validate_python(model_config["model_ids"]):
             raise DomainError("MODEL_NOT_ALLOWED", "模型未在连接中登记")
         ModelCatalog.require(model_config, config)
         PromptContractService.configuration(config)
@@ -339,11 +360,11 @@ class AgentProfileService:
                 raise DomainError("AGENT_DEPENDENCIES_INVALID", "固定依赖缺少 MCP 修订，拒绝回退到最新版本", 409)
             asset_revision = await self.assets.revision(asset, bindings.mcp_revisions[identifier] if bindings else None)
             mcp_binding = next(item for item in config.tools.mcp_connections if item.connection_id == identifier)
-            allowed = TypeAdapter(list[str]).validate_python(asset_revision.config["allowed_tools"])
+            allowed = STRING_LIST_ADAPTER.validate_python(asset_revision.config["allowed_tools"])
             if not set(mcp_binding.allowed_tools).issubset(allowed):
                 raise DomainError("MCP_TOOL_DENIED", "Agent MCP子集超出固定连接白名单", 403)
             mcps.append({"id": asset.uid, "revision": asset_revision.revision, **asset_revision.config})
-        snapshot = TypeAdapter(JsonObject).validate_python({"profile_id": profile.uid, "profile_revision": revision_number, "config": revision.config,
+        snapshot = JSON_OBJECT_ADAPTER.validate_python({"profile_id": profile.uid, "profile_revision": revision_number, "config": revision.config,
                 "model": {"id": model.uid, "revision": model_revision.revision, **model_config}, "skills": skills, "mcps": mcps,
                 "runtime_versions": {name: version(name) for name in ("deepagents", "langgraph", "langgraph-checkpoint-mysql")}})
         check_size(snapshot, self.settings.payload_max_bytes)

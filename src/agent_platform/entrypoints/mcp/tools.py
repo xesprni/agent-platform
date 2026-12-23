@@ -3,7 +3,7 @@
 from typing import Annotated
 
 from mcp.server.fastmcp import FastMCP
-from pydantic import Field, TypeAdapter
+from pydantic import Field
 from sqlalchemy import func, select
 
 from agent_platform.bootstrap.config import Settings
@@ -30,6 +30,7 @@ from agent_platform.orchestration.policy_runner import PolicyRunner
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import check_size
 from agent_platform.shared.observability.contracts import MetricsRecorder
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class MCPRuleTools:
@@ -69,7 +70,7 @@ class MCPRuleTools:
             raise DomainError("POLICY_SCOPE_FORBIDDEN", "策略不在此 MCP 入口授权范围", 403)
 
     def _result(self, value: object) -> JsonObject:
-        result = TypeAdapter(JsonObject).validate_python(value)
+        result = JSON_OBJECT_ADAPTER.validate_python(value)
         check_size(result, self.settings.payload_max_bytes)
         return result
 

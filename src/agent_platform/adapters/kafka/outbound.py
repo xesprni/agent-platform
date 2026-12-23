@@ -4,7 +4,6 @@ import secrets
 from dataclasses import dataclass
 from datetime import timedelta
 
-from pydantic import TypeAdapter
 from sqlalchemy import exists, func, or_, select
 
 from agent_platform.adapters.kafka.config import KafkaSettings
@@ -19,6 +18,7 @@ from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.modules.runs.models import TERMINAL_STATUSES, Run
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import check_size, digest
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -106,7 +106,7 @@ class KafkaResultService:
                     if row.completed_at
                     else None,
                 }
-                payload = TypeAdapter(JsonObject).validate_python(
+                payload = JSON_OBJECT_ADAPTER.validate_python(
                     {
                         **result_event_fields(
                             bundle=row.bundle,

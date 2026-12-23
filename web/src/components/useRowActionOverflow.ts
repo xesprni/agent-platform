@@ -1,5 +1,5 @@
 /** 按实际列宽折叠操作，保留原组件挂载及其确认和结果核验状态。 */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ActionMenuItem } from "./ActionMenu";
 
 class RowActionLayout {
@@ -9,21 +9,73 @@ class RowActionLayout {
 type OverflowItem = ActionMenuItem & {
   control: HTMLButtonElement | HTMLAnchorElement;
 };
+// 每帧先完成整批布局读取，再写入属性，避免行间反复强制布局。
+const callbacks = new WeakMap<Element, (width: number) => void>();
+const hosts = new Set<Element>();
+const pending = new Set<Element>();
+let observer: ResizeObserver | undefined;
+let frame: number | undefined;
+function schedule(host: Element) {
+  if (!callbacks.has(host)) return;
+  pending.add(host);
+  frame ??= window.requestAnimationFrame(() => {
+    frame = undefined;
+    flushWidths();
+  });
+}
+function flushWidths() {
+  if (!pending.size) return;
+  if (frame !== undefined) window.cancelAnimationFrame(frame);
+  frame = undefined;
+  const measurements = Array.from(pending, (element) => ({
+    element,
+    width: element.getBoundingClientRect().width,
+  }));
+  pending.clear();
+  for (const { element, width } of measurements)
+    callbacks.get(element)?.(width);
+}
+function scheduleAll() {
+  hosts.forEach(schedule);
+}
+
+function observe(host: Element, update: (width: number) => void) {
+  hosts.add(host);
+  callbacks.set(host, update);
+  if (typeof ResizeObserver !== "undefined") {
+    observer ??= new ResizeObserver((entries) => {
+      if (!entries) return scheduleAll();
+      for (const entry of entries) schedule(entry.target);
+    });
+    observer.observe(host);
+  } else if (hosts.size === 1) window.addEventListener("resize", scheduleAll);
+  return () => {
+    callbacks.delete(host);
+    hosts.delete(host);
+    pending.delete(host);
+    observer?.unobserve?.(host);
+    if (!hosts.size) {
+      observer?.disconnect();
+      observer = undefined;
+      window.removeEventListener("resize", scheduleAll);
+      if (frame !== undefined) window.cancelAnimationFrame(frame);
+      frame = undefined;
+    }
+  };
+}
+
 export function useRowActionOverflow() {
   const root = useRef<HTMLDivElement>(null);
   const [items, setItems] = useState<OverflowItem[]>([]);
   useLayoutEffect(() => {
     const host = root.current;
     if (!host || !host.closest(".data-table")) return;
-    let disposed = false;
-    const update = () => {
-      if (disposed) return;
+    const update = (width: number) => {
       const controls = Array.from(
         host.querySelectorAll<HTMLButtonElement | HTMLAnchorElement>(
           "button.ui-button, a",
         ),
       ).filter((node) => !node.closest(".row-actions__more"));
-      const width = host.getBoundingClientRect().width;
       const capacity = Math.max(
         1,
         Math.floor(
@@ -73,22 +125,8 @@ export function useRowActionOverflow() {
           : next,
       );
     };
-    let queued = false;
-    const schedule = () => {
-      if (queued) return;
-      queued = true;
-      queueMicrotask(() => {
-        queued = false;
-        update();
-      });
-    };
-    const resize =
-      typeof ResizeObserver === "undefined"
-        ? undefined
-        : new ResizeObserver(schedule);
-    resize?.observe(host);
-    window.addEventListener("resize", schedule);
-    const mutation = new MutationObserver(schedule);
+    const stop = observe(host, update);
+    const mutation = new MutationObserver(() => schedule(host));
     mutation.observe(host, {
       childList: true,
       characterData: true,
@@ -101,16 +139,16 @@ export function useRowActionOverflow() {
         "data-action-tone",
       ],
     });
-    update();
+    schedule(host);
     return () => {
-      disposed = true;
-      resize?.disconnect();
-      window.removeEventListener("resize", schedule);
+      stop();
       mutation.disconnect();
       host
         .querySelectorAll("[data-row-action-overflow]")
         .forEach((node) => node.removeAttribute("data-row-action-overflow"));
     };
   }, []);
+  // 同轮挂载的所有行完成注册后统一初测。若首帧已处理则直接返回。
+  useEffect(flushWidths, []);
   return { root, items };
 }

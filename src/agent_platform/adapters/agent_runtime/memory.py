@@ -4,13 +4,13 @@ from datetime import UTC, datetime, timedelta
 from typing import Final
 
 from langgraph.store.base import BaseStore
-from pydantic import TypeAdapter
 
 from agent_platform.modules.agents.prompt_contract import PromptContractService, PromptInput
 from agent_platform.modules.agents.schemas import AgentConfig
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.modules.runs.schemas import RunClaim
 from agent_platform.shared.json import canonical_json, digest
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 def memory_expired(value: JsonObject, now: datetime) -> bool:
@@ -60,7 +60,7 @@ class AgentMemoryCleaner:
         deleted = 0
         now = datetime.now(UTC)
         for item in items:
-            value = TypeAdapter(JsonObject).validate_python(item.value)
+            value = JSON_OBJECT_ADAPTER.validate_python(item.value)
             if memory_expired(value, now):
                 await self.store.adelete(item.namespace, item.key)
                 deleted += 1
@@ -106,7 +106,7 @@ class ScopedAgentMemory:
                 # SDK 的查询是 prefix，不能将子 namespace 当作本协议的数据。
                 if item.namespace != self.namespace:
                     continue
-                value = TypeAdapter(JsonObject).validate_python(item.value)
+                value = JSON_OBJECT_ADAPTER.validate_python(item.value)
                 if memory_expired(value, now) or value.get("thread_id") == self.claim.inputs["thread_id"]:
                     continue
                 if not self._valid_source(value, item.key):
@@ -124,7 +124,7 @@ class ScopedAgentMemory:
                 result["budget_truncated"] = True
                 continue
             selected.append(value)
-        result["entries"] = TypeAdapter(JsonObject).validate_python({"entries": selected})["entries"]
+        result["entries"] = JSON_OBJECT_ADAPTER.validate_python({"entries": selected})["entries"]
         return canonical_json(result) if selected or scan_truncated or result["budget_truncated"] else ""
 
     def _valid_source(self, value: JsonObject, key: str) -> bool:
@@ -152,7 +152,7 @@ class ScopedAgentMemory:
         """固定原始用户值投影并标明摘录；不把可信调度范围或工具秘密写成用户输入。"""
         structured = self.claim.inputs.get("structured_input")
         projection = PromptContractService.projection(PromptInput(content=str(self.claim.inputs.get("input", "")),
-            structured_input=TypeAdapter(JsonObject).validate_python(structured) if structured is not None else None))
+            structured_input=JSON_OBJECT_ADAPTER.validate_python(structured) if structured is not None else None))
         user_input, input_truncated = self._excerpt(projection)
         response, response_truncated = self._excerpt(content)
         now = datetime.now(UTC)

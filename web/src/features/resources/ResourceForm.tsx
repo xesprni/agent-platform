@@ -1,6 +1,6 @@
 /** 资源草稿由同一表单持有；章节只隐藏内容，不卸载秘密、能力或正文。 */
 import { Button, Checkbox, Field, Input, Toggle } from "../../components/ui";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ModelCapabilityOverrides } from "./ModelCapabilityOverrides";
 import { ModelContextWindowField } from "./ModelContextWindowField";
 import { applyModelPreset, type ModelPreset } from "./modelProviders";
@@ -55,9 +55,11 @@ export function ResourceForm({
   const [draft, setDraft] = useState(original);
   const [validationRequested, setValidationRequested] = useState(0);
   const form = useRef<HTMLFormElement>(null);
-  const packageProblems =
-    kind === "skills" ? skillPackageProblems(draft.skillPackage) : [];
-  const dirty = JSON.stringify(draft) !== JSON.stringify(original);
+  const originalJson = useMemo(() => JSON.stringify(original), [original]);
+  const dirty = useMemo(
+    () => JSON.stringify(draft) !== originalJson,
+    [draft, originalJson],
+  );
   useEffect(() => onDirtyChange?.(dirty), [dirty, onDirtyChange]);
   useEffect(() => {
     if (submitted) setDraft((current) => ({ ...current, secret: "" }));
@@ -92,7 +94,11 @@ export function ResourceForm({
         if (event.target !== event.currentTarget) return;
         event.preventDefault();
         if (!editable || pending || submitted) return;
-        if (kind === "skills" && packageProblems.length) {
+        // 编辑反馈可延迟，保存（含快捷键）必须同步校验本次提交的完整草稿。
+        if (
+          kind === "skills" &&
+          skillPackageProblems(draft.skillPackage).length
+        ) {
           onSectionChange?.("content");
           setValidationRequested((current) => current + 1);
           return;

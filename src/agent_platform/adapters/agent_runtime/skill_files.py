@@ -8,13 +8,13 @@ from dataclasses import dataclass
 
 from deepagents.backends.protocol import FileData
 from deepagents.backends.utils import create_file_data
-from pydantic import TypeAdapter
 
 from agent_platform.adapters.agent_runtime.file_limits import StateFileLimits
 from agent_platform.modules.agents.skill_plan import SkillPresentationPlan
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import canonical_json
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -56,4 +56,4 @@ class SkillFileProjection:
         files = cls._files(plan)
         workspace = {path: value for path, value in existing.items() if not path.startswith("/skills/")}
         cls._require_size({**workspace, **files})
-        return TypeAdapter(JsonObject).validate_python({**{path: None for path in existing if path.startswith("/skills/")}, **files})
+        return JSON_OBJECT_ADAPTER.validate_python({**{path: None for path in existing if path.startswith("/skills/")}, **files})

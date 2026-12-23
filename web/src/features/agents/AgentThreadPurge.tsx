@@ -11,6 +11,7 @@ import {
   IconButton,
   Textarea,
 } from "../../components/ui";
+import { useOverlayActivity } from "../../components/overlay/ModalSurface";
 import { FormDialog } from "../../components/overlay/FormDialog";
 import {
   ThreadPurgeLimits,
@@ -21,18 +22,35 @@ interface Props {
   threadId: string;
   canRequest: boolean;
   onFrozen: (state: FrozenThreadState) => void;
+  /** 冻结立即生效，关联目录只有在设置可见时才刷新。 */
+  onRefreshThreads?: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }
 export function AgentThreadPurge({
   threadId,
   canRequest,
   onFrozen,
+  onRefreshThreads,
   onDirtyChange,
 }: Props) {
   const [open, setOpen] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [reason, setReason] = useState("");
-  const purge = useThreadPurge({ threadId, onFrozen });
+  const active = useOverlayActivity();
+  const purge = useThreadPurge({ threadId, onFrozen, active });
+  const progress = purge.query.data?.state;
+  const refreshed = useRef<FrozenThreadState>();
+  useEffect(() => {
+    if (
+      !active ||
+      !progress ||
+      progress === "ACTIVE" ||
+      progress === refreshed.current
+    )
+      return;
+    refreshed.current = progress;
+    onRefreshThreads?.();
+  }, [active, progress, onRefreshThreads]);
   const dirty =
     open && purge.query.data?.state === "ACTIVE" && (!!reason || confirmed);
   const dirtyCallback = useRef(onDirtyChange);

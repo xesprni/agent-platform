@@ -1,0 +1,231 @@
+"""可信部署清单与管理接口分离，调用者只能确认已探测的版本，不能指定镜像或命令。"""
+
+import re
+from enum import StrEnum
+from typing import Annotated, Final, Literal
+
+from pydantic import Field, SecretStr, field_validator, model_validator
+
+from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.schemas import StrictModel
+
+
+class CliId(StrEnum):
+    """稳定的适配器标识，同时作为部署清单的键。"""
+
+    CLAUDE = "claude"
+    CODEX = "codex"
+    GEMINI = "gemini"
+    OPENCODE = "opencode"
+    CURSOR = "cursor"
+    AIDER = "aider"
+
+
+class CliState(StrEnum):
+    """本地发现不推断认证成功，只有实际推理回执可以证明可用。"""
+
+    UNKNOWN = "unknown"
+    INSTALLED = "installed"
+    MISSING = "missing"
+    UNAUTHENTICATED = "unauthenticated"
+    ERROR = "error"
+    AVAILABLE = "available"
+    DISABLED = "disabled"
+
+
+class CliLimits:
+    """协议上限，避免长标签、参数或命令输出进入日志。"""
+
+    PROVIDER: Final = "cli"
+    MAX_MODEL_LENGTH: Final = 96
+    MODEL_PATTERN: Final = r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"
+    VERSION: Final = re.compile(
+        r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
+        r"(?:-([a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*))?(?:\+[a-zA-Z0-9-]+(?:\.[a-zA-Z0-9-]+)*)?"
+    )
+    MAX_VERSION: Final = 96
+    MAX_IMAGES: Final = 8
+    PROBE: Final = "Reply with exactly OK. No tools."
+    OUTPUT_BYTES: Final = 256 * 1024
+    INPUT_BYTES: Final = 512 * 1024
+
+
+type VersionKey = tuple[int, int, int, bool, tuple[tuple[int, int | str], ...]]
+
+
+def version_key(version: str) -> VersionKey:
+    """按 SemVer 2.0 比较。忽略构建元数据，预发行数字段按整数排在非数字段前。"""
+    if len(version) > CliLimits.MAX_VERSION:
+        raise ValueError("版本号过长")
+    match = CliLimits.VERSION.fullmatch(version)
+    if not match:
+        raise ValueError("需要完整的 SemVer 版本")
+    major, minor, patch, prerelease = match.groups()
+    parts: list[tuple[int, int | str]] = []
+    if prerelease:
+        for item in prerelease.split("."):
+            if item.isdigit():
+                if len(item) > 1 and item.startswith("0"):
+                    raise ValueError("预发行数字标识不能含前导零")
+                parts.append((0, int(item)))
+            else:
+                parts.append((1, item))
+    return int(major), int(minor), int(patch), not prerelease, tuple(parts)
+
+
+class CliRelease(StrictModel):
+    """部署者在所有 API 和 Agent Worker 预装的不可变本地 OCI 镜像。"""
+
+    version: str = Field(min_length=1, max_length=CliLimits.MAX_VERSION)
+    image_id: str = Field(pattern="^[0-9a-f]{64}$")
+
+    @field_validator("version")
+    @classmethod
+    def valid_version(cls, value: str) -> str:
+        """拒绝模糊的标签、范围和分支名。"""
+        version_key(value)
+        return value
+
+
+class CliDeployment(StrictModel):
+    """进程独立的并发上限与时限。空清单时完全不启动外部进程。"""
+
+    releases: dict[CliId, Annotated[list[CliRelease], Field(max_length=CliLimits.MAX_IMAGES)]] = (
+        Field(default_factory=dict)
+    )
+    preset_ttl_seconds: int = Field(default=10, ge=1, le=60)
+    concurrency: int = Field(default=3, ge=1, le=8)
+    probe_seconds: int = Field(default=6, ge=1, le=15)
+    request_seconds: int = Field(default=45, ge=1, le=90)
+
+    def latest(self, cli: CliId) -> CliRelease:
+        """只从当前受控清单解析目标，空清单不探测宿主环境。"""
+        choices = self.releases.get(cli)
+        if not choices:
+            raise DomainError(
+                "CLI_UNCONFIGURED", "未登记镜像，请部署者配置 AGENT_PLATFORM_AGENT_CLI", 409
+            )
+        return max(choices, key=lambda item: version_key(item.version))
+
+    def target(self, cli: CliId, version: str) -> CliRelease:
+        """拒绝过期确认和未授权的手工目标。"""
+        latest = self.latest(cli)
+        if latest.version != version:
+            raise DomainError("CLI_TARGET_CHANGED", "已批准版本已变化，请重新检查更新", 409)
+        return latest
+
+    @model_validator(mode="after")
+    def unique_versions(self) -> "CliDeployment":
+        """禁止同优先级绑定不同构建，保持检查和执行的目标唯一。"""
+        for releases in self.releases.values():
+            if len({version_key(item.version) for item in releases}) != len(releases):
+                raise ValueError("同一 CLI 不允许重复版本优先级")
+        return self
+
+
+class CliBinding(StrictModel):
+    """模型连接不可变修订的一部分，旧运行固定版本、镜像和模型。"""
+
+    protocol: Literal[1] = 1
+    cli: CliId
+    release: CliRelease
+    model_id: str = Field(pattern=CliLimits.MODEL_PATTERN)
+
+
+class CliConnect(StrictModel):
+    """只接受模型名称和独立凭据。版本用于确认，不能覆盖服务端选择。"""
+
+    cli: CliId
+    name: str = Field(min_length=1, max_length=120, pattern=r".*\S.*")
+    model_id: str = Field(pattern=CliLimits.MODEL_PATTERN, max_length=CliLimits.MAX_MODEL_LENGTH)
+    version: str = Field(min_length=1, max_length=CliLimits.MAX_VERSION)
+    api_key: SecretStr = Field(min_length=1, max_length=4096, repr=False)
+
+    @field_validator("api_key")
+    @classmethod
+    def safe_key(cls, value: SecretStr) -> SecretStr:
+        """单行凭据才能作为独立的环境项交给隔离进程。"""
+        if not re.fullmatch(r"[!-~]+", value.get_secret_value()):
+            raise ValueError("请填写不含空格的 API Key")
+        return value
+
+
+class CliRevision(StrictModel):
+    """写入和付费验证均针对页面确认过的修订。"""
+
+    expected_revision: int = Field(ge=1)
+
+
+class CliUpgrade(CliRevision):
+    """目标须仍为服务端清单中最高的已批准版本。"""
+
+    target_version: str = Field(min_length=1, max_length=CliLimits.MAX_VERSION)
+
+
+class CliToggle(CliRevision):
+    """停用后禁止执行和升级，历史修订仍可查询。"""
+
+    enabled: bool
+
+
+class CliHealth(StrictModel):
+    """仅携带白名单生成的提示，不传出外部程序原文。"""
+
+    state: CliState
+    guidance: str
+
+
+class CliPreset(CliHealth):
+    """适配器目录及当前执行环境的非秘密信息。"""
+
+    cli: CliId
+    name: str
+    executable: str
+    model_id: str | None
+    credential: str | None
+    connectable: bool
+    model_hint: str | None = None
+    version: str | None
+
+
+class CliConnection(StrictModel):
+    """当前租户的 CLI 模型连接，独立于已发布 Agent 固定的修订。"""
+
+    id: str
+    name: str
+    cli: CliId
+    version: str
+    model_id: str
+    revision: int
+    enabled: bool
+
+
+class CliPage(StrictModel):
+    """分页连接目录。"""
+
+    items: list[CliConnection]
+    total: int
+
+
+class CliCheck(CliHealth):
+    """检查只执行无网络的版本探测。"""
+
+    target_version: str | None
+    update_available: bool
+
+
+class CliReceipt(CliHealth):
+    """接入和更新结果。复检失败时保留已提交的修订号。"""
+
+    connection: CliConnection
+    profile_id: str | None
+    logs: list[str]
+
+
+class CliProgress(StrictModel):
+    """更新流的一行。只有最后的 receipt 证明已提交，断流须核验修订。"""
+
+    message: str
+    receipt: CliReceipt | None = None
+    error_code: str | None = None
+    status: int | None = Field(default=None, ge=400, le=599)

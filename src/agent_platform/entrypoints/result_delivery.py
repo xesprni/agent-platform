@@ -18,15 +18,27 @@ async def serve() -> None:
     database = Database(settings)
     runtime = Runtime(database, settings)
     worker = DeliveryWorker(DeliveryService(database), runtime.pools, settings=options)
-    try:
+    slots = asyncio.Semaphore(options.concurrency)
+
+    async def consume() -> None:
+        """各槽独立领取、发送和确认。空队列或故障才休眠，慢目标不阻塞其他槽。"""
         while True:
             try:
                 for _ in range(options.batch_size):
-                    if not await worker.once():
-                        break
+                    async with slots:
+                        if not await worker.once():
+                            break
+                else:
+                    await asyncio.sleep(0)
+                    continue
             except Exception:
                 logging.getLogger(__name__).error("result.delivery.tick_failed")
             await asyncio.sleep(options.tick_seconds)
+
+    try:
+        async with asyncio.TaskGroup() as tasks:
+            for _ in range(options.concurrency):
+                tasks.create_task(consume())
     finally:
         await runtime.close()
         await database.close()

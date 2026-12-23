@@ -1,5 +1,5 @@
 /** 完整 Agent 草稿编辑与调试；配置保存、发布与正式对话保持独立。 */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { z } from "zod";
 import type { components } from "../../api/generated/openapi";
@@ -84,10 +84,15 @@ function AgentEditor({ agent: initialAgent }: { agent: Agent }) {
   const validOutputTokens = modelOutputTokensSchema.safeParse(
     config.model.max_tokens,
   ).success;
+  const baseConfigJson = useMemo(
+    () => JSON.stringify(agent.config),
+    [agent.config],
+  );
+  const configJson = useMemo(() => JSON.stringify(config), [config]);
   const dirty =
     !committedId &&
     (Object.values(rawDirty).some(Boolean) ||
-      JSON.stringify(config) !== JSON.stringify(agent.config) ||
+      configJson !== baseConfigJson ||
       name !== agent.name ||
       description !== (agent.description ?? "") ||
       enabled !== agent.enabled ||
@@ -310,6 +315,12 @@ function AgentEditor({ agent: initialAgent }: { agent: Agent }) {
                 >
                   <AgentConfigForm
                     tab={section}
+                    fixedModelRevision={
+                      agent.config.model.connection_id ===
+                      config.model.connection_id
+                        ? agent.dependency_bindings?.model_revision
+                        : undefined
+                    }
                     onRawDirtyChange={reportRawDirty}
                     config={config}
                     onChange={setConfig}

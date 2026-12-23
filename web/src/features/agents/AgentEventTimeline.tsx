@@ -1,13 +1,16 @@
 /** 流式正文连续阅读；执行过程只展示语义摘要，原事件按需查阅。 */
-import { useMemo } from "react";
+import { memo, useMemo, useSyncExternalStore } from "react";
 import { Feedback } from "../../components/ui";
 import { AgentChatMessage } from "./AgentChatMessage";
 import { AgentCallChain } from "./AgentCallChain";
 import { AgentTurnRecord } from "./AgentTurnRecord";
 import type { ReplyPreview } from "./agentMessagePage";
-import { projectCallChain } from "./callChain";
+import { projectCallChain, type CallChainProjection } from "./callChain";
 import type { AgentEvent, AgentMessage } from "./types";
-import type { AgentReplyProjection } from "./agentEventProjection";
+import type {
+  AgentReplyProjection,
+  AgentReplySource,
+} from "./agentEventProjection";
 
 class ReplyDisplayState {
   static readonly active = new Set(["RUNNING", "QUEUED"]);
@@ -22,47 +25,77 @@ class ReplyDisplayState {
   ]);
 }
 
-export function AgentEventTimeline({
-  events,
-  runId,
-  persistedReplies,
-  runStatus,
-  reply,
-  preview,
-}: {
+interface TimelineProps {
   events: readonly AgentEvent[];
   runId: string;
   runStatus?: string;
   reply?: AgentReplyProjection;
+  source?: AgentReplySource;
   preview?: ReplyPreview;
   persistedReplies: readonly Pick<AgentMessage, "run_id" | "content">[];
-}) {
+}
+
+export const AgentEventTimeline = memo(function AgentEventTimeline(
+  props: TimelineProps,
+) {
+  const { events, runStatus, runId, source } = props;
   const chain = useMemo(
     () => projectCallChain(events, runStatus),
     [events, runStatus],
   );
-  let completedContent: string | undefined;
-  for (let index = events.length - 1; index >= 0; index -= 1) {
-    const value = events[index].payload.content;
-    if (
-      events[index].type === "message.completed" &&
-      typeof value === "string" &&
-      value.trim()
-    ) {
-      completedContent = value;
-      break;
-    }
-  }
-  // 失败/等待后的尾部增量不是完整答复，也不应继续展示为生成中。
-  const lastStatus = events
-    .filter((event) => event.type === "run.status")
-    .map((event) => String(event.payload.status))
-    .filter(
-      (status) =>
-        ReplyDisplayState.stopped.has(status) ||
-        ReplyDisplayState.active.has(status),
-    )
-    .at(-1);
+  return (
+    <>
+      <ChainStatus key={runId} source={source} chain={chain} />
+      <AgentStreamReply {...props} />
+    </>
+  );
+});
+
+/** 只在进入或离开接收阶段切换摘要，逐字增量不重跑调用链投影。 */
+function ChainStatus({
+  source,
+  chain,
+}: {
+  source?: AgentReplySource;
+  chain: CallChainProjection;
+}) {
+  const receiving = useSyncExternalStore(
+    source?.subscribe ?? subscribeNone,
+    source?.isReceiving ?? (() => false),
+  );
+  const display =
+    receiving && !chain.stopped
+      ? {
+          ...chain,
+          current: { label: "正在接收回复", state: "running" as const },
+        }
+      : chain;
+  return <AgentCallChain chain={display} />;
+}
+
+function subscribeNone() {
+  return () => undefined;
+}
+
+/** 只有正文订阅每批增量，调用链、历史记录和输入框不随 token 重绘。 */
+function AgentStreamReply({
+  events,
+  runStatus,
+  runId,
+  source,
+  reply,
+  preview,
+  persistedReplies,
+}: TimelineProps) {
+  const live = useSyncExternalStore(
+    source?.subscribe ?? subscribeNone,
+    source?.read ?? (() => reply),
+  );
+  const currentReply = live?.content ? live : reply;
+  const { completedContent, lastStatus } = useMemo(
+    () => replyFacts(events),
+    [events],
+  );
   const knownRunStatus =
     runStatus &&
     (ReplyDisplayState.stopped.has(runStatus) ||
@@ -70,7 +103,7 @@ export function AgentEventTimeline({
       ? runStatus
       : lastStatus;
   const stopped = ReplyDisplayState.stopped.has(knownRunStatus ?? "");
-  const ownedReply = reply?.runId === runId ? reply : undefined;
+  const ownedReply = currentReply?.runId === runId ? currentReply : undefined;
   const replyCompleted = ownedReply?.completed ?? Boolean(completedContent);
   const streamed =
     ownedReply?.content ??
@@ -111,7 +144,6 @@ export function AgentEventTimeline({
       ));
   return (
     <>
-      <AgentCallChain key={runId} chain={chain} />
       {truncated && !hasPersistedReply && (
         <Feedback
           placement="inline"
@@ -133,4 +165,30 @@ export function AgentEventTimeline({
       )}
     </>
   );
+}
+
+function replyFacts(events: readonly AgentEvent[]) {
+  let completedContent: string | undefined;
+  for (let index = events.length - 1; index >= 0; index -= 1) {
+    const value = events[index].payload.content;
+    if (
+      events[index].type === "message.completed" &&
+      typeof value === "string" &&
+      value.trim()
+    ) {
+      completedContent = value;
+      break;
+    }
+  }
+  // 失败/等待后的尾部增量不是完整答复，也不应继续展示为生成中。
+  const lastStatus = events
+    .filter((event) => event.type === "run.status")
+    .map((event) => String(event.payload.status))
+    .filter(
+      (status) =>
+        ReplyDisplayState.stopped.has(status) ||
+        ReplyDisplayState.active.has(status),
+    )
+    .at(-1);
+  return { completedContent, lastStatus };
 }

@@ -54,7 +54,7 @@ async def _text(socket: WebSocket, *, maximum: int, timeout_seconds: float) -> s
 async def _application(socket: WebSocket, token: str, *, include_global: bool) -> ApplicationAccessContext:
     """每帧重新认证；凭据禁用或主体撤权不沿用握手时的旧身份。"""
     database, settings = socket.app.state.database, socket.app.state.settings
-    budgets = ApplicationBudgetService(database)
+    budgets = ApplicationBudgetService(database, getattr(socket.app.state, "redis_budget", None))
     if include_global:
         await budgets.charge(token=False)
     async with database.sessions() as session:
@@ -81,7 +81,7 @@ async def websocket_events(socket: WebSocket, uid: UUID) -> None:
         except TimeoutError:
             await socket.close(code=1013)
             return
-        await ApplicationBudgetService(socket.app.state.database).charge(token=False)
+        await ApplicationBudgetService(socket.app.state.database, getattr(socket.app.state, "redis_budget", None)).charge(token=False)
         await socket.accept()
         accepted = True
         headers = socket.headers.getlist("authorization")

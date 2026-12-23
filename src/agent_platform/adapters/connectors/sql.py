@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import re
 from dataclasses import dataclass
+from functools import lru_cache
 
 import sqlglot
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
@@ -242,6 +243,36 @@ class SQLFailurePolicy:
         return "SQL_SOURCE_ERROR"
 
 
+@lru_cache(maxsize=512)
+def _bounded_query(source: str, dialect: str, max_rows: int) -> str:
+    """按原文、方言与返回上限复用不可变 SQL，绑定值与权限逐次校验。"""
+    query = validate_read_query(source, dialect=dialect)
+    # 外包 LIMIT 同样限制 UNION，保留原查询自身更小的 LIMIT 和排序。
+    rendered = query.sql(dialect=PostgreSQLReadDialect if dialect == "postgres" else dialect)
+    if dialect == "tsql":
+        # SQL Server 没有 LIMIT。把 TOP 写回 AST，避免将 ORDER BY 放进
+        # 不允许排序的派生表；已有较小 TOP 时保留其原有结果上限。
+        bounded_rows = max_rows + 1
+        current_limit = query.args.get("limit")
+        current_expression = current_limit.expression if current_limit is not None else None
+        if isinstance(current_expression, exp.Literal) and not current_expression.is_string:
+            try:
+                bounded_rows = min(bounded_rows, int(current_expression.this))
+            except (TypeError, ValueError):
+                pass
+        bounded_query = query.copy()
+        if bounded_query.args.get("limit") is not None:
+            # TSQL parser stores TOP as Limit. Replacing its expression avoids
+            # sqlglot emitting the unsupported ``TOP ... LIMIT ...`` pair.
+            bounded_query.args["limit"].set("expression", exp.Literal.number(bounded_rows))
+        else:
+            bounded_query = bounded_query.limit(bounded_rows)
+        sql = bounded_query.sql(dialect="tsql")
+    else:
+        sql = f"SELECT * FROM ({rendered}) AS _bounded_query LIMIT {max_rows + 1}"
+    return sql
+
+
 class SQLConnector:
     """使用短连接租约、流式有界读取及取消时失效连接，避免协议污染。"""
 
@@ -282,30 +313,7 @@ class SQLConnector:
             "postgresql": "postgres",
             "sqlserver": "tsql",
         }.get(connection.kind, "mysql")
-        query = validate_read_query(request.sql, dialect=dialect)
-        # 外包 LIMIT 同样限制 UNION，保留原查询自身更小的 LIMIT 和排序。
-        rendered = query.sql(dialect=PostgreSQLReadDialect if dialect == "postgres" else dialect)
-        if dialect == "tsql":
-            # SQL Server 没有 LIMIT。把 TOP 写回 AST，避免将 ORDER BY 放进
-            # 不允许排序的派生表；已有较小 TOP 时保留其原有结果上限。
-            bounded_rows = request.max_rows + 1
-            current_limit = query.args.get("limit")
-            current_expression = current_limit.expression if current_limit is not None else None
-            if isinstance(current_expression, exp.Literal) and not current_expression.is_string:
-                try:
-                    bounded_rows = min(bounded_rows, int(current_expression.this))
-                except (TypeError, ValueError):
-                    pass
-            bounded_query = query.copy()
-            if bounded_query.args.get("limit") is not None:
-                # TSQL parser stores TOP as Limit. Replacing its expression avoids
-                # sqlglot emitting the unsupported ``TOP ... LIMIT ...`` pair.
-                bounded_query.args["limit"].set("expression", exp.Literal.number(bounded_rows))
-            else:
-                bounded_query = bounded_query.limit(bounded_rows)
-            sql = bounded_query.sql(dialect="tsql")
-        else:
-            sql = f"SELECT * FROM ({rendered}) AS _bounded_query LIMIT {request.max_rows + 1}"
+        sql = _bounded_query(request.sql, dialect, request.max_rows)
         statement = SqlAccountExecutor.statement(sql)
         expected = set(statement.compile().params)
         if expected != set(request.parameters):

@@ -3,9 +3,11 @@ from dataclasses import dataclass
 
 from pydantic import TypeAdapter
 
+from agent_platform.modules.agent_cli.contracts import CliLimits
 from agent_platform.modules.agents.schemas import AgentConfig, ModelCapabilities
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.schemas import STRING_LIST_ADAPTER
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -25,7 +27,7 @@ class ModelCatalog:
     @staticmethod
     def validate(config: JsonObject) -> None:
         overrides = TypeAdapter(dict[str, ModelCapabilities]).validate_python(config.get("model_capabilities", {}))
-        if not set(overrides).issubset(TypeAdapter(list[str]).validate_python(config["model_ids"])):
+        if not set(overrides).issubset(STRING_LIST_ADAPTER.validate_python(config["model_ids"])):
             raise DomainError("MODEL_CAPABILITY_INVALID", "能力覆盖项必须属于登记的模型 ID")
 
     @staticmethod
@@ -36,6 +38,11 @@ class ModelCatalog:
     @classmethod
     def require(cls, config: JsonObject, agent: AgentConfig) -> None:
         """固定版本和当前版本分别校验，不通过取最新配置放宽旧请求。"""
+        if config.get("provider") == CliLimits.PROVIDER:
+            if (agent.skills or agent.tools.builtin or agent.tools.mcp_connections
+                or agent.tools.database_connections or agent.tools.doris_connections
+                or agent.model.retry.max_retries or agent.workspace.mode != "read_only"):
+                raise DomainError("CLI_TEXT_ONLY", "CLI 仅支持纯文本，请关闭重试、工具与技能并选择只读工作区", 422)
         cls.require_capabilities(config, ModelRequirements(model_id=agent.model.model_id,
             streaming=agent.model.streaming, structured_output=agent.prompt.output_schema is not None,
             temperature=agent.model.temperature is not None, top_p=agent.model.top_p is not None))

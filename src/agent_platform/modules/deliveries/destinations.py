@@ -3,7 +3,6 @@
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
-from pydantic import TypeAdapter
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -27,8 +26,9 @@ from agent_platform.modules.deliveries.destination_schemas import (
     UpdateDestinationCommand,
 )
 from agent_platform.modules.identity.schemas import Actor, Permission
-from agent_platform.modules.policies.schemas import ConnectionConfig, JsonObject
+from agent_platform.modules.policies.schemas import ConnectionConfig
 from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class DeliveryDestinationService:
@@ -298,7 +298,7 @@ class DeliveryDestinationService:
                 destination_id=row.id,
                 version=row.active_version,
                 connection_id=registered.id,
-                config=TypeAdapter(JsonObject).validate_python(public),
+                config=JSON_OBJECT_ADAPTER.validate_python(public),
             )
         )
         await session.flush()

@@ -1,7 +1,7 @@
 """受管理消费者的窄端口；SDK 不访问平台 ORM 或自行保存凭据。"""
 
 from collections.abc import Mapping
-from typing import Protocol
+from typing import Protocol, runtime_checkable
 
 from aiokafka import ConsumerRebalanceListener, TopicPartition
 
@@ -33,6 +33,15 @@ class IngressReceiver(Protocol):
     """接收结果只有提交完整原文及所有处理任务后才能返回 STORED。"""
 
     async def receive(self, command: ReceiveKafkaCommand) -> IngressReceipt: ...
+
+
+@runtime_checkable
+class PartitionReceiver(Protocol):
+    """支持同分区有界子批原子持久化的接收端。"""
+
+    async def receive_batch(
+        self, commands: tuple[ReceiveKafkaCommand, ...]
+    ) -> tuple[IngressReceipt, ...]: ...
 
 
 class RouteSubmitter(Protocol):

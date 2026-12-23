@@ -10,6 +10,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 function frame(
@@ -141,6 +142,7 @@ it("掉线重连保持游标和完整正文，重复帧不重复显示，最终�
   });
   expect(screen.getByText("首段第二段")).toBeVisible();
   vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
   await act(async () => {
     first?.close();
   });
@@ -166,4 +168,64 @@ it("掉线重连保持游标和完整正文，重复帧不重复显示，最终�
   expect(document.querySelector(".message")).toBeNull();
   view.unmount();
   second?.close();
+});
+
+it("正文组件独立订阅，首个与连续增量都不重绘父级或重算调用链", async () => {
+  const callChain = await import("./callChain");
+  const project = vi.spyOn(callChain, "projectCallChain");
+  const parent = vi.fn();
+  let stream: ReadableStreamDefaultController<Uint8Array>;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(
+      new Response(
+        new ReadableStream({
+          start(source) {
+            stream = source;
+          },
+        }),
+      ),
+    ),
+  );
+  function Chat() {
+    parent();
+    const events = useAgentEvents("run");
+    return (
+      <AgentEventTimeline
+        runId="run"
+        events={events.callChainEvents ?? events.events}
+        source={events.source}
+        reply={events.reply}
+        persistedReplies={[]}
+      />
+    );
+  }
+  await act(async () => {
+    render(<Chat />);
+  });
+  await act(async () => {
+    stream.enqueue(
+      encode([
+        {
+          id: "run:1",
+          sequence: 1,
+          type: "run.status",
+          payload: { status: "RUNNING" },
+        },
+      ]),
+    );
+  });
+  parent.mockClear();
+  project.mockClear();
+  await act(async () => {
+    stream.enqueue(encode([frame(2, "首段")]));
+  });
+  await screen.findByText("首段");
+  await act(async () => {
+    stream.enqueue(encode([frame(3, "末段")]));
+  });
+  await screen.findByText("首段末段");
+  expect(screen.getByText("正在接收回复")).toBeInTheDocument();
+  expect(parent).not.toHaveBeenCalled();
+  expect(project).not.toHaveBeenCalled();
 });

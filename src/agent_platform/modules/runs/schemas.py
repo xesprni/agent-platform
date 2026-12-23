@@ -17,6 +17,7 @@ EvaluationSubjectId = Annotated[str, Field(min_length=1, max_length=160)]
 class RunLimits:
     """接受与恢复共用的有限运行时限；单位为秒，独立于具体执行模块。"""
 
+    SCAN_ACCEPT_BATCH: Final = 32
     MAX_DEADLINE_SECONDS: Final = 86400
 
 

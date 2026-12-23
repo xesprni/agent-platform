@@ -137,6 +137,7 @@ const routes: [string, string][] = [
   ["/connections/connection-a/doris-grants", "Doris授权任务"],
   ["/agents/agent-a/edit", "Agent管理编辑"],
   ["/agents/manage", "Agent管理目录"],
+  ["/agent-cli", "Agent CLI 接入"],
   ["/schedules/new", "计划创建任务"],
   ["/schedules/schedule-a", "计划只读详情"],
   ["/schedules/schedule-a/edit", "计划编辑任务"],

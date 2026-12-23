@@ -13,6 +13,7 @@ from agent_platform.modules.policies.schemas import ConnectionSnapshot
 class KafkaTriggerLimits:
     """路由扇出和元数据规模有界；客户端运行预算由入口配置。"""
 
+    PARTITION_BATCH: Final = 32
     MAX_ROUTES: Final = 100
     MAX_PARTITIONS: Final = 512
     PAGE_SIZE: Final = 50

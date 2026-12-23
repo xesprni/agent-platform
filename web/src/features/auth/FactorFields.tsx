@@ -1,6 +1,8 @@
 /** 只选一种第二因子；恢复码和OTP不写入URL或浏览器存储。 */
 import { useState } from "react";
-import { Field, Input, Select } from "../../components/ui";
+import { Field } from "../../components/Field";
+import { Input } from "../../components/controls";
+import { Select } from "../../components/Select";
 import type { FactorInput } from "./contracts";
 export function FactorFields({
   onChange,

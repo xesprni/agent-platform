@@ -2,7 +2,7 @@
 
 import base64
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final
 
 from sqlalchemy import Select, select
@@ -100,13 +100,30 @@ class KafkaMessageService:
     async def receive_locked(
         self, session: AsyncSession, command: ReceiveMessageCommand, actor: Actor
     ) -> KafkaInbox:
-        """调用方已锁来源后保存唯一原文，只 flush，不独立提交；用于完整路由集合原子保存。"""
+        """来源锁内登记原文。单条立即 flush，已批量判重时随整批 flush。
+
+        批量路径只暂存新坐标，若确认期间并发命中唯一键，调用方须回滚整批并重读。
+        """
         actor.require(Permission.EXECUTE)
         record, source = command.record, command.source
+        if command.batch_time is not None:
+            row = self.new_inbox(command, actor, command.batch_time)
+            session.add(row)
+            return row
         existing = await session.scalar(self.source_query(record, source, actor))
         if existing:
             self.verify_record(existing, record, actor)
             return existing
+        row = self.new_inbox(command, actor, await database_now(session))
+        session.add(row)
+        await session.flush()
+        return row
+
+    @staticmethod
+    def new_inbox(command: ReceiveMessageCommand, actor: Actor, now: datetime) -> KafkaInbox:
+        """仅供已验证来源坐标和权限的事务批量组装；唯一键竞争必须回滚整个子批。"""
+        actor.require(Permission.EXECUTE)
+        record, source = command.record, command.source
         size = record.payload_size + record.metadata_size
         storable = (
             size <= source.storage_max_bytes
@@ -116,8 +133,7 @@ class KafkaMessageService:
                 for key, _ in record.headers
             )
         )
-        now = await database_now(session)
-        row = KafkaInbox(
+        return KafkaInbox(
             uid=new_id(),
             tenant_id=actor.tenant_id,
             actor_id=actor.internal_id,
@@ -154,9 +170,6 @@ class KafkaMessageService:
             status=InboxStatus.RECEIVED,
             updated_at=now,
         )
-        session.add(row)
-        await session.flush()
-        return row
 
     @staticmethod
     async def lock(session: AsyncSession, message_id: int | str, actor: Actor) -> KafkaInbox:

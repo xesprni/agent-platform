@@ -2,6 +2,7 @@
 
 import hashlib
 from dataclasses import dataclass
+from datetime import datetime
 from enum import StrEnum
 from typing import Final
 
@@ -111,3 +112,5 @@ class ReceiveMessageCommand:
 
     record: InputRecord
     source: MessageSource
+    # 仅限事务内已批量核验来源坐标的接收端，此时由批末统一 flush。
+    batch_time: datetime | None = None

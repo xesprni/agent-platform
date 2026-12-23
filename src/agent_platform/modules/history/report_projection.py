@@ -10,7 +10,7 @@ from collections import Counter
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field, JsonValue, RootModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, Field, JsonValue, RootModel, ValidationError
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
@@ -32,10 +32,10 @@ from agent_platform.modules.history.report_contracts import (
 from agent_platform.modules.identity.schemas import Actor
 from agent_platform.modules.policies.feature_contracts import FeatureEvidence
 from agent_platform.modules.policies.models import Policy
-from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.modules.runs.models import Run, RunSnapshot, RunStatus
 from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError, InputRejectedError
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class _ProjectedJson(RootModel[JsonValue]):
@@ -270,7 +270,7 @@ class ReportFactProjection:
                 ),
                 created_at=aware(item.created_at),
                 completed_at=aware(item.completed_at) if item.completed_at else None,
-                result=TypeAdapter(JsonObject).validate_python(value) if available else None,
+                result=JSON_OBJECT_ADAPTER.validate_python(value) if available else None,
                 result_available=available,
                 nodes=_nodes(nodes, trace, field_keys.get(item.internal_id), item),
                 trace_truncated=bool(

@@ -128,6 +128,130 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/riskcenter/agent-cli/connections": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Connections
+     * @description 分页读取当前租户的连接。
+     */
+    get: operations["connections_admin_riskcenter_agent_cli_connections_get"];
+    put?: never;
+    /**
+     * Connect
+     * @description 验证并原子保存连接与私有草稿。
+     */
+    post: operations["connect_admin_riskcenter_agent_cli_connections_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/riskcenter/agent-cli/connections/{asset_id}/check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check
+     * @description 检查批准目标和版本优先级。
+     */
+    post: operations["check_admin_riskcenter_agent_cli_connections__asset_id__check_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/riskcenter/agent-cli/connections/{asset_id}/enabled": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Enabled
+     * @description 按预期修订启停租户范围的 CLI 连接。
+     */
+    post: operations["enabled_admin_riskcenter_agent_cli_connections__asset_id__enabled_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/riskcenter/agent-cli/connections/{asset_id}/upgrade": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Upgrade
+     * @description 首条进度前完成授权、目标及并发预检，HTTP 拒绝由统一异常处理器审计。
+     */
+    post: operations["upgrade_admin_riskcenter_agent_cli_connections__asset_id__upgrade_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/riskcenter/agent-cli/connections/{asset_id}/verify": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Verify
+     * @description 验证指定连接，可能产生模型费用。
+     */
+    post: operations["verify_admin_riskcenter_agent_cli_connections__asset_id__verify_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/riskcenter/agent-cli/presets": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Presets
+     * @description 在 API 隔离运行环境检测预设，Worker 调用前独立复核。
+     */
+    get: operations["presets_admin_riskcenter_agent_cli_presets_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/riskcenter/agent-resources/database": {
     parameters: {
       query?: never;
@@ -2825,7 +2949,10 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /** Models */
+    /**
+     * Models
+     * @description 只有 Agent 模型选择器显式请求 CLI，旧目录和 Workflow 保留 HTTP 协议。
+     */
     get: operations["models_admin_riskcenter_model_connections_get"];
     put?: never;
     /** Create Model */
@@ -2845,7 +2972,7 @@ export interface paths {
     };
     /**
      * Model
-     * @description 默认保留完整公开详情；轻量模式仅返回资产元数据。
+     * @description 完整详情限 HTTP 模型。metadata_only 同时可解析 CLI 标签，绝不加载绑定或凭据。
      */
     get: operations["model_admin_riskcenter_model_connections__asset_id__get"];
     put?: never;
@@ -4898,6 +5025,173 @@ export interface components {
        * @default 1
        */
       minimum_replay_samples?: number;
+    };
+    /**
+     * CliCheck
+     * @description 检查只执行无网络的版本探测。
+     */
+    CliCheck: {
+      /** Guidance */
+      guidance: string;
+      state: components["schemas"]["CliState"];
+      /** Target Version */
+      target_version: string | null;
+      /** Update Available */
+      update_available: boolean;
+    };
+    /**
+     * CliConnect
+     * @description 只接受模型名称和独立凭据。版本用于确认，不能覆盖服务端选择。
+     */
+    CliConnect: {
+      /**
+       * Api Key
+       * Format: password
+       */
+      api_key: string;
+      cli: components["schemas"]["CliId"];
+      /** Model Id */
+      model_id: string;
+      /** Name */
+      name: string;
+      /** Version */
+      version: string;
+    };
+    /**
+     * CliConnection
+     * @description 当前租户的 CLI 模型连接，独立于已发布 Agent 固定的修订。
+     */
+    CliConnection: {
+      cli: components["schemas"]["CliId"];
+      /** Enabled */
+      enabled: boolean;
+      /** Id */
+      id: string;
+      /** Model Id */
+      model_id: string;
+      /** Name */
+      name: string;
+      /** Revision */
+      revision: number;
+      /** Version */
+      version: string;
+    };
+    /**
+     * CliHealth
+     * @description 仅携带白名单生成的提示，不传出外部程序原文。
+     */
+    CliHealth: {
+      /** Guidance */
+      guidance: string;
+      state: components["schemas"]["CliState"];
+    };
+    /**
+     * CliId
+     * @description 稳定的适配器标识，同时作为部署清单的键。
+     * @enum {string}
+     */
+    CliId: "claude" | "codex" | "gemini" | "opencode" | "cursor" | "aider";
+    /**
+     * CliPage
+     * @description 分页连接目录。
+     */
+    CliPage: {
+      /** Items */
+      items: components["schemas"]["CliConnection"][];
+      /** Total */
+      total: number;
+    };
+    /**
+     * CliPreset
+     * @description 适配器目录及当前执行环境的非秘密信息。
+     */
+    CliPreset: {
+      cli: components["schemas"]["CliId"];
+      /** Connectable */
+      connectable: boolean;
+      /** Credential */
+      credential: string | null;
+      /** Executable */
+      executable: string;
+      /** Guidance */
+      guidance: string;
+      /** Model Hint */
+      model_hint?: string | null;
+      /** Model Id */
+      model_id: string | null;
+      /** Name */
+      name: string;
+      state: components["schemas"]["CliState"];
+      /** Version */
+      version: string | null;
+    };
+    /**
+     * CliProgress
+     * @description 更新流的一行。只有最后的 receipt 证明已提交，断流须核验修订。
+     */
+    CliProgress: {
+      /** Error Code */
+      error_code?: string | null;
+      /** Message */
+      message: string;
+      receipt?: components["schemas"]["CliReceipt"] | null;
+      /** Status */
+      status?: number | null;
+    };
+    /**
+     * CliReceipt
+     * @description 接入和更新结果。复检失败时保留已提交的修订号。
+     */
+    CliReceipt: {
+      connection: components["schemas"]["CliConnection"];
+      /** Guidance */
+      guidance: string;
+      /** Logs */
+      logs: string[];
+      /** Profile Id */
+      profile_id: string | null;
+      state: components["schemas"]["CliState"];
+    };
+    /**
+     * CliRevision
+     * @description 写入和付费验证均针对页面确认过的修订。
+     */
+    CliRevision: {
+      /** Expected Revision */
+      expected_revision: number;
+    };
+    /**
+     * CliState
+     * @description 本地发现不推断认证成功，只有实际推理回执可以证明可用。
+     * @enum {string}
+     */
+    CliState:
+      | "unknown"
+      | "installed"
+      | "missing"
+      | "unauthenticated"
+      | "error"
+      | "available"
+      | "disabled";
+    /**
+     * CliToggle
+     * @description 停用后禁止执行和升级，历史修订仍可查询。
+     */
+    CliToggle: {
+      /** Enabled */
+      enabled: boolean;
+      /** Expected Revision */
+      expected_revision: number;
+    };
+    /**
+     * CliUpgrade
+     * @description 目标须仍为服务端清单中最高的已批准版本。
+     */
+    CliUpgrade: {
+      /** Expected Revision */
+      expected_revision: number;
+      /** Target Version */
+      target_version: string;
     };
     /**
      * Completed
@@ -10703,6 +10997,231 @@ export interface operations {
       };
     };
   };
+  connections_admin_riskcenter_agent_cli_connections_get: {
+    parameters: {
+      query?: {
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CliPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  connect_admin_riskcenter_agent_cli_connections_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CliConnect"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CliReceipt"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  check_admin_riskcenter_agent_cli_connections__asset_id__check_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        asset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CliRevision"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CliCheck"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  enabled_admin_riskcenter_agent_cli_connections__asset_id__enabled_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        asset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CliToggle"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CliConnection"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  upgrade_admin_riskcenter_agent_cli_connections__asset_id__upgrade_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        asset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CliUpgrade"];
+      };
+    };
+    responses: {
+      /** @description 逐行发送 CliProgress，最终回执表示提交事实 */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/x-ndjson": components["schemas"]["CliProgress"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  verify_admin_riskcenter_agent_cli_connections__asset_id__verify_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        asset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CliRevision"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CliHealth"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  presets_admin_riskcenter_agent_cli_presets_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CliPreset"][];
+        };
+      };
+    };
+  };
   database_resources_admin_riskcenter_agent_resources_database_get: {
     parameters: {
       query?: {
@@ -16225,6 +16744,7 @@ export interface operations {
   models_admin_riskcenter_model_connections_get: {
     parameters: {
       query?: {
+        include_cli?: boolean;
         include_deleted?: boolean;
         limit?: number;
         offset?: number;

@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from agent_platform.modules.agent_cli.contracts import CliDeployment
 from agent_platform.modules.agents.grafana_mcp import GrafanaMCP
 from agent_platform.modules.identity.constants import SecurityDefaults
 from agent_platform.shared.branding import DeploymentEnvironment
@@ -32,6 +33,13 @@ class Settings(BaseSettings):
     database_url: str = Field(default="mysql+asyncmy://risk:risk@127.0.0.1:3306/risk", repr=False)
     environment: DeploymentEnvironment = DeploymentEnvironment.TEST
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
+    agent_notify_timeout_seconds: float = Field(default=0.2, gt=0, le=2)
+    agent_notify_connections: int = Field(default=64, ge=1, le=512)
+    agent_poll_min_seconds: float = Field(default=0.3, ge=0.1, le=1)
+    agent_poll_max_seconds: float = Field(default=2, ge=1, le=10)
+    agent_stream_recheck_seconds: float = Field(default=15, ge=1, le=15)
+    budget_timeout_seconds: float = Field(default=0.2, gt=0, le=2)
+    budget_connections: int = Field(default=16, ge=1, le=128)
     secret_key: SecretStr = Field(min_length=32)
     credential_key: SecretStr
     list_cache_enabled: bool = False
@@ -75,6 +83,7 @@ class Settings(BaseSettings):
     bootstrap_tenant_id: str = "default"
     cors_origins: list[str] = ["http://localhost:5173"]
     run_deadline_seconds: int = Field(default=120, ge=1, le=3600)
+    workflow_approval_wait_seconds: int = Field(default=3600, ge=1, le=86400)
     run_lease_seconds: int = Field(default=30, ge=1, le=300)
     kafka_message_submit_max_attempts: int = Field(default=20, ge=1, le=1000)
     kafka_message_max_bytes: int = Field(default=1048576, ge=1024, le=16777216)
@@ -86,6 +95,7 @@ class Settings(BaseSettings):
     dispatch_retry_seconds: int = Field(default=15, ge=1, le=300)
     payload_max_bytes: int = Field(default=1048576, ge=1024, le=16777216)
     policy_llm_max_concurrency: int = Field(default=8, ge=1, le=64)
+    agent_cli: CliDeployment = Field(default_factory=CliDeployment)
     agent_mcp_timeout_max_seconds: int = Field(default=120, ge=1, le=120)
     grafana_mcp_url: str | None = Field(default=None)
     grafana_mcp_token: SecretStr | None = Field(default=None, repr=False, exclude=True)

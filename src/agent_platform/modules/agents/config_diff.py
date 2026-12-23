@@ -2,7 +2,7 @@
 
 from typing import Final
 
-from pydantic import JsonValue, TypeAdapter
+from pydantic import JsonValue
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.config import Settings
@@ -11,6 +11,7 @@ from agent_platform.modules.agents.profiles import AgentProfileService
 from agent_platform.modules.identity.schemas import Actor
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.json import canonical_json, digest
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class AgentDiffLimits:
@@ -89,7 +90,7 @@ class AgentConfigDiff:
                 break
             changes.append(change)
         return {
-            "changes": TypeAdapter(JsonObject).validate_python({"items": changes})["items"],
+            "changes": JSON_OBJECT_ADAPTER.validate_python({"items": changes})["items"],
             "truncated": truncated,
             "scope": "config_and_dependency_bindings",
             "notice": "仅比较原始配置和固定依赖；名称、启停、可见性的历史变更请查看审计。",

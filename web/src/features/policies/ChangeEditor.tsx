@@ -1,5 +1,5 @@
 /** 草稿本地修改与权威 revision 分离；未保存内容不能送审或模拟，状态刷新后重新挂载编辑器。 */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { RejectReview } from "./RejectReview";
 import type { ChangeDiff } from "./ChangeEvidence";
 import { ChangeEditorMode } from "./ChangeEditorMode";
@@ -104,7 +104,14 @@ function ChangeEditorContent({
   const [simulationAttempted, setSimulationAttempted] = useState(false);
   const [simulationReport, setSimulationReport] = useState<unknown>();
   const [diffReport, setDiffReport] = useState<ChangeDiff>();
-  const bundleDirty = JSON.stringify(bundle) !== JSON.stringify(change.bundle);
+  const baseline = useMemo(
+    () => JSON.stringify(change.bundle),
+    [change.bundle],
+  );
+  const bundleDirty = useMemo(
+    () => JSON.stringify(bundle) !== baseline,
+    [bundle, baseline],
+  );
   // 已应用的预览样例只需离开保护；仅未应用输入阻止保存和执行门禁。
   const dirty = bundleDirty || localInputs.blocking;
   const guardDirty =
@@ -135,7 +142,11 @@ function ChangeEditorContent({
     if (!confirmation || dirty || !gatePassed)
       throw new Error("候选已变化，请刷新并重新确认。");
     if (!attempt.completed && confirmation.action === "publish") {
-      if (rolloutActive || !auth.can("publish") || change.status !== ChangeStates.approved)
+      if (
+        rolloutActive ||
+        !auth.can("publish") ||
+        change.status !== ChangeStates.approved
+      )
         throw new Error("当前候选不可发布。");
       await policyApi.action(change.id, "publish", {
         idempotency_key: confirmation.key,

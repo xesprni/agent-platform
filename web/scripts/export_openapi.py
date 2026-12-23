@@ -28,6 +28,7 @@ from agent_platform.modules.lists.contracts import (  # noqa: E402
     ListLimits,
 )
 from agent_platform.modules.policies.cashier_withdraw import CashierWithdrawOrder  # noqa: E402
+from agent_platform.modules.policies.compiler import CompilerLimits  # noqa: E402
 from agent_platform.modules.policies.kafka_input_contracts import KafkaInputLimits  # noqa: E402
 from agent_platform.modules.policies.llm.contracts import PolicyLlmConfig  # noqa: E402
 from agent_platform.modules.policies.output_contracts import (  # noqa: E402
@@ -60,6 +61,11 @@ def main() -> None:
             json.dumps(
                 {
                     "nodeKinds": [kind.value for kind in NodeKind],
+                    "jdmEditorLimits": {
+                        "maxBundleBytes": CompilerLimits.MAX_BUNDLE_BYTES,
+                        "maxRuleNodes": CompilerLimits.MAX_RULE_NODES,
+                        "maxGraphEdges": graph["edges"]["maxItems"],
+                    },
                     "reasons": {reason.name: reason.value for reason in ControlReason},
                     "maxCases": BranchConfig.model_json_schema()["properties"]["cases"]["maxItems"],
                     "maxLabelLength": branch["label"]["maxLength"],

@@ -1,6 +1,7 @@
 /** 会话恢复后，仅匿名访问需要读取安装状态；保护页原地址留给登录后继续访问。 */
 import { useState } from "react";
-import { Button, Feedback } from "../../components/ui";
+import { Button } from "../../components/Button";
+import { Feedback } from "../../components/feedback";
 import { useRequest } from "../../hooks/useRequest";
 import { AuthLayout } from "./AuthLayout";
 import { LoginPage } from "./LoginPage";

@@ -6,9 +6,9 @@ import secrets
 from datetime import UTC, datetime
 
 import jwt
-from pwdlib import PasswordHash
-from sqlalchemy import select
+from sqlalchemy import and_, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import defer
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import database_now
@@ -19,6 +19,7 @@ from agent_platform.modules.identity.authorization import AuthorizationReader
 from agent_platform.modules.identity.constants import AuthorizationMode, IdentityKind
 from agent_platform.modules.identity.initial_admin import InitialAdministrator
 from agent_platform.modules.identity.models import ApiKey, Identity
+from agent_platform.modules.identity.passwords import password_hash
 from agent_platform.modules.identity.schemas import (
     Actor,
     CreateIdentityCommand,
@@ -33,7 +34,7 @@ from agent_platform.modules.identity.session_contracts import (
 )
 from agent_platform.modules.identity.session_models import AuthSession, MfaFactor
 from agent_platform.modules.identity.session_service import SessionService
-from agent_platform.modules.identity.tokens import ConsoleTokens
+from agent_platform.modules.identity.tokens import ConsoleClaims, ConsoleTokens
 from agent_platform.shared.contracts import DomainError
 
 
@@ -43,7 +44,7 @@ class IdentityService:
     def __init__(self, session: AsyncSession, settings: Settings) -> None:
         self.session = session
         self.settings = settings
-        self.passwords = PasswordHash.recommended()
+        self.passwords = password_hash()
 
     @staticmethod
     def actor(identity: Identity) -> Actor:
@@ -64,7 +65,9 @@ class IdentityService:
     async def bootstrap(self) -> None:
         """部署命令幂等初始化管理员；API 启动不自动迁移或创建账号。"""
         if self.settings.bootstrap_password is None:
-            raise DomainError("BOOTSTRAP_PASSWORD_REQUIRED", "初始化需要 AGENT_PLATFORM_BOOTSTRAP_PASSWORD")
+            raise DomainError(
+                "BOOTSTRAP_PASSWORD_REQUIRED", "初始化需要 AGENT_PLATFORM_BOOTSTRAP_PASSWORD"
+            )
         existing = await self.session.scalar(
             select(Identity).where(
                 Identity.tenant_id == self.settings.bootstrap_tenant_id,
@@ -97,26 +100,95 @@ class IdentityService:
             }
         return result.model_dump()
 
+    async def _console_state(
+        self, claims: ConsoleClaims
+    ) -> tuple[Identity, AuthSession | None, int | None, datetime]:
+        """正式 AsyncSession 一次读取会话、因子与数据库时间，兼容仅提供 scalar 的旧读取端。"""
+        if hasattr(self.session, "execute"):
+            # sid、账号与当前因子在同一语句快照读取，不能沿用本会话缓存的旧授权。
+            record = (
+                await self.session.execute(
+                    select(Identity, AuthSession, MfaFactor.id, func.utc_timestamp(6))
+                    .options(defer(Identity.password_hash))
+                    .outerjoin(
+                        AuthSession,
+                        and_(
+                            AuthSession.uid == claims.sid,
+                            AuthSession.identity_id == Identity.id,
+                            AuthSession.tenant_id == Identity.tenant_id,
+                        ),
+                    )
+                    .outerjoin(
+                        MfaFactor,
+                        and_(
+                            MfaFactor.identity_id == Identity.id,
+                            MfaFactor.enabled.is_(True),
+                        ),
+                    )
+                    .where(
+                        Identity.uid == claims.sub,
+                        Identity.tenant_id == self.settings.bootstrap_tenant_id,
+                    )
+                    .execution_options(populate_existing=True)
+                )
+            ).one_or_none()
+            if record is None:
+                raise DomainError("UNAUTHENTICATED", "会话已失效", 401)
+            return record[0], record[1], record[2], record[3]
+
+        identity = await self.session.scalar(
+            select(Identity)
+            .where(
+                Identity.uid == claims.sub, Identity.tenant_id == self.settings.bootstrap_tenant_id
+            )
+            .execution_options(populate_existing=True)
+        )
+        if identity is None:
+            raise DomainError("UNAUTHENTICATED", "会话已失效", 401)
+        login = await self.session.scalar(
+            select(AuthSession)
+            .where(
+                AuthSession.uid == claims.sid,
+                AuthSession.identity_id == identity.id,
+                AuthSession.tenant_id == identity.tenant_id,
+            )
+            .execution_options(populate_existing=True)
+        )
+        factor = await self.session.scalar(
+            select(MfaFactor.id).where(
+                MfaFactor.identity_id == identity.id, MfaFactor.enabled.is_(True)
+            )
+        )
+        return identity, login, factor, await database_now(self.session)
+
     async def authenticate(self, token: str, *, allow_enrollment: bool = False) -> Actor:
         """只认证可信部署租户；逐次验证sid、epoch、因子和当前授权。"""
         if len(token) > AuthLimits.TOKEN_BYTES:
             raise DomainError("UNAUTHENTICATED", "登录已失效", 401)
         identity: Identity | None = None
+        now: datetime
+        factor_enabled: int | None = None
         auth_session: AuthSession | None = None
         expires: datetime | None = None
         if token.startswith("agp_"):
             if not self.settings.legacy_api_keys_enabled:
                 raise DomainError("UNAUTHENTICATED", "旧服务密钥已停用", 401)
-            key = await self.session.scalar(
-                select(ApiKey)
-                .join(Identity, Identity.id == ApiKey.identity_id)
-                .where(
-                    ApiKey.token_hash == hashlib.sha256(token.encode()).hexdigest(),
-                    ApiKey.enabled.is_(True),
-                    Identity.tenant_id == self.settings.bootstrap_tenant_id,
+            credential = (
+                await self.session.execute(
+                    select(Identity, func.utc_timestamp(6))
+                    .options(defer(Identity.password_hash))
+                    .join(ApiKey, Identity.id == ApiKey.identity_id)
+                    .where(
+                        ApiKey.token_hash == hashlib.sha256(token.encode()).hexdigest(),
+                        ApiKey.enabled.is_(True),
+                        Identity.tenant_id == self.settings.bootstrap_tenant_id,
+                    )
+                    .execution_options(populate_existing=True)
                 )
-            )
-            identity = await self.session.get(Identity, key.identity_id) if key else None
+            ).one_or_none()
+            if credential is None:
+                raise DomainError("UNAUTHENTICATED", "登录已失效或身份已停用", 401)
+            identity, now = credential
             if identity and (
                 identity.kind != "service" or identity.service_purpose == "application"
             ):
@@ -136,38 +208,35 @@ class IdentityService:
                         audience="agent-platform-api",
                         options={"require": ["sub", "exp", "iat"]},
                     )
-                    identity = await self.session.scalar(
-                        select(Identity).where(
-                            Identity.uid == parse_public_uid(claims["sub"]),
-                            Identity.tenant_id == self.settings.bootstrap_tenant_id,
+                    legacy = (
+                        await self.session.execute(
+                            select(Identity, MfaFactor.id, func.utc_timestamp(6))
+                            .options(defer(Identity.password_hash))
+                            .outerjoin(
+                                MfaFactor,
+                                and_(
+                                    MfaFactor.identity_id == Identity.id,
+                                    MfaFactor.enabled.is_(True),
+                                ),
+                            )
+                            .where(
+                                Identity.uid == parse_public_uid(claims["sub"]),
+                                Identity.tenant_id == self.settings.bootstrap_tenant_id,
+                            )
+                            .execution_options(populate_existing=True)
                         )
-                    )
+                    ).one_or_none()
+                    if legacy is None:
+                        raise DomainError("UNAUTHENTICATED", "登录已失效", 401)
+                    identity, factor_enabled, now = legacy
                     expires = datetime.fromtimestamp(claims["exp"], UTC).replace(tzinfo=None)
                 except (jwt.InvalidTokenError, ValueError, TypeError):
                     raise DomainError("UNAUTHENTICATED", "登录已失效", 401) from None
-                if identity and await self.session.scalar(
-                    select(MfaFactor.id).where(
-                        MfaFactor.identity_id == identity.id, MfaFactor.enabled.is_(True)
-                    )
-                ):
+                if factor_enabled is not None:
                     identity = None
             else:
                 claims_view = ConsoleTokens(self.settings).decode(token)
-                identity = await self.session.scalar(
-                    select(Identity).where(
-                        Identity.uid == claims_view.sub,
-                        Identity.tenant_id == self.settings.bootstrap_tenant_id,
-                    )
-                )
-                if identity:
-                    auth_session = await self.session.scalar(
-                        select(AuthSession).where(
-                            AuthSession.uid == claims_view.sid,
-                            AuthSession.identity_id == identity.id,
-                            AuthSession.tenant_id == identity.tenant_id,
-                        )
-                    )
-                now = await database_now(self.session)
+                identity, auth_session, factor_enabled, now = await self._console_state(claims_view)
                 if (
                     identity is None
                     or auth_session is None
@@ -189,16 +258,10 @@ class IdentityService:
             or identity.tenant_id != self.settings.bootstrap_tenant_id
         ):
             raise DomainError("UNAUTHENTICATED", "登录已失效或身份已停用", 401)
-        now = await database_now(self.session)
         if identity.locked_until is not None and identity.locked_until > now:
             raise DomainError("UNAUTHENTICATED", "账号当前不可认证", 401)
         actor = await AuthorizationReader(self.session).actor(identity)
         if identity.kind == "human":
-            factor_enabled = await self.session.scalar(
-                select(MfaFactor.id).where(
-                    MfaFactor.identity_id == identity.id, MfaFactor.enabled.is_(True)
-                )
-            )
             if auth_session is None:
                 raise DomainError("MFA_REQUIRED", "请先完成第二因素绑定和验证", 403)
             level = auth_session.access_level(

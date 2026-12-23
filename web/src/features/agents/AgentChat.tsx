@@ -1,7 +1,14 @@
 import { usePagination } from "../../hooks/usePagination";
 import { ArrowDown, MessageSquare, Plus, RefreshCw } from "lucide-react";
 /** 会话索引与 SSE 分开呈现；模型正文通过安全 Markdown 预览，不执行 HTML。 */
-import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { z } from "zod";
 import { api, ApiDefaults } from "../../api/client";
 import { listSchema } from "../../api/contracts";
@@ -28,6 +35,7 @@ import { useAgentSteering } from "./useAgentSteering";
 import { AgentSteeringLabels } from "./agentSteering";
 import { AgentConversationTranscript } from "./AgentConversationTranscript";
 import { AgentConversationSettings } from "./AgentConversationSettings";
+import type { AgentReplySource } from "./agentEventProjection";
 import { AgentEventTimeline } from "./AgentEventTimeline";
 import { ThreadProfileRevision } from "./ThreadProfileRevision";
 import { AgentThreadPurge } from "./AgentThreadPurge";
@@ -237,8 +245,7 @@ export function AgentChat({
   const reloadMessages = messages.reload;
   const freezeThread = useCallback(() => {
     setFrozenThreadId(threadId);
-    reloadThreads();
-  }, [threadId, reloadThreads]);
+  }, [threadId]);
   const syncSettled = useCallback(() => {
     reloadThreads();
     reloadMessages();
@@ -259,6 +266,7 @@ export function AgentChat({
     identityKey: `${selectionKey}:${threadId}:${can("read")}:${canExecute}:${canDebug}`,
     runId: displayRunId,
     events: stream.events,
+    callChainEvents: stream.callChainEvents,
     reply: stream.reply,
     enabled: canReadConversation,
   });
@@ -297,6 +305,7 @@ export function AgentChat({
     scopeKey: selectionKey,
     profileId,
     revision,
+    publishedRevision,
     debug: debug && canDebug,
     threadId,
     thread: selectedThread,
@@ -351,15 +360,26 @@ export function AgentChat({
     canRead: canReadConversation,
     canExecute: canExecute && !frozen,
     canSubmit: acceptingCorrections && canExecute && !frozen && !disabled,
-    events: stream.events,
+    events: stream.callChainEvents ?? stream.events,
     onChanged: reloadMessages,
   });
   const steeringMode = acceptingCorrections || steering.locked;
-  const correctionById = new Map(
-    steering.items.map((item) => [
-      item.id,
-      AgentSteeringLabels.status[item.status],
-    ]),
+  const correctionById = useMemo(
+    () =>
+      new Map(
+        steering.items.map((item) => [
+          item.id,
+          AgentSteeringLabels.status[item.status],
+        ]),
+      ),
+    [steering.items],
+  );
+  const persistedReplies = useMemo(
+    () =>
+      (canReadConversation ? messages.data?.items : undefined)
+        ?.filter((message) => message.role === "assistant")
+        .map(({ run_id, content }) => ({ run_id, content })) ?? [],
+    [canReadConversation, messages.data?.items],
   );
   const nextTarget = submission.target ?? target.target;
   const canSend =
@@ -509,6 +529,7 @@ export function AgentChat({
                   selectedThread?.active_run_id === null
                 }
                 onFrozen={freezeThread}
+                onRefreshThreads={reloadThreads}
                 onDirtyChange={(value) =>
                   setAuxiliaryDirty((current) =>
                     current.purge === value
@@ -646,15 +667,10 @@ export function AgentChat({
                 !waitingRun &&
                 messages.data?.items.length === 0 &&
                 recentEvents.events.length === 0 && (
-                  <div className="agent-chat-empty">
-                    <MessageSquare size={26} aria-hidden="true" />
-                    <h3>开始一段对话</h3>
-                    <p>
-                      {threadId
-                        ? "输入消息后发送，回复会保留在当前会话。"
-                        : "直接输入并发送，系统会自动创建会话。"}
-                    </p>
-                  </div>
+                  <EmptyConversation
+                    threadId={threadId}
+                    source={recentEvents.runId ? stream.source : undefined}
+                  />
                 )}
               {canReadConversation && (
                 <AgentNewerMessages
@@ -666,7 +682,8 @@ export function AgentChat({
                 />
               )}
               <AgentEventTimeline
-                events={recentEvents.events}
+                events={recentEvents.callChainEvents ?? recentEvents.events}
+                source={recentEvents.runId ? stream.source : undefined}
                 reply={recentEvents.reply}
                 runId={recentEvents.runId}
                 runStatus={active.current?.status}
@@ -675,11 +692,7 @@ export function AgentChat({
                     ? messages.data?.replyPreviews[recentEvents.runId]
                     : undefined
                 }
-                persistedReplies={
-                  (canReadConversation ? messages.data?.items : undefined)
-                    ?.filter((message) => message.role === "assistant")
-                    .map(({ run_id, content }) => ({ run_id, content })) ?? []
-                }
+                persistedReplies={persistedReplies}
               />
               {waitingRun && (
                 <AgentRunApproval
@@ -703,6 +716,11 @@ export function AgentChat({
             </div>
           </div>
           <Feedback error={stream.error || steering.query.error} />
+          {stream.exhausted && (
+            <Button onClick={() => setStreamRevision((value) => value + 1)}>
+              重新连接事件流
+            </Button>
+          )}
           <AgentMessageComposer
             key={composerKey}
             actions={
@@ -771,5 +789,31 @@ export function AgentChat({
         </div>
       </div>
     </OverlayActivityScope>
+  );
+}
+
+/** 只有增量而没有执行事件时，首批正文也应替换空态。 */
+function EmptyConversation({
+  threadId,
+  source,
+}: {
+  threadId: string;
+  source?: AgentReplySource;
+}) {
+  const receiving = useSyncExternalStore(
+    source?.subscribe ?? (() => () => undefined),
+    source?.isReceiving ?? (() => false),
+  );
+  if (receiving) return null;
+  return (
+    <div className="agent-chat-empty">
+      <MessageSquare size={26} aria-hidden="true" />
+      <h3>开始一段对话</h3>
+      <p>
+        {threadId
+          ? "输入消息后发送，回复会保留在当前会话。"
+          : "直接输入并发送，系统会自动创建会话。"}
+      </p>
+    </div>
   );
 }

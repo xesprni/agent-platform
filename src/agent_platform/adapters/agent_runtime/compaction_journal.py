@@ -30,7 +30,7 @@ class PersistentCompactionJournal:
         self.database, self.claim = database, claim
 
     async def _locked(self, session: AsyncSession) -> AgentRun:
-        await RunService.fenced(session, self.claim)
+        await RunService.lock_attempt(session, self.claim)
         await AgentProfileAccess.require_run(session, self.claim, database=self.database)
         row = await session.scalar(select(AgentRun).where(AgentRun.run_id == self.claim.internal_id).with_for_update())
         if row is None:

@@ -85,3 +85,52 @@ it("窄列收进更多，选择停止仍二次确认且取消不写入，宽列�
     screen.getByRole("button", { name: "停止 演示目标" }),
   ).not.toHaveAttribute("data-row-action-overflow");
 });
+
+it("多行共享观察器，同帧先读所有宽度且卸载行不再写入", async () => {
+  const calls: string[] = [];
+  const disconnect = vi.fn();
+  let resize = () => {};
+  const created = vi.fn();
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+        created();
+      }
+      observe() {}
+      disconnect() {
+        disconnect();
+      }
+    },
+  );
+  const { container, unmount } = render(
+    <div className="data-table">
+      {["甲", "乙"].map((label) => (
+        <RowActions key={label}>
+          <Button>{label}</Button>
+          <Button>日志</Button>
+        </RowActions>
+      ))}
+    </div>,
+  );
+  expect(created).toHaveBeenCalledOnce();
+  container.querySelectorAll(".row-actions").forEach((element) => {
+    vi.spyOn(element, "getBoundingClientRect").mockImplementation(() => {
+      calls.push("读");
+      return new DOMRect(0, 0, 80, 40);
+    });
+  });
+  container.querySelectorAll("button").forEach((button) => {
+    vi.spyOn(button, "toggleAttribute").mockImplementation(() => {
+      calls.push("写");
+      return true;
+    });
+  });
+  resize();
+  resize();
+  await waitFor(() => expect(calls.slice(0, 3)).toEqual(["读", "读", "写"]));
+  resize();
+  unmount();
+  expect(disconnect).toHaveBeenCalledOnce();
+});

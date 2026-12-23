@@ -16,24 +16,33 @@ from agent_platform.adapters.pools.registry import (
 )
 from agent_platform.modules.policies.schemas import ConnectionConfig, ConnectionSnapshot
 from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.network import PinnedHTTPTransport
 
 
-async def test_factory_maps_actual_http_and_sql_options(monkeypatch):
+async def test_factory_maps_actual_http_and_sql_options(
+    monkeypatch: pytest.MonkeyPatch, offline_endpoint_ip: str
+) -> None:
     http = connection()
     http.config.http_max_connections = 7
     http.config.http_max_keepalive_connections = 3
     http.config.keepalive_expiry_seconds = 19
     http.config.write_timeout_seconds = 2
-    resource = await DefaultPoolFactory(allowed_hosts=("source.test",)).create(http, Credential(generation="1"))
+    # HTTP 池在首次交付租约前才解析、校验并固定目标，单独构造工厂资源尚未完成这一步。
+    pools = PoolRegistry(Credentials(), factory=DefaultPoolFactory(allowed_hosts=("source.test",)))
     try:
-        assert resource.client.timeout.write == 2
-        assert resource.client.timeout.read == http.config.read_timeout_seconds
-        transport_pool = resource.client._transport._pool
-        assert transport_pool._max_connections == 7
-        assert transport_pool._max_keepalive_connections == 3
-        assert transport_pool._keepalive_expiry == 19
+        async with pools.lease(http, context()) as resource:
+            assert resource.client is not None
+            assert isinstance(resource.client._transport, PinnedHTTPTransport)
+            assert resource.client._transport is resource.http_transport
+            assert resource.client._transport.pins["source.test"] == (offline_endpoint_ip,)
+            assert resource.client.timeout.write == 2
+            assert resource.client.timeout.read == http.config.read_timeout_seconds
+            transport_pool = resource.client._transport._pool
+            assert transport_pool._max_connections == 7
+            assert transport_pool._max_keepalive_connections == 3
+            assert transport_pool._keepalive_expiry == 19
     finally:
-        await resource.close()
+        await pools.close()
     from agent_platform.adapters.pools import registry
 
     original = registry.create_async_engine

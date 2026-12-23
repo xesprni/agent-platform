@@ -20,6 +20,8 @@
 docker build -t agent-platform:latest .
 ```
 
+默认基础镜像为 `python:3.12.16-slim-bookworm`。构建时先按[微软 Debian 12 仓库公钥指纹](https://learn.microsoft.com/en-us/linux/packages#microsoftasc)校验下载的密钥，再由 APT 校验仓库签名，安装 `msodbcsql18=18.7.2.1-1` 并检查驱动注册。指纹变化或固定版本下架会中止构建。升级前应核对微软公告和 amd64、arm64 两个仓库索引，更新 `Dockerfile` 并在目标架构重新构建。
+
 镜像默认 `APOLLO_ENABLED=false`，直接读取进程环境变量（推荐通过 Kubernetes Secret / ConfigMap 注入）。如需对接自建 Apollo 配置中心，在容器环境中设置：
 
 - `APOLLO_ENABLED=true`
@@ -92,6 +94,7 @@ AGENT_PLATFORM_LIST_CACHE_CLUSTER_ENABLED=true
 
 ## 4. Kubernetes 探针与 Prometheus 监控
 
+- 默认镜像通过 Apollo 入口分别启动 control、rule、agent。`AGENT_PLATFORM_WORKER_{CONTROL,RULE,AGENT}_CONCURRENCY` 默认依次为 1、2、2。旧 `AGENT_PLATFORM_WORKER_CONCURRENCY` 仅为 rule 和 agent 提供回退值，需重新核算总进程与连接预算。绕开镜像入口时请按[启动说明](../src/agent_platform/entrypoints/worker/README.md)显式启用隔离。
 - 组合容器探针与优雅停机参考 [`deploy/kubernetes/combined-runtime.patch.yaml`](../deploy/kubernetes/combined-runtime.patch.yaml)：
   - 存活探针：`GET /health/live`
   - 就绪探针：`GET /health/ready`

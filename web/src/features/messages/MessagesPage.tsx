@@ -83,6 +83,7 @@ function MessageDirectory() {
       },
       [path, timeError],
     ),
+    { keepPreviousData: true, previousDataKey: statisticsPath },
   );
 
   useDirectoryPageBounds({

@@ -6,7 +6,7 @@ import logging
 from fastapi import Request
 
 from agent_platform.api.middleware.access_fields import safe_request_path
-from agent_platform.modules.audit.models import AuditRecord
+from agent_platform.modules.audit.models import AuditLimits, AuditRecord
 from agent_platform.shared.request_context import write_event
 
 logger = logging.getLogger("agent_platform.security")
@@ -17,14 +17,52 @@ if not logger.hasHandlers():
     logger.addHandler(handler)
 
 
-async def record_http_rejection(request: Request, status: int, code: str) -> None:
-    """只接收服务端错误码；数据库失败有明确告警事件，不能静默声称已持久化。"""
+async def record_acceptance_rollback(request: Request, application_uid: str) -> None:
+    """受理和业务审计已一起回滚。脱敏事件关联应用，独立事务只记录 HTTP 拒绝。"""
+    actor = request.state.authenticated_actor
+    write_event(logger, "security.application.acceptance_rolled_back", {
+        "trace_id": request.state.trace_id,
+        "tenant_id": actor.tenant_id,
+        "actor_id": actor.id,
+        "application_id": application_uid,
+        "resource_id": safe_request_path(request.url.path)[: AuditLimits.REJECTION_PATH_CHARS],
+        "method": request.method,
+        "status": 503,
+        "error_code": "ACCEPTANCE_UNAVAILABLE",
+    })
+    await record_http_rejection(request, 503, "HTTP_503", path_logged=True)
+
+
+def _rejection_resource(request: Request, path: str) -> str:
+    """长路径优先用路由模板保留末尾动作。未匹配或模板仍过长时同样受索引长度约束。"""
+    if len(path) <= AuditLimits.RESOURCE_ID_CHARS:
+        return path
+    route = getattr(request, "scope", {}).get("route")
+    template = getattr(route, "path", None)
+    resource = safe_request_path(template) if template else path
+    return resource[: AuditLimits.RESOURCE_ID_CHARS]
+
+
+async def record_http_rejection(
+    request: Request, status: int, code: str, *, path_logged: bool = False
+) -> None:
+    """只接收服务端错误码。仅同一追踪事件已记录脱敏路径时省略副本，落库失败仍告警。"""
     request.state.rejection_audited = True
     database = getattr(request.app.state, "database", None)
     actor = getattr(request.state, "authenticated_actor", None)
     trace = getattr(request.state, "trace_id", None)
+    path = safe_request_path(request.url.path)[: AuditLimits.REJECTION_PATH_CHARS]
     fields = {"trace_id": trace, "status": status, "error_code": code}
     metrics = getattr(request.app.state, "http_metrics", None)
+    # 仅过滤未进入身份/业务链路的高频协议错误；登录、越权和不确定写入继续持久审计。
+    if (actor is None and status in {404, 405, 422, 429}
+            and getattr(request.state, "business_session", None) is None
+            and "RESULT_UNKNOWN" not in code
+            and not request.headers.get("authorization") and not request.cookies):
+        write_event(logger, "security.http.rejected", {
+            **fields, "method": request.method, "resource_id": path,
+        })
+        return
     if database is None:
         if metrics is not None:
             metrics.audit_failures.inc()
@@ -36,6 +74,10 @@ async def record_http_rejection(request: Request, status: int, code: str) -> Non
             active = getattr(request.state, "business_session", None)
             if active is not None and active.in_transaction():
                 await active.rollback()
+        resource = _rejection_resource(request, path)
+        payload: dict[str, object] = {"method": request.method, "status": status, "error_code": code}
+        if resource != path and not path_logged:
+            payload["path"] = path
         async with asyncio.timeout(2), database.sessions.begin() as session:
             session.add(
                 AuditRecord(
@@ -51,8 +93,8 @@ async def record_http_rejection(request: Request, status: int, code: str) -> Non
                     if status >= 500
                     else "rejected",
                     trace_id=trace,
-                    resource_id=safe_request_path(request.url.path)[:160],
-                    payload={"method": request.method, "status": status, "error_code": code},
+                    resource_id=resource,
+                    payload=payload,
                 )
             )
     except Exception:

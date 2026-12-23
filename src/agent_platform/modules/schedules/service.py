@@ -6,7 +6,7 @@ from builtins import list as list_type
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -41,6 +41,7 @@ from agent_platform.modules.schedules.schemas import (
 from agent_platform.modules.schedules.transactions import ScheduleTransactionRunner
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import check_size, digest
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -279,7 +280,7 @@ class ScheduleService:
                     .limit(limit)
                 )
             ).all()
-            return TypeAdapter(JsonObject).validate_python({"items": await self.describe_many(session, list(rows)), "total": total or 0})
+            return JSON_OBJECT_ADAPTER.validate_python({"items": await self.describe_many(session, list(rows)), "total": total or 0})
 
     async def get(self, schedule_id: str, actor: Actor) -> JsonObject:
         async with self.database.sessions() as session:
@@ -304,7 +305,7 @@ class ScheduleService:
                     .limit(limit)
                 )
             ).all()
-            return TypeAdapter(JsonObject).validate_python({"items": await self.describe_triggers(session, list(rows)), "total": total or 0})
+            return JSON_OBJECT_ADAPTER.validate_python({"items": await self.describe_triggers(session, list(rows)), "total": total or 0})
 
     async def report(self, query: ScheduleReportQuery, actor: Actor) -> ScheduleAnalysisReport:
         """审计读取单次分析报告；read/edit/data.read 缺一不可。

@@ -1,7 +1,10 @@
 /** 首次管理员表单；确认密码仅在本地核对，不随创建请求发送。 */
 import { useState } from "react";
 import { ApiError } from "../../api/client";
-import { Button, Feedback, Field, Input } from "../../components/ui";
+import { Button } from "../../components/Button";
+import { Feedback } from "../../components/feedback";
+import { Field } from "../../components/Field";
+import { Input } from "../../components/controls";
 import { useMutation } from "../../hooks/useRequest";
 import { createAdministrator, readSetupStatus } from "./setupApi";
 

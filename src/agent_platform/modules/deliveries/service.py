@@ -3,9 +3,10 @@
 import secrets
 from dataclasses import dataclass
 from datetime import datetime, timedelta
+from enum import Enum, auto
 from typing import Final
 
-from sqlalchemy import String, cast, func, literal, or_, select
+from sqlalchemy import ColumnElement, String, and_, cast, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.adapters.delivery.sinks import SinkRequest
@@ -41,11 +42,68 @@ class DeliveryDefaults:
     """租约留出平台确认时间；自动恢复耗尽后使用显式永不调度时间。"""
 
     MESSAGE_PREVIEW_CHARS: Final = 1200
+    MESSAGE_BATCH_SIZE: Final = 512
     MAX_MESSAGE_SEARCH_CHARS: Final = 256
     CONFIRMATION_GRACE_SECONDS: Final = 15
     MAX_BACKOFF_SECONDS: Final = 60
     MAX_BACKOFF_EXPONENT: Final = 6
     NEVER_AUTO_RETRY: Final = datetime.max.replace(microsecond=0)
+
+
+@dataclass(frozen=True, kw_only=True)
+class _MessageSearch:
+    """同一租户、授权及筛选范围内逐批匹配，内存只留当前批游标和目标页。"""
+
+    tenant_id: str
+    message: str
+    conditions: tuple[ColumnElement[bool], ...]
+
+    async def page(
+        self, session: AsyncSession, *, limit: int, offset: int
+    ) -> tuple[list[int], int]:
+        """必须在新会话首条查询前调用。单次请求共用快照，避免翻批间状态变化影响总数。"""
+        await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        ordered = (
+            select(ResultDelivery.id, ResultDelivery.created_at)
+            .join(Run, Run.id == ResultDelivery.run_id)
+            .outerjoin(Policy, Policy.id == ResultDelivery.policy_id)
+            .where(*self.conditions)
+            .order_by(ResultDelivery.created_at.desc(), ResultDelivery.id.desc())
+            .limit(DeliveryDefaults.MESSAGE_BATCH_SIZE)
+        )
+        matched = cast(ResultDelivery.payload, String).contains(self.message, autoescape=True)
+        total = 0
+        page: list[int] = []
+        window = ordered
+        while True:
+            # LIMIT 形成不可合并的候选派生表。只为这一批主键匹配完整正文，返回布尔值。
+            batch = window.subquery()
+            rows = (
+                await session.execute(
+                    select(batch.c.id, batch.c.created_at, matched.label("matched"))
+                    .select_from(batch)
+                    .join(ResultDelivery, ResultDelivery.id == batch.c.id)
+                    .where(ResultDelivery.tenant_id == self.tenant_id)
+                    .order_by(batch.c.created_at.desc(), batch.c.id.desc())
+                )
+            ).all()
+            for row in rows:
+                if row.matched:
+                    if offset <= total < offset + limit:
+                        page.append(row.id)
+                    total += 1
+            if len(rows) < DeliveryDefaults.MESSAGE_BATCH_SIZE:
+                return page, total
+            cursor = rows[-1]
+            window = ordered.where(
+                or_(
+                    ResultDelivery.created_at < cursor.created_at,
+                    and_(
+                        ResultDelivery.created_at == cursor.created_at,
+                        ResultDelivery.id < cursor.id,
+                    ),
+                )
+            )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -77,6 +135,13 @@ class DeliveryClaim:
     connection: ConnectionSnapshot | None
     context: ExecutionContext
     request: SinkRequest
+
+
+class ClaimStatus(Enum):
+    """空队列才允许休眠，跳过表示已推进一条无需外发的记录。"""
+
+    EMPTY = auto()
+    SKIPPED = auto()
 
 
 class DeliveryService:
@@ -158,26 +223,16 @@ class DeliveryService:
         if query.start_at and query.end_at and query.start_at > query.end_at:
             raise DomainError("INVALID_TIME_RANGE", "开始时间不能晚于结束时间")
         # 最后一次实际发送尝试；未尝试记录展示待发送，筛选时使用其创建时间。
-        latest_attempt = (
-            select(func.max(DeliveryAttempt.started_at))
-            .where(DeliveryAttempt.delivery_id == ResultDelivery.id)
-            .correlate(ResultDelivery)
-            .scalar_subquery()
-        )
-        send_time = func.coalesce(ResultDelivery.sent_at, latest_attempt)
+        send_time = func.coalesce(ResultDelivery.sent_at, ResultDelivery.last_attempt_at)
         filter_time = func.coalesce(send_time, ResultDelivery.created_at)
-        conditions = [ResultDelivery.tenant_id == actor.tenant_id]
-        if query.message:
-            conditions.append(
-                cast(ResultDelivery.payload, String).contains(query.message, autoescape=True)
-            )
+        conditions: list[ColumnElement[bool]] = [ResultDelivery.tenant_id == actor.tenant_id]
         if query.start_at:
             conditions.append(filter_time >= aware(query.start_at).replace(tzinfo=None))
         if query.end_at:
             conditions.append(filter_time <= aware(query.end_at).replace(tzinfo=None))
         if query.destination_id:
             conditions.append(
-                ResultDelivery.target["destination_id"].as_string()
+                ResultDelivery.destination_uid
                 == str(parse_public_uid(query.destination_id))
             )
         for column, value in (
@@ -191,10 +246,6 @@ class DeliveryService:
         ):
             if value is not None:
                 conditions.append(column == value)
-        if query.policy_id is not None:
-            conditions.append(Policy.uid == parse_public_uid(query.policy_id))
-        if query.run_id is not None:
-            conditions.append(Run.uid == parse_public_uid(query.run_id))
         fields = [
             getattr(ResultDelivery, name)
             for name in DeliverySummary.model_fields
@@ -219,6 +270,17 @@ class DeliveryService:
             ]
         )
         async with self.database.sessions() as session:
+            total: int | None = None
+            offset = query.offset
+            if query.message:
+                search = _MessageSearch(
+                    tenant_id=actor.tenant_id, message=query.message, conditions=tuple(conditions)
+                )
+                ids, total = await search.page(session, limit=query.limit, offset=offset)
+                if not ids:
+                    return {"items": [], "total": total}
+                conditions.append(ResultDelivery.id.in_(ids))
+                offset = 0
             rows = (
                 (
                     await session.execute(
@@ -228,19 +290,20 @@ class DeliveryService:
                         .where(*conditions)
                         .order_by(ResultDelivery.created_at.desc(), ResultDelivery.id.desc())
                         .limit(query.limit)
-                        .offset(query.offset)
+                        .offset(offset)
                     )
                 )
                 .mappings()
                 .all()
             )
-            total = await session.scalar(
-                select(func.count())
-                .select_from(ResultDelivery)
-                .join(Run, Run.id == ResultDelivery.run_id)
-                .outerjoin(Policy, Policy.id == ResultDelivery.policy_id)
-                .where(*conditions)
-            )
+            if total is None:
+                total = await session.scalar(
+                    select(func.count())
+                    .select_from(ResultDelivery)
+                    .join(Run, Run.id == ResultDelivery.run_id)
+                    .outerjoin(Policy, Policy.id == ResultDelivery.policy_id)
+                    .where(*conditions)
+                )
             return {"items": [dict(row) for row in rows], "total": total or 0}
 
     async def attempts(
@@ -384,7 +447,14 @@ class DeliveryService:
             or (isinstance(output, dict) and output.get("connection_ref") is not None)
         )
 
-    async def claim(self) -> DeliveryClaim | None:
+    async def claim(self, *, distinguish: bool = False) -> DeliveryClaim | ClaimStatus | None:
+        """兼容原单次领取接口，工作循环显式区分跳过和空队列。"""
+        result = await self._claim()
+        if not distinguish and isinstance(result, ClaimStatus):
+            return None
+        return result
+
+    async def _claim(self) -> DeliveryClaim | ClaimStatus:
         """每次只领取一个目标，按数据库时钟恢复过期租约且限制累计预算。"""
         async with self.database.sessions.begin() as session:
             now = await database_now(session)
@@ -407,7 +477,7 @@ class DeliveryService:
                 .with_for_update(skip_locked=True)
             )
             if row is None:
-                return None
+                return ClaimStatus.EMPTY
             output_snapshot = row.target.get("output")
             output_kind = (
                 output_snapshot.get("kind")
@@ -438,7 +508,7 @@ class DeliveryService:
                     row.error_code = "DELIVERY_LEASE_EXPIRED"
                     row.next_attempt_at = DeliveryDefaults.NEVER_AUTO_RETRY
                     row.token, row.lease_until = None, None
-                    return None
+                    return ClaimStatus.SKIPPED
                 row.status = DeliveryStatus.PENDING
                 row.error_code = None
                 row.next_attempt_at = now
@@ -448,18 +518,18 @@ class DeliveryService:
                 # the no-resend rule. Freeze them on first observation.
                 row.next_attempt_at = DeliveryDefaults.NEVER_AUTO_RETRY
                 row.token, row.lease_until = None, None
-                return None
+                return ClaimStatus.SKIPPED
             if row.expires_at is not None and row.expires_at <= now:
                 row.status, row.error_code = DeliveryStatus.EXPIRED, "OUTPUT_EXPIRED"
                 row.token, row.lease_until = None, None
-                return None
+                return ClaimStatus.SKIPPED
             blocked = row.target.get("blocked")
             if isinstance(blocked, str) and blocked:
                 row.status = DeliveryStatus.FAILED
                 row.error_code = blocked
                 row.next_attempt_at = DeliveryDefaults.NEVER_AUTO_RETRY
                 row.token, row.lease_until = None, None
-                return None
+                return ClaimStatus.SKIPPED
             if row.deadline <= now or row.attempt >= row.max_attempts:
                 if expired_lease:
                     row.status = DeliveryStatus.UNKNOWN
@@ -469,7 +539,7 @@ class DeliveryService:
                 # 自动恢复耗尽后不反复选中UNKNOWN；保留事实并将next_attempt移至明确远期。
                 row.next_attempt_at = DeliveryDefaults.NEVER_AUTO_RETRY
                 row.token, row.lease_until = None, None
-                return None
+                return ClaimStatus.SKIPPED
             if self._legacy_mysql_target(row):
                 # 不改写固定 target/payload；只停止旧目标的自动恢复。
                 row.status = (
@@ -480,8 +550,9 @@ class DeliveryService:
                 row.error_code = DeliveryErrors.MYSQL_LEGACY_TARGET
                 row.next_attempt_at = DeliveryDefaults.NEVER_AUTO_RETRY
                 row.token, row.lease_until = None, None
-                return None
+                return ClaimStatus.SKIPPED
             output = ResultOutput.model_validate(row.target["output"])
+            row.last_attempt_at = now
             row.attempt += 1
             row.token = secrets.token_hex(24)
             row.lease_until = now + timedelta(

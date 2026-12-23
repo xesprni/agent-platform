@@ -47,6 +47,9 @@ class CombinedRuntimeEnv:
     DIRECTORY: Final = "AGENT_PLATFORM_COMBINED_RUNTIME_DIR"
     GENERATION: Final = "AGENT_PLATFORM_COMBINED_GENERATION"
     KAFKA_INGRESS: Final = "AGENT_PLATFORM_KAFKA_INGRESS_ENABLED"
+    CONTROL_CONCURRENCY: Final = "AGENT_PLATFORM_WORKER_CONTROL_CONCURRENCY"
+    DEFAULT_CONTROL_CONCURRENCY: Final = 1
+    CONTAINER_MODULE: Final = "agent_platform.entrypoints.container_start"
     RESULT_DELIVERY: Final = "AGENT_PLATFORM_DELIVERY_ENABLED"
 
 
@@ -75,6 +78,8 @@ class CombinedHealthSettings(CombinedRoleSettings):
     """组合模式由启动器注入唯一代数；独立命令默认不要求同一 Pod 内存在其它角色。"""
 
     model_config = SettingsConfigDict(env_prefix="AGENT_PLATFORM_COMBINED_", extra="ignore")
+    split_workers: bool = False
+    worker_queue: str = ""
     generation: str = ""
     runtime_dir: Path = Path("/tmp/agent-platform-runtime")
     heartbeat_timeout_seconds: float = Field(default=30, ge=10, le=300)
@@ -168,7 +173,10 @@ class RuntimeHealth:
             worker=worker,
             beat=beat,
         )
-        path = self.settings.runtime_dir / f"{role}.json"
+        name = str(role)
+        if role == Role.WORKER and self.settings.split_workers:
+            name += "_" + self.settings.worker_queue
+        path = self.settings.runtime_dir / f"{name}.json"
         temporary = path.with_suffix(f".{process.pid}.tmp")
         temporary.write_text(heartbeat.model_dump_json(exclude_none=True), encoding="utf-8")
         os.replace(temporary, path)
@@ -184,8 +192,24 @@ class RuntimeHealth:
         return {role: self._observe_role(role) for role in self.settings.roles}
 
     def _observe_role(self, role: Role) -> RoleObservation:
+        if role != Role.WORKER or not self.settings.split_workers:
+            return self._sample(role, str(role))
+        samples = [self._sample(role, f"worker_{queue}") for queue in ("control", "rule", "agent")]
+        for sample in samples:
+            if sample.phase != RolePhase.ACTIVE:
+                return sample
+        loads = [sample.worker for sample in samples if sample.worker is not None]
+        if len(loads) != len(samples):
+            return RoleObservation(phase=RolePhase.ACTIVE)
+        return RoleObservation(phase=RolePhase.ACTIVE, worker=WorkerLoad(
+            active_tasks=sum(load.active_tasks for load in loads),
+            pool_slots=(sum(load.pool_slots or 0 for load in loads)
+                        if all(load.pool_slots is not None for load in loads) else None),
+        ))
+
+    def _sample(self, role: Role, name: str) -> RoleObservation:
         try:
-            with (self.settings.runtime_dir / f"{role}.json").open("rb") as source:
+            with (self.settings.runtime_dir / f"{name}.json").open("rb") as source:
                 data = source.read(self.MAX_RECORD_BYTES + 1)
             if len(data) > self.MAX_RECORD_BYTES:
                 return RoleObservation(phase=RolePhase.MISSING)

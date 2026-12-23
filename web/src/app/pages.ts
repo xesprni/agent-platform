@@ -1,5 +1,6 @@
 /** 业务页面按访问加载；认证门外不请求编辑器、证据和管理页面代码。 */
 import { lazy } from "react";
+export const CliPage = lazy(() => import("../features/agent-cli/CliPage"));
 export const ComponentStatusPage = lazy(() =>
   import("../features/system-components/ComponentStatusPage").then(
     (module) => ({
@@ -244,6 +245,14 @@ export const WorkflowTriggerDetailPage = lazy(() =>
   })),
 );
 
-export { DeliveryChannelsPage } from "../features/deliveries/DeliveryChannelsPage";
+export const DeliveryChannelsPage = lazy(() =>
+  import("../features/deliveries/DeliveryChannelsPage").then((module) => ({
+    default: module.DeliveryChannelsPage,
+  })),
+);
 
-export { DestinationEditorPage } from "../features/deliveries/DestinationEditorPage";
+export const DestinationEditorPage = lazy(() =>
+  import("../features/deliveries/DestinationEditorPage").then((module) => ({
+    default: module.DestinationEditorPage,
+  })),
+);

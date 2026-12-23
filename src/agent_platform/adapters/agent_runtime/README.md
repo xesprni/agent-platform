@@ -6,6 +6,8 @@
 
 Celery 子进程在固定事件循环中装配 `Database`、`bootstrap.runtime.Runtime` 和 `AgentPersistenceFactory`。网页首次设置、部署 CLI 及已有安装的组件状态页统一由 `bootstrap.sdk_schema.SdkSchemaService` 在同库锁内调用官方 Saver/Store 初始化。Worker 在执行期间只调用 `open()`，退出时先排空 Agent 图，再关闭持久池。
 
+Store 运行池和结构读探针均显式传入 `store_json.deserialize_store_value`。asyncmy 返回的 UTF-8 字节串和文本由标准库 `json.loads` 解码为对象，格式错误直接失败。SDK 对已解码字典直接透传。此措施绕过 Store 读取时默认的 `orjson.loads`，不替换 Saver 的序列化协议，也不消除 `langgraph-checkpoint-mysql==3.0.0` 对 orjson 的依赖。升级适配器时复核加载路径，运行 `uv run pytest tests/unit/test_agent_store_json.py tests/unit/test_sdk_schema.py`。
+
 ```python
 # 示意：database、settings、runtime、persistence 已由宿主装配和打开。
 worker = AgentWorker(database, settings, runtime, persistence)

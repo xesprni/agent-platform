@@ -1,5 +1,6 @@
 """MySQL 业务连接池和事务基座；每个异步任务单独创建 Session。"""
 
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from uuid import uuid4
 
@@ -61,6 +62,8 @@ class Database:
 
     def __init__(self, settings: Settings) -> None:
         # 某些维护入口只导入少数模块；完整登记才能发现其他模块指向待删父表的引用。
+        self.agent_publisher: Callable[[str], Awaitable[None]] | None = None
+        self.run_wakeup: Callable[[str, str], None] | None = None
         load_models()
         self.engine = create_async_engine(
             settings.database_url,
@@ -80,6 +83,11 @@ class Database:
             if settings.db_pool_size > 0 and settings.db_max_overflow >= 0
             else None
         )
+
+    def wake_run(self, kind: str, run_id: str) -> None:
+        """宿主可注入有界唤醒器。仅供已提交用例调用，维护进程仍由控制轮询派发。"""
+        if self.run_wakeup is not None:
+            self.run_wakeup(kind, run_id)
 
     def pool_metrics(self) -> DatabasePoolMetrics:
         """读取 SQLAlchemy 队列池当前已借出和已归还的连接数，无需向 MySQL 发起请求。"""

@@ -17,6 +17,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeout
 from agent_platform.adapters.delivery.sinks import ResultSinkRegistry, SinkUncertain
 from agent_platform.adapters.pools.registry import PoolRegistry
 from agent_platform.modules.deliveries.service import (
+    ClaimStatus,
     DeliveryClaim,
     DeliveryDefaults,
     DeliveryOutcome,
@@ -32,6 +33,7 @@ class DeliveryWorkerSettings(BaseSettings):
     """进程的批次、轮询间隔和平台回执保存重试预算，时间均以秒计。"""
 
     model_config = SettingsConfigDict(env_prefix="AGENT_PLATFORM_DELIVERY_", env_file=".env", extra="ignore")
+    concurrency: int = Field(default=16, ge=1, le=64)
     batch_size: int = Field(default=50, ge=1, le=500)
     tick_seconds: float = Field(default=1, ge=0.1, le=60)
     confirmation_attempts: int = Field(default=3, ge=1, le=5)
@@ -69,9 +71,11 @@ class DeliveryWorker:
 
     async def once(self) -> bool:
         """处理一个已领取目标。保存失败向宿主传播，保留数据库的权威租约状态。"""
-        claim = await self.service.claim()
-        if claim is None:
+        claim = await self.service.claim(distinguish=True)
+        if claim is None or claim is ClaimStatus.EMPTY:
             return False
+        if claim is ClaimStatus.SKIPPED:
+            return True
         receipt: JsonObject | None = None
         try:
             async with asyncio.timeout(claim.request.output.timeout_seconds):

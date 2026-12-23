@@ -3,6 +3,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useMemo,
   useLayoutEffect,
   useState,
   type ReactNode,
@@ -97,20 +98,20 @@ function ThemeDisplay({
         ?.setAttribute("content", shellColor);
   }, [preferences, resolvedTheme]);
 
+  const value = useMemo<ThemeContextValue>(
+    () => ({
+      ...controller,
+      theme,
+      resolvedTheme,
+      systemTheme: system,
+      setTheme: (mode) => {
+        void controller.savePreferences({ ...preferences, mode });
+      },
+    }),
+    [controller, theme, resolvedTheme, system, preferences],
+  );
   return (
-    <ThemeContext.Provider
-      value={{
-        ...controller,
-        theme,
-        resolvedTheme,
-        systemTheme: system,
-        setTheme: (mode) => {
-          void controller.savePreferences({ ...preferences, mode });
-        },
-      }}
-    >
-      {children}
-    </ThemeContext.Provider>
+    <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>
   );
 }
 
@@ -125,28 +126,26 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     window.addEventListener("storage", synchronize);
     return () => window.removeEventListener("storage", synchronize);
   }, []);
-  return (
-    <ThemeDisplay
-      controller={{
-        preferences: { ...ThemeDefaults.preferences, mode },
-        revision: 0,
-        status: "ready",
-        error: "",
-        reload: () => setMode(readGuestMode()),
-        async savePreferences(next) {
-          setMode(next.mode);
-          try {
-            window.localStorage.setItem(ThemeSettings.storageKey, next.mode);
-          } catch {
-            /* 匿名模式在当前页仍然有效。 */
-          }
-          return true;
-        },
-      }}
-    >
-      {children}
-    </ThemeDisplay>
+  const controller = useMemo<ThemeController>(
+    () => ({
+      preferences: { ...ThemeDefaults.preferences, mode },
+      revision: 0,
+      status: "ready",
+      error: "",
+      reload: () => setMode(readGuestMode()),
+      async savePreferences(next) {
+        setMode(next.mode);
+        try {
+          window.localStorage.setItem(ThemeSettings.storageKey, next.mode);
+        } catch {
+          /* 匿名模式在当前页仍然有效。 */
+        }
+        return true;
+      },
+    }),
+    [mode],
   );
+  return <ThemeDisplay controller={controller}>{children}</ThemeDisplay>;
 }
 
 /** 按已验证的租户和用户标识挂载一次，路由与显示偏好变化均保留工作区实例。 */

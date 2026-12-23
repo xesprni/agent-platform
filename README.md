@@ -8,6 +8,7 @@ Agent Platform 是一个融合**可视化规则引擎（ZEN / JDM）**、**受�
 
 - **可视化决策编排（DAG + ZEN/JDM）**：支持上下文、多源取数、特征聚合、条件分支/汇合、并行 JDM 决策表、受控 LLM 节点、固定版本策略调用与已发布 Agent 节点；前端内置真实 `@gorules/jdm-editor` 可视化决策表编辑器。
 - **受治理 AI 智能体（Deep Agents）**：支持多模型供应（OpenAI / Anthropic / OpenAI-Compatible 等）、固定版本 Skill、MCP 工具白名单、数据库账号执行工具（`database.execute`）、人工审批中断与恢复（`WAITING_APPROVAL`），所有工具调用留存持久回执。
+- **[Agent CLI 快速接入](docs/agent-cli.md)** 支持在隔离环境探测 CLI、验证模型、保存私有草稿，以及显式更新受管连接。
 - **多源连接与取证**：内置 MySQL、PostgreSQL、Apache Doris（2.x / 4.x）、ClickHouse、StarRocks、SQL Server、HTTP、Kafka 与 MCP 连接器，配置版本与加密凭据（Fernet）严格分离，执行过程保留不可变取数快照。
 - **完整的审核发布与运行治理**：配置与历史统一保存在 MySQL（SQLAlchemy 2.x Async ORM），支持草稿修订 CAS、固定样例检查门禁、历史快照回放、人工审批、按比例流量灰度（Rollout）以及完整节点级 Trace。
 - **企业级安全与鉴权**：RS256 JWT + HttpOnly Refresh Cookie + CSRF + TOTP MFA + 失败锁定 + 对外应用 Bearer 凭证（`/rpc-api/riskcenter`）+ 脱敏访问日志与 Prometheus 指标（`GET /metrics`）。
@@ -27,7 +28,7 @@ Agent Platform 是一个融合**可视化规则引擎（ZEN / JDM）**、**受�
 ### 前置依赖
 
 - Python 3.12 + [`uv`](https://docs.astral.sh/uv/)
-- Node.js 20+ + [`pnpm`](https://pnpm.io/)
+- Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（本地推荐版本见 [.node-version](.node-version)） + [`pnpm`](https://pnpm.io/)
 - Docker（用于本地 MySQL 8.4 与 Redis 7）
 
 ### 1. 安装依赖与启动基础服务

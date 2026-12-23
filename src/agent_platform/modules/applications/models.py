@@ -148,6 +148,7 @@ class RunAccessContext(Base):
 
     __tablename__ = "run_access_context"
     __table_args__ = (
+        Index("ix_run_access_deadline_tenant_app", "deadline", "tenant_id", "application_id", "run_id"),
         Index("ix_run_access_application_policy", "application_id", "policy_id", "run_id"),
         {
             "comment": "运行固定授权上限",

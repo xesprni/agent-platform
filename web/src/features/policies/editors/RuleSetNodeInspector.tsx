@@ -1,5 +1,5 @@
 /** 规则集节点独立配置；样例输入是已经完成映射的节点输入。 */
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { z } from "zod";
 import { api, errorMessage } from "../../../api/client";
 import {
@@ -48,6 +48,7 @@ export function RuleSetNodeInspector({
   onChange: (bundle: PolicyBundle) => void;
 }) {
   const [tab, setTab] = useState("info");
+  const [previewVisited, setPreviewVisited] = useState(false);
   const [editingOutput, setEditingOutput] = useState(false);
   const { config } = node;
   const ruleRef = config.rule_ref ?? "";
@@ -165,7 +166,10 @@ export function RuleSetNodeInspector({
     <NodeSetup
       steps={tabs}
       current={tab}
-      onStep={setTab}
+      onStep={(step) => {
+        if (step === "simulate") setPreviewVisited(true);
+        setTab(step);
+      }}
       onClose={onClose}
       disabled={disabled}
       ruleset
@@ -284,18 +288,22 @@ export function RuleSetNodeInspector({
             <Button onClick={() => setTab("rules")}>前往编写规则</Button>
           </div>
         )}
-        <RuleSetPreview
-          inputFields={inputFields}
-          node={node}
-          bundle={bundle}
-          disabled={disabled || !rule}
-        />
+        {previewVisited && (
+          <RuleSetPreview
+            visible={tab === "simulate"}
+            inputFields={inputFields}
+            node={node}
+            bundle={bundle}
+            disabled={disabled || !rule}
+          />
+        )}
       </section>
     </NodeSetup>
   );
 }
 
 function RuleSetPreview({
+  visible,
   inputFields,
   node,
   bundle,
@@ -305,6 +313,7 @@ function RuleSetPreview({
   bundle: PolicyBundle;
   disabled: boolean;
   inputFields: string[];
+  visible: boolean;
 }) {
   const [input, setInput] = useState("{\n}\n");
   const [error, setError] = useState("");
@@ -314,14 +323,21 @@ function RuleSetPreview({
     value: z.infer<typeof previewSchema>;
   }>();
   const { rule_ref, input_schema, output_schema, when } = node.config;
-  const settings = {
-    rule_ref,
-    rules: bundle.rules,
-    input_schema,
-    output_schema,
-    when,
-  };
-  const previewKey = JSON.stringify([input, settings]);
+  const settings = useMemo(
+    () => ({
+      rule_ref,
+      rules: bundle.rules,
+      input_schema,
+      output_schema,
+      when,
+    }),
+    [rule_ref, bundle.rules, input_schema, output_schema, when],
+  );
+  const needed = visible || Boolean(preview);
+  const previewKey = useMemo(
+    () => (needed ? JSON.stringify([input, settings]) : ""),
+    [needed, input, settings],
+  );
   async function run() {
     setError("");
     setPreview(undefined);

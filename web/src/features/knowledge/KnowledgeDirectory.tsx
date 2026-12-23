@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import { RefreshCw } from "lucide-react";
 import {
@@ -30,9 +30,6 @@ export default function KnowledgeDirectory() {
   return id ? <KnowledgeLibrary key={id} id={id} /> : <Directory />;
 }
 function KnowledgeLibrary({ id }: { id: string }) {
-  const query = useRequest(
-    useCallback((signal: AbortSignal) => knowledgeApi.base(id, signal), [id]),
-  );
   const [params] = useSearchParams();
   const rawRevision = params.get("revision");
   const revision =
@@ -41,48 +38,64 @@ function KnowledgeLibrary({ id }: { id: string }) {
       : undefined;
   if (rawRevision !== null && !Number.isSafeInteger(revision))
     return <p role="alert">无效的知识库修订。</p>;
-  if (!query.data) return <Loading {...query} retry={query.reload} />;
   return (
-    <Directory
-      key={revision ?? "latest"}
-      base={query.data}
-      revision={revision}
-      reloadBase={query.reload}
-    />
+    <Directory key={revision ?? "latest"} baseId={id} revision={revision} />
   );
 }
 
 function Directory({
-  base,
-  reloadBase,
+  baseId,
   revision,
 }: {
-  base?: KnowledgeBase;
+  baseId?: string;
   revision?: number;
-  reloadBase?: () => void;
 }) {
   const editable =
     useAuth().can("connections.manage") && revision === undefined;
   const { page, setPage, pageSize, setPageSize } = usePagination();
   const [filter, setFilter] = useState(""),
     [q, setQ] = useState("");
-  const baseId = base?.id;
+  // 目录按库与修订挂载，翻页复用当前库元数据，写入或手动刷新时重新并发读取。
+  const [base, setBase] = useState<KnowledgeBase>();
+  const refreshBase = useRef(true);
   const rows = useRequest<{ items: Row[]; total: number }>(
     useCallback(
-      (signal: AbortSignal) => {
+      async (signal: AbortSignal) => {
         const options = { page, pageSize, q, revision };
-        return baseId
-          ? knowledgeApi.articles(baseId, options, signal)
-          : knowledgeApi.bases(options, signal);
+        if (!baseId) return knowledgeApi.bases(options, signal);
+        if (!refreshBase.current)
+          return knowledgeApi.articles(baseId, options, signal);
+        const [metadata, result] = await Promise.all([
+          knowledgeApi.base(baseId, signal),
+          knowledgeApi.articles(baseId, options, signal).then(
+            (rows) => ({ rows }),
+            (error: unknown) => ({ error }),
+          ),
+        ]);
+        if (!signal.aborted) {
+          setBase(metadata);
+          refreshBase.current = false;
+        }
+        if ("error" in result) throw result.error;
+        return result.rows;
       },
       [baseId, page, pageSize, q, revision],
     ),
+    {
+      keepPreviousData: true,
+      previousDataKey: JSON.stringify([baseId, revision, q]),
+    },
   );
   const total = rows.data?.total;
   useEffect(() => {
-    if (total !== undefined && page > 0 && page * pageSize >= total)
+    if (
+      !rows.loading &&
+      total !== undefined &&
+      page > 0 &&
+      page * pageSize >= total
+    )
       setPage(Math.max(0, Math.ceil(total / pageSize) - 1));
-  }, [total, page, pageSize, setPage]);
+  }, [total, page, pageSize, setPage, rows.loading]);
   const [editor, setEditor] = useState<EditorTarget>();
   const [preview, setPreview] = useState(false);
   const [confirm, setConfirm] = useState<Confirmation>();
@@ -98,8 +111,8 @@ function Directory({
       setEditor({ kind: "base", item: row && "name" in row ? row : undefined });
   };
   const reload = () => {
+    refreshBase.current = true;
     rows.reload();
-    reloadBase?.();
   };
   const mutate = async () => {
     if (!confirm) return;
@@ -118,6 +131,7 @@ function Directory({
     }
     reload();
   };
+  if (baseId && !base) return <Loading {...rows} retry={reload} />;
   const operation =
     confirm?.action === "delete"
       ? "删除"

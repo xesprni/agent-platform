@@ -106,3 +106,9 @@ Topic 配置页直接填写 bootstrap_servers、安全协议、SASL 机制与用
 POST /kafka/direct-topics 将 Topic 专属 Kafka 连接、加密凭据、共享订阅、全部路由及审计作为一笔事务提交，复用 ConnectionService.create_in_transaction 的权限与加密边界。连接仅是内部复用存储，不进入数据库管理页面。随机 operation_id 固定此次登记的公开连接 UUID，网络结果未知通过 /kafka/direct-topics/operations/{operation_id} 只读核验；重复提交唯一键冲突，不覆盖原配置。公开响应与配置修订不含用户名、密码或密文。
 
 GET /kafka/subscriptions/{id}/connection 只读返回地址、安全协议、消费组、认证是否配置等元数据。PATCH /kafka/direct-topics/routes/{id} 以订阅和路由双 CAS 原子修改，密码留空不发送 credential，保留原加密认证；修改连接/认证必须有 connections.manage 且停止此 Topic 全部路由。修改时创建新的内部连接快照，保留原连接历史、预算、订阅来源身份和分区位点。已有 Topic 和消费组不可重置；有初始化位点或持久消息后禁止变更 Broker 地址，需新建 Topic 配置。创建新的来源与路由同样要求 read/edit/execute/connections.manage，不放宽原权限。
+
+### 分区批次与恢复
+
+每分区按拉取顺序最多 32 条一事务，批首复验服务身份和凭据代次，共享锁固定订阅、连接和规则。所有子批持久化后每分区一次确认，失败时不跨过未确认记录，重读按源坐标校验。分区撤销会使本轮确认失效，旧单条接收实现保留逐条检查。注册表在批间按 `AGENT_PLATFORM_KAFKA_INGRESS_RECONCILE_SECONDS`（默认 5 秒）独立计时以避免并发关闭 SDK。路由扫描在同事务内跳过锁定行并处理，每条独立提交后唤醒。
+
+共享配置锁允许同一分区交接期间两个消费者并发提交相同坐标。原文唯一键冲突时回滚整批，再开启一次新事务，重新检查配置、摘要和已冻结分支。再次失败则向上传播，入口不提交位点。验证见 `tests/integration/test_kafka_triggers.py`。

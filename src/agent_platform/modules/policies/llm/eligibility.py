@@ -1,12 +1,11 @@
 """策略内的工具资格唯一来源；不降低已有工具的人工审批和身份约束。"""
 
-from pydantic import TypeAdapter
 
 from agent_platform.modules.agents.tools.registry import BuiltinToolDescriptor, BuiltinToolRegistry
 from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.modules.policies.llm.contracts import PolicyToolCatalog, PolicyToolOption
 from agent_platform.shared.contracts import DomainError, InputRejectedError
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class PolicyToolEligibility:
@@ -36,5 +35,5 @@ class PolicyToolEligibility:
             options.append(PolicyToolOption(name=item.name, description=item.description,
                 permissions=[str(permission) for permission in item.permissions], side_effect=item.side_effect,
                 available=reason is None, unavailable_reason=reason,
-                input_schema=TypeAdapter(JsonObject).validate_python(item.schema.model_json_schema())))
+                input_schema=JSON_OBJECT_ADAPTER.validate_python(item.schema.model_json_schema())))
         return PolicyToolCatalog(items=options, total=len(entries), offset=offset, limit=limit)

@@ -2,7 +2,7 @@
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict, Field, TypeAdapter, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -15,6 +15,7 @@ from agent_platform.modules.runs.replay_coverage import replay_coverage
 from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import InputRejectedError
 from agent_platform.shared.json import digest
+from agent_platform.shared.schemas import JSON_OBJECT_LIST_ADAPTER
 
 
 def same_json_value(actual: JsonValue, expected: JsonValue) -> bool:
@@ -205,7 +206,7 @@ class EvidenceChecker:
                 item["status"] == CheckStatus.PASSED for item in replay_details
             ):
                 replay_status = CheckStatus.PASSED
-        return TypeAdapter(list[JsonObject]).validate_python(
+        return JSON_OBJECT_LIST_ADAPTER.validate_python(
             [
                 {
                     "name": "fixed_samples",

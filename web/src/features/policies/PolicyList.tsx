@@ -1,3 +1,4 @@
+import { displayTime } from "../../components/date-time/displayTime";
 import { useActionQueryFeedback } from "../resource-management/useActionQueryFeedback";
 import "../resource-management/directory-tables.css";
 import { useListPagination } from "../../hooks/usePagination";
@@ -51,6 +52,15 @@ export function PolicyList() {
         ),
       [page, pageSize, name, businessDomain],
     ),
+    {
+      keepPreviousData: true,
+      previousDataKey: JSON.stringify([
+        auth.user?.tenant_id,
+        auth.user?.id,
+        name,
+        businessDomain,
+      ]),
+    },
   );
 
   const { readError, reloadForAction, refresh } = useActionQueryFeedback(query);
@@ -177,9 +187,7 @@ export function PolicyList() {
                       </div>
                     </td>
                     <td>
-                      {policy.created_at
-                        ? new Date(policy.created_at).toLocaleString("zh-CN")
-                        : "—"}
+                      {policy.created_at ? displayTime(policy.created_at) : "—"}
                     </td>
                     <td className="row-actions-column">
                       <RowActions>
@@ -204,7 +212,10 @@ export function PolicyList() {
                           policy={policy}
                           reload={reloadForAction}
                         />
-                        <WorkflowDomainAction policy={policy} reload={reloadForAction}/>
+                        <WorkflowDomainAction
+                          policy={policy}
+                          reload={reloadForAction}
+                        />
                         <PolicyDeleteAction
                           policy={policy}
                           disabled={policy.rollout_active}

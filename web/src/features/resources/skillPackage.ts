@@ -32,8 +32,9 @@ export function skillPackageFiles(value: SkillPackageDraft): SkillTextFile[] {
     ...value.files,
   ];
 }
+const encoder = new TextEncoder();
 export function utf8Bytes(value: string): number {
-  return new TextEncoder().encode(value).byteLength;
+  return encoder.encode(value).byteLength;
 }
 
 function containsControl(value: string): boolean {
@@ -100,6 +101,7 @@ export function skillPathProblem(
 export function skillPackageProblems(
   value: SkillPackageDraft,
   allowEmptyRoot = false,
+  packageBytes = skillPackageBytes(value),
 ): SkillPackageProblem[] {
   const problems: SkillPackageProblem[] = [];
   if (!allowEmptyRoot && !value.content)
@@ -107,7 +109,10 @@ export function skillPackageProblems(
       path: SkillPackageLimits.ROOT,
       message: "请填写技能入口正文。",
     });
-  if ([...value.content].length > SkillPackageLimits.MAX_ROOT_CHARACTERS)
+  if (
+    value.content.length > SkillPackageLimits.MAX_ROOT_CHARACTERS &&
+    [...value.content].length > SkillPackageLimits.MAX_ROOT_CHARACTERS
+  )
     problems.push({
       path: SkillPackageLimits.ROOT,
       message: "入口正文最多64000个字符。",
@@ -129,7 +134,7 @@ export function skillPackageProblems(
         path: file.path,
         message: "单文件最多256000个UTF-8字节。",
       });
-  if (skillPackageBytes(value) > SkillPackageLimits.MAX_PACKAGE_BYTES)
+  if (packageBytes > SkillPackageLimits.MAX_PACKAGE_BYTES)
     problems.push({
       path: "",
       message: "技能包总量不能超过512KiB；绑定后仍受运行总预算限制。",
