@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from typing import Final, Literal, Protocol
 
 from pydantic import Field
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import ColumnElement, case, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.adapters.agent_runtime.persistence import PurgeAgentStateCommand
@@ -55,6 +55,7 @@ class LegacyCleanupLimits:
     SDK_TIMEOUT_SECONDS: Final = 15
     FROZEN_STATE: Final = "LEGACY_CLEANUP"
     LATEST_SCHEMA_VERSION: Final = 4
+    INVALID_VERSION: Final = -1
     LEGACY_SCHEMA_VERSIONS: Final = frozenset({1, 2, 3})
     KNOWN_PROMPT_VERSIONS: Final = frozenset({1, 2})
     REPORT_REFERENCE_PATHS: Final = (
@@ -166,6 +167,17 @@ class LegacyAgentCleanupService:
             reason=scope.reason, targets=targets, excluded=excluded)
 
     @staticmethod
+    def _protocol_marker(field: ColumnElement[object]) -> ColumnElement[int]:
+        """严格保留 JSON 类型。字符串和布尔不得转成旧版号，缺省与非法标记必须区分。"""
+        kind = func.coalesce(func.json_type(field), "NULL")
+        invalid = LegacyCleanupLimits.INVALID_VERSION
+        return case(
+            (kind == "NULL", None),
+            (kind == "INTEGER", func.coalesce(field.as_integer(), invalid)),
+            else_=invalid,
+        )
+
+    @staticmethod
     def _legacy_version(declared: object, prompt: object) -> int:
         """仅识别曾受支持的旧标记；不把布尔值/字符串或未来协议猜为旧数据。"""
         if type(declared) is int and declared == LegacyCleanupLimits.LATEST_SCHEMA_VERSION:
@@ -200,8 +212,8 @@ class LegacyAgentCleanupService:
         revisions = (await session.execute(select(AgentProfileRevision.id,
             AgentProfileRevision.revision, AgentProfileRevision.digest,
             AgentProfileRevision.schema_version,
-            AgentProfileRevision.config["schema_version"].label("declared"),
-            AgentProfileRevision.config["prompt"]["protocol_version"].label("prompt"))
+            self._protocol_marker(AgentProfileRevision.config["schema_version"]).label("declared"),
+            self._protocol_marker(AgentProfileRevision.config["prompt"]["protocol_version"]).label("prompt"))
             .where(AgentProfileRevision.profile_id == profile.id)
             .order_by(AgentProfileRevision.revision).limit(LegacyCleanupLimits.MAX_ROWS + 1))).all()
         if not revisions or len(revisions) > LegacyCleanupLimits.MAX_ROWS:
@@ -233,10 +245,10 @@ class LegacyAgentCleanupService:
         thread_ids = [t.id for t in threads]
         runs = (await session.execute(select(Run.id, Run.uid, Run.kind, Run.status, Run.tenant_id, Run.actor_id,
             AgentRun.thread_id, AgentRun.profile_revision, AgentRun.writer_stopped,
-            AgentRun.checkpoint_id, Run.bundle["profile_id"].label("profile_id"),
+            AgentRun.checkpoint_id, Run.bundle["profile_id"].as_string().label("profile_id"),
             func.json_type(Run.bundle["config"]).label("config_type"),
-            Run.bundle["config"]["schema_version"].label("schema"),
-            Run.bundle["config"]["prompt"]["protocol_version"].label("prompt"),
+            self._protocol_marker(Run.bundle["config"]["schema_version"]).label("schema"),
+            self._protocol_marker(Run.bundle["config"]["prompt"]["protocol_version"]).label("prompt"),
             Run.bundle["config"]["memory"]["enabled"].as_boolean().label("memory_enabled"))
             .join(AgentRun, AgentRun.run_id == Run.id).where(AgentRun.thread_id.in_(thread_ids))
             .order_by(Run.id).limit(LegacyCleanupLimits.MAX_ROWS + 1))).all()

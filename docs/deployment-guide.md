@@ -1,15 +1,16 @@
 # Agent Platform 部署指南
 
-本文面向运维与平台部署人员，说明 Agent Platform 后端组合容器、前端静态控制台、MySQL/Redis（或 Valkey 分片集群）、可选 Kafka/MCP 及 Prometheus 监控的标准部署方式。
+本文面向运维与平台部署人员，说明 Agent Platform 后端组合容器、前端静态控制台、MySQL 或 SQL Server、Redis（或 Valkey 分片集群）、可选 Kafka/MCP 及 Prometheus 监控的标准部署方式。
 
 ## 1. 运行拓扑与组件要求
 
 | 组件 | 要求与说明 |
 | --- | --- |
-| **MySQL** | MySQL 8.0.19+ 或 8.4（InnoDB、`utf8mb4`、`utf8mb4_bin`）。所有平台业务表、结果表与 Agent Checkpoint/Store 状态表共用同一应用库。 |
+| **默认 MySQL** | MySQL 8.0.19+ 或 8.4（InnoDB、`utf8mb4`、`utf8mb4_bin`）。所有平台业务表、结果表与 Agent Checkpoint/Store 状态表共用同一应用库。 |
 | **Redis / Valkey** | Redis 7+ 或原生分片 Valkey 集群，用作 Celery Broker 及可选名单缓存。若启用 Redis 结果投递目标，需配置独立实例且 `maxmemory-policy=noeviction`。 |
 | **后端容器** | 基于根目录 `Dockerfile` 构建，默认通过 Supervisor 在单容器内运行 API（8080）、Celery Worker、Beat、受管理 Kafka 接入与结果投递，支持水平扩容。 |
 | **前端控制台** | `pnpm --dir web build` 构建静态产物，配合 `deploy/nginx/default.conf.template` 反向代理至后端 API Service。 |
+| **可选 SQL Server** | 2022、兼容级别 160、ODBC Driver 18、建议开启 READ_COMMITTED_SNAPSHOT。 |
 | **可选外部数据源** | MySQL、PostgreSQL、Apache Doris 2/4、ClickHouse、StarRocks、SQL Server（ODBC Driver 18）、HTTP、Kafka、MCP。 |
 
 ## 2. 镜像构建与配置注入
@@ -38,7 +39,10 @@ docker build -t agent-platform:latest .
 | 变量 | 说明 |
 | --- | --- |
 | `AGENT_PLATFORM_ENVIRONMENT` | `TEST`、`STAGING` 或 `PROD`，用于 MFA 验证器标签后缀。 |
-| `AGENT_PLATFORM_DATABASE_URL` | `mysql+asyncmy://<user>:<password>@<host>:3306/<database>`（密码特殊字符需 URL 编码）。 |
+| `AGENT_PLATFORM_DATABASE_ENGINE` | mysql（默认）或 sqlserver（别名 mssql）。 |
+| `AGENT_PLATFORM_DATABASE_URL` | 选定引擎的完整 mysql+asyncmy 或 mssql+aioodbc 地址。也可设置 AGENT_PLATFORM_DATABASE_DSN，详见[双引擎示例](../sql/README.md)。 |
+| `AGENT_PLATFORM_DATABASE_AUTO_MIGRATE` | 默认 true。DBA 已单独完成升级时可设置 false。 |
+| `AGENT_PLATFORM_DATABASE_MIGRATION_LOCK_SECONDS` | 争锁超时，默认 120 秒，范围 0 到 3600。 |
 | `AGENT_PLATFORM_REDIS_URL` | Celery Broker 连接串；生产建议启用 TLS（`rediss://...`）。 |
 | `AGENT_PLATFORM_SECRET_KEY` | 至少 32 字符随机密钥，用于 CSRF 签名等；同环境所有副本保持一致。 |
 | `AGENT_PLATFORM_CREDENTIAL_KEY` | Fernet 密钥，用于加密保存外部连接与资产凭据，须长期持久化保存。 |
@@ -82,13 +86,8 @@ AGENT_PLATFORM_LIST_CACHE_CLUSTER_ENABLED=true
 
 ## 3. 新库初始化与首次登录
 
-1. 准备空库并导入表结构（参见 [`sql/README.md`](../sql/README.md)）：
-   ```sh
-   mysql --defaults-extra-file="$MYSQL_CLIENT_CONFIG" \
-     --default-character-set=utf8mb4 --database="$DATABASE_NAME" < sql/schema.sql
-   uv run python -m agent_platform.bootstrap.schema check --url-env AGENT_PLATFORM_DATABASE_URL
-   ```
-2. 选择以下任一方式完成首次管理员与 Agent 持久化表初始化：
+1. 准备空应用库并配置连接。各角色在就绪前自动建表、补齐增量、回填投影和初始化持久化。旧库先备份并停止旧实例写入，详见[迁移说明](../sql/README.md)。
+2. 选择以下任一方式创建首次管理员。
    - **无人值守初始化**：注入 `AGENT_PLATFORM_BOOTSTRAP_USERNAME` 与 `AGENT_PLATFORM_BOOTSTRAP_PASSWORD`，运行 `uv run python -m agent_platform.bootstrap.initialize`。
    - **网页首次设置**：临时限制 `/setup` 访问来源，设置 `AGENT_PLATFORM_WEB_SETUP_ENABLED=true` 且留空 `AGENT_PLATFORM_BOOTSTRAP_PASSWORD`，在管理台完成设置后将开关恢复为 `false` 并重启 API。
 

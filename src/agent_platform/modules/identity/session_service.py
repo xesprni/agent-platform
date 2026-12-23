@@ -5,13 +5,13 @@ from datetime import datetime, timedelta
 from typing import Never
 
 from sqlalchemy import delete, func, select, update
-from sqlalchemy.dialects.mysql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import database_now, new_id
 from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.bootstrap.upsert import ensure_rows
 from agent_platform.modules.audit.models import AuditRecord
 from agent_platform.modules.identity.authorization import AuthorizationReader
 from agent_platform.modules.identity.challenges import ChallengeService
@@ -113,9 +113,10 @@ class SessionService:
             ("source", source or "internal", self.settings.auth_source_attempts),
         ):
             key = opaque_digest(f"{self.settings.bootstrap_tenant_id}:{kind}:{value}")
-            statement = insert(AuthThrottle).values(bucket_hash=key, window_start=now, attempts=0)
-            await self.session.execute(
-                statement.on_duplicate_key_update(bucket_hash=statement.inserted.bucket_hash)
+            await ensure_rows(
+                self.session,
+                AuthThrottle.bucket_hash,
+                [{"bucket_hash": key, "window_start": now, "attempts": 0}],
             )
             bucket = await self.session.scalar(
                 select(AuthThrottle).where(AuthThrottle.bucket_hash == key).with_for_update()

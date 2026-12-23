@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from agent_platform.bootstrap.engine import ODBC_DRIVER, DatabaseEngine, application_url
 from agent_platform.modules.agent_cli.contracts import CliDeployment
 from agent_platform.modules.agents.grafana_mcp import GrafanaMCP
 from agent_platform.modules.identity.constants import SecurityDefaults
@@ -24,12 +25,23 @@ class LocalConsole:
     HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
-class Settings(BaseSettings):
+class MigrationOptions(BaseSettings):
+    """服务与独立维护入口共用的启动策略和会话锁等待上限，单位为秒。"""
+
+    model_config = SettingsConfigDict(env_prefix="AGENT_PLATFORM_", hide_input_in_errors=True)
+    database_auto_migrate: bool = True
+    database_migration_lock_seconds: int = Field(default=120, ge=0, le=3600)
+
+
+class Settings(MigrationOptions):
     """各进程使用同一配置结构；所有时间单位为秒，连接数具有硬上限。"""
 
     model_config = SettingsConfigDict(
         env_prefix="AGENT_PLATFORM_", env_file=".env", extra="ignore", hide_input_in_errors=True
     )
+    database_engine: DatabaseEngine = DatabaseEngine.MYSQL
+    database_driver: str | None = None
+    database_dsn: str | None = Field(default=None, repr=False)
     database_url: str = Field(default="mysql+asyncmy://risk:risk@127.0.0.1:3306/risk", repr=False)
     environment: DeploymentEnvironment = DeploymentEnvironment.TEST
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
@@ -227,10 +239,21 @@ class Settings(BaseSettings):
             return value or None
         return value
 
-    @field_validator("database_url")
-    @classmethod
-    def mysql_only(cls, value: str) -> str:
-        """禁止以 SQLite 等方言误替换依赖 MySQL 锁语义的权威存储。"""
-        if not value.startswith("mysql+asyncmy://"):
-            raise ValueError("业务数据库必须使用 mysql+asyncmy")
-        return value
+    @model_validator(mode="after")
+    def validate_database(self) -> Self:
+        """DSN 是完整 SQLAlchemy 地址别名，禁止两个部署变量选择不同目标。"""
+        if self.database_dsn is not None:
+            if "database_url" in self.model_fields_set and self.database_dsn != self.database_url:
+                raise ValueError("DATABASE_URL 与 DATABASE_DSN 不能指向不同目标")
+            self.database_url = self.database_dsn
+        if self.database_engine is DatabaseEngine.MYSQL and self.database_driver not in (
+            None,
+            "asyncmy",
+        ):
+            raise ValueError("MySQL 数据库驱动必须为 asyncmy")
+        if self.database_engine is DatabaseEngine.SQLSERVER and self.database_driver == "asyncmy":
+            raise ValueError("SQL Server 需要配置 ODBC 驱动")
+        self.database_url = application_url(
+            self.database_url, self.database_engine, self.database_driver or ODBC_DRIVER
+        )
+        return self

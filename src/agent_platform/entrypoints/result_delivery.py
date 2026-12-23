@@ -35,14 +35,18 @@ async def serve() -> None:
                 logging.getLogger(__name__).error("result.delivery.tick_failed")
             await asyncio.sleep(options.tick_seconds)
 
-    try:
+    async def start_workers() -> None:
         async with asyncio.TaskGroup() as tasks:
             for _ in range(options.concurrency):
                 tasks.create_task(consume())
+
+    try:
+        await database.prepare()
+        await run_role(Role.RESULT_DELIVERY, start_workers)
     finally:
         await runtime.close()
         await database.close()
 
 
 if __name__ == "__main__":
-    asyncio.run(run_role(Role.RESULT_DELIVERY, serve))
+    asyncio.run(serve())

@@ -14,6 +14,7 @@ async def main() -> None:
     kafka = KafkaSettings()
     database = Database(settings)
     try:
+        await database.prepare()
         await KafkaBridge(database, settings, kafka).serve()
     finally:
         await database.close()

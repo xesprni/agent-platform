@@ -92,14 +92,14 @@ class RiskApi(FastAPI):
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
-    """按进程/循环构建依赖；可注入测试配置但仍使用真实 MySQL。"""
+    """按进程/循环构建依赖；可注入测试配置但仍使用真实应用库。"""
     configuration = settings or Settings()
     if "*" in configuration.cors_origins:
         raise ValueError("启用认证 Cookie 时必须明确列出可信 CORS 来源")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
-        # 这些状态只在启动阶段设置。schema 反射和签名密钥校验是启动契约，
+        # 这些状态只在启动阶段设置。迁移检查和签名密钥校验是启动契约，
         # 就绪探针无需在每次请求重复执行昂贵的全库反射。
         app.state.schema_ready = False
         app.state.auth_ready = False
@@ -128,7 +128,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.signing_key_provider = signing_provider
         app.state.check_schema_dependency = check_schema_dependency
         try:
-            await check_schema_dependency()
+            await database.prepare()
             app.state.schema_ready = True
             yield
         finally:

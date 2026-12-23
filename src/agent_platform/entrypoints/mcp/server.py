@@ -88,6 +88,7 @@ def create_app() -> Starlette:
     async def lifespan(app: Starlette) -> AsyncGenerator[None, None]:
         runtime.start_metrics()
         try:
+            await database.prepare()
             async with endpoint.lifespan():
                 yield
         finally:

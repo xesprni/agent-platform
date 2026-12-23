@@ -2,19 +2,17 @@
 
 import asyncio
 from collections.abc import Awaitable, Callable
-from typing import Final
 
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
+from agent_platform.bootstrap.db_errors import DatabaseErrors
 
 
 class ScheduleTransactionRunner:
     """每次尝试重新开 Session，回滚成功退出后才退避，避免复用失败事务。"""
-
-    RETRYABLE_MYSQL_CODES: Final[frozenset[int]] = frozenset({1205, 1213})
 
     def __init__(self, database: Database, settings: Settings) -> None:
         self.database, self.settings = database, settings
@@ -29,11 +27,11 @@ class ScheduleTransactionRunner:
             try:
                 async with self.database.sessions.begin() as session:
                     return await operation(session)
-            except OperationalError as error:
-                code = error.orig.args[0] if error.orig is not None and error.orig.args else None
+            except DBAPIError as error:
+                code = DatabaseErrors.code(error)
                 if (
                     not isinstance(code, int)
-                    or code not in self.RETRYABLE_MYSQL_CODES
+                    or code not in DatabaseErrors.LOCK
                     or attempt + 1 >= self.settings.schedule_transaction_attempts
                 ):
                     raise

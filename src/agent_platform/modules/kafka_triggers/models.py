@@ -24,6 +24,8 @@ class KafkaTopicSubscription(Base):
             "mysql_engine": "InnoDB",
             "mysql_charset": "utf8mb4",
             "mysql_collate": "utf8mb4_bin",
+            # 触发器修改与接收在订阅行串行，修改路径可能只更新触发器而不写入订阅。
+            "info": {"exclusive_on_update": True},
             "comment": "稳定 Topic 订阅",
         },
     )

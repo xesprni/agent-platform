@@ -1,4 +1,4 @@
-"""检查和显式初始化同一应用库中的 LangGraph 表。平台 ORM 不接管 SDK 的迁移。
+"""检查和显式初始化同一应用库中的 LangGraph 表。MySQL 沿用 SDK 自有迁移，SQL Server 由持久化适配器建表。
 
 首次设置、部署 CLI 和已有安装的组件页共享此服务。检查只读目录、版本回执和随机
 探测键。初始化在同一 MySQL 物理连接上持有命名锁并执行官方 setup，连接断开时
@@ -23,12 +23,14 @@ from langgraph.store.base import GetOp
 from langgraph.store.mysql.asyncmy import AsyncMyStore
 from pydantic import BaseModel, Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
-from sqlalchemy import DDL, Integer, String, column, func, select, table
+from sqlalchemy import DDL, Integer, String, column, false, func, inspect, select, table
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from agent_platform.adapters.agent_runtime.sqlserver_models import StateBase
 from agent_platform.adapters.agent_runtime.store_json import deserialize_store_value
-from agent_platform.bootstrap.schema import SchemaDefaults
+from agent_platform.bootstrap.migration_lock import migration_lock
+from agent_platform.bootstrap.schema import SchemaDefaults, SchemaError
 from agent_platform.shared.contracts import DomainError
 
 
@@ -96,7 +98,7 @@ class _SdkComponent:
 
 
 class SdkSchemaService:
-    """针对应用配置的唯一 MySQL writer 检查与初始化；输入中不接受库名或连接信息。"""
+    """针对应用配置的唯一写库 检查与初始化；输入中不接受库名或连接信息。"""
 
     _BLOB_TABLE: Final = "checkpoint_blobs"
     _COMPONENTS: Final = (
@@ -142,6 +144,8 @@ class SdkSchemaService:
                 asyncio.timeout(self.settings.inspect_timeout_seconds),
                 self._connection() as connection,
             ):
+                if connection.dialect.name == "mssql":
+                    return await self._sqlserver_report(connection, metrics)
                 report = await self._report(connection, metrics)
                 # SDK 的 DDL 每步独立提交；运行中的迁移会短暂出现不完整的表和回执。
                 if (
@@ -153,7 +157,7 @@ class SdkSchemaService:
                         SdkSchemaState.INITIALIZING, "当前数据库正在初始化 SDK。", metrics=metrics
                     )
                 return report
-        except (SQLAlchemyError, MySQLError, OSError, TimeoutError) as error:
+        except (SQLAlchemyError, SchemaError, MySQLError, OSError, TimeoutError) as error:
             return replace(self._error_report(error), metrics=metrics)
 
     async def initialize(self) -> SdkSchemaReport:
@@ -163,43 +167,83 @@ class SdkSchemaService:
         可公开的 DomainError。异常或取消时销毁当前物理连接，避免命名锁留在池中。
         """
         try:
+            if self.engine.dialect.name == "mssql":
+                async with migration_lock(
+                    self.engine, self.settings.lock_wait_seconds
+                ) as connection:
+                    return await self.initialize_on(connection)
             async with (
                 asyncio.timeout(self.settings.initialize_timeout_seconds),
                 self._connection() as connection,
             ):
-                # SDK 按步骤提交 DDL 和版本回执，其原生驱动必须处于 autocommit。
-                await connection.execution_options(isolation_level="AUTOCOMMIT")
-                acquired = await connection.scalar(
-                    select(func.get_lock(self._lock_name, self.settings.lock_wait_seconds))
-                )
-                if acquired == 0:
-                    raise DomainError(
-                        "SDK_INITIALIZATION_BUSY",
-                        "其他实例正在初始化 SDK，请稍后刷新。",
-                        409,
-                    )
-                if acquired != 1:
-                    raise DomainError(
-                        "SDK_INITIALIZATION_FAILED",
-                        "无法取得 SDK 初始化锁，请核对数据库连接。",
-                        503,
-                    )
-                report = await self._initialize_locked(connection)
-                released = await connection.scalar(select(func.release_lock(self._lock_name)))
-                if released != 1:
-                    raise DomainError(
-                        "SDK_INITIALIZATION_FAILED",
-                        "初始化锁状态异常，请重新检查组件状态。",
-                        503,
-                    )
-                return report
-        except (SQLAlchemyError, MySQLError, OSError, TimeoutError) as error:
+                return await self.initialize_on(connection)
+        except (SQLAlchemyError, SchemaError, MySQLError, OSError, TimeoutError) as error:
             report = self._error_report(error)
             if report.state is SdkSchemaState.INCONSISTENT:
                 raise DomainError("SDK_SCHEMA_INCONSISTENT", report.detail, 409) from None
             raise DomainError(
                 "SDK_INITIALIZATION_FAILED", f"{report.detail} 请刷新并核对迁移记录。", 503
             ) from None
+
+    async def initialize_on(self, connection: AsyncConnection) -> SdkSchemaReport:
+        """调用者持有迁移锁或独占连接；异常必须使连接失效，避免 SDK 命名锁入池。"""
+        if connection.dialect.name == "mssql":
+            from agent_platform.bootstrap.ddl import check_sqlserver
+
+            async with connection.begin():
+                await connection.run_sync(StateBase.metadata.create_all)
+                await connection.run_sync(check_sqlserver, StateBase.metadata)
+                return await self._sqlserver_report(connection, SdkStorageMetrics())
+        try:
+            return await self._initialize_mysql(connection)
+        except BaseException:
+            await connection.invalidate()
+            raise
+
+    async def _sqlserver_report(
+        self, connection: AsyncConnection, metrics: SdkStorageMetrics
+    ) -> SdkSchemaReport:
+        """仅做目录和无结果的完整列读取，防止探针读取真实对话内容。"""
+        metrics.required_tables = len(StateBase.metadata.tables)
+        present = await connection.run_sync(lambda sync: set(inspect(sync).get_table_names()))
+        missing = tuple(sorted(set(StateBase.metadata.tables) - present))
+        metrics.present_tables = metrics.required_tables - len(missing)
+        if missing:
+            return SdkSchemaReport(
+                SdkSchemaState.NEEDS_INITIALIZATION, "缺少 SQL Server 持久化表", missing, metrics
+            )
+        for item in StateBase.metadata.sorted_tables:
+            await connection.execute(select(item).where(false()))
+        metrics.checkpoint_readable = metrics.store_readable = True
+        return SdkSchemaReport(SdkSchemaState.READY, "SQL Server 持久化读取通过", metrics=metrics)
+
+    async def _initialize_mysql(self, connection: AsyncConnection) -> SdkSchemaReport:
+        # SDK 按步骤提交 DDL 和版本回执，其原生驱动必须处于 autocommit。
+        await connection.execution_options(isolation_level="AUTOCOMMIT")
+        acquired = await connection.scalar(
+            select(func.get_lock(self._lock_name, self.settings.lock_wait_seconds))
+        )
+        if acquired == 0:
+            raise DomainError(
+                "SDK_INITIALIZATION_BUSY",
+                "其他实例正在初始化 SDK，请稍后刷新。",
+                409,
+            )
+        if acquired != 1:
+            raise DomainError(
+                "SDK_INITIALIZATION_FAILED",
+                "无法取得 SDK 初始化锁，请核对数据库连接。",
+                503,
+            )
+        report = await self._initialize_locked(connection)
+        released = await connection.scalar(select(func.release_lock(self._lock_name)))
+        if released != 1:
+            raise DomainError(
+                "SDK_INITIALIZATION_FAILED",
+                "初始化锁状态异常，请重新检查组件状态。",
+                503,
+            )
+        return report
 
     @asynccontextmanager
     async def _connection(self) -> AsyncIterator[AsyncConnection]:

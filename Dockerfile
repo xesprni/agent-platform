@@ -9,6 +9,8 @@ RUN python -m pip install --no-cache-dir uv==0.14.0
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project --no-cache
 COPY src/ src/
+COPY tools/perf_backfill.py tools/
+COPY sql/ sql/
 RUN uv sync --locked --no-dev --no-editable --no-cache
 
 FROM ${PYTHON_IMAGE} AS runtime

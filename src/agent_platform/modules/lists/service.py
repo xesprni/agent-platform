@@ -3,11 +3,11 @@
 from datetime import UTC
 
 from pydantic import JsonValue, ValidationError
-from sqlalchemy import select, tuple_
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.database import aware, database_now, new_id
-from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.bootstrap.identifiers import parse_public_uid, revision_pairs
 from agent_platform.modules.audit.service import AuditEvent, record_audit
 from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.modules.lists.contracts import (
@@ -482,7 +482,7 @@ class ListService:
                 RiskListRevision,
                 (RiskListRevision.list_id == RiskList.id)
                 & (RiskListRevision.tenant_id == actor.tenant_id)
-                & tuple_(RiskList.uid, RiskListRevision.revision).in_(pairs),
+                & revision_pairs(RiskList.uid, RiskListRevision.revision, pairs),
             )
             .where(
                 RiskList.tenant_id == actor.tenant_id,

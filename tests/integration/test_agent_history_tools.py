@@ -69,8 +69,14 @@ class HistoryGatewayCase:
 async def history_gateway_case():
     settings = Settings()
     url = make_url(settings.database_url)
-    assert url.drivername == "mysql+asyncmy"
-    assert url.host in {"127.0.0.1", "::1"} and url.port == int(os.environ.get("AGENT_PLATFORM_TEST_MYSQL_PORT", "13306")) and not url.query
+    if settings.database_engine == "sqlserver":
+        # 显式绑定容器内回环测试库，不能以 DSN 或其他实例代替。
+        assert url.drivername == "mssql+aioodbc" and url.host == "127.0.0.1"
+        assert url.port == 1433 and url.database == os.environ["AGENT_PLATFORM_TEST_SQLSERVER_DATABASE"]
+        assert url.database.startswith("ap_") and "dsn" not in url.query
+    else:
+        assert url.drivername == "mysql+asyncmy"
+        assert url.host in {"127.0.0.1", "::1"} and url.port == int(os.environ.get("AGENT_PLATFORM_TEST_MYSQL_PORT", "13306")) and not url.query
     database = Database(settings)
     actor = await persisted_actor(database, ActorFixtureOptions(uid=new_id(), tenant_id=f"history-gateway-{new_id()}", username="history-gateway", permissions=frozenset(item.value for item in Permission)))
     try:

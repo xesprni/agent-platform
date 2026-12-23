@@ -315,8 +315,12 @@ async def test_report_projections_have_bounded_json_no_full_bundle_inputs_or_sna
         for statement, parameters in captured
         if statement.lstrip().startswith("SELECT")
     ]
-    assert any("octet_length" in statement and "CASE" in statement for statement, _ in selects)
-    assert any("JSON_KEYS" in statement.upper() for statement, _ in selects)
+    if case.database.engine.dialect.name == "mssql":
+        assert any("DATALENGTH" in statement and "CASE" in statement for statement, _ in selects)
+        assert any("OPENJSON" in statement and "STRING_AGG" in statement for statement, _ in selects)
+    else:
+        assert any("octet_length" in statement and "CASE" in statement for statement, _ in selects)
+        assert any("JSON_KEYS" in statement.upper() for statement, _ in selects)
     assert not any("run_snapshot.payload" in statement for statement, _ in selects)
     # SELECT列表不能读取原bundle/inputs；WHERE中的父Profile路径不算返回完整列。
     for statement, parameters in selects:
@@ -501,8 +505,9 @@ async def test_report_real_sql_batches_and_snapshot_keys_remain_bounded(history_
     assert evidence["snapshot_keys_truncated"]
     assert len(evidence["source_snapshot_keys"]) == ReportLimits.MAX_SNAPSHOT_KEYS
     bulk_queries = [statement for statement, _ in statements if "run.id IN (" in statement]
+    parameter = "?" if case.database.engine.dialect.name == "mssql" else "%s"
     assert bulk_queries and all(
-        statement.split("run.id IN (")[1].split(")")[0].count("%s") <= ReportLimits.BATCH_SIZE
+        statement.split("run.id IN (")[1].split(")")[0].count(parameter) <= ReportLimits.BATCH_SIZE
         for statement in bulk_queries
     )
     assert all("run_snapshot.payload" not in statement for statement, _ in statements)

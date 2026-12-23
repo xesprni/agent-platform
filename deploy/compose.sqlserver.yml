@@ -1,0 +1,50 @@
+# 本机开发依赖。先在受控环境提供 MSSQL_SA_PASSWORD，生产改用独立迁移账号和业务账号。
+name: agent-platform-sqlserver-dev
+services:
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_PID: Developer
+      MSSQL_SA_PASSWORD: ${MSSQL_SA_PASSWORD:?请配置本机 SQL Server 密码}
+    ports:
+      - "127.0.0.1:${SQLSERVER_LOCAL_PORT:-11433}:1433"
+    volumes:
+      - sqlserver_data:/var/opt/mssql
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          SQLCMDPASSWORD="$$MSSQL_SA_PASSWORD" /opt/mssql-tools18/bin/sqlcmd
+          -C -S localhost -U sa -b -Q "SELECT 1" >/dev/null
+      interval: 5s
+      timeout: 5s
+      retries: 40
+  create-database:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    depends_on:
+      sqlserver:
+        condition: service_healthy
+    environment:
+      SQLCMDPASSWORD: ${MSSQL_SA_PASSWORD:?请配置本机 SQL Server 密码}
+    entrypoint: ["/opt/mssql-tools18/bin/sqlcmd", "-C", "-S", "sqlserver", "-U", "sa", "-b", "-Q"]
+    # 只在全新环境准备目标库，不修改已有库选项。表和历史升级由平台启动管理。
+    command:
+      - >-
+        IF DB_ID(N'agent_platform') IS NULL BEGIN
+        EXEC(N'CREATE DATABASE agent_platform COLLATE Latin1_General_100_BIN2_UTF8');
+        EXEC(N'ALTER DATABASE agent_platform SET READ_COMMITTED_SNAPSHOT ON');
+        END
+  redis:
+    image: redis:7.4.9-alpine3.21
+    ports:
+      - "127.0.0.1:${SQLSERVER_REDIS_LOCAL_PORT:-16379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+volumes:
+  sqlserver_data:

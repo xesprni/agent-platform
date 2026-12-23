@@ -43,7 +43,8 @@ async def main() -> None:
         options=options,
     )
     try:
-        await runner.serve()
+        await database.prepare()
+        await run_role(Role.KAFKA_INGRESS, runner.serve)
     finally:
         await health.close()
         await dispatch.close()
@@ -52,4 +53,4 @@ async def main() -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    asyncio.run(run_role(Role.KAFKA_INGRESS, main))
+    asyncio.run(main())

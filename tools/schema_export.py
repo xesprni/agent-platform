@@ -1,6 +1,6 @@
 """从统一 SQLAlchemy ORM 离线生成当前单库安装 SQL，不连接数据库、不读取业务数据。
 
-``python -m tools.schema_export`` 生成 schema.sql 与 manifest.json；``--check``
+``python -m tools.schema_export`` 生成双库建表、增量、状态表脚本与校验清单；``--check``
 严格只读比较。真实数据库结构检查由 bootstrap.schema check 负责。
 """
 
@@ -157,6 +157,7 @@ def write_or_check(output: Path, generated: dict[str, bytes], *, check: bool) ->
     output.mkdir(parents=True, exist_ok=True)
     for name, content in generated.items():
         target = output / name
+        target.parent.mkdir(parents=True, exist_ok=True)
         if not target.is_file() or target.read_bytes() != content:
             target.write_bytes(content)
 
@@ -169,7 +170,11 @@ def main() -> int:
     options = parser.parse_args()
     try:
         load_models()
-        write_or_check(options.output_dir, artifacts(Base.metadata), check=options.check)
+        from tools.migration_export import migration_artifacts
+
+        generated = artifacts(Base.metadata)
+        generated.update(migration_artifacts(generated["schema.sql"]))
+        write_or_check(options.output_dir, generated, check=options.check)
     except ExportError as error:
         print(str(error))
         return 1

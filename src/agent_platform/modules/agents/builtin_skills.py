@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, aware
+from agent_platform.bootstrap.db_errors import DatabaseErrors
 from agent_platform.modules.agents.assets import AgentAssetService, AssetKinds
 from agent_platform.modules.agents.models import AgentAsset
 from agent_platform.modules.agents.schemas import CreateSkillCommand
@@ -111,8 +112,6 @@ class BuiltinSkillInstallation:
 class BuiltinSkillInstaller:
     """幂等安装当前部署租户的指南，失败事务退出后仅重读唯一键竞争的结果。"""
 
-    MYSQL_DUPLICATE_KEY: Final = 1062
-
     def __init__(self, database: Database, settings: Settings) -> None:
         self.database = database
         self.settings = settings
@@ -127,11 +126,7 @@ class BuiltinSkillInstaller:
         try:
             return await self._install_once(allow_create=True)
         except IntegrityError as error:
-            if (
-                error.orig is None
-                or not error.orig.args
-                or error.orig.args[0] != self.MYSQL_DUPLICATE_KEY
-            ):
+            if DatabaseErrors.code(error) not in DatabaseErrors.DUPLICATE:
                 raise
         return await self._install_once(allow_create=False)
 

@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 from datetime import UTC, datetime, timedelta
 
 import httpx
@@ -13,6 +14,7 @@ from pydantic import JsonValue
 from runtime_fixtures import human_access_token
 from scoped_sessions import tenant_scoped_scans
 from sqlalchemy import select, update
+from sqlalchemy.engine import URL, make_url
 
 from agent_platform.api.app import create_app
 from agent_platform.bootstrap.config import Settings
@@ -44,6 +46,16 @@ from agent_platform.modules.runs.snapshots import DbSnapshotStore
 from agent_platform.shared.contracts import DomainError
 
 pytestmark = pytest.mark.integration
+
+
+def _mysql_source(settings: Settings) -> URL:
+    """两条取数用例固定使用 MySQL 协议，SQL Server 平台另接显式隔离的测试源。"""
+    value = settings.database_url
+    if settings.database_engine == "sqlserver":
+        value = os.environ["AGENT_PLATFORM_TEST_DATABASE_URL"]
+    url = make_url(value)
+    assert url.drivername == "mysql+asyncmy"
+    return url
 
 
 @pytest.fixture
@@ -489,14 +501,13 @@ async def test_agent_pause_resume_keeps_monotonic_attempt_and_deadline(core):
 
 async def test_replay_uses_original_snapshots_and_reports_missing_features(core):
     """真实 SQL 采集一次，停用数据连接后回放仍成功；新依赖缺失不能实时补取。"""
-    from sqlalchemy.engine import make_url
 
     from agent_platform.bootstrap.runtime import Runtime
     from agent_platform.modules.runs.replay import ReplayCommand, ReplayService
     from agent_platform.modules.runs.simulation import SimulationService, SimulationTarget
 
     database, settings, actor = core
-    url = make_url(settings.database_url)
+    url = _mysql_source(settings)
     async with database.sessions() as session:
         connections = ConnectionService(session, settings)
         registered = await connections.create(
@@ -1242,7 +1253,6 @@ async def test_generic_run_api_does_not_expose_or_cancel_other_users_agent_runs(
 
 async def test_agent_simulation_requires_data_read_and_actual_connection_ids(core):
     """模拟不能借候选取数绕过 Profile 连接范围，缓存回执也重新验证权限。"""
-    from sqlalchemy.engine import make_url
 
     from agent_platform.bootstrap.runtime import Runtime
     from agent_platform.modules.agents.models import AgentToolReceipt
@@ -1264,7 +1274,7 @@ async def test_agent_simulation_requires_data_read_and_actual_connection_ids(cor
             permissions=actor.permissions - {Permission.REVIEW},
         ),
     )
-    url = make_url(settings.database_url)
+    url = _mysql_source(settings)
     async with database.sessions() as session:
         connections = ConnectionService(session, settings)
         registered = await connections.create(

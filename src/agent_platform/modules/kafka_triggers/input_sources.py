@@ -1,11 +1,11 @@
 """候选作用域的 Kafka 输入服务；精确历史引用、字段目录和预览共用权限边界。"""
 
 from pydantic import JsonValue, ValidationError
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.config import Settings
-from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.bootstrap.identifiers import parse_public_uid, revision_pairs
 from agent_platform.modules.changes.models import Change
 from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.modules.kafka_triggers.input_schemas import (
@@ -199,7 +199,7 @@ class KafkaInputSourceService:
                 .where(
                     KafkaTrigger.tenant_id == actor.tenant_id,
                     KafkaTriggerRevision.tenant_id == actor.tenant_id,
-                    tuple_(KafkaTrigger.uid, KafkaTriggerRevision.revision).in_(keys),
+                    revision_pairs(KafkaTrigger.uid, KafkaTriggerRevision.revision, keys),
                 )
             )
         ).all()

@@ -2,7 +2,7 @@
 
 Celery 只传递 run_id 唤醒；MySQL 是运行、重试、租约和触发记录的唯一权威，Redis 不存业务结果。`ProcessWorker` 在 prefork 子进程内懒创建一个 asyncio.Runner、Database、Runtime 和 Agent 持久化连接；不跨进程或循环复用连接。正常退出排空 SDK 持久化和池；强制退出由租约恢复处理。
 
-部署前执行统一空库建表及项目 bootstrap，配置 `.env` 中数据库、Redis、凭据解析及部署身份。Worker 不执行 checkpoint/Store 建表。本地联调可手工启动一个混合池和 Beat：
+配置 `.env` 中的应用库、Redis、凭据解析及部署身份。Worker 父进程和 Beat 在接收任务或首次调度前完成[统一迁移](../../../../sql/README.md)，父进程预检池随后关闭。本地联调可手工启动一个混合池和 Beat：
 
 ```sh
 uv run celery -A agent_platform.entrypoints.worker.celery_app:app worker --pool=prefork --concurrency=2 -Q rule,agent,control --loglevel=INFO

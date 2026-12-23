@@ -39,7 +39,8 @@ class Policy(Base):
     name: Mapped[str] = mapped_column(String(160), comment="资源显示名称")
     scenario: Mapped[str] = mapped_column(String(120), comment="业务场景标识")
     business_domain: Mapped[str | None] = mapped_column(
-        String(32), server_default=text("NULL"), comment="Workflow 所属业务域"
+        # MySQL 无 INSERT RETURNING，明确发送 NULL，避免响应读取时触发异步隐式刷新。
+        String(32).evaluates_none(), server_default=text("NULL"), comment="Workflow 所属业务域"
     )
     description: Mapped[str] = mapped_column(Text, default="", comment="资源说明")
     check_requirements: Mapped[dict[str, Any] | None] = mapped_column(JSON, comment="发布检查要求")

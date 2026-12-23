@@ -3,7 +3,6 @@
 import asyncio
 import logging
 from collections.abc import Awaitable
-from typing import Final
 
 from aiokafka.errors import KafkaError, MessageSizeTooLargeError, RecordListTooLargeError
 from pydantic import Field
@@ -16,6 +15,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeout
 
 from agent_platform.adapters.delivery.sinks import ResultSinkRegistry, SinkUncertain
 from agent_platform.adapters.pools.registry import PoolRegistry
+from agent_platform.bootstrap.db_errors import DatabaseErrors
 from agent_platform.modules.deliveries.service import (
     ClaimStatus,
     DeliveryClaim,
@@ -38,20 +38,6 @@ class DeliveryWorkerSettings(BaseSettings):
     tick_seconds: float = Field(default=1, ge=0.1, le=60)
     confirmation_attempts: int = Field(default=3, ge=1, le=5)
     confirmation_backoff_seconds: float = Field(default=0.05, ge=0, le=1)
-
-
-class MySQLOutputErrors:
-    """驱动标准错误码用于区分确定拒绝、已回滚事务和可能已提交的断连。"""
-
-    REJECTED: Final = frozenset({1044, 1045, 1054, 1142, 1146})
-    ROLLED_BACK: Final = frozenset({1205, 1213})
-    CONNECTION_LOST: Final = frozenset({2002, 2003, 2006, 2013})
-
-    @staticmethod
-    def code(error: DBAPIError) -> int | None:
-        """获取 MySQL 驱动错误号，不记录 SQL 或异常参数。"""
-        code = error.orig.args[0] if error.orig is not None and error.orig.args else None
-        return code if isinstance(code, int) else None
 
 
 class DeliveryWorker:
@@ -135,10 +121,10 @@ class DeliveryWorker:
                     return
                 except (DBAPIError, PoolTimeout) as error:
                     if isinstance(error, DBAPIError) and not error.connection_invalidated:
-                        code = MySQLOutputErrors.code(error)
+                        code = DatabaseErrors.code(error)
                         if (
-                            code not in MySQLOutputErrors.ROLLED_BACK
-                            and code not in MySQLOutputErrors.CONNECTION_LOST
+                            code not in DatabaseErrors.LOCK
+                            and code not in DatabaseErrors.CONNECTION_LOST
                         ):
                             raise
                     if attempt == self.settings.confirmation_attempts:
@@ -163,12 +149,14 @@ class DeliveryWorker:
             return DeliveryOutcome(error_code=error.code, retryable=error.status_code >= 500)
         if isinstance(error, AuthenticationError):
             return DeliveryOutcome(error_code="REDIS_AUTH_REJECTED")
-        if isinstance(error, OperationalError):
-            code = MySQLOutputErrors.code(error)
-            if code in MySQLOutputErrors.REJECTED:
+        if isinstance(error, DBAPIError):
+            code = DatabaseErrors.code(error)
+            if code in DatabaseErrors.REJECTED:
                 return DeliveryOutcome(error_code="MYSQL_OUTPUT_REJECTED")
-            if code in MySQLOutputErrors.ROLLED_BACK:
+            if code in DatabaseErrors.LOCK:
                 return DeliveryOutcome(error_code="MYSQL_OUTPUT_TRANSACTION_RETRY", retryable=True)
+            if not isinstance(error, OperationalError) and not error.connection_invalidated:
+                return DeliveryOutcome(error_code="MYSQL_OUTPUT_REJECTED")
             return DeliveryOutcome(
                 error_code="OUTPUT_CONFIRMATION_UNKNOWN",
                 retryable=True,

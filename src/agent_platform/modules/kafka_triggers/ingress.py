@@ -1,7 +1,5 @@
 """Kafka 接收前匹配触发器，单事务保存唯一原文与全部固定策略任务。"""
 
-from typing import Final
-
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import load_only
@@ -9,6 +7,7 @@ from sqlalchemy.orm import load_only
 from agent_platform.adapters.kafka.models import InboxStatus, KafkaInbox
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, database_now, new_id
+from agent_platform.bootstrap.db_errors import DatabaseErrors
 from agent_platform.modules.audit.service import AuditEvent, record_audit
 from agent_platform.modules.kafka_triggers.access import (
     connection_snapshot,
@@ -34,8 +33,6 @@ from agent_platform.shared.contracts import DomainError
 
 class KafkaIngressService:
     """外部拉取不在此发生。仅全部 STORED 或 FILTERED 后允许确认分区位置。"""
-
-    MYSQL_DUPLICATE_KEY: Final = 1062
 
     def __init__(self, database: Database, settings: Settings) -> None:
         self.database = database
@@ -68,7 +65,7 @@ class KafkaIngressService:
         except IntegrityError as error:
             # 共享锁允许并发接收同一坐标。唯一键失败已回滚全部子批，最多重读一次；
             # 再次核对来源摘要和原有分支，不补写新配置后新增的触发器。
-            if not error.orig or not error.orig.args or error.orig.args[0] != self.MYSQL_DUPLICATE_KEY:
+            if DatabaseErrors.code(error) not in DatabaseErrors.DUPLICATE:
                 raise
             return await self._store(commands)
 

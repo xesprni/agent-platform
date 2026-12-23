@@ -137,9 +137,10 @@ def runtime_environment(environment: Mapping[str, str], client: httpx.Client) ->
     for name in source.namespaces:
         for key, value in source.read_namespace(client, name).items():
             merged.setdefault(key, value)
-    if not all(merged.get(key) for key in ("AGENT_PLATFORM_DATABASE_URL", "AGENT_PLATFORM_REDIS_URL")):
+    database_address = merged.get("AGENT_PLATFORM_DATABASE_URL") or merged.get("AGENT_PLATFORM_DATABASE_DSN")
+    if not database_address or not merged.get("AGENT_PLATFORM_REDIS_URL"):
         raise ApolloConfigError(
-            "启用 Apollo 时须在已发布配置或进程环境中提供 AGENT_PLATFORM_DATABASE_URL、AGENT_PLATFORM_REDIS_URL"
+            "启用 Apollo 时须在已发布配置或进程环境中提供 AGENT_PLATFORM_DATABASE_URL 或 AGENT_PLATFORM_DATABASE_DSN，并提供 AGENT_PLATFORM_REDIS_URL"
         )
     if merged.get("AGENT_PLATFORM_LOCAL_DEV_SKIP_MFA", "false").strip().lower() not in {
         "false",

@@ -1,10 +1,10 @@
 """模型/Skill 固定依赖核验；公开快照与当前存活状态分别验证。"""
 
-from sqlalchemy import select, tuple_
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.config import Settings
-from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.bootstrap.identifiers import parse_public_uid, revision_pairs
 from agent_platform.modules.agents.assets import AgentAssetService, AssetKinds
 from agent_platform.modules.agents.model_catalog import ModelCatalog
 from agent_platform.modules.agents.models import AgentAsset, AgentAssetRevision
@@ -62,7 +62,7 @@ class PolicyLlmAssets:
         rows = (await self.session.execute(select(AgentAsset, AgentAssetRevision).join(
             AgentAssetRevision, AgentAssetRevision.asset_id == AgentAsset.id,
         ).where(AgentAsset.tenant_id == actor.tenant_id,
-            tuple_(AgentAsset.uid, AgentAssetRevision.revision).in_(keys)))).all()
+            revision_pairs(AgentAsset.uid, AgentAssetRevision.revision, keys)))).all()
         found = {(asset.uid, revision.revision): (asset, revision) for asset, revision in rows}
         for kind, binding in bindings:
             validate_asset_digest(binding)
