@@ -187,6 +187,20 @@ async def test_json_null_and_missing_paths(core):
         await session.execute(update(Run).where(Run.id == key).values(result=JSON.NULL))
         assert await session.scalar(select(cast(Run.result, String)).where(Run.id == key)) == "null"
         if db.engine.dialect.name == "mssql":
+            for raw in ("null", "42", '"标量"', "{损坏", None, "[]", "{}"):
+                row = (
+                    await session.execute(
+                        select(
+                            func.json_keys(literal(raw, String)),
+                            func.json_length(literal(raw, String)),
+                            func.json_keys(literal(raw, String), "$.missing"),
+                            func.json_length(literal(raw, String), "$.missing"),
+                        )
+                    )
+                ).one()
+                assert tuple(row) == (
+                    ("[]", 0, None, None) if raw in ("[]", "{}") else (None, None, None, None)
+                )
             for value in (None, 42, "文本", {"checks": [None, 1, "abc"]}):
                 await session.execute(
                     update(Run)
@@ -266,3 +280,50 @@ async def test_sdk_timeout_releases_connection(core):
     assert started.is_set() and failure.value.code == "SDK_INITIALIZATION_FAILED"
     async with migration_lock(db.engine, 1):
         pass
+
+
+async def test_mixed_delete_and_insert_lock_parents_in_one_order(core):
+    """相反方向删除与引用共用同一全序。输家只能收到引用拒绝，不能死锁或留下悬挂子行。"""
+    db, _, actor = core
+    left, right = [await _parent(db, actor.tenant_id) for _ in range(2)]
+    barrier = asyncio.Barrier(2)
+
+    async def swap(remove, keep):
+        try:
+            async with db.sessions.begin() as session:
+                parent = await session.get(Run, remove)
+                await session.delete(parent)
+                session.add(RunSnapshot(run_id=keep, snapshot_key="paired", payload={}, attempt=1))
+                await barrier.wait()
+                await session.flush()
+            return keep
+        except IntegrityError as error:
+            assert isinstance(error.orig, ValueError)
+            return None
+
+    async with asyncio.timeout(10):
+        results = await asyncio.gather(swap(left, right), swap(right, left))
+    assert results.count(None) == 1
+    survivor = next(key for key in results if key is not None)
+    async with db.sessions() as session:
+        assert list(await session.scalars(select(Run.id).where(Run.id.in_([left, right])))) == [
+            survivor
+        ]
+        children = select(RunSnapshot.run_id).where(RunSnapshot.run_id.in_([left, right]))
+        assert list(await session.scalars(children)) == [survivor]
+
+
+async def test_diagnostic_like_key_does_not_mask_real_duplicate(core):
+    db, _, actor = core
+    key = await _parent(db, actor.tenant_id)
+    async with db.sessions.begin() as session:
+        session.add(
+            RunSnapshot(run_id=key, snapshot_key="(1205) (SQLFake) user", payload={}, attempt=1)
+        )
+    with pytest.raises(IntegrityError) as failure:
+        async with db.sessions.begin() as session:
+            session.add(
+                RunSnapshot(run_id=key, snapshot_key="(1205) (SQLFake) user", payload={}, attempt=1)
+            )
+    assert DatabaseErrors.code(failure.value) in DatabaseErrors.DUPLICATE
+    assert not DatabaseErrors.is_lock(failure.value)

@@ -14,5 +14,6 @@
   "v1-v6/upgrades/perf_p1.sql": "3a4343cf9bf8dcd3353e39ad501a43232a66a311805484a4ab51a2af715eb13a",
   "v1-v6/upgrades/perf_p2.sql": "555346bd36b147023912cc87ecb9ba3c6705c6420c101a5b289790f5b8c4529b",
   "v7/backfill.py.txt": "5bce87e07d66ed8308ddedcb19fe7bd0b5aeda087ad73f69376c1d2f03138cfb",
-  "v7/state.sql": "788e9fe46f2eafe9f505539bb9982f74caad283fdc83a18edf02193488743843"
+  "v7/legacy/state.sql": "788e9fe46f2eafe9f505539bb9982f74caad283fdc83a18edf02193488743843",
+  "v7/state.sql": "484469819ffcebe2c405d3a250922a3766fee9a6793e37a916158de6b516142a"
 }

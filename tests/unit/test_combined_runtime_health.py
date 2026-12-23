@@ -249,7 +249,12 @@ async def test_slow_start_is_live_only_while_process_identity_matches(health, ro
     update_record(health, role, observed_at=time.monotonic() - 90)
     assert probe_roles(health, readiness=False).healthy
     assert not probe_roles(health, readiness=True).healthy
-    update_record(health, role, process_birth=0.0)
+    assert health.settings.startup_grace_seconds == 300
+    update_record(health, role, observed_at=time.monotonic() - 301)
+    assert health.observe()[role] == RolePhase.STALE
+    assert not probe_roles(health, readiness=False).healthy
+    assert not probe_roles(health, readiness=True).healthy
+    update_record(health, role, observed_at=time.monotonic(), process_birth=0.0)
     assert not probe_roles(health, readiness=False).healthy
     health.report(role, RolePhase.ACTIVE)
     assert probe_roles(health, readiness=True).healthy

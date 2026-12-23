@@ -62,7 +62,7 @@ def sources(sqlserver: bool) -> dict[str, str]:
 
 
 # 此摘要只在追加版本时显式更新，导出器无权重写。旧快照保留原发布字节。
-REVISION_MANIFEST: Final = "5ab5f87bd0b12a6d444462385c607fc33f8d4f37a9cabeed530542f9db59f528"
+REVISION_MANIFEST: Final = "a78944464ca8ad7a951edd9cf58de15f7391da9896f26530dbbf943c3c63608f"
 LEGACY: Final = "v1-v6"
 
 
@@ -95,7 +95,9 @@ def revision_chain(root: Traversable, sqlserver: bool) -> tuple[Revision, ...]:
         result.append(Revision(version, name, digest, engine))
     material = snapshots["revisions/v7/backfill.py.txt"]
     if sqlserver:
-        material += snapshots["revisions/v7/state.sql"]
+        # v7 目标结构与摘要在 778ee909 已发布。仅改变分批执行方式，保持唯一合法回执。
+        # 当前执行脚本和原始字节都由固定清单独立校验，禁止接受任意替代摘要。
+        material += snapshots["revisions/v7/legacy/state.sql"]
     result.append(Revision(7, "projection_and_state", sha256(material).hexdigest(), engine))
     return tuple(result)
 

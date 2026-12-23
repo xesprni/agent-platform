@@ -49,6 +49,18 @@ def test_current_schema_changes_do_not_rewrite_revision_history(
         else "d6e5688081b9edc76485f7686a8c2c8cbc9247da5ef4b61644dfa09020c663d6"
     )
     assert original[0].checksum == expected_baseline
+    assert original[6].checksum == (
+        "01465191e01215c25c97f0490c13b363dadf248ced317f2b8064f5eb00fb2cfa"
+        if sqlserver
+        else "5bce87e07d66ed8308ddedcb19fe7bd0b5aeda087ad73f69376c1d2f03138cfb"
+    )
+    for version in ("v7", "v7/legacy"):
+        resource = root / "revisions" / version / "state.sql"
+        content = resource.read_bytes()
+        resource.write_bytes(content + b" ")
+        with pytest.raises(SchemaError, match="不可变迁移校验和"):
+            revision_chain(root, sqlserver)
+        resource.write_bytes(content)
     assert (
         original[4].checksum == "5d603b077f8bbae087ad5854bf1a4b61afae14ddcc5c044c1ba45f1dc23ced8c"
     )
@@ -260,6 +272,7 @@ def test_maintenance_entry_and_celery_log_only_public_details(
 
 def test_container_does_not_launch_supervisor_when_prepare_fails(
     monkeypatch: pytest.MonkeyPatch,
+    capsys,
 ) -> None:
     from agent_platform.entrypoints import container_start
 
@@ -268,8 +281,9 @@ def test_container_does_not_launch_supervisor_when_prepare_fails(
     monkeypatch.setattr(
         container_start, "prepare_database", AsyncMock(side_effect=SchemaError("迁移被拒绝"))
     )
-    with pytest.raises(SchemaError, match="迁移被拒绝"):
-        container_start.main()
+    assert container_start.main() == 1
+    error = capsys.readouterr().err
+    assert "应用库迁移或结构检查失败" in error and "迁移被拒绝" not in error
     launch.assert_not_called()
 
 

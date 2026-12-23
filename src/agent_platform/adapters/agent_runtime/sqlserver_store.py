@@ -191,9 +191,10 @@ class SqlServerStore(BaseStore):
         stmt = select(MemoryItem.namespace).distinct().order_by(MemoryItem.namespace)
         size = op.offset + op.limit
         best: list[tuple[str, ...]] = []
-        offset = 0
+        # 以数据库的二进制排序推进游标，最终输出仍按解码后的 Python 元组排序。
+        page = stmt
         while True:
-            rows = (await session.scalars(stmt.offset(offset).limit(self.PAGE))).all()
+            rows = (await session.scalars(page.limit(self.PAGE))).all()
             candidates = set(best)
             for value in rows:
                 namespace = tuple(json.loads(value))
@@ -202,4 +203,4 @@ class SqlServerStore(BaseStore):
             best = sorted(candidates)[:size]
             if len(rows) < self.PAGE:
                 return best[op.offset :]
-            offset += len(rows)
+            page = stmt.where(MemoryItem.namespace > rows[-1])

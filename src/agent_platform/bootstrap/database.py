@@ -86,9 +86,11 @@ class Database:
         """在报告就绪或开始接收任务前验证应用库。显式初始化命令可覆盖自动开关。"""
         from agent_platform.bootstrap.migrations import SchemaMigrator
 
-        await SchemaMigrator(self.engine, self.settings.database_migration_lock_seconds).prepare(
-            enabled=force or self.settings.database_auto_migrate
-        )
+        await SchemaMigrator(
+            self.engine,
+            self.settings.database_migration_lock_seconds,
+            statement_timeout=self.settings.database_migration_statement_timeout_seconds,
+        ).prepare(enabled=force or self.settings.database_auto_migrate)
 
     def wake_run(self, kind: str, run_id: str) -> None:
         """宿主可注入有界唤醒器。仅供已提交用例调用，维护进程仍由控制轮询派发。"""

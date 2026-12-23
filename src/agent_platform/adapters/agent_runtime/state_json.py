@@ -53,7 +53,7 @@ def equal(left: object, right: object) -> bool:
 
 
 def compare(actual: object, predicate: object) -> bool:
-    """Store 支持精确字典和比较操作。异类型值不参加排序，字符串按 Unicode 顺序。"""
+    """Store 支持精确字典和比较操作。排序允许整数和浮点数互比，但排除布尔值，字符串按 Unicode 顺序。"""
     if not isinstance(predicate, dict) or not any(str(key).startswith("$") for key in predicate):
         return equal(actual, predicate)
     for operation, expected in predicate.items():
@@ -63,11 +63,7 @@ def compare(actual: object, predicate: object) -> bool:
             continue
         if operation not in ("$gt", "$gte", "$lt", "$lte"):
             raise ValueError("不支持的 Store 过滤操作")
-        if (
-            type(actual) is not type(expected)
-            or isinstance(actual, bool)
-            or not isinstance(actual, (int, float, str))
-        ):
+        if isinstance(actual, bool) or isinstance(expected, bool):
             return False
         if isinstance(actual, str) and isinstance(expected, str):
             order = (actual > expected) - (actual < expected)

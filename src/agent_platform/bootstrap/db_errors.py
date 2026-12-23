@@ -27,7 +27,7 @@ class DatabaseErrors:
         if args and isinstance(args[0], int):
             return args[0]
         if len(args) > 1 and isinstance(args[1], str):
-            match = re.search(r"\((-?\d+)\)\s*\(SQL\w+\)", args[1]) or re.search(
+            match = re.search(r"\((-?\d+)\)\s*\(SQL\w+\)(?=\s*(?:;|$))", args[1]) or re.search(
                 r"\((-?\d+)\)\s*$", args[1]
             )
             if match:

@@ -15,13 +15,21 @@ GO
 IF OBJECT_ID(N'lg_store', N'U') IS NOT NULL AND COL_LENGTH(N'lg_store', N'namespace_hash') IS NULL
     ALTER TABLE lg_store ADD namespace_hash BINARY(32) NULL;
 GO
+-- 调用方重复执行本段并逐批提交，返回零后再收紧非空约束。
+SET NOCOUNT ON;
+DECLARE @changed int = 0;
 IF OBJECT_ID(N'lg_store', N'U') IS NOT NULL AND COLUMNPROPERTY(OBJECT_ID(N'lg_store'), N'namespace_hash', 'AllowsNull') = 1
 BEGIN
-    -- 使用原始 JSON 数组的 UTF-8 字节，与适配器中的摘要算法保持一致。
-    UPDATE lg_store SET namespace_hash = HASHBYTES('SHA2_256', CONVERT(VARCHAR(MAX), namespace COLLATE Latin1_General_100_BIN2_UTF8))
+    UPDATE TOP (500) lg_store WITH (ROWLOCK)
+        SET namespace_hash = HASHBYTES('SHA2_256', CONVERT(VARCHAR(MAX), namespace COLLATE Latin1_General_100_BIN2_UTF8))
         WHERE namespace_hash IS NULL;
-    ALTER TABLE lg_store ALTER COLUMN namespace_hash BINARY(32) NOT NULL;
+    SET @changed = @@ROWCOUNT;
 END;
+SET NOCOUNT OFF;
+SELECT @changed;
+GO
+IF OBJECT_ID(N'lg_store', N'U') IS NOT NULL AND COLUMNPROPERTY(OBJECT_ID(N'lg_store'), N'namespace_hash', 'AllowsNull') = 1
+    ALTER TABLE lg_store ALTER COLUMN namespace_hash BINARY(32) NOT NULL;
 GO
 IF OBJECT_ID(N'lg_store', N'U') IS NOT NULL AND NOT EXISTS
     (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID(N'lg_store') AND name = N'ix_lg_store_namespace_updated')

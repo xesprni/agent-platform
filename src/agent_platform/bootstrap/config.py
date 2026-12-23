@@ -25,11 +25,18 @@ class LocalConsole:
     HOSTS: Final = frozenset({"localhost", "127.0.0.1", "::1"})
 
 
+DEFAULT_MIGRATION_STATEMENT_SECONDS: Final = 600
+
+
 class MigrationOptions(BaseSettings):
     """服务与独立维护入口共用的启动策略和会话锁等待上限，单位为秒。"""
 
     model_config = SettingsConfigDict(env_prefix="AGENT_PLATFORM_", hide_input_in_errors=True)
     database_auto_migrate: bool = True
+    database_statement_timeout_seconds: int = Field(default=180, ge=1, le=7200)
+    database_migration_statement_timeout_seconds: int = Field(
+        default=DEFAULT_MIGRATION_STATEMENT_SECONDS, ge=1, le=7200
+    )
     database_migration_lock_seconds: int = Field(default=120, ge=0, le=3600)
 
 
@@ -41,7 +48,6 @@ class Settings(MigrationOptions):
     )
     database_engine: DatabaseEngine = DatabaseEngine.MYSQL
     database_driver: str | None = None
-    database_statement_timeout_seconds: int = Field(default=180, ge=1, le=7200)
     state_statement_timeout_seconds: int = Field(default=30, ge=1, le=600)
     state_pool_size: int = Field(default=4, ge=1, le=32)
 

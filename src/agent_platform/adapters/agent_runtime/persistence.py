@@ -18,7 +18,7 @@ from sqlalchemy.pool import NullPool
 
 from agent_platform.adapters.agent_runtime.checkpoint_metrics import ObservedAsyncMySaver
 from agent_platform.adapters.agent_runtime.store_json import deserialize_store_value
-from agent_platform.bootstrap.config import Settings
+from agent_platform.bootstrap.config import DEFAULT_MIGRATION_STATEMENT_SECONDS, Settings
 from agent_platform.bootstrap.engine import DatabaseEngine, application_engine
 from agent_platform.bootstrap.sdk_schema import SdkSchemaService
 from agent_platform.shared.observability.contracts import MetricsRecorder
@@ -31,6 +31,7 @@ class PersistenceOptions:
 
     database_url: str = field(repr=False)
     statement_timeout_seconds: int = 30
+    initialization_statement_timeout_seconds: int = DEFAULT_MIGRATION_STATEMENT_SECONDS
     max_connections: int = 2
     connect_timeout_seconds: int = 5
     recycle_seconds: int = 900
@@ -41,6 +42,7 @@ class PersistenceOptions:
         return cls(
             database_url=settings.database_url,
             statement_timeout_seconds=settings.state_statement_timeout_seconds,
+            initialization_statement_timeout_seconds=settings.database_migration_statement_timeout_seconds,
             max_connections=settings.state_pool_size
             if settings.database_engine is DatabaseEngine.SQLSERVER
             else 2,
@@ -161,7 +163,10 @@ class AgentPersistenceFactory:
             if self._state_engine is None:
                 raise RuntimeError("持久化连接池未打开")
             try:
-                await SdkSchemaService(self._state_engine).initialize()
+                await SdkSchemaService(
+                    self._state_engine,
+                    statement_timeout=self.options.initialization_statement_timeout_seconds,
+                ).initialize()
             except BaseException:
                 await self.close()
                 raise

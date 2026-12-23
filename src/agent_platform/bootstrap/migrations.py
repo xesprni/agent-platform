@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+
 from asyncmy.errors import Error as MySQLError
 from sqlalchemy import DDL, MetaData, inspect, select
 from sqlalchemy.engine import Connection
@@ -19,7 +21,7 @@ from agent_platform.bootstrap.ddl import (
     sqlserver_metadata,
     upgrade_steps,
 )
-from agent_platform.bootstrap.migration_lock import migration_lock
+from agent_platform.bootstrap.migration_lock import migration_lock, statement_budget
 from agent_platform.bootstrap.migration_plan import (
     LEGACY,
     MigrationBase,
@@ -89,10 +91,13 @@ def _create_missing(connection: Connection, metadata: MetaData) -> None:
 class SchemaMigrator:
     """持锁前、持锁后分别读取版本。失败不预记未完成的步骤，下一实例重新探测。"""
 
-    def __init__(self, engine: AsyncEngine, wait_seconds: int) -> None:
+    def __init__(
+        self, engine: AsyncEngine, wait_seconds: int, *, statement_timeout: int | None = None
+    ) -> None:
         load_models()
         self.engine = engine
         self.wait_seconds = wait_seconds
+        self.statement_timeout = statement_timeout
         self.sqlserver = engine.dialect.name == "mssql"
         self.plan = revisions(self.sqlserver)
         self.sdk = SdkSchemaService(engine)
@@ -121,7 +126,10 @@ class SchemaMigrator:
         """关闭自动迁移时只读校验，允许 DBA 直接安装无版本表的完整结构。"""
         stage = "检查版本"
         try:
-            async with self.engine.connect() as connection:
+            async with (
+                self.engine.connect() as connection,
+                statement_budget(connection, self.statement_timeout),
+            ):
                 known = await connection.run_sync(_tables)
                 completed = await self._completed(connection, known)
                 if completed == len(self.plan):
@@ -135,7 +143,9 @@ class SchemaMigrator:
                     raise SchemaError("持久化结构尚未就绪，自动迁移已关闭")
                 return
             stage = "获取迁移锁"
-            async with migration_lock(self.engine, self.wait_seconds) as connection:
+            async with migration_lock(
+                self.engine, self.wait_seconds, statement_timeout=self.statement_timeout
+            ) as connection:
                 stage = "锁内检查版本"
                 known = await connection.run_sync(_tables)
                 completed = await self._completed(connection, known)
@@ -248,8 +258,13 @@ class SchemaMigrator:
             )
 
 
+def _state_batches(script: str) -> list[str]:
+    """仅接受独占行的 GO 分隔符，兼容空批次、缩进和 Windows 换行。"""
+    return [part.strip() for part in re.split(r"(?im)^\s*GO\s*$", script) if part.strip()]
+
+
 def _upgrade_state(connection: Connection) -> None:
-    """SQL Server 在同一事务内修复旧聚集键及命名空间索引。仅允许已发布的列序。"""
+    """持有会话迁移锁，分段提交，只有全部完成并通过结构检查才允许登记 v7。"""
     known = _tables(connection)
     if not known.intersection(StateBase.metadata.tables):
         return
@@ -261,5 +276,12 @@ def _upgrade_state(connection: Connection) -> None:
         if order and order not in (old, wanted):
             raise SchemaError("未知的 lg_write 主键定义，拒绝替换")
     script = sql_resources().joinpath("revisions/v7/state.sql").read_text(encoding="utf-8")
-    for batch in script.split("\nGO\n"):
-        connection.execute(DDL(batch))
+    for batch in _state_batches(script):
+        # 仅回填段返回一个受影响行数。每次执行至多更新 500 行，提交不释放会话锁。
+        # DDL 段带目录守卫，后续重启以已提交结构和剩余 NULL 为准。
+        while True:
+            result = connection.execute(DDL(batch))
+            changed = result.scalar_one() if result.returns_rows else 0
+            connection.commit()
+            if not changed:
+                break

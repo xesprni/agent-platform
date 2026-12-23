@@ -23,7 +23,7 @@ AGENT_PLATFORM_DATABASE_DRIVER=ODBC Driver 18 for SQL Server
 
 SQL Server 使用 2022、兼容级别 160、默认架构 dbo，建议建库时指定 Latin1_General_100_BIN2_UTF8 并开启 READ_COMMITTED_SNAPSHOT。Linux 需安装 unixODBC 与微软驱动，生产镜像已包含。默认加密并验证证书，可在 URL 中指定 HostNameInCertificate。仅本机自签测试可以追加 `?TrustServerCertificate=yes`。驱动配置与 URL 的 driver 参数须一致。引擎别名为 mssql。DATABASE_DSN（带 AGENT_PLATFORM_ 前缀）接受完整 SQLAlchemy URL，可替代 DATABASE_URL，若同时提供必须相同。使用系统 ODBC DSN 时可写 `mssql+aioodbc://USER:PASSWORD@/agent_platform?dsn=PlatformWriter`，DSN 在各主机预先注册，须指向同一数据库。
 
-SQL Server 会话启用 QUOTED_IDENTIFIER、ANSI_NULLS 和 LongAsMax。库名、DSN 名和证书主机名拒绝分隔符 `;`、`{`、`}`、`=`。密码会保留两端空格并按 ODBC 规则转义，切勿将密码写入 URL 的查询参数。主池单条语句默认 180 秒，状态池为 30 秒，状态池每进程每循环最多 4 条连接，由 AGENT_PLATFORM_DATABASE_STATEMENT_TIMEOUT_SECONDS、AGENT_PLATFORM_STATE_STATEMENT_TIMEOUT_SECONDS、AGENT_PLATFORM_STATE_POOL_SIZE 控制。部署前按最长单条 DDL、迁移锁等待及资源预算调节。查询超时不代表提交一定失败，不要重放含外部副作用的操作。
+SQL Server 会话启用 QUOTED_IDENTIFIER、ANSI_NULLS 和 LongAsMax。库名、DSN 名和证书主机名拒绝分隔符 `;`、`{`、`}`、`=`。密码会保留两端空格并按 ODBC 规则转义，切勿将密码写入 URL 的查询参数。主池单条语句默认 180 秒，状态池为 30 秒，状态池每进程每循环最多 4 条连接，由 AGENT_PLATFORM_DATABASE_STATEMENT_TIMEOUT_SECONDS、AGENT_PLATFORM_STATE_STATEMENT_TIMEOUT_SECONDS、AGENT_PLATFORM_STATE_POOL_SIZE 控制。schema 和 perf_backfill 入口沿用主池语句预算。启动迁移和 SDK 初始化按 AGENT_PLATFORM_DATABASE_MIGRATION_STATEMENT_TIMEOUT_SECONDS 单独配置，默认每条 600 秒。获取应用锁时按需将 ODBC 预算提高至等待秒数向上取整再加 5 秒，随后恢复，归池不改变运行时预算。SDK 整次初始化仍受 AGENT_PLATFORM_SDK_SCHEMA_INITIALIZE_TIMEOUT_SECONDS 限制，默认 120 秒。锁忙返回 SDK_INITIALIZATION_BUSY（409），锁断开或总预算耗尽返回 SDK_INITIALIZATION_FAILED（503），结构不一致返回 SDK_SCHEMA_INCONSISTENT（409）。查询超时不代表提交一定失败，不要重放含外部副作用的操作。
 
 本机可在导出 MSSQL_SA_PASSWORD 后运行以下命令。样例固定 SQL Server 2022 CU28 GDR1，仅绑定本机端口，SQL Server 为 11433，Redis 为 16379。等待 create-database 成功退出后连接 agent_platform。生产使用独立低权限账号，切换 URL 不会跨引擎复制数据或转换已有 SDK 快照。
 
@@ -54,7 +54,7 @@ uv run python -m agent_platform.bootstrap.schema preflight --url-env AGENT_PLATF
 
 仅有 SELECT、INSERT、UPDATE、DELETE 的账号无法首次创建迁移表。先停止旧写入者并备份，使用受控的同库迁移账号运行以上 initialize，随后执行 preflight。确认成功再切回旧账号，授予新表所需的读写权限和目录可见性，设置 `AGENT_PLATFORM_DATABASE_AUTO_MIGRATE=false` 后滚动启动。无需给日常运行账号永久授予 DDL 权限。每次发版仍先由迁移账号追平版本，失败时保留现场，不能只关闭迁移跳过缺失步骤。
 
-组合镜像的 PID 1 在启动 Supervisor 前独占执行一次 prepare。各子进程及独立部署入口照常校验，已完成时只读快速路径。预迁移阶段还没有 HTTP 端口，Kubernetes 必须为 startupProbe 预留足够的争锁、DDL、回填和进程启动预算，或先用迁移 Job 完成初始化。进程存活且代数及 PID 生日正确时，STARTING 超过 30 秒仍可通过 /health/live，/health/ready 要求各角色已激活或 Beat 正常待命。
+组合镜像的 PID 1 在启动 Supervisor 前独占执行一次 prepare。各子进程及独立部署入口照常校验，已完成时只读快速路径。预迁移阶段还没有 HTTP 端口，Kubernetes 必须为 startupProbe 预留足够的争锁、DDL、回填和进程启动预算，或先用迁移 Job 完成初始化。进程存活且代数及 PID 生日正确时，STARTING 在 AGENT_PLATFORM_COMBINED_STARTUP_GRACE_SECONDS 内可通过 /health/live，默认 300 秒，超过后记为 STALE，/health/ready 要求各角色已激活或 Beat 正常待命。
 
 ## 交付清单与实现边界
 
@@ -71,11 +71,11 @@ uv run python -m agent_platform.bootstrap.schema preflight --url-env AGENT_PLATF
 
 最新安装文件和 migration_checksums.json 由 tools.schema_export 导出。revisions/v1-v6 固定原始 SQL、投影源码及旧清单，由 revisions/checksums.json 逐文件保护。导出及 --check 均校验冻结清单的固定摘要，禁止覆盖历史脚本。新修订须新增版本目录、步骤和回执摘要，再显式更新清单及程序中的清单摘要，保留历史字节及回执算法。最新全量 SQL 的变化不改变 v1 摘要。不要将全量脚本和历史增量串联导入。历史 SQL 通过受信任的 ORM 生成步骤逐项核对后再补做。原 v5 回执只代表当时的投影，v7 追平错误类型或越界值。没有旧回执的库按顺序升级，单次启动内合并重复的投影重算。
 
-SQL Server v7 在会话锁内将 lg_write 聚集主键重排为 thread_id、namespace_hash、checkpoint_id、task_id、position。用原始命名空间的 UTF-8 字节计算 SHA-256，回填 lg_store.namespace_hash 后加非空约束与复合索引。状态改动在同一事务内，失败后可重试。大表重建索引前需为事务日志和停写预留空间与时间。
+SQL Server v7 在会话锁内将 lg_write 聚集主键重排为 thread_id、namespace_hash、checkpoint_id、task_id、position。用原始命名空间的 UTF-8 字节计算 SHA-256，回填 lg_store.namespace_hash 后加非空约束与复合索引。主键重建、添加可空列、收紧非空约束、建立索引各自提交。迁移器重复执行中间回填段，每次只更新最多 500 条空摘要并提交，直到返回零。同一数据库会话跨提交持锁，结构复检通过后才写回执。中断时保留已完成步骤，重启只回填剩余空摘要。请通过 initialize 或启动迁移器执行，避免手工单次执行 GO 分段遗漏剩余批次。v7/legacy/state.sql 保存已发布的 v7 原始摘要材料，不执行。原脚本与分批脚本各自受清单保护，两种执行路径的目标结构及唯一合法回执一致。大表重建索引前需为事务日志和停写预留空间与时间。
 
 wheel 和镜像携带当前与历史资源。停写并确认列齐全后可在明确目标上运行 `python -m agent_platform.bootstrap.perf_backfill`，仅重算投影，不改回执。源码树保留 `python -m tools.perf_backfill` 兼容入口。
 
-SQL Server 持久化与业务池分开。lg_checkpoint 存有类型的完整图快照和父指针，lg_write 保存可恢复写入，lg_store 以命名空间和键隔离长期记忆。命名空间摘要只作索引并复核原值。平台精确查找按命名空间、更新时间和键摘要使用复合索引，时间和摘要同时倒序。通用前缀查询保留子空间，可能遍历更多行。SDK 序列化通道类型，标准库 JSON 编解码元数据和记忆。Store 沿用项目过期清理，不提供向量检索或原生 TTL。SQL Server 的 JSON、长文本、时间、布尔、长二进制和自增键分别使用 NVARCHAR(MAX)、DATETIME2(6)、BIT、VARBINARY(MAX) 和 IDENTITY。可空唯一键使用过滤索引，引用检查继续由 ORM 会话负责。空库脚本显式启用 QUOTED_IDENTIFIER 等过滤索引必需的会话选项，维护连接也应保留这些选项。所有更新读用 XLOCK、ROWLOCK，显式共享读用 HOLDLOCK、ROWLOCK。父行删除和子行插入按父键互斥。普通非锁定读取使用读提交快照。跳过已锁任务使用 UPDLOCK、READPAST、READCOMMITTEDLOCK，兼容读提交快照且避免再指定同组 ROWLOCK。限流与受理门的缺失键由 UPDLOCK 和 HOLDLOCK 保护。
+SQL Server 持久化与业务池分开。lg_checkpoint 存有类型的完整图快照和父指针，lg_write 保存可恢复写入，lg_store 以命名空间和键隔离长期记忆。命名空间摘要只作索引并复核原值。平台精确查找按命名空间、更新时间和键摘要使用复合索引，时间和摘要同时倒序。通用前缀查询保留子空间，可能遍历更多行。命名空间枚举按数据库中编码后的值续页，再按解码后的元组排序。范围过滤允许整数与浮点数互比，布尔值不作为数值，等值比较仍区分类型。SDK 序列化通道类型，标准库 JSON 编解码元数据和记忆。Store 沿用项目过期清理，不提供向量检索或原生 TTL。SQL Server 的 JSON、长文本、时间、布尔、长二进制和自增键分别使用 NVARCHAR(MAX)、DATETIME2(6)、BIT、VARBINARY(MAX) 和 IDENTITY。可空唯一键使用过滤索引，引用检查继续由 ORM 会话负责。空库脚本显式启用 QUOTED_IDENTIFIER 等过滤索引必需的会话选项，维护连接也应保留这些选项。所有更新读用 XLOCK、ROWLOCK，显式共享读用 HOLDLOCK、ROWLOCK。父行删除和子行插入按父键互斥。普通非锁定读取使用读提交快照。跳过已锁任务使用 UPDLOCK、READPAST、READCOMMITTEDLOCK，兼容读提交快照且避免再指定同组 ROWLOCK。限流与受理门的缺失键由 UPDLOCK 和 HOLDLOCK 保护。
 
 ## 验证
 

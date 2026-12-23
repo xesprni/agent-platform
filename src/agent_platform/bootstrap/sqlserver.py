@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Final
 
-from sqlalchemy import Boolean, Integer, String, Text, func, literal_column
+from sqlalchemy import JSON, Boolean, Integer, String, Text, func, literal_column
 from sqlalchemy.dialects.mssql.base import MSSQLCompiler
 from sqlalchemy.sql import Select, operators
 
@@ -116,8 +116,22 @@ class PlatformCompiler(MSSQLCompiler):
         """JSON null、标量、损坏文本都不交给仅接受对象或数组的解析器。"""
         return f"CASE WHEN ISJSON({expr})=1 THEN {expr} END"
 
+    def _json_source(self, expression: Visitable, **kw: object) -> str:
+        """仅在解析原始值时校验。JSON_QUERY 的中间结果只能是容器或 SQL NULL。
+
+        重复嵌套 CASE 会在位置绑定方言按层复制路径参数；已转换为标量的下标仍需校验。
+        """
+        source = self.process(expression, **kw)
+        if (
+            isinstance(expression, BinaryExpression)
+            and expression.operator is operators.json_getitem_op
+            and isinstance(expression.type, JSON)
+        ):
+            return source
+        return self._safe_json(source)
+
     def _json_value(self, field: BinaryExpression, **kw: object) -> str:
-        source = self._safe_json(self.process(field.left, **kw))
+        source = self._json_source(field.left, **kw)
         path = self.process(field.right, **kw)
         return f"(SELECT [value] FROM OPENJSON({source}) WHERE [key]=SUBSTRING({path},4,LEN({path})-4))"
 
@@ -127,7 +141,7 @@ class PlatformCompiler(MSSQLCompiler):
         """嵌套路径的每一层都可能是 JSON null，先确保父值为有效容器。"""
         if isinstance(binary.type, String):
             return self._json_value(binary, **kw)
-        source = self._safe_json(self.process(binary.left, **kw))
+        source = self._json_source(binary.left, **kw)
         path = self.process(binary.right, **kw)
         if isinstance(binary.type, (Integer, Boolean)):
             target = "BIT" if isinstance(binary.type, Boolean) else "INT"
@@ -165,10 +179,14 @@ class PlatformCompiler(MSSQLCompiler):
             return "JSON_OBJECT(" + ",".join(pairs) + ")"
         if name == "json_type" and isinstance(args[0], BinaryExpression):
             field = args[0]
-            source = self._safe_json(self.process(field.left, **kw))
+            source = self._json_source(field.left, **kw)
             path = self.process(field.right, **kw)
             return f"(SELECT CASE [type] WHEN 0 THEN 'NULL' WHEN 1 THEN 'STRING' WHEN 2 THEN CASE WHEN [value] NOT LIKE '%[.eE]%' THEN 'INTEGER' ELSE 'DOUBLE' END WHEN 3 THEN 'BOOLEAN' WHEN 5 THEN 'OBJECT' WHEN 4 THEN 'ARRAY' END FROM OPENJSON({source}) WHERE [key]=SUBSTRING({path},4,LEN({path})-4))"
-        source = self.process(args[0], **kw)
+        source = (
+            self._json_source(args[0], **kw)
+            if name in ("json_length", "json_keys", "json_contains")
+            else self.process(args[0], **kw)
+        )
         if name == "hex":
             return f"CONVERT(VARCHAR(32), {source}, 2)"
         if name == "bin_to_uuid":
@@ -181,11 +199,10 @@ class PlatformCompiler(MSSQLCompiler):
             return f"(LEN({source} + N'.') - 1)"
         if name == "json_type":
             return f"CASE LEFT(LTRIM({source}),1) WHEN '{{' THEN 'OBJECT' WHEN '[' THEN 'ARRAY' END"
-        source = self._safe_json(source)
         if name in ("json_length", "json_keys"):
             if len(args) > 1:
                 path = self.process(args[1], **kw)
-                source = self._safe_json(f"JSON_QUERY({source}, {path})")
+                source = f"JSON_QUERY({source}, {path})"
             # 路径不存在时保持 SQL NULL，空数组和空对象仍有长度 0。
             aggregate = (
                 "COUNT(*)"
@@ -194,7 +211,10 @@ class PlatformCompiler(MSSQLCompiler):
                     """CONCAT('[',STRING_AGG(CONVERT(NVARCHAR(MAX),'"'+STRING_ESCAPE([key],'json')+'"'),','),']')"""
                 )
             )
-            return f"CASE WHEN {source} IS NOT NULL THEN (SELECT {aggregate} FROM OPENJSON({source})) END"
+            return (
+                f"(SELECT CASE WHEN v.doc IS NOT NULL THEN (SELECT {aggregate} "
+                f"FROM OPENJSON(v.doc)) END FROM (VALUES ({source})) v(doc))"
+            )
         candidate = args[1]
         if isinstance(candidate, Function) and candidate.name == "json_quote":
             predicate = "[value]=" + self.process(list(candidate.clauses)[0], **kw)

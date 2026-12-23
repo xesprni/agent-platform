@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+import asyncio
+from contextlib import suppress
 from enum import StrEnum
 from typing import Final
 
 from sqlalchemy import event
 from sqlalchemy.connectors.aioodbc import AsyncAdapt_aioodbc_connection
-from sqlalchemy.engine import URL, make_url
+from sqlalchemy.engine import URL, ExceptionContext, make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy.util.concurrency import await_only
 
 from agent_platform.shared.odbc import odbc_value
 
@@ -158,6 +161,18 @@ def application_engine(
         from agent_platform.bootstrap.sqlserver import PlatformCompiler
 
         engine.sync_engine.dialect.statement_compiler = PlatformCompiler
+
+        @event.listens_for(engine.sync_engine, "handle_error")
+        def cancel_pending(context: ExceptionContext) -> None:
+            # asyncio 取消不会停止 ODBC 工作线程。关闭连接前先通知该游标取消阻塞语句，
+            # 否则 SIGTERM 可能一直等到迁移锁或 DDL 超时。失败仍由连接失效路径清理。
+            execution = context.execution_context
+            if (
+                isinstance(context.original_exception, asyncio.CancelledError)
+                and execution is not None
+            ):
+                with suppress(Exception):
+                    await_only(asyncio.to_thread(execution.cursor._cursor._impl.cancel))
 
         @event.listens_for(engine.sync_engine, "connect")
         def configure(dbapi_connection: AsyncAdapt_aioodbc_connection, record: object) -> None:

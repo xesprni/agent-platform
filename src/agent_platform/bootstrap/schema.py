@@ -11,6 +11,7 @@ import os
 import re
 from typing import Final
 
+from pydantic import ValidationError
 from sqlalchemy import CheckConstraint, Index, MetaData, Table, UniqueConstraint, inspect
 from sqlalchemy.engine import URL, Connection, Dialect, make_url
 from sqlalchemy.exc import SQLAlchemyError
@@ -410,7 +411,14 @@ def check_schema(connection: Connection) -> None:
 
 async def run(action: str, url: URL) -> None:
     """连接明确目标并释放资源；不打印 URL 或底层数据库错误正文。"""
-    engine = application_engine(url, pool_size=1, overflow=0)
+    from agent_platform.bootstrap.config import MigrationOptions
+
+    engine = application_engine(
+        url,
+        pool_size=1,
+        overflow=0,
+        statement_timeout=MigrationOptions().database_statement_timeout_seconds,
+    )
     try:
         if action == "preflight":
             from agent_platform.bootstrap.migrations import SchemaMigrator
@@ -436,6 +444,9 @@ def main() -> int:
     options = parser.parse_args()
     try:
         asyncio.run(run(options.action, explicit_url(options.url_env)))
+    except ValidationError:
+        print("数据库配置无效，请核对数据库预算")
+        return 1
     except (SchemaError, SQLAlchemyError) as error:
         print(
             str(error)

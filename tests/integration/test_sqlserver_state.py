@@ -229,6 +229,8 @@ async def test_store_namespace_index_order_strict_filters_and_pagination() -> No
             ({"$eq": True}, {"0"}),
             ({"$ne": 2}, {"0", "1", "3", "4"}),
             ({"$gt": 1}, {"2", "3"}),
+            ({"$gt": 1.5, "$lte": 3.0}, {"2", "3"}),
+            ({"$gte": 1.0, "$lt": 2.5}, {"1", "2"}),
             ({"$gte": 2}, {"2", "3"}),
             ({"$lt": 2}, {"1"}),
             ({"$lte": 2}, {"1", "2"}),
@@ -270,3 +272,145 @@ async def test_sdk_budget_also_bounds_driver_app_lock_wait() -> None:
             pass
     finally:
         await db.close()
+
+
+async def test_driver_budgets_busy_loss_and_cancellation() -> None:
+    """短查询一秒，争锁四秒，迁移十七秒。逐次观察物理连接并验证归池还原。"""
+    settings = _isolated().model_copy(
+        update={
+            "database_statement_timeout_seconds": 1,
+            "state_statement_timeout_seconds": 1,
+            "database_migration_statement_timeout_seconds": 17,
+            "db_pool_size": 1,
+            "db_max_overflow": 0,
+        }
+    )
+    owner = Database(settings)
+    client = Database(settings)
+    clock = asyncio.get_running_loop().time
+    observed = []
+    waiting = asyncio.Event()
+
+    def capture(connection, cursor, statement, *args):
+        timeout = connection.connection.driver_connection._conn.timeout
+        if "sp_getapplock" in statement:
+            waiting.set()
+            observed.append(("acquire", timeout))
+        elif "sp_releaseapplock" in statement:
+            observed.append(("release", timeout))
+        else:
+            observed.append(("query", timeout))
+
+    async def check_returned(engine):
+        async with engine.connect() as conn:
+            assert (await conn.get_raw_connection()).driver_connection._conn.timeout == 1
+
+    async def contender(wait):
+        async with migration_lock(client.engine, wait, statement_timeout=17) as conn:
+            assert (await conn.get_raw_connection()).driver_connection._conn.timeout == 17
+
+    try:
+        event.listen(client.engine.sync_engine, "before_cursor_execute", capture)
+        await client.prepare()
+        assert observed and set(observed) == {("query", 17)}
+        await check_returned(client.engine)
+        async with migration_lock(owner.engine, 1):
+            task = asyncio.create_task(contender(4))
+            await asyncio.wait_for(waiting.wait(), 4)
+            started = clock()
+            await asyncio.sleep(1.3)
+            assert not task.done()
+        await task
+        elapsed = clock() - started
+        assert observed[-2:] == [("acquire", 9), ("release", 1)]
+        await check_returned(client.engine)
+        async with migration_lock(owner.engine, 1):
+            sdk = SdkSchemaService(
+                client.engine, SdkSchemaSettings(lock_wait_seconds=2, initialize_timeout_seconds=7)
+            )
+            started = clock()
+            with pytest.raises(DomainError) as busy:
+                await sdk.initialize()
+            busy_seconds = clock() - started
+            assert busy_seconds >= 1.8
+            assert (busy.value.code, busy.value.status_code, busy.value.message) == (
+                "SDK_INITIALIZATION_BUSY",
+                409,
+                "其他实例正在初始化 SDK，请稍后刷新。",
+            )
+            waiting.clear()
+            pending = asyncio.create_task(contender(15))
+            await asyncio.wait_for(waiting.wait(), 4)
+            await asyncio.sleep(0.2)
+            started = clock()
+            pending.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await pending
+            cancelled = clock() - started
+            assert cancelled < 3
+        await contender(1)
+
+        async def disconnect(connection):
+            await connection.invalidate()
+
+        sdk.initialize_on = disconnect
+        with pytest.raises(DomainError) as lost:
+            await sdk.initialize()
+        assert (lost.value.code, lost.value.status_code) == ("SDK_INITIALIZATION_FAILED", 503)
+        await contender(1)
+        async with AgentPersistenceFactory(PersistenceOptions.from_settings(settings)) as state:
+            observed.clear()
+            event.listen(state._state_engine.sync_engine, "before_cursor_execute", capture)
+            await state.setup()
+            assert set(observed) == {("acquire", 35), ("query", 17), ("release", 1)}
+            await check_returned(state._state_engine)
+        print(
+            f"TIMEOUT-wait={elapsed:.2f}s busy409={busy_seconds:.2f}s cancelled={cancelled:.2f}s lost503 setup=17 pool=1"
+        )
+    finally:
+        await client.close()
+        await owner.close()
+
+
+async def test_namespace_cursor_crosses_multiple_pages() -> None:
+    """超过两页的命名空间按原始数据库值推进，输出保留元组字典序与分页偏移语义。"""
+    root = (new_id(),)
+    spaces = [(*root, f"中文{i}", '"') for i in range(205)]
+    async with AgentPersistenceFactory(PersistenceOptions.from_settings(_isolated())) as state:
+        store = state.store
+        assert isinstance(store, SqlServerStore)
+        now = datetime.now(UTC).replace(tzinfo=None)
+        async with store.sessions.begin() as session:
+            for ns in spaces:
+                raw = json.dumps(ns, ensure_ascii=False, separators=(",", ":"))
+                digest = sha256(raw.encode()).digest()
+                session.add(
+                    MemoryItem(
+                        identity_hash=sha256((raw[:-1] + ',"k"]').encode()).digest(),
+                        namespace_hash=digest,
+                        namespace=raw,
+                        item_key="k",
+                        created_at=now,
+                        updated_at=now,
+                        content='{"v":1.5}',
+                    )
+                )
+        recorded = []
+        event.listen(
+            state._state_engine.sync_engine,
+            "before_cursor_execute",
+            lambda conn, cursor, sql, *args: recorded.append(sql),
+        )
+        assert await store.alist_namespaces(prefix=root, offset=3, limit=202) == sorted(spaces)[3:]
+        assert len(recorded) >= 3 and all("OFFSET" not in sql for sql in recorded)
+        assert all("lg_store.namespace >" in sql for sql in recorded[1:])
+        rows = await store.asearch(spaces[0], filter={"v": {"$gt": 1, "$lt": 2}})
+        assert [item.key for item in rows] == ["k"]
+        async with store.sessions.begin() as session:
+            await session.execute(
+                MemoryItem.__table__.delete().where(
+                    MemoryItem.namespace.in_(
+                        [json.dumps(ns, ensure_ascii=False, separators=(",", ":")) for ns in spaces]
+                    )
+                )
+            )

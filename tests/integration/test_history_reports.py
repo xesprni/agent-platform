@@ -566,3 +566,80 @@ async def test_report_microsecond_precision_survives_mysql_first_cache_and_read(
     assert first == cached == read.model_dump(mode="json")
     assert read.statistics.evidence[0].source_elapsed_ms == 13.135
     assert read.statistics.evidence[0].replay_elapsed_ms == 20.445
+
+
+@pytest.mark.parametrize("node_count", [4, 5, 30])
+async def test_report_operation_budget(history_gateway_case, node_count):
+    """五对运行同时读取固定字段，记录真实驱动位置参数，不能只数去重后的绑定字典。"""
+    case = history_gateway_case
+    replay_id = await replay(case)
+    ids = []
+    refs = [f"op{i}" for i in range(node_count)]
+    bundle = {
+        "schema_version": 2,
+        "graph": {
+            "nodes": [{"id": ref, "kind": "data", "config": {"operation_ref": ref}} for ref in refs]
+        },
+        "operations": {ref: {"features": {"score": {}}} for ref in refs},
+    }
+
+    def clone(row):
+        values = {
+            column.name: copy.deepcopy(getattr(row, column.name))
+            for column in Run.__table__.columns
+            if column.name != "id"
+        }
+        values.update(uid=new_id(), request_id=new_id(), bundle=bundle)
+        return Run(**values)
+
+    async with case.database.sessions.begin() as session:
+        source = await session.scalar(select(Run).where(Run.uid == case.source_id))
+        replayed = await session.scalar(select(Run).where(Run.uid == replay_id))
+        for _ in range(5):
+            original, target = clone(source), clone(replayed)
+            target.inputs = {**target.inputs, "source_run_id": original.uid}
+            session.add_all([original, target])
+            ids.append(target.uid)
+    engine = case.database.engine.sync_engine
+    counts = []
+
+    def capture(connection, cursor, statement, parameters, context, many):
+        if " AS fields" in statement and "json_object(" in statement.lower():
+            placeholder = "?" if engine.dialect.name == "mssql" else "%s"
+            counts.append((statement.count(placeholder), len(parameters)))
+
+    event.listen(engine, "before_cursor_execute", capture)
+    try:
+        result = await case.gateway().run(
+            "history.report", report_arguments(case, ids), "nodes", case.claim, case.config
+        )
+    finally:
+        event.remove(engine, "before_cursor_execute", capture)
+    assert result["statistics"]["sample_count"] == 5
+    assert (
+        result["statistics"]["baseline"]["quality"]["fields"]["UNKNOWN"]["denominator"]
+        == 5 * node_count
+    )
+    split = engine.name == "mssql" and node_count == 30
+    assert len(counts) == (5 if split else 1)
+    print(f"REPORT-{engine.name} runs=10 nodes={node_count} pairs=5 placeholders/bound={counts}")
+    assert sum(count for count, _ in counts) > 10 * node_count
+    assert all(count == bound for count, bound in counts)
+    if engine.name == "mssql" or node_count <= 5:
+        assert all(count < 700 for count, _ in counts)
+
+
+async def test_maximum_width_operation_projection(history_gateway_case):
+    """一条满宽运行仍须读齐所有声明，SQL Server 的单句参数与优化规模均有上界。"""
+    from agent_platform.modules.history.report_projection import ReportFactProjection
+
+    case = history_gateway_case
+    refs = [f"op{i}" for i in range(ReportLimits.MAX_NODES)]
+    async with case.database.sessions.begin() as session:
+        source = await session.scalar(select(Run).where(Run.uid == case.source_id))
+        source.bundle = {"operations": {ref: {"features": {f"字段{ref}": {}}} for ref in refs}}
+        await session.flush()
+        fields = await ReportFactProjection(session)._operation_fields(
+            {source.id: refs}, case.actor
+        )
+        assert fields[source.id] == {ref: [f"字段{ref}"] for ref in refs}

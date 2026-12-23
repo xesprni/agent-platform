@@ -29,8 +29,13 @@ from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from agent_platform.adapters.agent_runtime.sqlserver_models import StateBase
 from agent_platform.adapters.agent_runtime.store_json import deserialize_store_value
+from agent_platform.bootstrap.config import DEFAULT_MIGRATION_STATEMENT_SECONDS
 from agent_platform.bootstrap.db_errors import DatabaseErrors
-from agent_platform.bootstrap.migration_lock import migration_lock
+from agent_platform.bootstrap.migration_lock import (
+    MigrationLockBusyError,
+    MigrationLockLostError,
+    migration_lock,
+)
 from agent_platform.bootstrap.schema import SchemaDefaults, SchemaError
 from agent_platform.shared.contracts import DomainError
 
@@ -127,7 +132,14 @@ class SdkSchemaService:
         schema="information_schema",
     )
 
-    def __init__(self, engine: AsyncEngine, settings: SdkSchemaSettings | None = None) -> None:
+    def __init__(
+        self,
+        engine: AsyncEngine,
+        settings: SdkSchemaSettings | None = None,
+        *,
+        statement_timeout: int = DEFAULT_MIGRATION_STATEMENT_SECONDS,
+    ) -> None:
+        self.statement_timeout = statement_timeout
         self.engine = engine
         self.settings = settings or SdkSchemaSettings()
         # MySQL 命名锁对整个实例可见且限长 64；同库的 CLI、不同 Pod 共用同一名称。
@@ -169,7 +181,12 @@ class SdkSchemaService:
         try:
             budget = asyncio.timeout(self.settings.initialize_timeout_seconds)
             target = (
-                migration_lock(self.engine, self.settings.lock_wait_seconds, deadline=budget.when())
+                migration_lock(
+                    self.engine,
+                    self.settings.lock_wait_seconds,
+                    deadline=budget.when(),
+                    statement_timeout=self.statement_timeout,
+                )
                 if self.engine.dialect.name == "mssql"
                 else self._connection()
             )
@@ -177,6 +194,8 @@ class SdkSchemaService:
                 return await self.initialize_on(connection)
         except (SQLAlchemyError, SchemaError, MySQLError, OSError, TimeoutError) as error:
             report = self._error_report(error)
+            if report.state is SdkSchemaState.INITIALIZING:
+                raise DomainError("SDK_INITIALIZATION_BUSY", report.detail, 409) from None
             if report.state is SdkSchemaState.INCONSISTENT:
                 raise DomainError("SDK_SCHEMA_INCONSISTENT", report.detail, 409) from None
             raise DomainError(
@@ -359,6 +378,12 @@ class SdkSchemaService:
         """只公开数字错误码与分类，不带 SQL、主机、账号或底层异常详情。"""
         errno = DatabaseErrors.code(error)
         vendor = "SQL Server" if DatabaseErrors.sqlstate(error) else "MySQL"
+        if isinstance(error, MigrationLockBusyError):
+            return SdkSchemaReport(
+                SdkSchemaState.INITIALIZING, "其他实例正在初始化 SDK，请稍后刷新。"
+            )
+        if isinstance(error, MigrationLockLostError):
+            return SdkSchemaReport(SdkSchemaState.UNAVAILABLE, "SDK 初始化锁的连接或状态异常。")
         if isinstance(error, SchemaError):
             return SdkSchemaReport(
                 SdkSchemaState.INCONSISTENT, "SDK 结构检查失败，请核对版本和表结构。"

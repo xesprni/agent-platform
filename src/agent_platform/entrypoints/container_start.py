@@ -80,6 +80,30 @@ async def prepare_database() -> None:
         await database.close()
 
 
+async def _prepare_until_stopped() -> None:
+    """在 PID 1 的主事件循环接收终止请求，取消迁移并等待其销毁独占连接。"""
+    loop = asyncio.get_running_loop()
+    task = asyncio.current_task()
+    if task is None:
+        raise RuntimeError("启动检查必须在事件循环任务内执行")
+
+    def stop() -> None:
+        # 重复信号不能打断连接失效和池关闭。
+        if not task.cancelling():
+            task.cancel()
+
+    registered = []
+    try:
+        for signum in (signal.SIGTERM, signal.SIGINT):
+            loop.add_signal_handler(signum, stop)
+            registered.append(signum)
+        print("组合容器开始检查应用库", flush=True)
+        await prepare_database()
+    finally:
+        for signum in registered:
+            loop.remove_signal_handler(signum)
+
+
 def main() -> int:
     """在当前 PID 前台运行 Supervisor；正常停止返回 0，永久启动失败返回非零。"""
     try:
@@ -95,8 +119,26 @@ def main() -> int:
             "旧版直接启动方式使用混合 Worker。设置 AGENT_PLATFORM_WORKER_CONTROL_CONCURRENCY=1 可隔离三队列。",
             file=sys.stderr,
         )
-    print("组合容器开始检查应用库", flush=True)
-    asyncio.run(prepare_database())
+    from agent_platform.bootstrap.schema import SchemaError
+    from agent_platform.shared.contracts import DomainError
+
+    try:
+        asyncio.run(_prepare_until_stopped())
+    except (asyncio.CancelledError, KeyboardInterrupt):
+        print("组合容器收到停止请求，已取消数据库准备", file=sys.stderr, flush=True)
+        return 1
+    except Exception as error:
+        # 驱动异常、Pydantic 输入及领域错误都可能绑定部署参数或凭据，仅公开固定分类。
+        if isinstance(error, ValidationError):
+            detail = "部署配置无效"
+        elif isinstance(error, SchemaError):
+            detail = "应用库迁移或结构检查失败"
+        elif isinstance(error, DomainError):
+            detail = "持久化组件初始化失败"
+        else:
+            detail = "数据库准备异常"
+        print(f"组合容器启动终止，{detail}", file=sys.stderr, flush=True)
+        return 1
     print("组合容器应用库已就绪，开始启动服务", flush=True)
     with TemporaryDirectory(prefix="agent-platform-runtime-") as directory:
         os.environ.update(

@@ -3,6 +3,7 @@
 import asyncio
 
 from asyncmy.errors import Error as MySQLError
+from pydantic import ValidationError
 from sqlalchemy.exc import SQLAlchemyError
 
 from agent_platform.bootstrap.backfill import Backfill
@@ -17,7 +18,10 @@ async def main() -> None:
     """操作前先停止旧写入进程，逐批提交后释放连接。"""
     options = MigrationOptions()
     engine = application_engine(
-        explicit_url("AGENT_PLATFORM_DATABASE_URL"), pool_size=1, overflow=0
+        explicit_url("AGENT_PLATFORM_DATABASE_URL"),
+        pool_size=1,
+        overflow=0,
+        statement_timeout=options.database_statement_timeout_seconds,
     )
     try:
         async with migration_lock(engine, options.database_migration_lock_seconds) as connection:
@@ -30,6 +34,8 @@ def run() -> None:
     """仅输出安全分类，不打印连接地址、参数或含正文的底层异常。"""
     try:
         asyncio.run(main())
+    except ValidationError:
+        raise SystemExit("历史回填配置无效，请核对数据库预算") from None
     except (SQLAlchemyError, MySQLError, SchemaError, OSError) as error:
         raise SystemExit(
             f"历史回填失败，请检查数据库和权限，错误号 {DatabaseErrors.code(error)}"

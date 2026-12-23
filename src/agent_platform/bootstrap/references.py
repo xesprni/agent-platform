@@ -86,6 +86,20 @@ def _lock_parents_before_write(session: Session, flush: UOWTransaction, instance
                 value = state.dict.get(key)
                 if value is not None:
                     needed[parent_key].add(value)
+    # 先删除甲再引用乙与先删除乙再引用甲必须看到同一父键顺序。含删除键的
+    # 一批直接申请排他锁，避免共享锁升级；纯引用批次仍允许其他引用并发。
+    removed: dict[Column[int], set[int]] = defaultdict(set)
+    for entity in session.deleted:
+        state = inspect(entity)
+        table = state.mapper.local_table
+        if (
+            isinstance(table, Table)
+            and state.identity is not None
+            and table in _references(table.metadata).incoming
+        ):
+            parent_key = next(iter(table.primary_key.columns))
+            removed[parent_key].add(state.identity[0])
+            needed[parent_key].add(state.identity[0])
     locked: dict[Column[int], set[int]] = defaultdict(set)
     flush.attributes[ReferenceLimits.LOCKED_PARENTS] = locked
     for parent_key in sorted(needed, key=str):
@@ -94,7 +108,7 @@ def _lock_parents_before_write(session: Session, flush: UOWTransaction, instance
                 select(parent_key)
                 .where(parent_key.in_(batch))
                 .order_by(parent_key)
-                .with_for_update(read=True)
+                .with_for_update(read=removed[parent_key].isdisjoint(batch))
             )
             locked[parent_key].update(session.connection().scalars(query))
 

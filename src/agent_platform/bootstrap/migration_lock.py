@@ -4,11 +4,49 @@ import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager, suppress
 from hashlib import sha256
+from math import ceil
+from typing import Final
 
 from sqlalchemy import DDL, func, select
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from agent_platform.bootstrap.schema import SchemaError
+
+
+class MigrationLockBusyError(SchemaError):
+    """会话锁正由其他实例持有，数据库结构本身未判定为异常。"""
+
+
+class MigrationLockLostError(SchemaError):
+    """获取或释放结果不可信，必须放弃当前物理会话。"""
+
+
+LOCK_DRIVER_MARGIN_SECONDS: Final = 5
+
+
+@asynccontextmanager
+async def statement_budget(
+    connection: AsyncConnection, seconds: int | None, *, extend: bool = False
+) -> AsyncIterator[None]:
+    """临时调整独占连接随后创建的 ODBC 游标预算，正常归池前还原。0 表示无限制。"""
+    if seconds is None or connection.dialect.name != "mssql":
+        yield
+        return
+    driver = (await connection.get_raw_connection()).driver_connection
+    if driver is None or driver.closed:
+        raise MigrationLockLostError("持有数据库迁移锁的连接已断开")
+    raw = driver._conn
+    previous = raw.timeout
+    target = max(previous, seconds) if extend and previous > 0 else seconds
+    if (extend and previous == 0) or target == previous:
+        yield
+        return
+    raw.timeout = target
+    try:
+        yield
+    finally:
+        if not connection.invalidated and not driver.closed:
+            raw.timeout = previous
 
 
 async def _applock(connection: AsyncConnection, *, acquire: bool, seconds: float) -> int:
@@ -24,7 +62,11 @@ async def _applock(connection: AsyncConnection, *, acquire: bool, seconds: float
 
 @asynccontextmanager
 async def migration_lock(
-    engine: AsyncEngine, seconds: int, *, deadline: float | None = None
+    engine: AsyncEngine,
+    seconds: int,
+    *,
+    deadline: float | None = None,
+    statement_timeout: int | None = None,
 ) -> AsyncIterator[AsyncConnection]:
     """持锁连接独占至释放。取消、回滚失败或锁状态未知时销毁物理连接，禁止带锁入池。"""
     sqlserver = engine.dialect.name == "mssql"
@@ -42,18 +84,27 @@ async def migration_lock(
                     if remaining <= 0:
                         raise TimeoutError
                     wait = min(wait, remaining)
-                result = await _applock(connection, acquire=True, seconds=wait)
+                async with statement_budget(
+                    connection, ceil(wait) + LOCK_DRIVER_MARGIN_SECONDS, extend=True
+                ):
+                    result = await _applock(connection, acquire=True, seconds=wait)
                 if result == -1 and wait < seconds:
                     raise TimeoutError
-                acquired = result in (0, 1)
+                if result == -1:
+                    raise MigrationLockBusyError("获取数据库迁移锁超时")
+                if result not in (0, 1):
+                    raise MigrationLockLostError("获取数据库迁移锁失败")
             else:
-                acquired = await connection.scalar(select(func.get_lock(name, seconds))) == 1
-            if not acquired:
-                raise SchemaError("获取数据库迁移锁失败或超时")
+                acquired = await connection.scalar(select(func.get_lock(name, seconds)))
+                if acquired == 0:
+                    raise MigrationLockBusyError("获取数据库迁移锁超时")
+                if acquired != 1:
+                    raise MigrationLockLostError("获取数据库迁移锁失败")
             await connection.commit()
-            yield connection
+            async with statement_budget(connection, statement_timeout):
+                yield connection
             if connection.invalidated:
-                raise SchemaError("持有数据库迁移锁的连接已断开")
+                raise MigrationLockLostError("持有数据库迁移锁的连接已断开")
             await _release(connection, name, sqlserver)
         except BaseException:
             # 异常时由物理断开释放锁，不再向不确定的会话发送 SQL，也不覆盖原异常。
@@ -70,5 +121,5 @@ async def _release(connection: AsyncConnection, name: str, sqlserver: bool) -> N
     else:
         released = await connection.scalar(select(func.release_lock(name))) == 1
     if not released:
-        raise SchemaError("释放数据库迁移锁失败")
+        raise MigrationLockLostError("释放数据库迁移锁失败")
     await connection.commit()

@@ -8,7 +8,8 @@
 import json
 from collections import Counter
 from datetime import datetime
-from typing import Literal
+from itertools import batched
+from typing import Final, Literal
 
 from pydantic import BaseModel, Field, JsonValue, RootModel, ValidationError
 from sqlalchemy import case, func, select
@@ -200,37 +201,9 @@ class ReportFactProjection:
         payloads = {row.id: (_json(row.nodes), _json(row.trace), _json(row.result)) for row in rows}
         if set(payloads) != set(ids):
             raise DomainError("HISTORY_REPORT_NOT_FOUND", "报告读取期间运行授权已变化", 404)
-        # 仅投影固定operation的字段名称，不读SQL/连接配置/输出值。
-        operations = []
-        for run_id, (nodes, _, _) in payloads.items():
-            refs = _operation_refs(nodes)
-            if refs:
-                fields = []
-                for ref in refs:
-                    fields.extend([ref, func.json_keys(Run.bundle["operations"][ref]["features"])])
-                expression = func.json_object(*fields)
-                operations.append(
-                    (
-                        Run.id == run_id,
-                        case(
-                            (
-                                func.octet_length(expression) <= ReportLimits.MAX_GRAPH_BYTES,
-                                expression,
-                            ),
-                            else_=None,
-                        ),
-                    )
-                )
-        field_keys: dict[int, JsonValue] = {}
-        if operations:
-            field_rows = (
-                await self.session.execute(
-                    select(Run.id, case(*operations, else_=None).label("fields")).where(
-                        Run.id.in_(ids), RunService.visible_condition(actor)
-                    )
-                )
-            ).all()
-            field_keys = {row.id: _json(row.fields) for row in field_rows}
+        field_keys = await self._operation_fields(
+            {run_id: _operation_refs(nodes) for run_id, (nodes, _, _) in payloads.items()}, actor
+        )
         numbered = (
             select(
                 RunSnapshot.run_id,
@@ -279,6 +252,70 @@ class ReportFactProjection:
                 snapshot_keys=tuple(sorted(keys[item.internal_id])[: ReportLimits.MAX_SNAPSHOT_KEYS]),
                 snapshot_keys_truncated=len(keys[item.internal_id]) > ReportLimits.MAX_SNAPSHOT_KEYS,
             )
+        return result
+
+    # 每个引用的键和三级路径绑定在长度检查与结果中各出现一次。限制 SQL Server
+    # 单句最多 512 个字段参数，给可见性谓词、运行键和查询优化器留出余量。
+    _SQLSERVER_OPERATION_BATCH: Final = 64
+
+    async def _operation_fields(
+        self, references: dict[int, list[str]], actor: Actor
+    ) -> dict[int, JsonValue]:
+        """仅读固定字段名。分片后仍按整条运行限制字节，不能用部分字段伪造完整分母。"""
+        if not any(references.values()):
+            return {}
+        sqlserver = self.session.get_bind().dialect.name == "mssql"
+        size = (
+            self._SQLSERVER_OPERATION_BATCH
+            if sqlserver
+            else (ReportLimits.BATCH_SIZE * ReportLimits.MAX_NODES)
+        )
+        pairs = ((run_id, ref) for run_id, refs in references.items() for ref in refs)
+        result: dict[int, JsonValue] = {}
+        used: Counter[int] = Counter()
+        for batch in batched(pairs, size):
+            grouped: dict[int, list[str]] = {}
+            for run_id, ref in batch:
+                grouped.setdefault(run_id, []).append(ref)
+            operations = []
+            for run_id, refs in grouped.items():
+                fields = []
+                for ref in refs:
+                    fields.extend([ref, func.json_keys(Run.bundle["operations"][ref]["features"])])
+                expression = func.json_object(*fields)
+                operations.append(
+                    (
+                        Run.id == run_id,
+                        case(
+                            (
+                                func.octet_length(expression) <= ReportLimits.MAX_GRAPH_BYTES,
+                                expression,
+                            )
+                        ),
+                    )
+                )
+            rows = await self.session.execute(
+                select(Run.id, case(*operations).label("fields")).where(
+                    Run.id.in_(list(grouped)), RunService.visible_condition(actor)
+                )
+            )
+            fragments = rows.all()
+            if len(fragments) != len(grouped):
+                raise DomainError("HISTORY_REPORT_NOT_FOUND", "报告读取期间运行授权已变化", 404)
+            for row in fragments:
+                # SQL Server 返回紧凑 JSON 对象文本。拼接后每个后续片段用逗号替代两侧括号。
+                if sqlserver and isinstance(row.fields, str):
+                    used[row.id] += len(row.fields.encode("utf-8")) - int(row.id in result)
+                fragment = _json(row.fields)
+                previous = result.get(row.id, {})
+                if (
+                    used[row.id] > ReportLimits.MAX_GRAPH_BYTES
+                    or not isinstance(previous, dict)
+                    or not isinstance(fragment, dict)
+                ):
+                    result[row.id] = None
+                else:
+                    result[row.id] = {**previous, **fragment}
         return result
 
 

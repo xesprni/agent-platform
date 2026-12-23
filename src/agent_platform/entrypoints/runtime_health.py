@@ -83,6 +83,7 @@ class CombinedHealthSettings(CombinedRoleSettings):
     generation: str = ""
     runtime_dir: Path = Path("/tmp/agent-platform-runtime")
     heartbeat_timeout_seconds: float = Field(default=30, ge=10, le=300)
+    startup_grace_seconds: float = Field(default=300, ge=1, le=7200)
     database_timeout_seconds: float = Field(default=3, gt=0, le=30)
 
 
@@ -239,13 +240,13 @@ class RuntimeHealth:
             return RoleObservation(phase=RolePhase.STALE)
         # 初次迁移或长连接重试可能超过心跳窗口。PID、启动代数和进程生日仍须匹配，
         # 仅保留 STARTING 供存活探针使用，就绪探针继续拒绝尚未可用的角色。
-        retrying = record.phase == RolePhase.STARTING or (
-            role == Role.WORKER and record.phase == RolePhase.UNAVAILABLE
+        timeout = (
+            self.settings.startup_grace_seconds
+            if record.phase == RolePhase.STARTING
+            else self.settings.heartbeat_timeout_seconds
         )
-        if age > self.settings.heartbeat_timeout_seconds:
-            return RoleObservation(
-                phase=record.phase if retrying else RolePhase.STALE, heartbeat_age_seconds=int(age)
-            )
+        if age > timeout and not (role == Role.WORKER and record.phase == RolePhase.UNAVAILABLE):
+            return RoleObservation(phase=RolePhase.STALE, heartbeat_age_seconds=int(age))
         return RoleObservation(
             phase=record.phase,
             heartbeat_age_seconds=int(age),

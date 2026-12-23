@@ -42,7 +42,7 @@ ReportQuery只包含已有replay_run_ids、单策略/源created_at窗口/种类�
 
 ReportLimits集中定义预算：每批最多10个Run、每侧256节点/1024字段、单结果256KiB、参与比较的结果集合8MiB、每侧快照键256项、报告正文1MiB。超大单结果不传回应用，标不可比较；结果集合/报告正文超限拒绝并要求缩小样本。
 
-ORM先投影octet_length，再通过CASE约束实际JSON取值；只读取graph.nodes、有限trace/result和inputs.source_run_id，绝不批量加载完整bundle/inputs。图片段和operation字段名各有256KiB上限；operation只投影JSON_KEYS，不读SQL和连接配置。快照按run分区row_number最多返回257条，用额外一条标记裁剪，不读取payload。父fence沿用RunService单父Run读取。这些预算限制传输/反序列化，不声称消除MySQL JSON解析或目标run快照键扫描成本。
+ORM先投影octet_length，再通过CASE约束实际JSON取值；只读取graph.nodes、有限trace/result和inputs.source_run_id，绝不批量加载完整bundle/inputs。图片段和operation字段名各有256KiB上限；operation只投影JSON_KEYS，不读SQL和连接配置。SQL Server 每条字段查询最多包含 64 个操作引用，减少位置参数和编译内存占用。每片都核对可见性，合并时累计每条运行的 UTF-8 字节数。任一片超限或合并后超限，整条运行的字段契约标为未知。快照按run分区row_number最多返回257条，用额外一条标记裁剪，不读取payload。父fence沿用RunService单父Run读取。这些预算限制传输/反序列化，不声称消除MySQL JSON解析或目标run快照键扫描成本。
 
 ## 读取与发现
 
@@ -58,7 +58,7 @@ ORM先投影octet_length，再通过CASE约束实际JSON取值；只读取graph.
 - test_history_report_statistics：手算分母、失败/未知、混合基线、无标签、数值精度和输出上限。
 - test_history_report_projection：固定字段归属、重复/缺失trace、legacy图和跳过字段未知；源摘要仅适用于对应回放data，错误来源和沿用旧身份的派生feature保持未知。
 - test_history_report_feature_replay：真实本机HTTP/MySQL/ZEN规则修改回放，验证只采集一次且原data与新feature字段均保持正确已知质量。
-- test_history_reports：真实MySQL报告/回执原子性、跨身份/私有范围/窗口/候选、并发幂等、最终fence、SQL批次与列投影、快照键/摘要截断、HTTP只读、浮点往返及真实计划artifact。
+- test_history_reports：真实 MySQL 和 SQL Server 报告/回执原子性、跨身份/私有范围/窗口/候选、并发幂等、最终fence、SQL批次与列投影、快照键/摘要截断、HTTP只读、浮点往返及真实计划artifact。
 - test_agent_history_tools：真实Profile/会话/父Run、恢复与权限、计划窗口、候选并发固定；源采集器计数替身配合真实快照/ZEN验证回放及报告零重采集，缺快照同样不取数。
 - test_agent_history_chain：真实DeepAgents/MySQL Saver，脚本模型从list发现未知ID，随后trace/replay/report；验证五次模型调用、四次工具回执。
 - test_history_query与test_history_contracts继续验证基础分页、窗口、私有模拟和严格DTO。
