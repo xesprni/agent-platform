@@ -16,6 +16,8 @@ export interface TooltipProps {
   content: ReactNode;
   children: ReactElement<HTMLAttributes<HTMLElement>>;
   disabled?: boolean;
+  /** 仅在用户触发提示时检查截断等布局条件。 */
+  canReveal?: () => boolean;
   /** 帮助图标可通过点击切换，触屏不依赖悬停。 */
   clickToToggle?: boolean;
 }
@@ -29,6 +31,7 @@ export function Tooltip({
   content,
   children,
   disabled = false,
+  canReveal,
   clickToToggle = false,
 }: TooltipProps) {
   const surfaceActive = useOverlayActivity();
@@ -47,7 +50,7 @@ export function Tooltip({
     setOpen(false);
   }
   function reveal() {
-    if (!enabledRef.current) return;
+    if (!enabledRef.current || (canReveal && !canReveal())) return hide();
     window.clearTimeout(revealTimer.current);
     // 短暂停留才显示，避免任务初始回焦或快速跨越图标时闪现提示。
     revealTimer.current = window.setTimeout(() => {
@@ -132,7 +135,8 @@ export function Tooltip({
         onClick={
           clickToToggle
             ? () => {
-                if (!enabledRef.current) return;
+                if (!enabledRef.current || (canReveal && !canReveal()))
+                  return hide();
                 window.clearTimeout(revealTimer.current);
                 setOpen((value) => !value);
               }

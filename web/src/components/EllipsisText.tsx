@@ -1,5 +1,5 @@
 /** 在确定的列宽内截断正文，只有实际溢出时才提供全文提示。 */
-import { useLayoutEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { Tooltip } from "./Tooltip";
 
 export interface EllipsisTextProps {
@@ -8,34 +8,14 @@ export interface EllipsisTextProps {
 }
 export function EllipsisText({ text, className = "" }: EllipsisTextProps) {
   const content = useRef<HTMLSpanElement>(null);
-  const [overflow, setOverflow] = useState(false);
-  useLayoutEffect(() => {
-    const measure = () => {
-      const element = content.current;
-      setOverflow(
-        Boolean(element && element.scrollWidth > element.clientWidth),
-      );
-    };
-    measure();
-    const observer =
-      typeof ResizeObserver === "undefined"
-        ? undefined
-        : new ResizeObserver(measure);
-    if (content.current) observer?.observe(content.current);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener("resize", measure);
-    };
-  }, [text]);
+  function isTruncated() {
+    const element = content.current;
+    return Boolean(element && element.scrollWidth > element.clientWidth);
+  }
   return (
     <span className={`ellipsis-container ${className}`}>
-      <Tooltip content={text} disabled={!overflow} clickToToggle>
-        <span
-          ref={content}
-          className="ellipsis-text"
-          tabIndex={overflow ? 0 : undefined}
-        >
+      <Tooltip content={text} canReveal={isTruncated} clickToToggle>
+        <span ref={content} className="ellipsis-text" tabIndex={0}>
           {text}
         </span>
       </Tooltip>
