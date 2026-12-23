@@ -27,6 +27,7 @@ from sqlalchemy import DDL, Integer, String, column, func, select, table
 from sqlalchemy.exc import DBAPIError, SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
+from agent_platform.adapters.agent_runtime.store_json import deserialize_store_value
 from agent_platform.bootstrap.schema import SchemaDefaults
 from agent_platform.shared.contracts import DomainError
 
@@ -282,7 +283,8 @@ class SdkSchemaService:
             metrics.checkpoint_readable = True
         if "store" in present:
             try:
-                await AsyncMyStore(driver).abatch([GetOp(("sdk_schema_probe",), probe_id)])
+                store = AsyncMyStore(driver, deserializer=deserialize_store_value)
+                await store.abatch([GetOp(("sdk_schema_probe",), probe_id)])
             except MySQLError as error:
                 if self._confirms_read_failure(error):
                     metrics.store_readable = False
