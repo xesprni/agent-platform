@@ -4,13 +4,20 @@ import asyncio
 import os
 import sys
 from datetime import UTC, datetime, timedelta
-from unittest.mock import AsyncMock, patch
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from supervisor.options import ServerOptions
 
 from agent_platform.entrypoints import apollo_start, container_start
 from agent_platform.entrypoints.runtime_health import CombinedRuntimeEnv
+from agent_platform.modules.applications.budgets import (
+    ApplicationBudgetService,
+    BucketCharge,
+    RedisBudget,
+)
+from agent_platform.modules.applications.models import ApplicationRateBucket
 from agent_platform.modules.runs.models import RunStatus
 from agent_platform.modules.workflows.execution import _ChildPolling
 from agent_platform.shared.contracts import DomainError
@@ -92,3 +99,62 @@ async def test_approval_without_parent_deadline_is_bounded_and_cancellable(monke
     with pytest.raises(DomainError) as deadline:
         await expired.wait(RunStatus.WAITING_APPROVAL)
     assert deadline.value.code == "DEADLINE_EXCEEDED"
+
+
+def test_fragmented_balance_needs_one_whole_token():
+    now = datetime.now(UTC)
+    parts = ApplicationBudgetService._choices(
+        BucketCharge(key="global:api", rate=10, capacity=10), None
+    )
+    rows = {
+        part.key: ApplicationRateBucket(key=part.key, tokens=0.1, updated_at=now) for part in parts
+    }
+    rows[parts[0].key].tokens -= 1e-12
+    assert ApplicationBudgetService._take_one(parts, rows, now) == {}
+    rows[parts[0].key].tokens = 0.1
+    assert ApplicationBudgetService._take_one(parts, rows, now) == dict.fromkeys(rows, 0)
+    assert all(row.tokens == 0.1 for row in rows.values())
+
+
+async def test_redis_timeout_falls_back_and_rejection_skips_mysql(monkeypatch):
+    client = AsyncMock()
+    client.execute_command.side_effect = [TimeoutError(), 0]
+    with patch("agent_platform.modules.applications.budgets.Redis.from_url", return_value=client):
+        redis = RedisBudget(
+            SimpleNamespace(
+                budget_timeout_seconds=1, redis_url="redis://example", budget_connections=1
+            ),
+            SimpleNamespace(broker_hash_tag="test", broker_cluster_enabled=False),
+        )
+    service = ApplicationBudgetService(Mock(), redis)
+    debit = AsyncMock(return_value=True)
+    monkeypatch.setattr(service, "_debit", debit)
+    await service.charge(token=False)
+    debit.assert_awaited_once()
+    with pytest.raises(DomainError) as rejected:
+        await service.charge(token=False)
+    assert rejected.value.status_code == 429
+    debit.assert_awaited_once()
+
+
+async def test_exhausted_second_dimension_leaves_first_untouched():
+    now = datetime.now(UTC)
+    application = ApplicationRateBucket(key="application:1:api", tokens=3, updated_at=now)
+    tenant = ApplicationRateBucket(key="tenant:t:api:0", tokens=0, updated_at=now)
+    session = AsyncMock()
+    session.scalars.return_value = [application, tenant]
+    db = Mock()
+    db.sessions.begin.return_value.__aenter__ = AsyncMock(return_value=session)
+    db.sessions.begin.return_value.__aexit__ = AsyncMock(return_value=False)
+    with patch(
+        "agent_platform.modules.applications.budgets.database_now", AsyncMock(return_value=now)
+    ):
+        assert not await ApplicationBudgetService(db)._debit(
+            [
+                BucketCharge(key=application.key, capacity=3, rate=1),
+                BucketCharge(key="tenant:t:api", capacity=10, rate=10),
+            ],
+            0,
+        )
+    assert application.tokens == 3
+    assert tenant.tokens == 0

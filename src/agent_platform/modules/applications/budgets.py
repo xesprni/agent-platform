@@ -3,6 +3,7 @@
 import asyncio
 import secrets
 from dataclasses import dataclass
+from datetime import datetime, timedelta
 from typing import Final
 
 from redis.asyncio import Redis, RedisCluster
@@ -35,8 +36,10 @@ class RedisBudget:
     local t = redis.call('TIME')
     local now = tonumber(t[1]) + tonumber(t[2]) / 1000000
     local balances = {}
+    local turn = 0
     for i, key in ipairs(KEYS) do
-        local state = redis.call('HMGET', key, 'tokens', 'at')
+        local state = redis.call('HMGET', key, 'tokens', 'at', 'turn')
+        if i == 1 then turn = (tonumber(state[3]) or 0) % tonumber(ARGV[#ARGV]) + 1 end
         local capacity = tonumber(ARGV[i*2])
         local rate = tonumber(ARGV[i*2-1])
         local elapsed = math.max(0, now - (tonumber(state[2]) or now))
@@ -45,10 +48,10 @@ class RedisBudget:
         balances[i] = balance - 1
     end
     for i, key in ipairs(KEYS) do
-        redis.call('HSET', key, 'tokens', balances[i], 'at', now)
+        redis.call('HSET', key, 'tokens', balances[i], 'at', now, 'turn', turn)
         redis.call('EXPIRE', key, math.ceil(tonumber(ARGV[i*2])/tonumber(ARGV[i*2-1])))
     end
-    return 1
+    return turn
     """
 
     def __init__(self, settings: Settings, options: BrokerOptions) -> None:
@@ -71,8 +74,8 @@ class RedisBudget:
                 max_connections=settings.budget_connections,
             )
 
-    async def allow(self, charges: list[BucketCharge]) -> bool:
-        """只授予继续检查持久余额的资格。脚本响应丢失时仍由同一组持久桶兜底。"""
+    async def reserve(self, charges: list[BucketCharge], shards: int) -> int | None:
+        """拒绝抛出 429，放行返回轮转分片号，响应未知返回 None。持久桶始终兜底。"""
         keys = [self.prefix + charge.key for charge in charges]
         args = [
             value
@@ -81,11 +84,16 @@ class RedisBudget:
         ]
         try:
             async with asyncio.timeout(self.timeout):
-                return bool(
-                    await self.client.execute_command("EVAL", self.SCRIPT, len(keys), *keys, *args)
+                turn = int(
+                    await self.client.execute_command(
+                        "EVAL", self.SCRIPT, len(keys), *keys, *args, shards
+                    )
                 )
         except (RedisError, RedisClusterException, TimeoutError, OSError):
-            return True
+            return None
+        if not turn:
+            raise DomainError("APPLICATION_RATE_LIMITED", "调用频率超过共享预算", 429)
+        return turn - 1
 
     async def close(self) -> None:
         """随 API 进程释放连接。"""
@@ -96,7 +104,10 @@ class ApplicationBudgetService:
     """全局桶受控幂等懒建；其余缺桶或数据库不可用失败关闭。"""
 
     SHARDS: Final = 10
-    TOKEN_SCALE: Final = 12  # 与持久桶 DECIMAL(18, 12) 保持一致。
+    TOKEN_UNITS: Final = 10**12  # 与持久桶 DECIMAL(18, 12) 保持一致。
+
+    MICROSECOND: Final = timedelta(microseconds=1)
+    UNITS_PER_MICROSECOND: Final = TOKEN_UNITS // 1_000_000
 
     def __init__(self, database: Database, redis: RedisBudget | None = None) -> None:
         self.database, self.redis = database, redis
@@ -157,47 +168,114 @@ class ApplicationBudgetService:
                     ),
                 ]
             )
-        if not token and self.redis is not None and not await self.redis.allow(charges):
-            raise DomainError("APPLICATION_RATE_LIMITED", "调用频率超过共享预算", 429)
-        # Redis 丢键、部分副本断连或回切都不允许获得第二份突发额度。
-        # 一次请求只锁一个分片，热点分片空时保守拒绝，不跨分片借用。
-        shard = secrets.randbelow(self.SHARDS)
-        ordered = sorted(charges, key=lambda item: item.key)
-        selected = [self._shard(item, shard) for item in ordered]
-        if not selected:
+        if not charges:
             return
-        # 应用桶与旧 token 租户桶由管理事务初始化，其余固定分片仅在首次命中时创建。
-        lazy = [
-            {"key": charge.key, "tokens": charge.capacity, "updated_at": func.utc_timestamp(6)}
-            for original, charge in zip(ordered, selected, strict=True)
-            if charge.key != original.key
-            or charge.key.startswith(f"{ApplicationLimits.GLOBAL_BUCKET_PREFIX}:")
-        ]
-        async with self.database.sessions.begin() as session:
-            if lazy:
+        shard = None
+        if not token and self.redis is not None:
+            shard = await self.redis.reserve(charges, self.SHARDS)
+        # 同槽轮转分散常态流量，断连后各副本仍扣同一份持久额度，避免切换扩容。
+        if shard is None:
+            shard = secrets.randbelow(self.SHARDS)
+        ordered = sorted(charges, key=lambda item: item.key)
+        if await self._debit(ordered, shard):
+            return
+        # 不持有原锁升级，避免两个热点分片互相等待。重新锁定后重算全部余额。
+        if not await self._debit(ordered, None):
+            raise DomainError("APPLICATION_RATE_LIMITED", "调用频率超过共享预算", 429)
+
+    @classmethod
+    def _choices(cls, charge: BucketCharge, shard: int | None) -> list[BucketCharge]:
+        if shard is not None:
+            return [cls._shard(charge, shard)]
+        if cls._shard(charge, 0) == charge:
+            return [charge]
+        return [cls._shard(charge, index) for index in range(cls.SHARDS)]
+
+    async def _debit(self, ordered: list[BucketCharge], shard: int | None) -> bool:
+        """常态按主键锁每个维度的一行。余额不足返回 False，单桶超限直接拒绝。
+
+        遇到缺失的固定桶，释放已有锁再幂等懒建，随后必须重新锁读。拒绝时各维度
+        均无部分扣减。初始化和扣减均不跨越鉴权、冻结目标或创建运行。
+        """
+        groups = [self._choices(charge, shard) for charge in ordered]
+        selected = [item for group in groups for item in group]
+        lazy_keys = {
+            item.key
+            for original, group in zip(ordered, groups, strict=True)
+            for item in group
+            if item.key != original.key
+            or item.key.startswith(f"{ApplicationLimits.GLOBAL_BUCKET_PREFIX}:")
+        }
+        statement = (
+            select(ApplicationRateBucket)
+            .where(ApplicationRateBucket.key.in_([item.key for item in selected]))
+            .order_by(ApplicationRateBucket.key)
+            .with_for_update()
+        )
+        for initialized in (False, True):
+            async with self.database.sessions.begin() as session:
+                rows = {row.key: row for row in await session.scalars(statement)}
+                missing = [item for item in selected if item.key not in rows]
+                if not missing:
+                    now = await database_now(session)
+                    changes: dict[str, float] = {}
+                    for original, group in zip(ordered, groups, strict=True):
+                        debit = self._take_one(group, rows, now)
+                        if not debit:
+                            if original == group[0]:
+                                raise DomainError(
+                                    "APPLICATION_RATE_LIMITED", "调用频率超过共享预算", 429
+                                )
+                            return False
+                        changes.update(debit)
+                    for key, balance in changes.items():
+                        rows[key].tokens = balance
+                        rows[key].updated_at = max(now, rows[key].updated_at)
+                    return True
+            if initialized or any(item.key not in lazy_keys for item in missing):
+                break
+            async with self.database.sessions.begin() as session:
                 await session.execute(
-                    mysql_insert(ApplicationRateBucket).values(lazy)
+                    mysql_insert(ApplicationRateBucket)
+                    .values(
+                        [
+                            {
+                                "key": item.key,
+                                "tokens": item.capacity,
+                                "updated_at": func.utc_timestamp(6),
+                            }
+                            for item in missing
+                        ]
+                    )
                     .on_duplicate_key_update(key=ApplicationRateBucket.key)
                 )
-            # 按主键有序批量加锁，全部拿到后只读一次数据库时间，避免锁等待虚增额度。
-            locked = await session.scalars(
-                select(ApplicationRateBucket)
-                .where(ApplicationRateBucket.key.in_([charge.key for charge in selected]))
-                .order_by(ApplicationRateBucket.key)
-                .with_for_update()
+        raise DomainError("BUDGET_UNAVAILABLE", "共享调用预算未初始化", 503)
+
+    @classmethod
+    def _take_one(
+        cls, group: list[BucketCharge], rows: dict[str, ApplicationRateBucket], now: datetime
+    ) -> dict[str, float]:
+        """优先从最满的一片扣款。若只余碎片，按持久精度拼足一枚，未凑足则完全不写。"""
+        # 用 DECIMAL 最小单位累积，不把多个不足一枚的余额向上舍入成可用令牌。
+        balances: dict[str, int] = {}
+        for item in group:
+            row = rows[item.key]
+            elapsed = max(0, (now - row.updated_at) // cls.MICROSECOND)
+            refill = (
+                elapsed
+                * item.rate
+                * cls.UNITS_PER_MICROSECOND
+                // ApplicationLimits.RATE_PERIOD_SECONDS
             )
-            balances = {row.key: row for row in locked}
-            now = await database_now(session)
-            for charge in selected:
-                row = balances.get(charge.key)
-                if row is None:
-                    raise DomainError("BUDGET_UNAVAILABLE", "共享调用预算未初始化", 503)
-                elapsed = max(0, (now - row.updated_at).total_seconds())
-                available = min(
-                    float(charge.capacity),
-                    row.tokens + elapsed * charge.rate / ApplicationLimits.RATE_PERIOD_SECONDS,
-                )
-                if available < 1:
-                    raise DomainError("APPLICATION_RATE_LIMITED", "调用频率超过共享预算", 429)
-                row.tokens = round(available - 1, self.TOKEN_SCALE)
-                row.updated_at = now
+            units = round(row.tokens * cls.TOKEN_UNITS) + refill
+            balances[item.key] = min(item.capacity * cls.TOKEN_UNITS, units)
+        changes: dict[str, float] = {}
+        remaining = cls.TOKEN_UNITS
+        for key, units in sorted(balances.items(), key=lambda pair: pair[1], reverse=True):
+            if units <= 0:
+                continue
+            changes[key] = max(0, units - remaining) / cls.TOKEN_UNITS
+            remaining -= units
+            if remaining <= 0:
+                return changes
+        return {}
