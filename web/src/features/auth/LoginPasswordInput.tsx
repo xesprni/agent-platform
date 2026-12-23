@@ -1,6 +1,7 @@
 /** 登录密码只使用一个输入框，切换可见性时保留输入值及密码管理器的自动填充提示。 */
 import { Eye, EyeOff } from "lucide-react";
-import { IconButton, Input, type InputProps } from "../../components/ui";
+import { IconButton } from "../../components/Button";
+import { Input, type InputProps } from "../../components/controls";
 
 interface LoginPasswordInputProps
   extends Pick<

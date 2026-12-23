@@ -244,6 +244,14 @@ export const WorkflowTriggerDetailPage = lazy(() =>
   })),
 );
 
-export { DeliveryChannelsPage } from "../features/deliveries/DeliveryChannelsPage";
+export const DeliveryChannelsPage = lazy(() =>
+  import("../features/deliveries/DeliveryChannelsPage").then((module) => ({
+    default: module.DeliveryChannelsPage,
+  })),
+);
 
-export { DestinationEditorPage } from "../features/deliveries/DestinationEditorPage";
+export const DestinationEditorPage = lazy(() =>
+  import("../features/deliveries/DestinationEditorPage").then((module) => ({
+    default: module.DestinationEditorPage,
+  })),
+);

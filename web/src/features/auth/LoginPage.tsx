@@ -1,7 +1,10 @@
 /** 登录视图只收集凭据，身份验证和会话生命周期交由 AuthProvider。 */
 import { useState } from "react";
 import { AuthLayout } from "./AuthLayout";
-import { Button, Feedback, Field, Input } from "../../components/ui";
+import { Button } from "../../components/Button";
+import { Feedback } from "../../components/feedback";
+import { Field } from "../../components/Field";
+import { Input } from "../../components/controls";
 import { useMutation } from "../../hooks/useRequest";
 import { Link } from "react-router-dom";
 import { FactorFields } from "./FactorFields";
