@@ -6,11 +6,13 @@ import hashlib
 import json
 import re
 from dataclasses import dataclass, replace
+from dataclasses import field as cache_field
+from functools import lru_cache
 from typing import Final
 
 import zen
 from jsonschema import Draft202012Validator, SchemaError, ValidationError
-from pydantic import JsonValue, TypeAdapter
+from pydantic import JsonValue
 from pydantic import ValidationError as ModelValidationError
 
 from agent_platform.modules.lists.keys import definition_digest
@@ -26,11 +28,15 @@ from agent_platform.modules.policies.node_bindings import binding_variants
 from agent_platform.modules.policies.schemas import JsonObject, NodeKind, PolicyBundle
 from agent_platform.shared.contracts import DomainError, InputRejectedError
 from agent_platform.shared.input_validation import InputValidation
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class CompilerLimits:
     """编译资源的固定防护上限；运行额度另由可信配置提供。"""
 
+    COMPILER_VERSION: Final = 1
+    PLAN_CACHE_SIZE: Final = 64
+    VALIDATOR_CACHE_SIZE: Final = 512
     MAX_BUNDLE_BYTES: Final = 4 * 1024 * 1024
     MAX_RULE_NODES: Final = 1024
     MAX_EXPRESSION_LENGTH: Final = 8192
@@ -92,14 +98,21 @@ def validate_schema(schema: JsonObject) -> None:
     inspect(schema)
     try:
         Draft202012Validator.check_schema(schema)
+        _validator(canonical_json(schema))
     except SchemaError as error:
         raise InputRejectedError("INVALID_SCHEMA", "无效的 JSON Schema") from error
+
+
+@lru_cache(maxsize=CompilerLimits.VALIDATOR_CACHE_SIZE)
+def _validator(serialized: str) -> Draft202012Validator:
+    """只保存脱离调用方的 Schema，不缓存执行值、身份或权限。"""
+    return Draft202012Validator(json.loads(serialized))
 
 
 def validate_value(value: JsonValue, schema: JsonObject) -> None:
     """验证实际边界类型；错误消息不包含敏感原始值。"""
     try:
-        Draft202012Validator(schema).validate(value)
+        _validator(canonical_json(schema)).validate(value)
     except ValidationError as error:
         path = ".".join(str(part) for part in error.absolute_path)
         raise DomainError("TYPE_MISMATCH", f"数据不符合类型声明：{path or '$'}") from error
@@ -130,7 +143,16 @@ class PreparedPlan:
     @property
     def snapshot(self) -> JsonObject:
         """复制未经默认值扩展的原始快照，供身份和消费证据使用。"""
-        return TypeAdapter(JsonObject).validate_json(self.snapshot_json)
+        return JSON_OBJECT_ADAPTER.validate_json(self.snapshot_json)
+
+
+@dataclass(frozen=True)
+class _SnapshotKey:
+    """仅版本与已复算摘要参与哈希；序列化正文用于未命中时的首次编译。"""
+
+    version: int
+    digest: str
+    serialized: str = cache_field(compare=False, repr=False)
 
 
 class PolicyCompiler:
@@ -151,14 +173,23 @@ class PolicyCompiler:
         original_digest = hashlib.sha256(serialized.encode()).hexdigest()
         if expected_digest is not None and original_digest != expected_digest:
             raise DomainError("BUNDLE_DIGEST_MISMATCH", "固定策略快照与摘要不一致")
+        return self._compile_fixed(
+            _SnapshotKey(CompilerLimits.COMPILER_VERSION, original_digest, serialized)
+        )
+
+    @staticmethod
+    @lru_cache(maxsize=CompilerLimits.PLAN_CACHE_SIZE)
+    def _compile_fixed(key: _SnapshotKey) -> PreparedPlan:
+        """同内容跨运行共享不可变计划。每次调用仍先验证原始摘要。"""
+        serialized = key.serialized
         try:
             bundle = PolicyBundle.model_validate_json(serialized)
         except ModelValidationError as error:
             raise InputValidation.rejected(
                 error, code="INVALID_POLICY_INPUT", message="候选结构尚不完整"
             ) from None
-        plan = self.compile(bundle)
-        return replace(plan, snapshot_json=serialized, bundle_digest=original_digest)
+        plan = PolicyCompiler().compile(bundle)
+        return replace(plan, snapshot_json=serialized, bundle_digest=key.digest)
 
     def compile(self, bundle: PolicyBundle) -> PreparedPlan:
         """返回稳定计划；无环、引用、表达式及规则错误均阻止发布。"""
@@ -333,11 +364,12 @@ class PolicyCompiler:
         if ancestors != set(nodes):
             raise InputRejectedError("DISCONNECTED_NODE", "存在不参与最终输出的节点")
         control_flow = ControlFlowCompiler().compile(bundle, dependencies, levels)
+        execution_digest = hashlib.sha256(serialized.encode()).hexdigest()
         return PreparedPlan(
             bundle_json=serialized,
-            bundle_digest=hashlib.sha256(serialized.encode()).hexdigest(),
+            bundle_digest=execution_digest,
             snapshot_json=serialized,
-            execution_digest=hashlib.sha256(serialized.encode()).hexdigest(),
+            execution_digest=execution_digest,
             levels=tuple(levels),
             output_node=outputs[0],
             control_flow=control_flow,

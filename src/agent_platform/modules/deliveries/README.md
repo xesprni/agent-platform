@@ -131,3 +131,9 @@ Kafka发送异常中明确的MessageSizeTooLargeError/RecordListTooLargeError是
 HttpCallbackSink 在2xx确认后通过 HttpResponseReceipt 有界采集响应头与正文，回执新增 response_headers（name/value数组）、response_body、response_body_bytes、response_body_truncated、response_body_read_error。响应头敏感凭据值脱敏，正文最多64KiB、读取最多0.5秒并受剩余投递deadline约束。读取失败保留成功确认并标记不完整；旧JSON回执无需迁移，不伪造历史响应。详情与尝试继续沿用 data.read 权限。
 
 应用触发的终态结果使用独立投递租约。借用外部连接前以及池等待结束后均核验租户、来源运行与身份、投递 ID、SENDING 状态、令牌、数据库时钟期限和冻结的目标连接。已提交结果可以在 Workflow 计算期限结束后投递。原应用、服务身份或策略授权被撤销时，后续外部发送仍会拒绝；已生成的结果和历史回执保留。凭据解析继续执行连接自身的停用与修订核验。在线执行仍受原运行的截止时间及取数权限约束。
+
+### 有界并行与检索
+
+`AGENT_PLATFORM_DELIVERY_CONCURRENCY` 默认 16，各槽独立领取和确认。跳过过期或禁止重发的行算作进展，只有空队列或错误才按 tick 等待。取消时仍遵循回执确认和结果未知协议。投递路径按实际 Redis 连接池缓存成功的 INFO 检查 60 秒，期间改动淘汰策略可能延迟发现，运维必须持续保持 noeviction。管理端检查无缓存。
+
+投递意图从冻结目标维护 destination_uid，在领取事务维护 last_attempt_at。任意子串匹配仍覆盖完整消息，先按租户、时间、目标等条件筛选。超过 5000 条候选时返回 422 MESSAGE_SEARCH_TOO_BROAD，调用方需缩小范围；未截断任何成功响应的 total 或分页。

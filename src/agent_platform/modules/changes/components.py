@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import assert_never
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.config import Settings
@@ -65,6 +65,7 @@ from agent_platform.modules.policies.schemas import ConnectionSnapshot, DataOper
 from agent_platform.shared.contracts import DomainError, InputRejectedError
 from agent_platform.shared.input_validation import InputValidation
 from agent_platform.shared.json import check_size, digest
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class CandidateComponentService:
@@ -85,7 +86,7 @@ class CandidateComponentService:
         change = await self.rules.get(change_id, actor)
         await self.rules.get_policy_by_id(change.policy_id, actor)
         require_current_policy(change.bundle)
-        return change, TypeAdapter(JsonObject).validate_python(change.bundle)
+        return change, JSON_OBJECT_ADAPTER.validate_python(change.bundle)
 
     async def _begin(
         self, command: CandidateComponentCommand, actor: Actor
@@ -95,7 +96,7 @@ class CandidateComponentService:
         change = await self.rules.get(command.change_id, actor, lock=True)
         self.rules.assert_revision(change, command.expected_revision)
         require_current_policy(change.bundle)
-        return change, CandidateDocument(TypeAdapter(JsonObject).validate_python(change.bundle))
+        return change, CandidateDocument(JSON_OBJECT_ADAPTER.validate_python(change.bundle))
 
     async def _save(
         self,

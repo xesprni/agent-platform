@@ -3,7 +3,6 @@
 from copy import deepcopy
 from typing import Any
 
-from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -16,6 +15,7 @@ from agent_platform.modules.deliveries.destination_models import (
 from agent_platform.modules.policies.output_contracts import ResultOutput
 from agent_platform.modules.policies.schemas import ConnectionSnapshot, JsonObject
 from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class DestinationBindings:
@@ -124,6 +124,6 @@ class DestinationBindings:
                 if not connection.enabled or connection.deleted_at is not None
                 else None,
             }
-        return TypeAdapter(JsonObject).validate_python(
+        return JSON_OBJECT_ADAPTER.validate_python(
             {"outputs": outputs, "connections": connections, "metadata": metadata}
         )

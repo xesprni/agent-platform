@@ -23,6 +23,7 @@ from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import canonical_json, check_size, digest
 from agent_platform.shared.network import pin_resolved_url, validate_resolved_target
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, STRING_LIST_ADAPTER
 
 
 def _secure_mcp_http_client_factory(
@@ -486,7 +487,7 @@ class MCPRemoteClient:
 
     async def list_tools(self) -> JsonObject:
         """v4 验证所有页的规模、重复名称、Schema 与分页游标；旧协议保持最近100项语义。"""
-        allowed = TypeAdapter(list[str]).validate_python(self.config["allowed_tools"])
+        allowed = STRING_LIST_ADAPTER.validate_python(self.config["allowed_tools"])
         try:
             async with self.session() as client:
                 if self.deadline is None:
@@ -494,7 +495,7 @@ class MCPRemoteClient:
                     tools = [tool.model_dump(mode="json") for tool in result.tools if tool.name in allowed][:100]
                 else:
                     tools = await self._bounded_directory(client, frozenset(allowed))
-                return TypeAdapter(JsonObject).validate_python({"status": "SUCCEEDED", "tools": tools})
+                return JSON_OBJECT_ADAPTER.validate_python({"status": "SUCCEEDED", "tools": tools})
         except DomainError:
             raise
         except TimeoutError as error:
@@ -531,9 +532,9 @@ class MCPRemoteClient:
                     continue
                 if len((tool.description or "").encode()) > MCPRequestLimits.MAX_DESCRIPTION_BYTES:
                     raise DomainError("MCP_CATALOG_LIMIT", "MCP 工具说明超过限制", 502)
-                PromptContractService.schema(TypeAdapter(JsonObject).validate_python(tool.inputSchema))
+                PromptContractService.schema(JSON_OBJECT_ADAPTER.validate_python(tool.inputSchema))
                 if tool.name in allowed:
-                    tools.append(TypeAdapter(JsonObject).validate_python(tool.model_dump(mode="json")))
+                    tools.append(JSON_OBJECT_ADAPTER.validate_python(tool.model_dump(mode="json")))
             cursor = result.nextCursor
             if cursor is None:
                 if require_all and not allowed.issubset(names):
@@ -546,7 +547,7 @@ class MCPRemoteClient:
 
     async def call(self, name: str, arguments: JsonObject) -> JsonObject:
         """未知/未授权工具发送前拒绝；发送后异常由回执层保留未知结果，绝不重试。"""
-        allowed = TypeAdapter(list[str]).validate_python(self.config["allowed_tools"])
+        allowed = STRING_LIST_ADAPTER.validate_python(self.config["allowed_tools"])
         if name not in allowed:
             raise DomainError("MCP_TOOL_DENIED", "MCP 工具未授权", 403)
         try:

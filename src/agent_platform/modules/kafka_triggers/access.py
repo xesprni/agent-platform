@@ -47,7 +47,7 @@ async def service_actor(
     """重读服务身份，必要时持锁至接受事务完成，以串行化权限撤销。"""
     query = select(Identity).where(Identity.id == identifier, Identity.tenant_id == tenant_id)
     if lock:
-        query = query.with_for_update().execution_options(populate_existing=True)
+        query = query.with_for_update(read=True).execution_options(populate_existing=True)
     identity = await session.scalar(query)
     if identity is None:
         raise DomainError("KAFKA_IDENTITY_DISABLED", "Kafka 服务身份不存在", 403)
@@ -55,7 +55,7 @@ async def service_actor(
 
 
 async def lock_subscription(
-    session: AsyncSession, identifier: str, settings: Settings, *, tenant_id: str | None = None
+    session: AsyncSession, identifier: str, settings: Settings, *, tenant_id: str | None = None, read: bool = False
 ) -> tuple[KafkaTopicSubscription, Connection]:
     """按连接→订阅顺序锁定，接收与连接停用/秘密轮换共享最终检查边界。"""
     query = select(KafkaTopicSubscription).where(
@@ -69,12 +69,12 @@ async def lock_subscription(
     connection = await session.scalar(
         select(Connection)
         .where(Connection.id == initial.connection_id, Connection.tenant_id == initial.tenant_id)
-        .with_for_update()
+        .with_for_update(read=read)
         .execution_options(populate_existing=True)
     )
     if connection is None:
         raise DomainError("CONNECTION_NOT_FOUND", "连接不存在", 404)
-    row = await session.scalar(query.with_for_update().execution_options(populate_existing=True))
+    row = await session.scalar(query.with_for_update(read=read).execution_options(populate_existing=True))
     if row is None:
         raise DomainError("KAFKA_SUBSCRIPTION_NOT_FOUND", "Kafka 订阅不存在", 404)
     return row, connection

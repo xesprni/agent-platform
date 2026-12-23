@@ -32,6 +32,11 @@ class Settings(BaseSettings):
     database_url: str = Field(default="mysql+asyncmy://risk:risk@127.0.0.1:3306/risk", repr=False)
     environment: DeploymentEnvironment = DeploymentEnvironment.TEST
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
+    agent_notify_timeout_seconds: float = Field(default=0.2, gt=0, le=2)
+    agent_notify_connections: int = Field(default=64, ge=1, le=512)
+    agent_poll_min_seconds: float = Field(default=0.3, ge=0.1, le=1)
+    agent_poll_max_seconds: float = Field(default=2, ge=1, le=10)
+    agent_stream_recheck_seconds: float = Field(default=15, ge=1, le=15)
     budget_timeout_seconds: float = Field(default=0.2, gt=0, le=2)
     budget_connections: int = Field(default=16, ge=1, le=128)
     secret_key: SecretStr = Field(min_length=32)

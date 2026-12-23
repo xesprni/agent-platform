@@ -3,7 +3,7 @@
 import asyncio
 from dataclasses import dataclass
 
-from pydantic import BaseModel, Field, TypeAdapter, ValidationError, model_validator
+from pydantic import BaseModel, Field, ValidationError, model_validator
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -70,6 +70,7 @@ from agent_platform.shared.contracts import DomainError, InputRejectedError, Too
 from agent_platform.shared.input_validation import InputValidation
 from agent_platform.shared.json import check_size, digest
 from agent_platform.shared.observability.contracts import MetricsRecorder
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class ListRulesInput(StrictModel):
@@ -297,7 +298,7 @@ class RuleToolGateway:
     @staticmethod
     def _maintenance_scope(config: AgentConfig | ToolConfiguration) -> JsonObject:
         """只表达目录维护范围；tenant下的history ID不影响策略目录。"""
-        return TypeAdapter(JsonObject).validate_python({
+        return JSON_OBJECT_ADAPTER.validate_python({
             "mode": config.permissions.policy_scope,
             "policy_ids": sorted(config.permissions.policy_ids)
             if config.permissions.policy_scope == "selected" else [],
@@ -505,7 +506,7 @@ class RuleToolGateway:
 
     @staticmethod
     async def _change(session: AsyncSession, row: Change) -> JsonObject:
-        return TypeAdapter(JsonObject).validate_python(
+        return JSON_OBJECT_ADAPTER.validate_python(
             {
                 "id": row.uid,
                 "policy_id": await session.scalar(select(Policy.uid).where(Policy.id == row.policy_id)),
@@ -654,7 +655,7 @@ class RuleToolGateway:
                 return await self._change(session, await rules.submit_review(arguments.change_id, revision, actor))
         if isinstance(arguments, ChangeInput):
             if call.name == "rules.diff":
-                return TypeAdapter(JsonObject).validate_python(
+                return JSON_OBJECT_ADAPTER.validate_python(
                     await rules.diff(arguments.change_id, actor)
                 )
             if call.name == "rules.publish":
@@ -765,7 +766,7 @@ class RuleToolGateway:
         output = await SimulationService(
             self.database, self.settings, self.runner, metrics=self.metrics
         ).execute(simulation_id, actor)
-        result = TypeAdapter(JsonObject).validate_python({**output, "receipt_status": "COMPLETED"})
+        result = JSON_OBJECT_ADAPTER.validate_python({**output, "receipt_status": "COMPLETED"})
         async with self.database.sessions.begin() as session:
             await RunService.fenced(session, claim)
             await self._revalidate(session, call, claim)

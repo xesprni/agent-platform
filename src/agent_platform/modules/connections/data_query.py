@@ -6,8 +6,6 @@ import time
 from datetime import UTC, datetime
 from typing import Protocol
 
-from pydantic import TypeAdapter
-
 from agent_platform.adapters.connectors.base import ConnectorResult, QueryRequest
 from agent_platform.adapters.connectors.sql import TableDescriptionRequest
 from agent_platform.modules.connections.doris_schemas import (
@@ -28,6 +26,11 @@ from agent_platform.shared.contracts import (
     ToolFeedbackError,
 )
 from agent_platform.shared.json import digest
+from agent_platform.shared.schemas import (
+    JSON_OBJECT_ADAPTER,
+    JSON_OBJECT_LIST_ADAPTER,
+    STRING_LIST_ADAPTER,
+)
 
 
 class DorisAuthorization(Protocol):
@@ -114,7 +117,7 @@ class DataQueryService:
             )
             rows = self._rows(result.value)
         next_offset = offset + query.page_size
-        response = TypeAdapter(JsonObject).validate_python(
+        response = JSON_OBJECT_ADAPTER.validate_python(
             {
                 "items": rows,
                 "next_cursor": self._cursor(next_offset, scope)
@@ -150,7 +153,7 @@ class DataQueryService:
             for row in self._rows(result.value)
             if row.get("column_name") in access.columns[query.table]
         ]
-        response = TypeAdapter(JsonObject).validate_python(
+        response = JSON_OBJECT_ADAPTER.validate_python(
             {
                 "table": query.table,
                 "columns": columns,
@@ -204,7 +207,7 @@ class DataQueryService:
                 code, "Doris 查询未成功，请根据错误码检查授权、预算或数据源", error.status_code
             ) from error
         rows = self._rows(result.value)
-        response = TypeAdapter(JsonObject).validate_python(
+        response = JSON_OBJECT_ADAPTER.validate_python(
             {
                 "query_id": f"{context.execution.run_id}:{context.tool_call_id}",
                 "source_query_id": None,
@@ -212,7 +215,7 @@ class DataQueryService:
                 "columns": [{"name": column.name, "type": column.type} for column in result.columns]
                 or [
                     {"name": name, "type": "unknown"}
-                    for name in TypeAdapter(list[str]).validate_python(
+                    for name in STRING_LIST_ADAPTER.validate_python(
                         result.value.get("columns", [])
                     )
                 ],
@@ -278,4 +281,4 @@ class DataQueryService:
 
     @staticmethod
     def _rows(value: JsonObject) -> list[JsonObject]:
-        return TypeAdapter(list[JsonObject]).validate_python(value.get("rows", []))
+        return JSON_OBJECT_LIST_ADAPTER.validate_python(value.get("rows", []))

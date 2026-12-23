@@ -3,7 +3,6 @@
 import json
 from datetime import timedelta
 
-from pydantic import TypeAdapter
 from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -30,7 +29,6 @@ from agent_platform.modules.messages.contracts import (
 from agent_platform.modules.messages.service import KafkaMessageService
 from agent_platform.modules.policies.kafka_input_contracts import KafkaInputEvidence
 from agent_platform.modules.policies.models import Policy
-from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.modules.runs.models import Run
 from agent_platform.modules.runs.schemas import (
     EvaluationCommand,
@@ -41,6 +39,7 @@ from agent_platform.modules.runs.schemas import (
 from agent_platform.modules.runs.service import KafkaEvaluationFailure, RunService
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import canonical_json
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class KafkaRouteService:
@@ -110,7 +109,9 @@ class KafkaRouteService:
         evidence = KafkaInputEvidence(trigger_revision=route.trigger_revision)
         try:
             if message.storage_status != StorageStatus.AVAILABLE:
-                raise DomainError("MESSAGE_PAYLOAD_UNAVAILABLE", "消息原文未完整保存，无法处理", 409)
+                raise DomainError(
+                    "MESSAGE_PAYLOAD_UNAVAILABLE", "消息原文未完整保存，无法处理", 409
+                )
             if message.raw_value is None or message.message_max_bytes is None:
                 raise DomainError("INVALID_KAFKA_PAYLOAD", "Kafka 消息为空或体积超限")
             policy_uid = await session.scalar(
@@ -120,21 +121,34 @@ class KafkaRouteService:
             )
             if policy_uid is None:
                 raise DomainError("POLICY_NOT_FOUND", "策略不存在", 404)
-            source = (await session.execute(select(KafkaTrigger.uid, KafkaTriggerRevision.definition)
-                .join(KafkaTriggerRevision, KafkaTriggerRevision.trigger_id == KafkaTrigger.id)
-                .where(KafkaTrigger.id == route.trigger_id, KafkaTrigger.tenant_id == actor.tenant_id,
-                       KafkaTriggerRevision.tenant_id == actor.tenant_id,
-                       KafkaTriggerRevision.revision == route.trigger_revision))).one_or_none()
+            source = (
+                await session.execute(
+                    select(KafkaTrigger.uid, KafkaTriggerRevision.definition)
+                    .join(KafkaTriggerRevision, KafkaTriggerRevision.trigger_id == KafkaTrigger.id)
+                    .where(
+                        KafkaTrigger.id == route.trigger_id,
+                        KafkaTrigger.tenant_id == actor.tenant_id,
+                        KafkaTriggerRevision.tenant_id == actor.tenant_id,
+                        KafkaTriggerRevision.revision == route.trigger_revision,
+                    )
+                )
+            ).one_or_none()
             if source is None or source.definition.get("policy_id") != policy_uid:
                 raise DomainError("KAFKA_MAPPING_SOURCE_UNAVAILABLE", "固定消息来源修订不存在", 409)
             raw_schema = source.definition.get("message_schema")
-            fixed_schema = TypeAdapter(JsonObject).validate_python(raw_schema) if raw_schema is not None else None
+            fixed_schema = (
+                JSON_OBJECT_ADAPTER.validate_python(raw_schema) if raw_schema is not None else None
+            )
             run, evidence = await self.runs.accept_kafka_evaluation(
                 session,
                 KafkaEvaluationCommand(
-                    policy_id=policy_uid, scenario=route.scenario, trigger_id=source.uid,
-                    trigger_revision=route.trigger_revision, source_schema=fixed_schema,
-                    raw_value=message.raw_value, message_max_bytes=message.message_max_bytes,
+                    policy_id=policy_uid,
+                    scenario=route.scenario,
+                    trigger_id=source.uid,
+                    trigger_revision=route.trigger_revision,
+                    source_schema=fixed_schema,
+                    raw_value=message.raw_value,
+                    message_max_bytes=message.message_max_bytes,
                     origin=RunOrigin(kind=RunSourceKind.KAFKA, message_id=message.uid),
                 ),
                 actor,
@@ -200,108 +214,120 @@ class KafkaRouteService:
     async def process(self, route_id: int, tenant_id: str) -> None:
         """后台单分支恢复，先锁消息以与人工操作保持顺序；撤权形成该分支拒绝事实。"""
         async with self.database.sessions.begin() as session:
-            initial = await session.scalar(
-                select(KafkaMessageRoute).where(
-                    (
-                        KafkaMessageRoute.id == route_id
-                        if isinstance(route_id, int)
-                        else KafkaMessageRoute.uid == parse_public_uid(route_id)
-                    ),
-                    KafkaMessageRoute.tenant_id == tenant_id,
-                )
-            )
-            if initial is None:
-                return
-            context = await internal_actor(session, initial.actor_id, tenant_id)
-            message = await self.messages.lock(session, initial.message_id, context)
-            route = await self.lock(session, message.id, route_id, context)
-            if route.status in KafkaMessageService.TERMINAL_RECEIPTS:
-                return
-            now = await database_now(session)
-            if route.next_attempt_at is not None and route.next_attempt_at > now:
-                return
-            if (
-                route.submit_attempts >= self.settings.kafka_message_submit_max_attempts
-                or (now - route.created_at).total_seconds()
-                >= self.settings.kafka_message_submit_deadline_seconds
-            ):
-                route.status, route.error_code, route.next_attempt_at = (
-                    InboxStatus.REJECTED,
-                    MessageLimits.SUBMIT_EXHAUSTED,
-                    None,
-                )
-                route.updated_at = now
-                record_audit(
-                    session,
-                    context,
-                    AuditEvent(
-                        action="kafka.route.submit_exhausted",
-                        resource_id=route.uid,
-                        payload={
-                            "message_id": message.uid,
-                            "attempt": route.submit_attempts,
-                            "error_code": route.error_code,
-                        },
-                    ),
-                )
-                return
-            try:
-                actor = await service_actor(session, route.actor_id, tenant_id, lock=True)
-            except DomainError as error:
-                route.status, route.error_code, route.next_attempt_at = (
-                    InboxStatus.REJECTED,
-                    error.code,
-                    None,
-                )
-                route.updated_at = now
-                route.submit_attempts += 1
-                session.add(
-                    KafkaRouteAttempt(
-                        tenant_id=route.tenant_id,
-                        message_id=message.id,
-                        route_id=route.id,
-                        actor_id=route.actor_id,
-                        attempt=route.submit_attempts,
-                        status=route.status,
-                        error_code=route.error_code,
-                    )
-                )
-                record_audit(
-                    session,
-                    context,
-                    AuditEvent(
-                        action="kafka.route.identity_rejected",
-                        resource_id=route.uid,
-                        payload={"message_id": message.uid, "error_code": route.error_code},
-                    ),
-                )
-                return
-            run = await self.process_locked(session, message, route, actor)
+            run = await self._process(session, route_id, tenant_id)
         if run is not None:
             self.database.wake_run(run.kind, run.uid)
+
+    async def _process(self, session: AsyncSession, route_id: int, tenant_id: str) -> Run | None:
+        initial = await session.scalar(
+            select(KafkaMessageRoute).where(
+                (
+                    KafkaMessageRoute.id == route_id
+                    if isinstance(route_id, int)
+                    else KafkaMessageRoute.uid == parse_public_uid(route_id)
+                ),
+                KafkaMessageRoute.tenant_id == tenant_id,
+            )
+        )
+        if initial is None:
+            return None
+        context = await internal_actor(session, initial.actor_id, tenant_id)
+        message = await self.messages.lock(session, initial.message_id, context)
+        route = await self.lock(session, message.id, route_id, context)
+        if route.status in KafkaMessageService.TERMINAL_RECEIPTS:
+            return None
+        now = await database_now(session)
+        if route.next_attempt_at is not None and route.next_attempt_at > now:
+            return None
+        if (
+            route.submit_attempts >= self.settings.kafka_message_submit_max_attempts
+            or (now - route.created_at).total_seconds()
+            >= self.settings.kafka_message_submit_deadline_seconds
+        ):
+            route.status, route.error_code, route.next_attempt_at = (
+                InboxStatus.REJECTED,
+                MessageLimits.SUBMIT_EXHAUSTED,
+                None,
+            )
+            route.updated_at = now
+            record_audit(
+                session,
+                context,
+                AuditEvent(
+                    action="kafka.route.submit_exhausted",
+                    resource_id=route.uid,
+                    payload={
+                        "message_id": message.uid,
+                        "attempt": route.submit_attempts,
+                        "error_code": route.error_code,
+                    },
+                ),
+            )
+            return None
+        try:
+            actor = await service_actor(session, route.actor_id, tenant_id, lock=True)
+        except DomainError as error:
+            route.status, route.error_code, route.next_attempt_at = (
+                InboxStatus.REJECTED,
+                error.code,
+                None,
+            )
+            route.updated_at = now
+            route.submit_attempts += 1
+            session.add(
+                KafkaRouteAttempt(
+                    tenant_id=route.tenant_id,
+                    message_id=message.id,
+                    route_id=route.id,
+                    actor_id=route.actor_id,
+                    attempt=route.submit_attempts,
+                    status=route.status,
+                    error_code=route.error_code,
+                )
+            )
+            record_audit(
+                session,
+                context,
+                AuditEvent(
+                    action="kafka.route.identity_rejected",
+                    resource_id=route.uid,
+                    payload={"message_id": message.uid, "error_code": route.error_code},
+                ),
+            )
+            return None
+        return await self.process_locked(session, message, route, actor)
 
     async def tick(self, *, limit: int = KafkaTriggerLimits.PAGE_SIZE) -> int:
         """扫描有界待提交任务；MySQL 是权威，确认 Kafka 后退出也不会丢失分支。"""
         if not 1 <= limit <= KafkaTriggerLimits.MAX_PAGE_SIZE:
             raise DomainError("INVALID_PAGE", "分支批量超出范围")
-        async with self.database.sessions() as session:
-            now = await database_now(session)
-            pending = (
-                await session.execute(
-                    select(KafkaMessageRoute.id, KafkaMessageRoute.tenant_id)
-                    .where(
-                        KafkaMessageRoute.status.in_(
-                            [InboxStatus.RECEIVED, InboxStatus.SUBMIT_RETRY_WAIT]
-                        ),
-                        or_(
-                            KafkaMessageRoute.next_attempt_at.is_(None),
-                            KafkaMessageRoute.next_attempt_at <= now,
-                        ),
+        processed = 0
+        for _ in range(limit):
+            # 选择和处理同一事务，避免释放扫描锁后多副本重复排队。锁不到父消息也跳过。
+            async with self.database.sessions.begin() as session:
+                now = await database_now(session)
+                pending = (
+                    await session.execute(
+                        select(KafkaMessageRoute.id, KafkaMessageRoute.tenant_id)
+                        .join(KafkaInbox, KafkaInbox.id == KafkaMessageRoute.message_id)
+                        .where(
+                            KafkaMessageRoute.status.in_(
+                                [InboxStatus.RECEIVED, InboxStatus.SUBMIT_RETRY_WAIT]
+                            ),
+                            or_(
+                                KafkaMessageRoute.next_attempt_at.is_(None),
+                                KafkaMessageRoute.next_attempt_at <= now,
+                            ),
+                        )
+                        .order_by(KafkaMessageRoute.next_attempt_at, KafkaMessageRoute.id)
+                        .limit(1)
+                        .with_for_update(skip_locked=True)
                     )
-                    .order_by(KafkaMessageRoute.next_attempt_at, KafkaMessageRoute.id)
-                    .limit(limit)
-                )
-            ).all()
-        for route_id, tenant_id in pending:
-            await self.process(route_id, tenant_id)
-        return len(pending)
+                ).one_or_none()
+                if pending is None:
+                    break
+                run = await self._process(session, pending.id, pending.tenant_id)
+            if run is not None:
+                self.database.wake_run(run.kind, run.uid)
+            processed += 1
+        return processed

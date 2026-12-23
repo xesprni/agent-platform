@@ -3,11 +3,12 @@ from copy import deepcopy
 from dataclasses import dataclass
 from typing import Final, Literal
 
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from agent_platform.modules.agents.schemas import AgentConfig
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -34,7 +35,7 @@ class AgentConfigLoader:
     def load(cls, value: object, schema_version: int | None = None) -> LoadedAgentConfig:
         """旧/缺失版本明确拒绝，数据库标记不一致也不能自动纠正。"""
         try:
-            raw = TypeAdapter(JsonObject).validate_python(deepcopy(value))
+            raw = JSON_OBJECT_ADAPTER.validate_python(deepcopy(value))
         except ValidationError as error:
             raise DomainError("AGENT_CONFIG_INVALID", "固定配置不是有效对象，请查看原始修订", 409) from error
         if raw.get("schema_version") != cls.SCHEMA_VERSION:

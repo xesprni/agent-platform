@@ -46,3 +46,7 @@ uv run mypy src/agent_platform/modules/schedules src/agent_platform/entrypoints/
 组合部署默认分别启动 control、rule、agent，环境变量为 `AGENT_PLATFORM_WORKER_{CONTROL,RULE,AGENT}_CONCURRENCY`，默认分别为 1、2、2。只显式配置旧 `AGENT_PLATFORM_WORKER_CONCURRENCY` 的部署保留原混合池和原进程预算。移除旧变量或设置任意分队列并发即可启用隔离，旧值作为 rule 和 agent 的缺省值。隔离时本机心跳分别核验，管理台聚合忙闲计数。请按全部子进程的连接上限调整资源。
 
 API 与 Kafka 在事务提交后异步唤醒。失败、进程退出或满载时保留原派发意图，重复唤醒通过领取事务去重。控制轮询每类每轮最多 `AGENT_PLATFORM_WORKER_DISPATCH_MAX_BATCHES` 批（默认 10），每批最多 100，发送和即时任务的并发分别受进程级 `AGENT_PLATFORM_WORKER_DISPATCH_CONCURRENCY` 限制（默认 16）。
+
+### SSE 唤醒
+
+Worker 提交后向 Broker 频道 `ap:agent_run:{run_id}` 发布无正文提示。API 每条 SSE 流占用一个有上限的订阅连接，失联或满载时退回短查询。在每次输出敏感正文前及空闲保活时重新认证，每轮查询核验会话归属与 Profile。默认轮询间隔从 0.3 秒退避至 2 秒，保活与授权复验至多 15 秒。可通过 `AGENT_PLATFORM_AGENT_` 前缀的 `NOTIFY_CONNECTIONS`、`NOTIFY_TIMEOUT_SECONDS`、`POLL_MIN_SECONDS`、`POLL_MAX_SECONDS`、`STREAM_RECHECK_SECONDS` 配置。断开释放订阅，仅 MySQL 事件序号决定续传。

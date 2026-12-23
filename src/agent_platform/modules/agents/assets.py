@@ -8,7 +8,6 @@ from urllib.parse import urlsplit
 
 import httpx
 from cryptography.fernet import Fernet
-from pydantic import TypeAdapter
 from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -49,6 +48,7 @@ from agent_platform.shared.network import (
     validate_resolved_target,
     validate_url_syntax,
 )
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, STRING_LIST_ADAPTER
 
 
 class AssetKinds:
@@ -153,8 +153,8 @@ class AgentAssetService:
         """固定修订模型目录；有界投影不解密凭据或发送供应商网络请求。"""
         asset = await self.get(asset_id, AssetKinds.MODEL, actor)
         selected = await self.revision(asset, query.revision)
-        identifiers = TypeAdapter(list[str]).validate_python(selected.config["model_ids"])
-        overrides = TypeAdapter(JsonObject).validate_python(selected.config.get("model_capabilities", {}))
+        identifiers = STRING_LIST_ADAPTER.validate_python(selected.config["model_ids"])
+        overrides = JSON_OBJECT_ADAPTER.validate_python(selected.config.get("model_capabilities", {}))
         return {"asset_id": asset.uid, "revision": selected.revision, "provider": selected.config["provider"],
                 "base_url": selected.config["base_url"], "enabled": asset.enabled,
                 "items": [{"model_id": name, "capabilities": ModelCatalog.capabilities(selected.config, name).model_dump(mode="json"),
@@ -346,7 +346,7 @@ class AgentAssetService:
         """登记白名单与网络发现明确区分；不解密、握手或返回凭据引用。"""
         asset = await self.get(asset_id, AssetKinds.MCP, actor)
         revision = await self.revision(asset, query.revision)
-        allowed = TypeAdapter(list[str]).validate_python(revision.config["allowed_tools"])
+        allowed = STRING_LIST_ADAPTER.validate_python(revision.config["allowed_tools"])
         return {"asset_id": asset.uid, "revision": revision.revision, "digest": revision.digest,
             "transport": revision.config["transport"], "enabled": asset.enabled,
             "has_credential": bool(asset.encrypted_credential), "schema_discovery": "runtime",
@@ -360,7 +360,7 @@ class AgentAssetService:
             raise DomainError("ASSET_DISABLED", "连接已停用", 403)
         if capability is not None:
             current = await self.revision(asset)
-            allowed = TypeAdapter(list[str]).validate_python(current.config.get("model_ids" if kind == AssetKinds.MODEL else "allowed_tools", []))
+            allowed = STRING_LIST_ADAPTER.validate_python(current.config.get("model_ids" if kind == AssetKinds.MODEL else "allowed_tools", []))
             if capability not in allowed:
                 raise DomainError("ASSET_CAPABILITY_REVOKED", "连接能力已被撤销", 403)
         return json.loads(self.cipher.decrypt(asset.encrypted_credential.encode())) if asset.encrypted_credential else {}

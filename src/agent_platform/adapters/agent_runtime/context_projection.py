@@ -13,16 +13,17 @@ from langchain_openai.chat_models.base import (
     _convert_from_v1_to_chat_completions,
     _convert_message_to_dict,
 )
-from pydantic import JsonValue, TypeAdapter
+from pydantic import JsonValue
 
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.json import canonical_json
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JSON_VALUE_LIST_ADAPTER
 
 
 class EvidenceProjectionLimits:
     """只限制工作副本，原始材料仍保留在运行消息与工具事件中。"""
 
-    CONTENT_LIST_ADAPTER: Final = TypeAdapter(list[JsonValue])
+    CONTENT_LIST_ADAPTER: Final = JSON_VALUE_LIST_ADAPTER
     MAX_ITEMS: Final = 12
     MAX_DEPTH: Final = 4
     MAX_KEY_CHARACTERS: Final = 80
@@ -37,7 +38,7 @@ def visible_message(message: BaseMessage) -> JsonObject:
     额外消息ID用于证据定位，不用于执行请求或授权。
     """
     converted = _convert_from_v1_to_chat_completions(message) if isinstance(message, AIMessage) else message
-    return {"message_id": message.id, **TypeAdapter(JsonObject).validate_python(_convert_message_to_dict(converted))}
+    return {"message_id": message.id, **JSON_OBJECT_ADAPTER.validate_python(_convert_message_to_dict(converted))}
 
 
 def evidence_digest(value: object) -> str:

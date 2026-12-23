@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
-from pydantic import JsonValue, TypeAdapter, ValidationError
+from pydantic import ValidationError
 from sqlalchemy import ColumnElement, and_, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -72,6 +72,7 @@ from agent_platform.shared.observability.contracts import (
 )
 from agent_platform.shared.observability.registry import NullMetrics
 from agent_platform.shared.request_context import request_trace_id
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -319,7 +320,7 @@ class RunService:
             try:
                 raw = json.loads(command.raw_value)
                 canonical_json(raw).encode("utf-8")
-                sample = TypeAdapter(dict[str, JsonValue]).validate_python(raw)
+                sample = JSON_OBJECT_ADAPTER.validate_python(raw)
             except (ValueError, RecursionError):
                 raise DomainError("INVALID_KAFKA_PAYLOAD", "Kafka 消息不是有效JSON对象") from None
             if command.source_schema is not None:
@@ -838,14 +839,7 @@ class RunService:
         return claim, receipt
 
     @staticmethod
-    async def fenced(session: AsyncSession, claim: RunClaim) -> Run:
-        """所有可接受写入必须验证 token、状态、租约与总 deadline，旧 Worker 不得提交。"""
-        row = await session.scalar(
-            select(Run)
-            .where(Run.id == claim.internal_id, Run.tenant_id == claim.context.tenant_id)
-            .with_for_update()
-        )
-        now = await database_now(session)
+    def _validate_fence(row: Run | None, claim: RunClaim, now: datetime) -> Run:
         if (
             row is None
             or row.uid != claim.run_id
@@ -860,6 +854,38 @@ class RunService:
             raise DomainError("STALE_ATTEMPT", "执行令牌已失效，拒绝写入", 409)
         return row
 
+    @staticmethod
+    async def assert_fenced(session: AsyncSession, claim: RunClaim) -> None:
+        """只读校验使用共享锁，坚持锁后数据库时间，不阻塞同一 attempt 的并行读取。"""
+        row = await session.scalar(
+            select(Run).options(load_only(
+                Run.uid, Run.status, Run.attempt, Run.attempt_token, Run.lease_until, Run.deadline
+            )).where(Run.id == claim.internal_id, Run.tenant_id == claim.context.tenant_id)
+            .with_for_update(read=True).execution_options(populate_existing=True)
+        )
+        RunService._validate_fence(row, claim, await database_now(session))
+
+    @staticmethod
+    async def lock_attempt(session: AsyncSession, claim: RunClaim) -> Run:
+        """需串行化快照首次写或续租时独占，禁止依赖其他未加载字段。"""
+        row = await session.scalar(
+            select(Run).options(load_only(
+                Run.uid, Run.status, Run.attempt, Run.attempt_token, Run.lease_until, Run.deadline
+            )).where(Run.id == claim.internal_id, Run.tenant_id == claim.context.tenant_id)
+            .with_for_update().execution_options(populate_existing=True)
+        )
+        return RunService._validate_fence(row, claim, await database_now(session))
+
+    @staticmethod
+    async def fenced(session: AsyncSession, claim: RunClaim) -> Run:
+        """所有可接受写入必须验证 token、状态、租约与总 deadline，旧 Worker 不得提交。"""
+        row = await session.scalar(
+            select(Run)
+            .where(Run.id == claim.internal_id, Run.tenant_id == claim.context.tenant_id)
+            .with_for_update()
+        )
+        return RunService._validate_fence(row, claim, await database_now(session))
+
     def _lease_deadline(self, now: datetime, deadline: datetime | None) -> datetime:
         """无总时限不等于永久租约，仍按短租约持续续租并验证writer。"""
         lease = now + timedelta(seconds=self.settings.run_lease_seconds)
@@ -868,7 +894,7 @@ class RunService:
     async def heartbeat(self, claim: RunClaim) -> None:
         """只有有效 attempt 可续租，无法复活过期或取消的运行。"""
         async with self.database.sessions.begin() as session:
-            row = await self.fenced(session, claim)
+            row = await self.lock_attempt(session, claim)
             now = await database_now(session)
             row.lease_until = self._lease_deadline(now, row.deadline)
 
@@ -1089,7 +1115,7 @@ class RunService:
             .where(
                 AgentRun.run_id == Run.id,
                 func.lower(func.hex(AgentProfile.uid))
-                == func.replace(Run.bundle["profile_id"].as_string(), "-", ""),
+                == Run.agent_profile_ref,
                 AgentThread.tenant_id == actor.tenant_id,
                 AgentThread.actor_id == actor.internal_id,
                 AgentProfileAccess.visible_condition(actor),
@@ -1099,7 +1125,7 @@ class RunService:
         # 无Profile事实的旧通用Agent记录保留原owner证据访问；已绑定记录绝不走此兼容分支。
         unbound_legacy = and_(
             ~select(AgentRun.run_id).where(AgentRun.run_id == Run.id).exists(),
-            Run.bundle["profile_id"].as_string().is_(None),
+            Run.agent_profile_ref.is_(None),
         )
         return and_(
             Run.tenant_id == actor.tenant_id,

@@ -2,7 +2,6 @@
 
 from datetime import datetime, timedelta
 
-from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -23,6 +22,7 @@ from agent_platform.modules.runs.models import Run
 from agent_platform.modules.runs.results import project_run_result
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import check_size, digest
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JSON_OBJECT_LIST_ADAPTER
 
 
 class DeliveryIntentService:
@@ -36,7 +36,7 @@ class DeliveryIntentService:
         }:
             return
         delivery_config = run.delivery_snapshot if run.delivery_snapshot is not None else run.bundle
-        outputs = TypeAdapter(list[JsonObject]).validate_python(delivery_config.get("outputs", []))
+        outputs = JSON_OBJECT_LIST_ADAPTER.validate_python(delivery_config.get("outputs", []))
         if not outputs:
             return
         policy_uid = (
@@ -80,7 +80,7 @@ class DeliveryIntentService:
                 output.sources and run.source_kind not in output.sources
             ):
                 continue
-            connections = TypeAdapter(JsonObject).validate_python(
+            connections = JSON_OBJECT_ADAPTER.validate_python(
                 delivery_config.get("connections", {})
             )
             target_connection: JsonValue = None
@@ -110,7 +110,7 @@ class DeliveryIntentService:
                 "error": run.error,
                 "completed_at": aware(now).isoformat(),
             }
-            payload = TypeAdapter(JsonObject).validate_python(
+            payload = JSON_OBJECT_ADAPTER.validate_python(
                 {
                     **result_event_fields(
                         bundle=run.bundle, result=run.result, fallback_result=run.fallback_result
@@ -163,7 +163,7 @@ class DeliveryIntentService:
                 if output.redis is not None:
                     command = freeze_redis(
                         output.redis,
-                        TypeAdapter(JsonObject).validate_python(
+                        JSON_OBJECT_ADAPTER.validate_python(
                             {
                                 "source": run.inputs,
                                 "result": payload["result"],
@@ -188,7 +188,7 @@ class DeliveryIntentService:
                     output_id=output.id,
                     kind=output.kind,
                     event_id=f"risk-result:{run.uid}",
-                    target=TypeAdapter(JsonObject).validate_python(
+                    target=JSON_OBJECT_ADAPTER.validate_python(
                         {
                             **destination_metadata,
                             **association,

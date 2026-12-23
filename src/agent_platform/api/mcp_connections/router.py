@@ -2,7 +2,6 @@
 from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
-from pydantic import TypeAdapter
 
 from agent_platform.adapters.agent_runtime.grafana import GrafanaMCPClient
 from agent_platform.adapters.agent_runtime.mcp import MCPDeadline, MCPRemoteClient
@@ -23,6 +22,7 @@ from agent_platform.modules.agents.schemas import (
 )
 from agent_platform.modules.identity.schemas import Permission
 from agent_platform.modules.policies.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JSON_OBJECT_LIST_ADAPTER
 
 router = APIRouter(prefix="/admin/riskcenter", tags=["Agent 资产"])
 
@@ -75,9 +75,9 @@ async def test_mcp(asset_id: str, session: SessionDep, settings: SettingsDep, ac
     result = await MCPRemoteClient(config, credential,
         deadline=MCPDeadline.after(settings.agent_mcp_timeout_max_seconds),
         allowed_hosts=settings.outbound_host_allowlist).list_tools()
-    result["tools"] = TypeAdapter(JsonObject).validate_python({"tools": [
+    result["tools"] = JSON_OBJECT_ADAPTER.validate_python({"tools": [
         {**item, "wire_name": MCPRemoteClient.wire_name(asset_id, str(item["name"]))}
-        for item in TypeAdapter(list[JsonObject]).validate_python(result["tools"])]})["tools"]
+        for item in JSON_OBJECT_LIST_ADAPTER.validate_python(result["tools"])]})["tools"]
     return result
 
 

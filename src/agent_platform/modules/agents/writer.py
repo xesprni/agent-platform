@@ -34,7 +34,7 @@ class AgentWriterService:
         """注册成功后才可启动 SDK；取消先提交时 fencing 拒绝，绝无迟到 SDK 写。"""
         process = self.processes.current()
         async with self.database.sessions.begin() as session:
-            await RunService.fenced(session, claim)
+            await RunService.lock_attempt(session, claim)
             extension = await session.get(AgentRun, claim.internal_id)
             if extension is None:
                 raise DomainError("AGENT_RUN_MISSING", "Agent 运行扩展不存在", 409)

@@ -16,6 +16,7 @@ class ManagedKafkaSettings(BaseSettings):
     batch_size: int = Field(default=50, ge=1, le=1000)
     submit_batch_size: int = Field(default=50, ge=1, le=100)
     poll_timeout_ms: int = Field(default=200, ge=1, le=10000)
+    reconcile_seconds: float = Field(default=5, ge=0.1, le=60)
     tick_seconds: float = Field(default=1, ge=0.05, le=60)
     time_slice_seconds: float = Field(default=30, ge=0.1, le=3600)
     stop_timeout_seconds: float = Field(default=10, ge=0.01, le=60)

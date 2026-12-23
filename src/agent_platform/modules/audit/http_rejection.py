@@ -25,6 +25,15 @@ async def record_http_rejection(request: Request, status: int, code: str) -> Non
     trace = getattr(request.state, "trace_id", None)
     fields = {"trace_id": trace, "status": status, "error_code": code}
     metrics = getattr(request.app.state, "http_metrics", None)
+    # 仅过滤未进入身份/业务链路的高频协议错误；登录、越权和不确定写入继续持久审计。
+    if (actor is None and status in {404, 405, 422, 429}
+            and getattr(request.state, "business_session", None) is None
+            and "RESULT_UNKNOWN" not in code
+            and not request.headers.get("authorization") and not request.cookies):
+        write_event(logger, "security.http.rejected", {
+            **fields, "method": request.method, "resource_id": safe_request_path(request.url.path)[:160],
+        })
+        return
     if database is None:
         if metrics is not None:
             metrics.audit_failures.inc()

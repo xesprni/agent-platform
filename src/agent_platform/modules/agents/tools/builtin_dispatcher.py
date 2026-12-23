@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import TYPE_CHECKING, Final
 
-from pydantic import BaseModel, TypeAdapter, ValidationError
+from pydantic import BaseModel, ValidationError
 
 from agent_platform.adapters.connectors.sql import DorisConnector
 from agent_platform.bootstrap.config import Settings
@@ -39,7 +39,7 @@ from agent_platform.modules.runs.schemas import RunClaim
 from agent_platform.modules.runs.snapshots import DbSnapshotStore
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.input_validation import InputValidation
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 if TYPE_CHECKING:
     from agent_platform.bootstrap.runtime import Runtime
@@ -134,14 +134,14 @@ class BuiltinToolDispatcher:
         枚举负责发现可用连接；执行仍由账号授权器逐次校验实时权限。即使只有
         一个绑定也不提供默认值或替换错误ID，避免模型指向另一数据库时误执行。
         """
-        properties = TypeAdapter(JsonObject).validate_python(schema["properties"])
-        connection = TypeAdapter(JsonObject).validate_python(properties["connection_id"])
+        properties = JSON_OBJECT_ADAPTER.validate_python(schema["properties"])
+        connection = JSON_OBJECT_ADAPTER.validate_python(properties["connection_id"])
         bindings = self.config.tools.database_connections
         connection_ids = sorted({binding.connection_id for binding in bindings})
         revisions = "；".join(
             f"{binding.connection_id}（固定修订 r{binding.revision}）" for binding in bindings
         )
-        return TypeAdapter(JsonObject).validate_python({
+        return JSON_OBJECT_ADAPTER.validate_python({
             **schema,
             "properties": {
                 **properties,

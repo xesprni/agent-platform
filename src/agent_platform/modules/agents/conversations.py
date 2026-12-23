@@ -6,9 +6,9 @@ from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC
 
-from pydantic import TypeAdapter
 from sqlalchemy import and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, new_id
@@ -61,6 +61,7 @@ from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import check_size, digest
 from agent_platform.shared.observability.contracts import MetricsRecorder
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, STRING_LIST_ADAPTER
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -218,7 +219,7 @@ class ConversationService:
                     & (AgentProfileRevision.revision == AgentThread.profile_revision))
                 .where(*predicate).order_by(AgentThread.created_at.desc())
                 .offset(query.offset).limit(query.limit))).all()
-            return TypeAdapter(JsonObject).validate_python({"items": await self.describe_threads(session, [(row, AgentConfigLoader.for_display(raw)) for row, raw in rows]), "total": total or 0})
+            return JSON_OBJECT_ADAPTER.validate_python({"items": await self.describe_threads(session, [(row, AgentConfigLoader.for_display(raw)) for row, raw in rows]), "total": total or 0})
 
     async def send(
         self,
@@ -239,7 +240,7 @@ class ConversationService:
             if workflow_parent is not None:
                 # 父 fence、子运行、父快照和应用固定授权必须同事务提交，
                 # 防止 Worker 在两阶段写入之间抢先领取子运行。
-                await self.runs.fenced(session, workflow_parent.claim)
+                await self.runs.lock_attempt(session, workflow_parent.claim)
             thread = await self.thread(session, thread_id, actor, lock=True)
             previous = await session.scalar(select(AgentRun).where(AgentRun.thread_id == thread.id,
                 AgentRun.request_key == command.idempotency_key))
@@ -552,11 +553,11 @@ class ConversationService:
         context = AgentPolicyContext(policy_id=policy_id) if policy_id else None
         await self.validate_policy_context(session, context, config, actor)
         # 分析模式只收紧新快照的工具集合，不把有效视图的新增默认值写入历史协议。
-        raw = TypeAdapter(JsonObject).validate_python(deepcopy(snapshot["config"]))
-        raw_tools = TypeAdapter(JsonObject).validate_python(raw.get("tools", {}))
-        raw_tools["builtin"] = [name for name in TypeAdapter(list[str]).validate_python(raw_tools.get("builtin", [])) if name != "rules.publish"]
+        raw = JSON_OBJECT_ADAPTER.validate_python(deepcopy(snapshot["config"]))
+        raw_tools = JSON_OBJECT_ADAPTER.validate_python(raw.get("tools", {}))
+        raw_tools["builtin"] = [name for name in STRING_LIST_ADAPTER.validate_python(raw_tools.get("builtin", [])) if name != "rules.publish"]
         raw_tools["mcp_connections"] = []
-        raw_execution = TypeAdapter(JsonObject).validate_python(raw["execution"])
+        raw_execution = JSON_OBJECT_ADAPTER.validate_python(raw["execution"])
         raw_execution["interrupt_tools"] = [name for name in config.extra_interrupt_tools if name != "rules.publish"]
         raw["execution"] = raw_execution
         raw["tools"] = raw_tools
@@ -590,7 +591,9 @@ class ConversationService:
 
     @staticmethod
     async def _describe_run(session: AsyncSession, extension: AgentRun) -> JsonObject:
-        row = await session.get(Run, extension.run_id)
+        row = await session.get(Run, extension.run_id, options=[load_only(
+            Run.uid, Run.status, Run.result, Run.error, Run.attempt, Run.pause_payload
+        )])
         if row is None:
             raise DomainError("RUN_NOT_FOUND", "Agent 运行不存在", 404)
         thread_uid = await session.scalar(select(AgentThread.uid).where(AgentThread.id == extension.thread_id))
@@ -602,16 +605,22 @@ class ConversationService:
             detail["pending_approval"] = approval.model_dump(mode="json", exclude_defaults=True)
         return detail
 
+    async def notify(self, run_id: str) -> None:
+        """仅在持久事件或状态的事务退出后唤醒读取端。"""
+        if self.database.agent_publisher is not None:
+            await self.database.agent_publisher(run_id)
+
     async def append_event(self, claim: RunClaim, event_type: str, payload: JsonObject) -> None:
         """先 fencing 再分配序号，不允许取消后的迟到内容被接受。"""
         check_size(payload, self.settings.payload_max_bytes)
         async with self.database.sessions.begin() as session:
-            await self.runs.fenced(session, claim)
+            await self.runs.lock_attempt(session, claim)
             extension = await session.scalar(select(AgentRun).where(AgentRun.run_id == claim.internal_id).with_for_update())
             if extension is None:
                 raise DomainError("RUN_NOT_FOUND", "Agent 运行不存在", 404)
             extension.event_sequence += 1
             session.add(AgentEvent(run_id=claim.internal_id, sequence=extension.event_sequence, type=event_type, payload=payload))
+        await self.notify(claim.run_id)
 
     @staticmethod
     async def _release_terminal_locked(session: AsyncSession, thread: AgentThread) -> bool:

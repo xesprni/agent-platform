@@ -19,7 +19,7 @@ from langchain_core.messages import (
     SystemMessage,
     ToolMessage,
 )
-from pydantic import JsonValue, TypeAdapter
+from pydantic import JsonValue
 
 from agent_platform.adapters.agent_runtime.context_projection import (
     ContextEvidenceProjector,
@@ -31,6 +31,7 @@ from agent_platform.adapters.agent_runtime.event_payloads import EventPayloadSna
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import canonical_json
+from agent_platform.shared.schemas import JSON_OBJECT_LIST_ADAPTER
 
 
 class ContextLimits:
@@ -288,7 +289,7 @@ class ContextCompactor:
         records: list[JsonObject] = []
         for item in messages:
             if item.additional_kwargs.get("managed_summary") and "managed_risks" in item.additional_kwargs:
-                records.extend(TypeAdapter(list[JsonObject]).validate_python(item.additional_kwargs["managed_risks"]))
+                records.extend(JSON_OBJECT_LIST_ADAPTER.validate_python(item.additional_kwargs["managed_risks"]))
                 continue
             text = item.text
             markers: list[JsonValue] = [marker for marker in ContextLimits.RISK_MARKERS if marker in text]

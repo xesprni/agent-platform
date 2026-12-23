@@ -2,7 +2,7 @@
 
 from datetime import UTC
 
-from pydantic import JsonValue, TypeAdapter, ValidationError
+from pydantic import JsonValue, ValidationError
 from sqlalchemy import select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -35,6 +35,7 @@ from agent_platform.modules.lists.keys import ListKeyCodec, definition_digest
 from agent_platform.modules.lists.models import RiskList, RiskListEntry, RiskListRevision
 from agent_platform.modules.lists.repository import ListRepository
 from agent_platform.shared.contracts import DomainError, InputRejectedError
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JSON_OBJECT_LIST_ADAPTER
 
 
 class ListService:
@@ -121,7 +122,7 @@ class ListService:
     async def _record_definition(self, row: RiskList, actor: Actor, action: str) -> ListView:
         await self.session.flush()
         result = self.view(row)
-        document = TypeAdapter(dict[str, JsonValue]).validate_python(result.model_dump(mode="json"))
+        document = JSON_OBJECT_ADAPTER.validate_python(result.model_dump(mode="json"))
         self.session.add(
             RiskListRevision(
                 tenant_id=actor.tenant_id,
@@ -170,7 +171,7 @@ class ListService:
             enabled=command.enabled,
             revision=1,
             data_revision=1,
-            fields=TypeAdapter(list[dict[str, JsonValue]]).validate_python(
+            fields=JSON_OBJECT_LIST_ADAPTER.validate_python(
                 [field.model_dump(mode="json") for field in command.fields]
             ),
             match_fields=list(command.match_fields),
@@ -237,7 +238,7 @@ class ListService:
             value = getattr(command, name)
             if value is not None:
                 setattr(row, name, value.value if isinstance(value, ListKind) else value)
-        row.fields = TypeAdapter(list[dict[str, JsonValue]]).validate_python(
+        row.fields = JSON_OBJECT_LIST_ADAPTER.validate_python(
             [field.model_dump(mode="json") for field in following.fields]
         )
         row.match_fields = list(following.match_fields)

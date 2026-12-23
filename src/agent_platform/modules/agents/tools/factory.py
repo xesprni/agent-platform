@@ -4,7 +4,7 @@
 from jsonschema.exceptions import ValidationError as JSONSchemaValidationError
 from langchain.tools import ToolRuntime
 from langchain_core.tools import BaseTool, StructuredTool
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 from sqlalchemy import select
 
 from agent_platform.adapters.agent_runtime.access import RuntimeAssetAccess
@@ -34,6 +34,11 @@ from agent_platform.modules.runs.snapshots import DbSnapshotStore
 from agent_platform.shared.contracts import DomainError, InputRejectedError
 from agent_platform.shared.input_validation import InputValidation
 from agent_platform.shared.json import check_size, digest
+from agent_platform.shared.schemas import (
+    JSON_OBJECT_ADAPTER,
+    JSON_OBJECT_LIST_ADAPTER,
+    STRING_LIST_ADAPTER,
+)
 
 
 class AgentToolFactory:
@@ -69,12 +74,12 @@ class AgentToolFactory:
                 result.append(self._tool(wire, wire, GrafanaMCP.schema(wire)))
                 self.interrupt_tools.add(wire)
         for wire, item in (await self._catalog()).items():
-            descriptor = TypeAdapter(JsonObject).validate_python(item)
+            descriptor = JSON_OBJECT_ADAPTER.validate_python(item)
             result.append(
                 self._tool(
                     wire,
                     wire,
-                    TypeAdapter(JsonObject).validate_python(descriptor["schema"]),
+                    JSON_OBJECT_ADAPTER.validate_python(descriptor["schema"]),
                     descriptor,
                 )
             )
@@ -98,7 +103,7 @@ class AgentToolFactory:
                 raise DomainError("INVALID_TOOL_CALL_ID", "SDK 未提供工具调用标识")
             AgentExecutionPolicy.require(self.claim, name, external=mcp is not None)
             try:
-                payload = TypeAdapter(JsonObject).validate_python(arguments)
+                payload = JSON_OBJECT_ADAPTER.validate_python(arguments)
             except ValidationError as error:
                 raise InputValidation.rejected(error, message="工具参数必须为合法JSON对象") from None
             if mcp is not None:
@@ -136,7 +141,7 @@ class AgentToolFactory:
             if extension.tool_catalog is not None:
                 return extension.tool_catalog
         catalog: JsonObject = {}
-        for connection in TypeAdapter(list[JsonObject]).validate_python(
+        for connection in JSON_OBJECT_LIST_ADAPTER.validate_python(
             self.claim.bundle.get("mcps", [])
         ):
             selected = self._mcp_connection(connection)
@@ -150,10 +155,10 @@ class AgentToolFactory:
                 deadline=deadline,
                 allowed_hosts=self.settings.outbound_host_allowlist,
             ).list_tools()
-            for tool in TypeAdapter(list[JsonObject]).validate_python(directory["tools"]):
+            for tool in JSON_OBJECT_LIST_ADAPTER.validate_python(directory["tools"]):
                 name = str(tool["name"])
                 await self.access.credential(str(connection["id"]), "mcp", capability=name)
-                schema = TypeAdapter(JsonObject).validate_python(tool["inputSchema"])
+                schema = JSON_OBJECT_ADAPTER.validate_python(tool["inputSchema"])
                 # 不使用远端任意字符作为模型 wire 名；连接及原名摘要避免碰撞。
                 wire = MCPRemoteClient.wire_name(str(connection["id"]), name)
                 catalog[wire] = {"connection": connection, "name": name, "schema": schema}
@@ -192,7 +197,7 @@ class AgentToolFactory:
         AgentExecutionPolicy.require(self.claim, "", external=True)
         if not call_id or len(call_id) > 160:
             raise DomainError("INVALID_TOOL_CALL_ID", "工具调用标识缺失或过长")
-        connection = TypeAdapter(JsonObject).validate_python(descriptor["connection"])
+        connection = JSON_OBJECT_ADAPTER.validate_python(descriptor["connection"])
         secret = await self.access.credential(
             str(connection["id"]), "mcp", capability=str(descriptor["name"])
         )
@@ -208,11 +213,11 @@ class AgentToolFactory:
             allowed_hosts=self.settings.outbound_host_allowlist,
         )
         directory = await client.list_tools()
-        matching = [item for item in TypeAdapter(list[JsonObject]).validate_python(directory["tools"])
+        matching = [item for item in JSON_OBJECT_LIST_ADAPTER.validate_python(directory["tools"])
                     if item["name"] == descriptor["name"]]
         if len(matching) != 1 or matching[0]["inputSchema"] != descriptor["schema"]:
             raise DomainError("MCP_CATALOG_CHANGED", "远端工具目录已变更，请新建运行重新确认", 409)
-        self._validate_mcp_arguments(TypeAdapter(JsonObject).validate_python(descriptor["schema"]), arguments)
+        self._validate_mcp_arguments(JSON_OBJECT_ADAPTER.validate_python(descriptor["schema"]), arguments)
         # 目录发现可能耗时；真正发送前再次验证撤权，不延长已建立的 deadline。
         secret = await self.access.credential(str(connection["id"]), "mcp", capability=str(descriptor["name"]))
         client = MCPRemoteClient(
@@ -265,7 +270,7 @@ class AgentToolFactory:
         binding = next((item for item in self.config.tools.mcp_connections if item.connection_id == connection["id"]), None)
         if binding is None:
             raise DomainError("MCP_TOOL_DENIED", "MCP 连接未被固定 Profile 选择", 403)
-        frozen = TypeAdapter(list[str]).validate_python(connection["allowed_tools"])
+        frozen = STRING_LIST_ADAPTER.validate_python(connection["allowed_tools"])
         return {**connection, "allowed_tools": [name for name in binding.allowed_tools if name in frozen]}
 
     async def _deadline(self, connection_id: str) -> MCPDeadline | None:
@@ -301,7 +306,7 @@ class AgentToolFactory:
                     raise DomainError("TOOL_CALL_CONFLICT", "工具调用标识与输入不匹配", 409)
                 if receipt.result.get("receipt_status") != "COMPLETED":
                     raise DomainError("MCP_OUTCOME_UNKNOWN", "远端调用结果不确定，禁止自动重复副作用", 409)
-                return TypeAdapter(JsonObject).validate_python(receipt.result["result"])
+                return JSON_OBJECT_ADAPTER.validate_python(receipt.result["result"])
             if reserve:
                 session.add(AgentToolReceipt(run_id=self.claim.internal_id, tool_call_id=call_id,
                     input_digest=fingerprint, result={"receipt_status": "PENDING"}))

@@ -2,7 +2,7 @@
 
 from sqlalchemy import func, select
 
-from agent_platform.adapters.kafka.models import InboxStatus
+from agent_platform.adapters.kafka.models import InboxStatus, KafkaInbox
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, database_now, new_id
 from agent_platform.modules.audit.service import AuditEvent, record_audit
@@ -38,17 +38,37 @@ class KafkaIngressService:
 
     async def receive(self, command: ReceiveKafkaCommand) -> IngressReceipt:
         """最终检查、原文、命中集合和审计原子提交，重读不重新匹配新配置。"""
+        return (await self.receive_batch((command,)))[0]
+
+    async def receive_batch(
+        self, commands: tuple[ReceiveKafkaCommand, ...]
+    ) -> tuple[IngressReceipt, ...]:
+        """子批固定单订阅、单分区和凭据代次。锁内复核一次，任意错误整批回滚。"""
+        if not commands or len(commands) > KafkaTriggerLimits.PARTITION_BATCH:
+            raise DomainError("INVALID_BATCH", "接入子批大小超限")
+        command = commands[0]
+        offsets = [item.record.offset for item in commands]
+        if offsets != sorted(set(offsets)) or any(
+            item.subscription_id != command.subscription_id
+            or item.expected_revision != command.expected_revision
+            or item.expected_credential_generation != command.expected_credential_generation
+            or item.record.topic != command.record.topic
+            or item.record.partition != command.record.partition
+            for item in commands
+        ):
+            raise DomainError("INVALID_BATCH", "接入子批来源或位点不一致")
+        rejected = (IngressReceipt(status=IngressStatus.NO_ROUTE),) * len(commands)
         async with self.database.sessions.begin() as session:
             subscription, connection = await lock_subscription(
-                session, command.subscription_id, self.settings
+                session, command.subscription_id, self.settings, read=True
             )
             if (
                 subscription.revision != command.expected_revision
                 or subscription.topic != command.record.topic
             ):
-                return IngressReceipt(status=IngressStatus.NO_ROUTE)
+                return rejected
             if not connection.enabled or connection.deleted_at is not None:
-                return IngressReceipt(status=IngressStatus.NO_ROUTE)
+                return rejected
             actor = await service_actor(
                 session, subscription.service_identity_id, subscription.tenant_id, lock=True
             )
@@ -57,7 +77,7 @@ class KafkaIngressService:
                 command.expected_credential_generation is not None
                 and generation != command.expected_credential_generation
             ):
-                return IngressReceipt(status=IngressStatus.NO_ROUTE)
+                return rejected
             source = MessageSource(
                 source_id=subscription.source_id,
                 allowed_scenarios=(),
@@ -65,27 +85,32 @@ class KafkaIngressService:
                 storage_max_bytes=self.settings.kafka_message_storage_max_bytes,
                 subscription_id=subscription.id,
             )
-            existing = await session.scalar(
-                self.messages.source_query(command.record, source, actor)
+            previous = (
+                await session.scalars(
+                    select(KafkaInbox).where(
+                        KafkaInbox.tenant_id == actor.tenant_id,
+                        KafkaInbox.source_id == source.source_id,
+                        KafkaInbox.topic == command.record.topic,
+                        KafkaInbox.partition == command.record.partition,
+                        KafkaInbox.offset.in_(offsets),
+                    )
+                )
+            ).all()
+            by_offset = {row.offset: row for row in previous}
+            counts = (
+                {
+                    message_id: count
+                    for message_id, count in (
+                        await session.execute(
+                            select(KafkaMessageRoute.message_id, func.count())
+                            .where(KafkaMessageRoute.message_id.in_([row.id for row in previous]))
+                            .group_by(KafkaMessageRoute.message_id)
+                        )
+                    ).all()
+                }
+                if previous
+                else {}
             )
-            if existing is not None:
-                self.messages.verify_record(existing, command.record, actor)
-                count = await session.scalar(
-                    select(func.count())
-                    .select_from(KafkaMessageRoute)
-                    .where(KafkaMessageRoute.message_id == existing.id)
-                )
-                if not count and existing.status == InboxStatus.IGNORED:
-                    return IngressReceipt(
-                        status=IngressStatus.FILTERED, message_id=existing.uid, route_count=0
-                    )
-                if not count:
-                    raise DomainError(
-                        "KAFKA_ROUTING_INCOMPLETE", "该来源消息缺少完整处理任务，不能确认位置", 409
-                    )
-                return IngressReceipt(
-                    status=IngressStatus.STORED, message_id=existing.uid, route_count=count
-                )
             candidates = (
                 await session.execute(
                     select(KafkaTrigger, Policy.scenario)
@@ -101,88 +126,117 @@ class KafkaIngressService:
                     )
                     .order_by(KafkaTrigger.id)
                     .limit(KafkaTriggerLimits.MAX_ROUTES + 1)
-                    .with_for_update()
+                    .with_for_update(read=True)
                 )
             ).all()
-            if not candidates:
-                return IngressReceipt(status=IngressStatus.NO_ROUTE)
+            if not candidates and len(previous) != len(commands):
+                return rejected
             if len(candidates) > KafkaTriggerLimits.MAX_ROUTES:
                 raise DomainError("KAFKA_TRIGGER_LIMIT", "Topic 命中策略超过预算，接收未提交", 409)
-            # 无条件路由保留旧协议；有条件路由只解释一次有界原始 JSON。
-            try:
-                value = MessageRouteMatcher.parse(
-                    command.record.value, self.settings.kafka_message_max_bytes
+            now = await database_now(session)
+            new_rows = {
+                item.record.offset: self.messages.new_inbox(
+                    ReceiveMessageCommand(record=item.record, source=source), actor, now
                 )
-                valid_json = True
-            except (ValueError, UnicodeError, RecursionError):
-                value, valid_json = None, False
-            matches = [
-                (trigger, scenario)
-                for trigger, scenario in candidates
-                if trigger.routing_rule is None
-                or (
-                    valid_json
-                    and MessageRouteMatcher.matches(
-                        value, MessageRoutingRule.model_validate(trigger.routing_rule)
+                for item in commands
+                if item.record.offset not in by_offset
+            }
+            session.add_all(new_rows.values())
+            await session.flush()
+            results: list[IngressReceipt] = []
+            for command in commands:
+                existing = by_offset.get(command.record.offset)
+                if existing is not None:
+                    self.messages.verify_record(existing, command.record, actor)
+                    count = counts.get(existing.id, 0)
+                    if not count and existing.status != InboxStatus.IGNORED:
+                        raise DomainError("KAFKA_ROUTING_INCOMPLETE", "来源消息缺少完整分支", 409)
+                    results.append(
+                        IngressReceipt(
+                            status=IngressStatus.STORED if count else IngressStatus.FILTERED,
+                            message_id=existing.uid,
+                            route_count=count,
+                        )
                     )
-                )
-            ]
-            message = await self.messages.receive_locked(
-                session, ReceiveMessageCommand(record=command.record, source=source), actor
-            )
-            if not matches:
-                message.status = InboxStatus.IGNORED
-                message.error_code = "KAFKA_NO_MATCHING_ROUTE"
+                    continue
+                message = new_rows[command.record.offset]
+                # 无条件路由保留旧协议；有条件路由只解释一次有界原始 JSON。
+                try:
+                    value = MessageRouteMatcher.parse(
+                        command.record.value, self.settings.kafka_message_max_bytes
+                    )
+                    valid_json = True
+                except (ValueError, UnicodeError, RecursionError):
+                    value, valid_json = None, False
+                matches = [
+                    (trigger, scenario)
+                    for trigger, scenario in candidates
+                    if trigger.routing_rule is None
+                    or (
+                        valid_json
+                        and MessageRouteMatcher.matches(
+                            value, MessageRoutingRule.model_validate(trigger.routing_rule)
+                        )
+                    )
+                ]
+                if not matches:
+                    message.status = InboxStatus.IGNORED
+                    message.error_code = "KAFKA_NO_MATCHING_ROUTE"
+                    record_audit(
+                        session,
+                        actor,
+                        AuditEvent(
+                            action="kafka.message.filtered",
+                            resource_id=message.uid,
+                            payload={
+                                "subscription_id": subscription.uid,
+                                "subscription_revision": subscription.revision,
+                            },
+                        ),
+                    )
+                    results.append(
+                        IngressReceipt(
+                            status=IngressStatus.FILTERED, message_id=message.uid, route_count=0
+                        )
+                    )
+                    continue
+                for trigger, scenario in matches:
+                    session.add(
+                        KafkaMessageRoute(
+                            uid=new_id(),
+                            tenant_id=subscription.tenant_id,
+                            message_id=message.id,
+                            trigger_id=trigger.id,
+                            trigger_name=trigger.name,
+                            trigger_revision=trigger.revision,
+                            policy_id=trigger.policy_id,
+                            scenario=scenario,
+                            actor_id=trigger.service_identity_id,
+                            status=InboxStatus.RECEIVED,
+                            submit_attempts=0,
+                            next_attempt_at=now,
+                            created_at=now,
+                            updated_at=now,
+                        )
+                    )
                 record_audit(
                     session,
                     actor,
                     AuditEvent(
-                        action="kafka.message.filtered",
+                        action="kafka.message.capture",
                         resource_id=message.uid,
                         payload={
                             "subscription_id": subscription.uid,
                             "subscription_revision": subscription.revision,
+                            "route_count": len(matches),
                         },
                     ),
                 )
-                await session.flush()
-                return IngressReceipt(
-                    status=IngressStatus.FILTERED, message_id=message.uid, route_count=0
-                )
-            now = await database_now(session)
-            for trigger, scenario in matches:
-                session.add(
-                    KafkaMessageRoute(
-                        uid=new_id(),
-                        tenant_id=subscription.tenant_id,
-                        message_id=message.id,
-                        trigger_id=trigger.id,
-                        trigger_name=trigger.name,
-                        trigger_revision=trigger.revision,
-                        policy_id=trigger.policy_id,
-                        scenario=scenario,
-                        actor_id=trigger.service_identity_id,
-                        status=InboxStatus.RECEIVED,
-                        submit_attempts=0,
-                        next_attempt_at=now,
-                        created_at=now,
-                        updated_at=now,
+                results.append(
+                    IngressReceipt(
+                        status=IngressStatus.STORED,
+                        message_id=message.uid,
+                        route_count=len(matches),
                     )
                 )
-            record_audit(
-                session,
-                actor,
-                AuditEvent(
-                    action="kafka.message.capture",
-                    resource_id=message.uid,
-                    payload={
-                        "subscription_id": subscription.uid,
-                        "subscription_revision": subscription.revision,
-                        "route_count": len(matches),
-                    },
-                ),
-            )
-            await session.flush()
-            return IngressReceipt(
-                status=IngressStatus.STORED, message_id=message.uid, route_count=len(matches)
-            )
+            return tuple(results)

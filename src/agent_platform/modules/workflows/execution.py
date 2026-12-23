@@ -6,7 +6,6 @@ import asyncio
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
 
-from pydantic import TypeAdapter
 from sqlalchemy import select
 from sqlalchemy.orm import load_only
 
@@ -23,7 +22,7 @@ from agent_platform.modules.runs.schemas import RunClaim
 from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError, ExecutionContext, SnapshotStore
 from agent_platform.shared.json import digest
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 if TYPE_CHECKING:
     from agent_platform.bootstrap.runtime import Runtime
@@ -82,7 +81,7 @@ class WorkflowExecution:
         fixed = await snapshots.get(key)
         if not isinstance(fixed, dict) or fixed.get("identity") != identity:
             raise DomainError("SNAPSHOT_MISSING", "Workflow 节点缺少匹配证据，禁止回放补发", 409)
-        value = TypeAdapter(JsonObject).validate_python(fixed.get("value"))
+        value = JSON_OBJECT_ADAPTER.validate_python(fixed.get("value"))
         validate_value(value, request.node.config.output_schema)
         return LlmNodeResult(value=value, evidence={"reused": True}, evidence_key=key)
 
@@ -99,10 +98,10 @@ class WorkflowExecution:
         key = f"workflow:{request.node.id}:{identity}:final"
         fixed = await snapshots.get(key)
         if fixed is not None and replay:
-            stored = TypeAdapter(JsonObject).validate_python(fixed)
+            stored = JSON_OBJECT_ADAPTER.validate_python(fixed)
             if stored.get("identity") != identity or not isinstance(stored.get("value"), dict):
                 raise DomainError("WORKFLOW_EVIDENCE_MISMATCH", "节点证据与固定输入不一致", 409)
-            value = TypeAdapter(JsonObject).validate_python(stored["value"])
+            value = JSON_OBJECT_ADAPTER.validate_python(stored["value"])
             validate_value(value, request.node.config.output_schema)
             return LlmNodeResult(value=value, evidence={"reused": True}, evidence_key=key)
         if replay:
@@ -168,7 +167,7 @@ class WorkflowExecution:
                         "tool", 0, {"name": config.name, "arguments": request.inputs}
                     )
                     if pending.completed is not None:
-                        value = TypeAdapter(JsonObject).validate_python(pending.completed["value"])
+                        value = JSON_OBJECT_ADAPTER.validate_python(pending.completed["value"])
                     else:
                         dispatcher = BuiltinToolDispatcher(
                             db,
@@ -178,7 +177,7 @@ class WorkflowExecution:
                             config=access.fixed(claim),
                             access=access,
                         )
-                        value = TypeAdapter(JsonObject).validate_python(
+                        value = JSON_OBJECT_ADAPTER.validate_python(
                             await dispatcher.execute(
                                 config.name,
                                 request.inputs,
@@ -208,7 +207,7 @@ class WorkflowExecution:
         if saved is None:
             raise DomainError("SNAPSHOT_NOT_PERSISTED", "Workflow 节点结果未持久化", 409)
         return LlmNodeResult(
-            value=TypeAdapter(JsonObject).validate_python(saved["value"]),
+            value=JSON_OBJECT_ADAPTER.validate_python(saved["value"]),
             evidence={"node_kind": request.node.kind, "reused": False},
             evidence_key=key,
         )

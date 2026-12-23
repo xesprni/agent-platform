@@ -109,3 +109,5 @@ Prometheus 按 API Pod 单独抓取，推荐每个 Pod 运行一个 Uvicorn 进�
 - `tests/unit/test_agent_metrics.py` / `tests/integration/test_checkpoint_metrics.py`：SDK 代理委托、异常与取消传播、活动秒和关闭；真实 LangGraph/MySQL 保存/读取/pending writes/列表/删除，以及 ProcessWorker recorder 装配。
 - `tests/unit/test_control_dispatch.py` / `tests/unit/test_field_metrics.py`：发送异常与取消、采样失败不阻断派发、真实 Runner 字段降级和节点质量分离。
 - C05 `test_policy_execution.py` 另验证节点标签与实际 elapsed_ms 的秒换算。专项通过不能替代全平台或生产容量验收。
+
+匿名无凭据、未建立业务会话的 404、405、422、429 以 `security.http.rejected` 结构化日志和既有 HTTP 状态计数观测，日志系统应保留安全事件。带身份、业务会话、未知副作用和服务器错误仍由独立审计事务保存。

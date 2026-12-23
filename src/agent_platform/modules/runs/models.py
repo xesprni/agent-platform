@@ -6,7 +6,7 @@ from typing import Any
 
 from sqlalchemy import JSON, Index, Integer, String, UniqueConstraint, text
 from sqlalchemy.dialects.mysql import DATETIME
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from agent_platform.bootstrap.database import Base, new_id, utcnow
 from agent_platform.bootstrap.identifiers import PublicUUID, internal_id_type
@@ -42,7 +42,10 @@ class Run(Base):
         Index("ix_run_status_lease", "status", "lease_until", "kind", "id"),
         Index("ix_run_kind_status_deadline", "kind", "status", "deadline"),
         Index("ix_run_dispatch", "kind", "status", "next_attempt_at", "last_dispatch_at"),
-        Index("ix_run_tenant_created", "tenant_id", "created_at"),
+        Index("ix_run_tenant_created", "tenant_id", "created_at", "id"),
+        Index("ix_run_policy_created", "tenant_id", "policy_id", "created_at", "id"),
+        Index("ix_run_kind_status_created", "tenant_id", "kind", "status", "created_at", "id"),
+        Index("ix_run_agent_profile", "tenant_id", "agent_profile_ref", "actor_id"),
         Index(
             "ix_run_business_lookup",
             "tenant_id",
@@ -127,6 +130,21 @@ class Run(Base):
         server_default=text("NULL"),
         comment="接受时冻结的独立投递目标；不改写流程包摘要",
     )
+    agent_profile_ref: Mapped[str | None] = mapped_column(
+        String(33).evaluates_none(), server_default="!", comment="固定快照的去连字符Profile标识；空值仅表示旧无绑定运行"
+    )
+
+    @validates("bundle")
+    def _project_profile(self, key: str, bundle: dict[str, Any]) -> dict[str, Any]:
+        """保留绑定与无绑定的区别；损坏标识不得进入旧记录所有者兼容分支。"""
+        profile = bundle.get("profile_id")
+        if profile is None:
+            self.agent_profile_ref = None
+        else:
+            normalized = profile.replace("-", "") if isinstance(profile, str) else ""
+            self.agent_profile_ref = normalized if len(normalized) == 32 else "!"
+        return bundle
+
     bundle: Mapped[dict[str, Any]] = mapped_column(JSON, comment="不可变策略包正文")
     inputs: Mapped[dict[str, Any]] = mapped_column(JSON, comment="接受时固定的输入")
     permissions: Mapped[list[str]] = mapped_column(

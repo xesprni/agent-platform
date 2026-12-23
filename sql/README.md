@@ -57,3 +57,5 @@ uv run pytest tests/unit/test_schema_export.py tests/unit/test_database_identity
 ## 存量库升级
 
 从 `3fe119d` 版本升级时，先停止写入并备份。选定应用库并按顺序执行 `upgrades/perf_p0.sql`，再做 ORM 结构校验。增量脚本只执行一次，不能与空库初始化重复执行。应用入口限流的切换等待要求见[应用说明](../src/agent_platform/modules/applications/README.md)。
+
+P0 后继续执行 `upgrades/perf_p1.sql`。在所有进程仍停写时，显式设置应用库 `AGENT_PLATFORM_DATABASE_URL` 并执行 `uv run python -m tools.perf_backfill`。每 500 行独立提交，失败可修复后重跑。核对 Run 的 Profile 引用、投递目标标识和最后尝试时间与原始快照、尝试表一致，再执行结构校验和启动。未回填前不开放查询。

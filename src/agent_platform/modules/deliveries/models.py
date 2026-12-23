@@ -6,7 +6,7 @@ from typing import Final
 
 from sqlalchemy import JSON, Index, Integer, String, UniqueConstraint
 from sqlalchemy.dialects.mysql import DATETIME
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from agent_platform.bootstrap.database import Base, new_id, utcnow
 from agent_platform.bootstrap.identifiers import PublicUUID, internal_id_type
@@ -45,6 +45,9 @@ class ResultDelivery(Base):
 
     __table_args__ = (
         UniqueConstraint("tenant_id", "run_id", "output_id"),
+        Index("ix_result_delivery_next", "next_attempt_at", "status", "id"),
+        Index("ix_result_delivery_created", "tenant_id", "created_at", "id"),
+        Index("ix_result_delivery_destination", "tenant_id", "destination_uid", "created_at", "id"),
         Index("ix_result_delivery_due", "status", "next_attempt_at", "lease_until"),
         Index("ix_result_delivery_policy", "tenant_id", "policy_id", "created_at"),
         Index("ix_result_delivery_run", "tenant_id", "run_id"),
@@ -88,6 +91,18 @@ class ResultDelivery(Base):
     output_id: Mapped[str] = mapped_column(String(64), comment="策略内输出标识")
     kind: Mapped[str] = mapped_column(String(16), comment="资源或执行类型")
     event_id: Mapped[str] = mapped_column(String(80), comment="稳定外部事件标识")
+    last_attempt_at: Mapped[datetime | None] = mapped_column(
+        DATETIME(fsp=6), comment="最近一次实际投递尝试开始时间；UTC"
+    )
+    destination_uid: Mapped[str | None] = mapped_column(String(36), comment="冻结目标公开标识")
+
+    @validates("target")
+    def _project_destination(self, key: str, target: JsonObject) -> JsonObject:
+        """只从固定目标建立目录投影，不追随之后的目标修订。"""
+        uid = target.get("destination_id")
+        self.destination_uid = uid if isinstance(uid, str) and len(uid) == 36 else None
+        return target
+
     target: Mapped[JsonObject] = mapped_column(JSON, comment="固定输出配置与连接快照")
     payload: Mapped[JsonObject] = mapped_column(JSON, comment="固定业务载荷")
     redis_command: Mapped[JsonObject | None] = mapped_column(JSON, comment="固定Redis命令")

@@ -1,6 +1,5 @@
 """v4 显式迁移/配置预览：呈现固定技能目录和依赖问题，不调用模型或远端。"""
 
-from pydantic import TypeAdapter
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.adapters.agent_runtime.skill_files import SkillFileProjection
@@ -18,6 +17,7 @@ from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import check_size
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, STRING_LIST_ADAPTER
 
 
 class AgentRuntimePreviewService:
@@ -97,11 +97,11 @@ class AgentRuntimePreviewService:
                 asset = await self.assets.get(mcp_binding.connection_id, AssetKinds.MCP, actor)
                 pinned = manifest.mcp_revisions.get(asset.uid) if manifest else None
                 selected = await self.assets.revision(asset, pinned)
-                allowed = TypeAdapter(list[str]).validate_python(selected.config["allowed_tools"])
+                allowed = STRING_LIST_ADAPTER.validate_python(selected.config["allowed_tools"])
                 if not set(mcp_binding.allowed_tools).issubset(allowed):
                     raise DomainError("MCP_TOOL_DENIED", "选择的工具超出该连接修订白名单", 403)
                 mcps.append(
-                    TypeAdapter(JsonObject).validate_python(
+                    JSON_OBJECT_ADAPTER.validate_python(
                         {
                             "connection_id": asset.uid,
                             "revision": selected.revision,
@@ -156,7 +156,7 @@ class AgentRuntimePreviewService:
                 issues.append(
                     {"resource_id": database_binding.connection_id, "code": error.code, "message": error.message}
                 )
-        return TypeAdapter(JsonObject).validate_python(
+        return JSON_OBJECT_ADAPTER.validate_python(
             {
                 "profile_id": profile_id,
                 "revision": profile.revision,

@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 from typing import Final
 
-from pydantic import JsonValue, TypeAdapter
 from sqlalchemy import case, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -12,6 +11,7 @@ from agent_platform.modules.audit.models import AuditRecord
 from agent_platform.modules.identity.models import Identity
 from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class AuditReadPolicy:
@@ -79,7 +79,7 @@ class AuditReader:
                 {"redacted": True}
                 if row.action.startswith(AuditReadPolicy.LIST_ENTRY_PREFIX)
                 and Permission.DATA_READ not in actor.permissions
-                else TypeAdapter(dict[str, JsonValue]).validate_python(row.visible_payload)
+                else JSON_OBJECT_ADAPTER.validate_python(row.visible_payload)
             )
             items.append(
                 {

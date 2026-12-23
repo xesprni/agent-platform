@@ -1,6 +1,6 @@
 """候选作用域的 Kafka 输入服务；精确历史引用、字段目录和预览共用权限边界。"""
 
-from pydantic import JsonValue, TypeAdapter, ValidationError
+from pydantic import JsonValue, ValidationError
 from sqlalchemy import func, select, tuple_
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -38,6 +38,7 @@ from agent_platform.modules.policies.models import Policy
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import canonical_json, check_size, digest
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class KafkaInputSourceService:
@@ -134,7 +135,7 @@ class KafkaInputSourceService:
         row = await self._revision(query.trigger_id, query.revision, policy, actor)
         raw_schema = row.definition.get("message_schema")
         schema = (
-            TypeAdapter(JsonObject).validate_python(raw_schema) if raw_schema is not None else None
+            JSON_OBJECT_ADAPTER.validate_python(raw_schema) if raw_schema is not None else None
         )
         return KafkaInputSourceResponse(
             change_id=candidate.uid,

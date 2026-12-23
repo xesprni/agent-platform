@@ -12,7 +12,7 @@ from typing import Final
 
 import httpx
 from jsonschema.exceptions import ValidationError as JSONSchemaValidationError
-from pydantic import TypeAdapter, ValidationError
+from pydantic import ValidationError
 
 from agent_platform.adapters.agent_runtime.mcp import MCPDeadline, MCPQuerySession, MCPRemoteClient
 from agent_platform.bootstrap.config import Settings
@@ -29,7 +29,7 @@ from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.shared.contracts import DomainError, InputRejectedError, SnapshotStore
 from agent_platform.shared.input_validation import InputValidation
 from agent_platform.shared.json import check_size, digest
-from agent_platform.shared.schemas import JsonObject
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 
 def grafana_tls_context(ca_file: str | Path | None = None) -> ssl.SSLContext:
@@ -210,7 +210,7 @@ class GrafanaMCPClient:
                 tools[name] = DiscoveredMCPTool(
                     name=name,
                     description=str(item.get("description") or ""),
-                    inputSchema=TypeAdapter(JsonObject).validate_python(item["inputSchema"]),
+                    inputSchema=JSON_OBJECT_ADAPTER.validate_python(item["inputSchema"]),
                 )
         return tools
 
@@ -235,7 +235,7 @@ class GrafanaMCPClient:
         """保持原始确认参数和回执摘要不变，仅返回通过当前工具 Schema 校验的发送值。"""
         if tool is None:
             raise DomainError("MCP_TOOL_DENIED", "Grafana 工具未授权", 403)
-        schema = TypeAdapter(JsonObject).validate_python(tool["inputSchema"])
+        schema = JSON_OBJECT_ADAPTER.validate_python(tool["inputSchema"])
         if tool.get("name") == GrafanaMCP.SEARCH_DASHBOARDS:
             arguments = cls._dashboard_arguments(schema, arguments)
         try:

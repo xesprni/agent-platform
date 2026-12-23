@@ -2,7 +2,7 @@
 
 import base64
 import json
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Final
 
 from sqlalchemy import Select, select
@@ -107,6 +107,16 @@ class KafkaMessageService:
         if existing:
             self.verify_record(existing, record, actor)
             return existing
+        row = self.new_inbox(command, actor, await database_now(session))
+        session.add(row)
+        await session.flush()
+        return row
+
+    @staticmethod
+    def new_inbox(command: ReceiveMessageCommand, actor: Actor, now: datetime) -> KafkaInbox:
+        """仅供已验证来源坐标和权限的事务批量组装；唯一键竞争必须回滚整个子批。"""
+        actor.require(Permission.EXECUTE)
+        record, source = command.record, command.source
         size = record.payload_size + record.metadata_size
         storable = (
             size <= source.storage_max_bytes
@@ -116,8 +126,7 @@ class KafkaMessageService:
                 for key, _ in record.headers
             )
         )
-        now = await database_now(session)
-        row = KafkaInbox(
+        return KafkaInbox(
             uid=new_id(),
             tenant_id=actor.tenant_id,
             actor_id=actor.internal_id,
@@ -154,9 +163,6 @@ class KafkaMessageService:
             status=InboxStatus.RECEIVED,
             updated_at=now,
         )
-        session.add(row)
-        await session.flush()
-        return row
 
     @staticmethod
     async def lock(session: AsyncSession, message_id: int | str, actor: Actor) -> KafkaInbox:

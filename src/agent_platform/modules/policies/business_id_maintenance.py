@@ -27,6 +27,7 @@ from agent_platform.modules.policies.schemas import JsonObject, StrictModel
 from agent_platform.modules.runs.business_identity import BusinessId, BusinessIdLimits
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import check_size, digest
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
 
 
 class BusinessIdMaintenanceLimits:
@@ -136,7 +137,7 @@ def with_business_id_input(bundle: JsonObject) -> JsonObject:
         raise DomainError(
             BusinessIdMaintenanceErrorCode.SCHEMA_CONFLICT, "策略输入必须是对象 schema", 409
         )
-    schema = TypeAdapter(JsonObject).validate_python(raw_schema)
+    schema = JSON_OBJECT_ADAPTER.validate_python(raw_schema)
     if schema.get("type", "object") != "object" or "$ref" in schema:
         raise DomainError(
             BusinessIdMaintenanceErrorCode.SCHEMA_CONFLICT, "非对象或引用根输入不能自动改写", 409
@@ -158,7 +159,7 @@ def with_business_id_input(bundle: JsonObject) -> JsonObject:
         raise DomainError(
             BusinessIdMaintenanceErrorCode.SCHEMA_CONFLICT, "输入 required 必须为字段名数组", 409
         )
-    properties = TypeAdapter(JsonObject).validate_python(raw_properties)
+    properties = JSON_OBJECT_ADAPTER.validate_python(raw_properties)
     field = BusinessIdMaintenanceLimits.FIELD
     existing = properties.get(field)
     if existing is not None and (
@@ -363,7 +364,7 @@ class PolicyBusinessIdMaintenanceService:
                 )
             for sample_scope in scope.samples:
                 policy = sample_rows[sample_scope.policy_id]
-                before = TypeAdapter(JsonObject).validate_python(policy.check_requirements or {})
+                before = JSON_OBJECT_ADAPTER.validate_python(policy.check_requirements or {})
                 replacement = with_sample_business_ids(before, sample_scope.business_ids)
                 if replacement != before:
                     policies.append(

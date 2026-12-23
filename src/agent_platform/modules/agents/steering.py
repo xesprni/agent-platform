@@ -110,7 +110,7 @@ class AgentSteeringService:
     async def pending(self, claim: RunClaim, sequence: int) -> SteeringBatch:
         """模型边界读取；返回前复验活动fence和live权限，取消后不注入。"""
         async with self.database.sessions.begin() as session:
-            await RunService.fenced(session, claim)
+            await RunService.lock_attempt(session, claim)
             await AgentProfileAccess.require_run(session, claim, database=self.database)
             events = await self._queued(session, claim.internal_id, sequence)
             messages = await self._messages(session, claim.internal_id, events)
@@ -126,7 +126,7 @@ class AgentSteeringService:
         if sequence <= 0:
             return
         async with self.database.sessions.begin() as session:
-            await RunService.fenced(session, claim)
+            await RunService.lock_attempt(session, claim)
             await AgentProfileAccess.require_run(session, claim, database=self.database)
             if sequence <= await self._applied_through(session, claim.internal_id):
                 return

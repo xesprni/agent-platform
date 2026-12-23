@@ -16,6 +16,8 @@ class AuditRecord(Base):
 
     __tablename__ = "audit_record"
     __table_args__ = (
+        Index("ix_audit_category_time", "tenant_id", "category", "created_at", "id"),
+        Index("ix_audit_category_resource_time", "tenant_id", "category", "resource_id", "created_at", "id"),
         Index("ix_audit_tenant_time", "tenant_id", "created_at"),
         {
             "mysql_engine": "InnoDB",
