@@ -19,6 +19,8 @@ from agent_platform.modules.applications.budgets import (
     RedisBudget,
 )
 from agent_platform.modules.applications.models import ApplicationRateBucket
+from agent_platform.modules.audit.http_rejection import record_http_rejection
+from agent_platform.modules.audit.models import AuditRecord
 from agent_platform.modules.deliveries.models import ResultDelivery
 from agent_platform.modules.deliveries.service import DeliveryDefaults, _MessageSearch
 from agent_platform.modules.runs.models import RunStatus
@@ -202,3 +204,26 @@ async def test_message_page_keeps_only_page_keys_and_counts_all_batches():
         execution_options={"isolation_level": "REPEATABLE READ"}
     )
     assert session.execute.await_count == 10
+
+
+async def test_authenticated_rate_rejection_fits_index_and_keeps_safe_evidence():
+    session = Mock()
+    database = Mock()
+    database.sessions.begin.return_value.__aenter__ = AsyncMock(return_value=session)
+    database.sessions.begin.return_value.__aexit__ = AsyncMock(return_value=False)
+    actor = SimpleNamespace(tenant_id="t", internal_id=42)
+    path = "/rpc-api/riskcenter/policies/0197a213-82c1-49ee-ac7b-bd1c22f57c11/evaluations"
+    request = SimpleNamespace(
+        app=SimpleNamespace(state=SimpleNamespace(database=database)),
+        state=SimpleNamespace(authenticated_actor=actor),
+        method="POST",
+        url=SimpleNamespace(path=path + "/token/hidden"),
+    )
+    await record_http_rejection(request, 429, "APPLICATION_CONCURRENCY_LIMIT")
+    session.add.assert_called_once()
+    record = session.add.call_args.args[0]
+    assert record.tenant_id == "t" and record.actor_id == 42
+    assert record.category == "security" and record.outcome == "rejected"
+    assert record.resource_id == path[: AuditRecord.__table__.c.resource_id.type.length]
+    assert record.payload["path"] == path + "/token/[redacted]"
+    assert record.payload["status"] == 429

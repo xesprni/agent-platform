@@ -58,6 +58,8 @@ async def get_application(
             raise DomainError("UNAUTHENTICATED", "需要应用Bearer令牌", 401)
         async with database.sessions() as session:
             access = await ApplicationAccessService(session, settings).authenticate(auth[1])
+        # 仅记录已认证的服务身份，确保限流及后续拒绝归入正确的租户审计。
+        request.state.authenticated_actor = access.actor
         await budgets.charge(token=False, access=access, include_global=False)
         return access
     except DomainError as error:
