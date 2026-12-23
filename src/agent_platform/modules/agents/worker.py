@@ -7,7 +7,7 @@ import time
 from dataclasses import replace
 from functools import lru_cache
 from importlib.metadata import version
-from typing import Any
+from typing import Any, Final
 
 import httpx
 import httpx2
@@ -86,7 +86,8 @@ def _installed_version(package: str) -> str:
 class AgentWorker:
     """一个 execute 生命周期内只有一个 SDK 图写入者，取消必须 await 图退出。"""
 
-    HEARTBEAT_SECONDS = 1
+    HEARTBEAT_SECONDS: Final = 3
+    HEARTBEATS_PER_LEASE: Final = 3
 
     def __init__(self, database: Database, settings: Settings, runtime: Runtime,
                  persistence: AgentPersistenceFactory, *, model_override: BaseChatModel | None = None) -> None:
@@ -176,8 +177,12 @@ class AgentWorker:
             await asyncio.gather(graph_task, heartbeat, return_exceptions=True)
 
     async def _heartbeat(self, claim: RunClaim) -> None:
+        """按租约的三分之一续租，长租约也需及时发现取消，为图退出和确认停写留出时间。"""
+        interval = min(
+            self.HEARTBEAT_SECONDS, self.settings.run_lease_seconds / self.HEARTBEATS_PER_LEASE
+        )
         while True:
-            await asyncio.sleep(max(self.HEARTBEAT_SECONDS, self.settings.run_lease_seconds / 3))
+            await asyncio.sleep(interval)
             await self.runs.heartbeat(claim)
 
     async def _run_graph(self, claim: RunClaim, config: AgentConfig, budget: AgentBudget) -> None:

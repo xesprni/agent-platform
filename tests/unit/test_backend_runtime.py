@@ -250,6 +250,21 @@ async def test_grafana_cache_separates_runs_and_rechecks_authorization(monkeypat
         await client.execute(GrafanaDirectoryQuery(), first, authorize)
 
 
+@pytest.mark.parametrize(("lease", "interval"), [(1, 1 / 3), (6, 2), (30, 3), (300, 3)])
+async def test_agent_heartbeat_respects_short_leases_and_cancel_latency(monkeypatch, lease, interval):
+    """首次续租前的等待受租约和取消响应共同约束，失去执行权后不再续租。"""
+    agent = worker.AgentWorker(Mock(), SimpleNamespace(run_lease_seconds=lease), Mock(), Mock())
+    claim = Mock()
+    sleep = AsyncMock()
+    renew = AsyncMock(side_effect=DomainError("STALE_ATTEMPT", "执行权已撤销", 409))
+    monkeypatch.setattr(worker.asyncio, "sleep", sleep)
+    monkeypatch.setattr(agent.runs, "heartbeat", renew)
+    with pytest.raises(DomainError, match="执行权已撤销"):
+        await agent._heartbeat(claim)
+    sleep.assert_awaited_once_with(interval)
+    renew.assert_awaited_once_with(claim)
+
+
 async def test_tls_built_once_off_loop_dns_failure_blocks_dial(monkeypatch):
     import ssl
 

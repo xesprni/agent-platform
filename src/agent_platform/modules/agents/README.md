@@ -275,3 +275,5 @@ Skill目录以两条ORM查询投影元数据、file_count和total_bytes，不把
 每次 Worker 执行创建独立的 RunMCPSessions，按固定 Profile 中的连接串行借用。每次调用复查工具目录、Schema、权限和凭据，握手、等待与发送共用原请求期限。凭据轮换、断开或运行退出时释放 SDK 和 HTTP 会话。同一会话断开仅重建并重试一次只读目录发现，绝不重放工具调用。Grafana 的目录展示按快照对象隔离，最多保留 32 个目录、每项 15 秒。工具发送仍校验远端目录及固定摘要。SDK 版本最多缓存 64 个包，升级后需重启进程。
 
 SSE 订阅 `ap:agent_run:{run_id}` 的空提示，消息和终态仍来自 MySQL。无 Redis 时等待从 0.3 秒退避至 2 秒，空闲每 15 秒复核身份并发送保活，每批正文发送前也执行授权检查。取消订阅归还专用连接，慢客户端等待期间不占 MySQL 连接。验证见 `tests/unit/test_backend_hot_paths.py` 与 `tests/unit/test_backend_runtime.py`。
+
+Agent Worker 独立于 SSE 连接续租。心跳间隔按 `AGENT_PLATFORM_RUN_LEASE_SECONDS` 的三分之一计算，最长 3 秒，避免短租约到期后才尝试续租，也为取消时等待图退出和确认停写留出时间。数据库延迟和图清理耗时另计。验证见 `tests/integration/test_agent_worker.py` 和 `tests/integration/test_agent_sse_disconnect.py`。
