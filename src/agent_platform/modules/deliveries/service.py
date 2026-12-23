@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from enum import Enum, auto
 from typing import Final
 
-from sqlalchemy import String, cast, func, literal, or_, select
+from sqlalchemy import ColumnElement, String, and_, cast, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.adapters.delivery.sinks import SinkRequest
@@ -42,12 +42,68 @@ class DeliveryDefaults:
     """租约留出平台确认时间；自动恢复耗尽后使用显式永不调度时间。"""
 
     MESSAGE_PREVIEW_CHARS: Final = 1200
-    MESSAGE_CANDIDATES: Final = 5000
+    MESSAGE_BATCH_SIZE: Final = 512
     MAX_MESSAGE_SEARCH_CHARS: Final = 256
     CONFIRMATION_GRACE_SECONDS: Final = 15
     MAX_BACKOFF_SECONDS: Final = 60
     MAX_BACKOFF_EXPONENT: Final = 6
     NEVER_AUTO_RETRY: Final = datetime.max.replace(microsecond=0)
+
+
+@dataclass(frozen=True, kw_only=True)
+class _MessageSearch:
+    """同一租户、授权及筛选范围内逐批匹配，内存只留当前批游标和目标页。"""
+
+    tenant_id: str
+    message: str
+    conditions: tuple[ColumnElement[bool], ...]
+
+    async def page(
+        self, session: AsyncSession, *, limit: int, offset: int
+    ) -> tuple[list[int], int]:
+        """必须在新会话首条查询前调用。单次请求共用快照，避免翻批间状态变化影响总数。"""
+        await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        ordered = (
+            select(ResultDelivery.id, ResultDelivery.created_at)
+            .join(Run, Run.id == ResultDelivery.run_id)
+            .outerjoin(Policy, Policy.id == ResultDelivery.policy_id)
+            .where(*self.conditions)
+            .order_by(ResultDelivery.created_at.desc(), ResultDelivery.id.desc())
+            .limit(DeliveryDefaults.MESSAGE_BATCH_SIZE)
+        )
+        matched = cast(ResultDelivery.payload, String).contains(self.message, autoescape=True)
+        total = 0
+        page: list[int] = []
+        window = ordered
+        while True:
+            # LIMIT 形成不可合并的候选派生表。只为这一批主键匹配完整正文，返回布尔值。
+            batch = window.subquery()
+            rows = (
+                await session.execute(
+                    select(batch.c.id, batch.c.created_at, matched.label("matched"))
+                    .select_from(batch)
+                    .join(ResultDelivery, ResultDelivery.id == batch.c.id)
+                    .where(ResultDelivery.tenant_id == self.tenant_id)
+                    .order_by(batch.c.created_at.desc(), batch.c.id.desc())
+                )
+            ).all()
+            for row in rows:
+                if row.matched:
+                    if offset <= total < offset + limit:
+                        page.append(row.id)
+                    total += 1
+            if len(rows) < DeliveryDefaults.MESSAGE_BATCH_SIZE:
+                return page, total
+            cursor = rows[-1]
+            window = ordered.where(
+                or_(
+                    ResultDelivery.created_at < cursor.created_at,
+                    and_(
+                        ResultDelivery.created_at == cursor.created_at,
+                        ResultDelivery.id < cursor.id,
+                    ),
+                )
+            )
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -169,7 +225,7 @@ class DeliveryService:
         # 最后一次实际发送尝试；未尝试记录展示待发送，筛选时使用其创建时间。
         send_time = func.coalesce(ResultDelivery.sent_at, ResultDelivery.last_attempt_at)
         filter_time = func.coalesce(send_time, ResultDelivery.created_at)
-        conditions = [ResultDelivery.tenant_id == actor.tenant_id]
+        conditions: list[ColumnElement[bool]] = [ResultDelivery.tenant_id == actor.tenant_id]
         if query.start_at:
             conditions.append(filter_time >= aware(query.start_at).replace(tzinfo=None))
         if query.end_at:
@@ -214,25 +270,17 @@ class DeliveryService:
             ]
         )
         async with self.database.sessions() as session:
+            total: int | None = None
+            offset = query.offset
             if query.message:
-                # 先按租户和可索引条件缩小候选，超过上限明确拒绝，不截断总数或分页。
-                candidates = (await session.scalars(
-                    select(ResultDelivery.id)
-                    .join(Run, Run.id == ResultDelivery.run_id)
-                    .outerjoin(Policy, Policy.id == ResultDelivery.policy_id)
-                    .where(*conditions).limit(DeliveryDefaults.MESSAGE_CANDIDATES + 1)
-                )).all()
-                if len(candidates) > DeliveryDefaults.MESSAGE_CANDIDATES:
-                    raise DomainError("MESSAGE_SEARCH_TOO_BROAD", "请缩小时间或目标范围后检索消息", 422)
-                # 对候选正文仅扫描一次，复用全部命中主键，避免分页和计数各扫描一次。
-                matches = (await session.scalars(
-                    select(ResultDelivery.id).where(
-                        ResultDelivery.tenant_id == actor.tenant_id,
-                        ResultDelivery.id.in_(candidates),
-                        cast(ResultDelivery.payload, String).contains(query.message, autoescape=True),
-                    )
-                )).all()
-                conditions.append(ResultDelivery.id.in_(matches))
+                search = _MessageSearch(
+                    tenant_id=actor.tenant_id, message=query.message, conditions=tuple(conditions)
+                )
+                ids, total = await search.page(session, limit=query.limit, offset=offset)
+                if not ids:
+                    return {"items": [], "total": total}
+                conditions.append(ResultDelivery.id.in_(ids))
+                offset = 0
             rows = (
                 (
                     await session.execute(
@@ -242,19 +290,20 @@ class DeliveryService:
                         .where(*conditions)
                         .order_by(ResultDelivery.created_at.desc(), ResultDelivery.id.desc())
                         .limit(query.limit)
-                        .offset(query.offset)
+                        .offset(offset)
                     )
                 )
                 .mappings()
                 .all()
             )
-            total = await session.scalar(
-                select(func.count())
-                .select_from(ResultDelivery)
-                .join(Run, Run.id == ResultDelivery.run_id)
-                .outerjoin(Policy, Policy.id == ResultDelivery.policy_id)
-                .where(*conditions)
-            )
+            if total is None:
+                total = await session.scalar(
+                    select(func.count())
+                    .select_from(ResultDelivery)
+                    .join(Run, Run.id == ResultDelivery.run_id)
+                    .outerjoin(Policy, Policy.id == ResultDelivery.policy_id)
+                    .where(*conditions)
+                )
             return {"items": [dict(row) for row in rows], "total": total or 0}
 
     async def attempts(

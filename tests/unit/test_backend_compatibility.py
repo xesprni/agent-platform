@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
+from sqlalchemy.dialects import mysql
 from supervisor.options import ServerOptions
 
 from agent_platform.entrypoints import apollo_start, container_start
@@ -18,6 +19,8 @@ from agent_platform.modules.applications.budgets import (
     RedisBudget,
 )
 from agent_platform.modules.applications.models import ApplicationRateBucket
+from agent_platform.modules.deliveries.models import ResultDelivery
+from agent_platform.modules.deliveries.service import DeliveryDefaults, _MessageSearch
 from agent_platform.modules.runs.models import RunStatus
 from agent_platform.modules.workflows.execution import _ChildPolling
 from agent_platform.shared.contracts import DomainError
@@ -158,3 +161,44 @@ async def test_exhausted_second_dimension_leaves_first_untouched():
         )
     assert application.tokens == 3
     assert tenant.tokens == 0
+
+
+async def test_message_page_keeps_only_page_keys_and_counts_all_batches():
+    """检查真实查询的键集游标、匹配边界和批量预算，末批命中计入总数。"""
+    session = AsyncMock()
+    now = datetime.now(UTC)
+    batch_size = DeliveryDefaults.MESSAGE_BATCH_SIZE
+    total_rows = 5005
+    cursor = 0
+
+    async def execute(statement):
+        nonlocal cursor
+        compiled = statement.compile(dialect=mysql.dialect())
+        sql = str(compiled)
+        assert "LIMIT" in sql and "OFFSET" not in sql and batch_size in compiled.params.values()
+        assert sql.count("payload") == 1
+        assert sql.count("result_delivery.tenant_id =") == 2
+        if cursor:
+            assert (
+                "result_delivery.id <" in sql
+                and total_rows - cursor + 1 in compiled.params.values()
+            )
+        batch = [
+            SimpleNamespace(
+                id=total_rows - index, created_at=now, matched=index in {0, 511, 512, 5001, 5004}
+            )
+            for index in range(cursor, min(cursor + batch_size, total_rows))
+        ]
+        cursor += len(batch)
+        return SimpleNamespace(all=lambda: batch)
+
+    session.execute.side_effect = execute
+    search = _MessageSearch(
+        tenant_id="t", message="A%_B", conditions=(ResultDelivery.tenant_id == "t",)
+    )
+    page, total = await search.page(session, limit=3, offset=1)
+    assert total == 5 and page == [4494, 4493, 4]
+    session.connection.assert_awaited_once_with(
+        execution_options={"isolation_level": "REPEATABLE READ"}
+    )
+    assert session.execute.await_count == 10
