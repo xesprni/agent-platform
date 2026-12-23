@@ -599,11 +599,28 @@ async def test_shared_persistent_rate_budget_and_atomic_acceptance_rollback(appl
             )
             == 0
         )
+        # 受理失败必须回滚全部业务审计。独立拒绝事务只允许新增本次 503 的安全记录。
+        rejected = (
+            await session.scalars(
+                select(AuditRecord).where(
+                    AuditRecord.tenant_id == access.actor.tenant_id,
+                    AuditRecord.trace_id == failed.headers["x-trace-id"],
+                )
+            )
+        ).one()
+        assert rejected.trace_id == failed.json()["trace_id"]
+        assert rejected.action == "http.request.rejected"
+        assert rejected.category == "security" and rejected.outcome == "failure"
+        assert rejected.resource_id == "/rpc-api/riskcenter/policies/{policy_id}/evaluations"
+        assert rejected.payload == {"method": "POST", "status": 503, "error_code": "HTTP_503"}
         assert (
             await session.scalar(
                 select(func.count())
                 .select_from(AuditRecord)
-                .where(AuditRecord.tenant_id == access.actor.tenant_id)
+                .where(
+                    AuditRecord.tenant_id == access.actor.tenant_id,
+                    AuditRecord.id != rejected.id,
+                )
             )
             == audit_before
         )

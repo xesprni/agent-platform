@@ -1,0 +1,5 @@
+{
+  "tools": {"core": ["__agent_platform_no_tool__"]},
+  "security": {"disableYoloMode": true},
+  "admin": {"mcp": {"enabled": false}, "extensions": {"enabled": false}}
+}

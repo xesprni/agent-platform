@@ -17,8 +17,8 @@ if not logger.hasHandlers():
     logger.addHandler(handler)
 
 
-def record_acceptance_rollback(request: Request, application_uid: str) -> None:
-    """受理事实与业务审计一起回滚，只输出可关联的脱敏失败事件和原 HTTP 指标。"""
+async def record_acceptance_rollback(request: Request, application_uid: str) -> None:
+    """受理和业务审计已一起回滚。脱敏事件关联应用，独立事务只记录 HTTP 拒绝。"""
     actor = request.state.authenticated_actor
     write_event(logger, "security.application.acceptance_rolled_back", {
         "trace_id": request.state.trace_id,
@@ -30,11 +30,23 @@ def record_acceptance_rollback(request: Request, application_uid: str) -> None:
         "status": 503,
         "error_code": "ACCEPTANCE_UNAVAILABLE",
     })
-    request.state.rejection_audited = True
+    await record_http_rejection(request, 503, "HTTP_503", path_logged=True)
 
 
-async def record_http_rejection(request: Request, status: int, code: str) -> None:
-    """只接收服务端错误码；数据库失败有明确告警事件，不能静默声称已持久化。"""
+def _rejection_resource(request: Request, path: str) -> str:
+    """长路径优先用路由模板保留末尾动作。未匹配或模板仍过长时同样受索引长度约束。"""
+    if len(path) <= AuditLimits.RESOURCE_ID_CHARS:
+        return path
+    route = getattr(request, "scope", {}).get("route")
+    template = getattr(route, "path", None)
+    resource = safe_request_path(template) if template else path
+    return resource[: AuditLimits.RESOURCE_ID_CHARS]
+
+
+async def record_http_rejection(
+    request: Request, status: int, code: str, *, path_logged: bool = False
+) -> None:
+    """只接收服务端错误码。仅同一追踪事件已记录脱敏路径时省略副本，落库失败仍告警。"""
     request.state.rejection_audited = True
     database = getattr(request.app.state, "database", None)
     actor = getattr(request.state, "authenticated_actor", None)
@@ -62,10 +74,9 @@ async def record_http_rejection(request: Request, status: int, code: str) -> Non
             active = getattr(request.state, "business_session", None)
             if active is not None and active.in_transaction():
                 await active.rollback()
-        # 含 UUID 的开放路径可能超过索引列，保留原有脱敏长度的证据，避免严格模式整行拒写。
-        resource = path[: AuditLimits.RESOURCE_ID_CHARS]
+        resource = _rejection_resource(request, path)
         payload: dict[str, object] = {"method": request.method, "status": status, "error_code": code}
-        if resource != path:
+        if resource != path and not path_logged:
             payload["path"] = path
         async with asyncio.timeout(2), database.sessions.begin() as session:
             session.add(

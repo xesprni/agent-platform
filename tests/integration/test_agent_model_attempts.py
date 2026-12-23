@@ -2,7 +2,9 @@
 import asyncio
 import json
 import socket
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
+from typing import Final
 
 import httpx
 import pytest
@@ -35,9 +37,32 @@ from agent_platform.shared.contracts import DomainError
 
 pytestmark = pytest.mark.integration
 
+MODEL_BASE_URL: Final = "http://model.invalid/v1"
+
+
+@pytest.fixture
+def forward_model_request(
+    endpoint: tuple[object, str], offline_endpoint_ip: str
+) -> Callable[[httpx.Request], Awaitable[None]]:
+    """仅在这两组用例的 HTTPX 客户端内将已验地址转送到本次 Uvicorn 随机端口。"""
+    _, local_url = endpoint
+    destination = httpx.URL(f"{local_url}/chat/completions")
+    assert destination.host == "127.0.0.1"
+
+    async def forward(request: httpx.Request) -> None:
+        # 到达传输边界时，网关应已固定解析 IP，同时 SDK 应保留逻辑 Host。
+        assert request.method == "POST"
+        assert request.url == httpx.URL(f"http://{offline_endpoint_ip}/v1/chat/completions")
+        assert request.headers["host"] == "model.invalid"
+        request.url = destination
+
+    return forward
+
 
 @pytest.mark.parametrize(("summary_fault", "summary_overflows"), [(None, 0), ("overflow", 3), ("429", 3), ("503", 3), ("empty", 3)])
-async def test_managed_compaction_uses_real_http_ledger_and_mysql_checkpoint(core, endpoint, summary_fault, summary_overflows):
+async def test_managed_compaction_uses_real_http_ledger_and_mysql_checkpoint(
+    core, endpoint, forward_model_request, summary_fault, summary_overflows
+):
     """本机协议端点与真实MySQL账本/SDK状态：摘要不是隐藏免费调用。"""
     from langchain_core.messages import AIMessage
     from sqlalchemy import select
@@ -67,13 +92,13 @@ async def test_managed_compaction_uses_real_http_ledger_and_mysql_checkpoint(cor
     )
 
     database, settings, actor = core
-    state, url = endpoint
+    state, _ = endpoint
     state["summary_overflows"] = summary_overflows
     state["summary_fault"] = summary_fault
     config = AgentConfig.for_creation()
     async with database.sessions() as session:
         asset = await AgentAssetService(session, settings).create_model(ModelConnectionCommand(
-            name="摘要账本测试", base_url=url, model_ids=["fake"], credential=ModelCredential(api_key="synthetic"),
+            name="摘要账本测试", base_url=MODEL_BASE_URL, model_ids=["fake"], credential=ModelCredential(api_key="synthetic"),
             capabilities=ModelCapabilities(streaming=False, context_window=6000)), actor)
         config.model = RequestModelSelection(connection_id=str(asset["id"]), model_id="fake", max_tokens=512, streaming=False,
             retry=ModelRetryOptions(max_retries=2, backoff_seconds=0))
@@ -91,7 +116,9 @@ async def test_managed_compaction_uses_real_http_ledger_and_mysql_checkpoint(cor
         before = list(await session.scalars(select(AgentMessage.content)))
     persistence = await AgentPersistenceFactory(PersistenceOptions(database_url=settings.database_url)).open()
     try:
-        async with httpx.AsyncClient(trust_env=False) as client:
+        async with httpx.AsyncClient(
+            trust_env=False, event_hooks={"request": [forward_model_request]}
+        ) as client:
             gateway = ModelGateway(RuntimeAssetAccess(database, settings, claim), claim, config, client)
             from agent_platform.adapters.agent_runtime.compaction_journal import (
                 PersistentCompactionJournal,
@@ -363,7 +390,9 @@ async def test_database_activity_deadline_blocks_request_despite_local_time_rema
 
 @pytest.mark.parametrize("streaming", [False, True])
 @pytest.mark.parametrize("limited_run", [False, True])
-async def test_no_single_request_timeout_uses_real_sdk_and_preserves_total_or_cancel(core, endpoint, streaming, limited_run):
+async def test_no_single_request_timeout_uses_real_sdk_and_preserves_total_or_cancel(
+    core, endpoint, forward_model_request, streaming, limited_run
+):
     """真实HTTP延迟超过共享客户端时限仍成功；父总时限或主动取消仍停止请求。"""
     from agent_platform.adapters.agent_runtime.access import RuntimeAssetAccess
     from agent_platform.adapters.agent_runtime.factory import ModelGateway
@@ -380,12 +409,12 @@ async def test_no_single_request_timeout_uses_real_sdk_and_preserves_total_or_ca
     )
 
     database, settings, actor = core
-    state, url = endpoint
+    state, _ = endpoint
     config = AgentConfig.for_creation()
     config.execution.timeout_seconds = 1 if limited_run else None
     async with database.sessions() as session:
         asset = await AgentAssetService(session, settings).create_model(ModelConnectionCommand(
-            name="无限模型时限", base_url=url, model_ids=["fake"], credential=ModelCredential(api_key="synthetic"),
+            name="无限模型时限", base_url=MODEL_BASE_URL, model_ids=["fake"], credential=ModelCredential(api_key="synthetic"),
             capabilities=ModelCapabilities(streaming=True)), actor)
         config.model = RequestModelSelection(connection_id=str(asset["id"]), model_id="fake", max_tokens=512,
                                             streaming=streaming, request_timeout_seconds=None)
@@ -402,7 +431,9 @@ async def test_no_single_request_timeout_uses_real_sdk_and_preserves_total_or_ca
     budget = AgentBudget(database, claim, config)
     deadline = await budget.start()
     assert (deadline is not None) is limited_run
-    async with httpx.AsyncClient(trust_env=False, timeout=0.03) as client:
+    async with httpx.AsyncClient(
+        trust_env=False, timeout=0.03, event_hooks={"request": [forward_model_request]}
+    ) as client:
         gateway = ModelGateway(RuntimeAssetAccess(database, settings, claim), claim, config, client)
         model = await gateway.model(budget)
         assert model.request_timeout is None

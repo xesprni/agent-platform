@@ -16,9 +16,12 @@ from agent_platform.adapters.pools.registry import (
 )
 from agent_platform.modules.policies.schemas import ConnectionConfig, ConnectionSnapshot
 from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.network import PinnedHTTPTransport
 
 
-async def test_factory_maps_actual_http_and_sql_options(monkeypatch):
+async def test_factory_maps_actual_http_and_sql_options(
+    monkeypatch: pytest.MonkeyPatch, offline_endpoint_ip: str
+) -> None:
     http = connection()
     http.config.http_max_connections = 7
     http.config.http_max_keepalive_connections = 3
@@ -26,6 +29,9 @@ async def test_factory_maps_actual_http_and_sql_options(monkeypatch):
     http.config.write_timeout_seconds = 2
     resource = await DefaultPoolFactory(allowed_hosts=("source.test",)).create(http, Credential(generation="1"))
     try:
+        assert resource.client is not None
+        assert isinstance(resource.client._transport, PinnedHTTPTransport)
+        assert resource.client._transport.pins["source.test"] == (offline_endpoint_ip,)
         assert resource.client.timeout.write == 2
         assert resource.client.timeout.read == http.config.read_timeout_seconds
         transport_pool = resource.client._transport._pool

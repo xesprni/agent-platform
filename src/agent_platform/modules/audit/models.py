@@ -67,7 +67,9 @@ class AuditRecord(Base):
         PublicUUID(), comment="外部应用公开UUID；匿名事件可空"
     )
     action: Mapped[str] = mapped_column(String(80), comment="操作类型")
-    resource_id: Mapped[str] = mapped_column(String(AuditLimits.RESOURCE_ID_CHARS), index=True, comment="多态资源公开标识")
+    resource_id: Mapped[str] = mapped_column(
+        String(AuditLimits.RESOURCE_ID_CHARS), index=True, comment="多态资源公开标识"
+    )
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, comment="固定业务载荷")
     created_at: Mapped[datetime] = mapped_column(
         DATETIME(fsp=6), default=utcnow, comment="创建时间；UTC"

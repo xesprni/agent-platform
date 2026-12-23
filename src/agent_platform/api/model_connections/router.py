@@ -34,8 +34,10 @@ async def model_catalog(asset_id: str, session: SessionDep, settings: SettingsDe
 
 
 @router.get("/model-connections")
-async def models(session: SessionDep, settings: SettingsDep, actor: ActorDep, offset: Offset = 0, limit: Limit = 30, include_deleted: bool = False) -> JsonObject:
-    return await AgentAssetService(session, settings).list(AssetKinds.MODEL, actor, offset, limit, include_deleted=include_deleted)
+async def models(session: SessionDep, settings: SettingsDep, actor: ActorDep, offset: Offset = 0, limit: Limit = 30, include_deleted: bool = False, include_cli: bool = False) -> JsonObject:
+    """只有 Agent 模型选择器显式请求 CLI，旧目录和 Workflow 保留 HTTP 协议。"""
+    kinds = AssetKinds.AGENT_MODELS if include_cli else AssetKinds.MODEL
+    return await AgentAssetService(session, settings).list(kinds, actor, offset, limit, include_deleted=include_deleted)
 
 
 
@@ -48,10 +50,10 @@ async def create_model(command: ModelConnectionCommand, session: SessionDep, set
 @router.get("/model-connections/{asset_id}")
 async def model(asset_id: str, session: SessionDep, settings: SettingsDep, actor: ActorDep,
                 metadata_only: bool = False) -> JsonObject:
-    """默认保留完整公开详情；轻量模式仅返回资产元数据。"""
+    """完整详情限 HTTP 模型。metadata_only 同时可解析 CLI 标签，绝不加载绑定或凭据。"""
     service = AgentAssetService(session, settings)
     if metadata_only:
-        return await service.metadata(asset_id, AssetKinds.MODEL, actor)
+        return await service.metadata(asset_id, AssetKinds.AGENT_MODELS, actor)
     return await service.describe(await service.get(asset_id, AssetKinds.MODEL, actor))
 
 

@@ -1,0 +1,202 @@
+"""预设注册表。命令只由固定参数和受限模型名组成，提示词统一从标准输入读取。"""
+
+from collections.abc import Callable, Iterable
+from dataclasses import dataclass
+from typing import Final
+
+from pydantic import TypeAdapter
+
+from agent_platform.modules.agent_cli.contracts import CliId
+from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.schemas import JsonObject
+
+_OBJECT: Final = TypeAdapter(JsonObject)
+
+
+def _text(output: str) -> str:
+    return output
+
+
+def _gemini(output: str) -> str:
+    response = _OBJECT.validate_json(output)
+    text = response.get("response")
+    stats = response.get("stats")
+    tools = stats.get("tools") if isinstance(stats, dict) else None
+    # 只信任明确报告零调用的版本，统计缺失、类型错误及矛盾记录全部拒绝。
+    if not isinstance(tools, dict) or tools.get("byName") != {}:
+        raise ValueError
+    for name in ("totalCalls", "totalSuccess", "totalFail", "totalDurationMs"):
+        count = tools.get(name, None if name == "totalCalls" else 0)
+        if type(count) is not int or count != 0:
+            raise ValueError
+    decisions = tools.get("totalDecisions", {})
+    if not isinstance(decisions, dict) or any(
+        type(count) is not int or count != 0 for count in decisions.values()
+    ):
+        raise ValueError
+    if response.get("error") or not isinstance(text, str):
+        raise ValueError
+    return text
+
+
+def _opencode(output: str) -> str:
+    """只取 JSON 行里的最终文本，丢弃日志、思考、工具参数及会话标识。"""
+    texts = []
+    for line in output.splitlines():
+        if not line.strip():
+            continue
+        event = _OBJECT.validate_json(line)
+        if event.get("type") in {"error", "tool_use"}:
+            raise ValueError
+        part = event.get("part")
+        if event.get("type") == "text" and isinstance(part, dict):
+            value = part.get("text")
+            if isinstance(value, str):
+                texts.append(value)
+    return "".join(texts)
+
+
+@dataclass(frozen=True, kw_only=True)
+class CliAdapter:
+    """封装固定入口、模型参数与回复协议。未实现推理的适配器只有版本探测能力。"""
+
+    cli: CliId
+    name: str
+    binary: str
+    default_model: str | None = None
+    key_name: str | None = None
+    model_hint: str | None = None
+    arguments: tuple[str, ...] = ()
+    environment: tuple[str, ...] = ()
+    parse: Callable[[str], str] = _text
+    banners: tuple[str, ...] = ("{}",)
+
+    def version_outputs(self, version: str) -> tuple[str, ...]:
+        """严格匹配适配器自身输出，拒绝其他程序、附加日志和同名异版。"""
+        return tuple(banner.format(version) for banner in self.banners)
+
+    @property
+    def executable(self) -> str:
+        """仅使用镜像内约定的绝对路径，禁止 PATH 搜索或接受配置覆盖。"""
+        return f"/usr/local/bin/{self.binary}"
+
+    def reply(self, output: str, key: str) -> str:
+        """协议错误和疑似凭据回显不进入业务事件。"""
+        try:
+            text = self.parse(output).strip()
+            if text and key not in text:
+                return text
+        except ValueError:
+            pass
+        raise DomainError("CLI_RESPONSE", "CLI 回复异常，请核对输出格式和模型权限", 502)
+
+
+BUILTINS: Final = (
+    CliAdapter(
+        cli=CliId.CLAUDE,
+        banners=("{}", "{} (Claude Code)"),
+        name="Claude Code",
+        binary="claude",
+        default_model="sonnet",
+        key_name="ANTHROPIC_API_KEY",
+        arguments=(
+            "-p",
+            "--bare",
+            "--tools",
+            "",
+            "--no-session-persistence",
+            "--max-turns",
+            "1",
+            "--output-format",
+            "text",
+            "--model",
+            "{}",
+        ),
+        environment=("DISABLE_AUTOUPDATER=1",),
+    ),
+    CliAdapter(
+        cli=CliId.CODEX,
+        banners=("codex-cli {}",),
+        name="Codex",
+        binary="codex",
+        default_model="gpt-5.4",
+        key_name="CODEX_API_KEY",
+        arguments=(
+            "exec",
+            "--ephemeral",
+            "--skip-git-repo-check",
+            "--ignore-user-config",
+            "--sandbox",
+            "read-only",
+            "--disable",
+            "shell_tool",
+            "--disable",
+            "unified_exec",
+            "--no-subagents",
+            "--web-search",
+            "disabled",
+            "--model",
+            "{}",
+            "-",
+        ),
+    ),
+    CliAdapter(
+        cli=CliId.GEMINI,
+        name="Gemini CLI",
+        binary="gemini",
+        default_model="gemini-2.5-flash",
+        key_name="GEMINI_API_KEY",
+        environment=("GEMINI_CLI_SYSTEM_SETTINGS_PATH=/etc/gemini-cli/settings.json",),
+        arguments=("--output-format", "json", "--model", "{}"),
+        parse=_gemini,
+    ),
+    CliAdapter(
+        cli=CliId.OPENCODE,
+        banners=("{}", "opencode v{}"),
+        name="OpenCode",
+        binary="opencode",
+        default_model="gpt-5.4",
+        key_name="OPENAI_API_KEY",
+        model_hint="使用 OpenAI 提供商，只填模型 ID。",
+        # 固定会话标题，避免 OpenCode 另发一次自动命名请求。
+        arguments=(
+            "run",
+            "--standalone",
+            "--format",
+            "json",
+            "--model",
+            "openai/{}",
+            "--title",
+            "Agent",
+        ),
+        environment=(
+            'OPENCODE_CONFIG_CONTENT={"permission":"deny","autoupdate":false}',
+            "OPENCODE_DISABLE_MODELS_FETCH=true",
+        ),
+        parse=_opencode,
+    ),
+    CliAdapter(cli=CliId.CURSOR, name="Cursor CLI", binary="cursor-agent"),
+    CliAdapter(cli=CliId.AIDER, banners=("aider {}", "{}"), name="Aider", binary="aider"),
+)
+
+
+class CliRegistry:
+    """装配时注册策略，重复标识直接失败。新增适配器不改运行或页面分派。"""
+
+    def __init__(self, adapters: Iterable[CliAdapter] = BUILTINS) -> None:
+        self._entries: dict[CliId, CliAdapter] = {}
+        for adapter in adapters:
+            if adapter.cli in self._entries:
+                raise ValueError("重复的 CLI 标识")
+            self._entries[adapter.cli] = adapter
+
+    def all(self) -> tuple[CliAdapter, ...]:
+        """返回展示顺序稳定的受控预设。"""
+        return tuple(self._entries.values())
+
+    def require(self, cli: CliId) -> CliAdapter:
+        """只读探测项不能经由手工请求升级为执行能力。"""
+        adapter = self._entries.get(cli)
+        if not adapter or not adapter.key_name or not adapter.arguments:
+            raise DomainError("CLI_UNSUPPORTED", "该 CLI 仅支持安装探测", 422)
+        return adapter

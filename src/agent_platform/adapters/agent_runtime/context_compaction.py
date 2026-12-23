@@ -245,6 +245,9 @@ class ContextCompactor:
             try:
                 summary = await self.summarize(prompt)
             except Exception as error:
+                if isinstance(error, DomainError) and error.code == "CLI_OUTPUT_LIMIT":
+                    # 超长摘要不能静默截掉未完成事项，改用原有的有界归档索引，不再重发。
+                    return self._fallback(messages)
                 if isinstance(error, SummaryRequestTemporaryFailure):
                     if temporary_retries >= self.temporary_retry_limit:
                         break

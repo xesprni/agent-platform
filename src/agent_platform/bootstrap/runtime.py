@@ -4,6 +4,7 @@ import asyncio
 
 import httpx
 
+from agent_platform.adapters.agent_cli.runtime import CliRuntime
 from agent_platform.adapters.agent_runtime.grafana import GrafanaMCPClient
 from agent_platform.adapters.agent_runtime.notifications import AgentNotifications
 from agent_platform.adapters.agent_runtime.persistence import AgentPersistenceFactory
@@ -78,6 +79,7 @@ class Runtime:
         self, database: Database, settings: Settings, *, role: ProcessRole = ProcessRole.EMBEDDED
     ) -> None:
         self.database, self.settings = database, settings
+        self.cli = CliRuntime(settings.agent_cli)
         self.notifications = AgentNotifications(settings)
         if role == ProcessRole.WORKER:
             database.agent_publisher = self.notifications.publish

@@ -14,7 +14,7 @@ from starlette.exceptions import HTTPException
 from agent_platform.adapters.openrouter_catalog import OpenRouterCatalog
 from agent_platform.api import metrics
 from agent_platform.api.accounts import router as accounts
-from agent_platform.api.agents import conversations, profiles, purge, resources
+from agent_platform.api.agents import cli, conversations, profiles, purge, resources
 from agent_platform.api.applications import router as applications
 from agent_platform.api.audit import router as audit
 from agent_platform.api.auth import router as auth
@@ -267,6 +267,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         mcp_connections.router,
         skills.router,
         resources.router,
+        cli.router,
         conversations.router,
         profiles.router,
         purge.router,

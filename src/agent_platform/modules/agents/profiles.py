@@ -77,7 +77,23 @@ class AgentProfileService:
                 "deleted_at": aware(profile.deleted_at).isoformat() if profile.deleted_at else None, "config": revision.config,
                 "owner_id": await self.session.scalar(select(Identity.uid).where(Identity.id == profile.owner_id)), "visibility": profile.visibility, "schema_version": revision.schema_version,
                 "dependency_bindings": revision.dependency_bindings,
-                "dependency_notice": self._dependency_notice(revision), "execution_available": profile.deleted_at is None and self._execution_available(revision)}
+                "dependency_notice": await self._detail_notice(profile, revision), "execution_available": profile.deleted_at is None and self._execution_available(revision)}
+
+    async def _detail_notice(self, profile: AgentProfile, revision: AgentProfileRevision) -> str | None:
+        """仅编辑详情额外查询已固定的 CLI 最新修订，列表不逐行查依赖，历史绑定不变。"""
+        notice = self._dependency_notice(revision)
+        if notice or not revision.dependency_bindings:
+            return notice
+        fixed = AgentDependencyBindings.model_validate(revision.dependency_bindings)
+        model = AgentConfigLoader.load(revision.config, revision.schema_version).config.model
+        latest = await self.session.scalar(select(AgentAsset.revision).where(
+            AgentAsset.tenant_id == profile.tenant_id, AgentAsset.kind == AssetKinds.CLI,
+            AgentAsset.uid == parse_public_uid(model.connection_id),
+            AgentAsset.enabled.is_(True), AgentAsset.deleted_at.is_(None)))
+        if latest is not None and latest > fixed.model_revision:
+            return (f"当前 CLI 固定在 r{fixed.model_revision}，连接最新为 r{latest}。"
+                    "请先保存草稿再发布，已有会话需显式升级或新建会话。")
+        return None
 
     async def list(self, actor: Actor, query: AgentListQuery) -> JsonObject:
         """数据库先筛选再分页，计数与列表共用条件；协作资格只看生效修订。
@@ -263,7 +279,7 @@ class AgentProfileService:
             *(binding.skill_id for binding in config.skills if binding.enabled)})
         await self.session.execute(select(AgentAsset.id).where(AgentAsset.tenant_id == actor.tenant_id,
             AgentAsset.uid.in_([parse_public_uid(value) for value in asset_ids])).order_by(AgentAsset.id).with_for_update())
-        model = await self.assets.get(config.model.connection_id, AssetKinds.MODEL, actor, lock=True)
+        model = await self.assets.get(config.model.connection_id, AssetKinds.AGENT_MODELS, actor, lock=True)
         self.assets.assert_mutable(model)
         if not model.enabled:
             raise DomainError("ASSET_DISABLED", "模型连接已停用")

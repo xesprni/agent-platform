@@ -362,7 +362,23 @@ const themeOptions = Object.fromEntries(
 );
 const defaultTheme =
   schema.components.schemas.UserThemeView.properties.preferences.default;
+const cliInput = schema.components.schemas.CliConnect.properties;
+const cliConstraints = {
+  ids: schema.components.schemas.CliId.enum,
+  states: schema.components.schemas.CliState.enum,
+  modelPattern: cliInput.model_id.pattern,
+  modelLength: cliInput.model_id.maxLength,
+  nameLength: cliInput.name.maxLength,
+  keyLength: cliInput.api_key.maxLength,
+};
 const outputs = [
+  {
+    path: new URL("src/api/generated/cliConstraints.ts", webRoot),
+    contents: await format(
+      `/** CLI 适配器、状态和接入约束由 OpenAPI 生成，使用 api:generate 更新。 */\nexport const cliConstraints = ${JSON.stringify(cliConstraints)} as const;\n`,
+      { parser: "typescript" },
+    ),
+  },
   {
     path: new URL("src/api/generated/policyTraffic.ts", webRoot),
     contents: await format(

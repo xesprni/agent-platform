@@ -212,7 +212,10 @@ async def test_message_page_keeps_only_page_keys_and_counts_all_batches():
     assert session.execute.await_count == 10
 
 
-async def test_authenticated_rate_rejection_fits_index_and_keeps_safe_evidence():
+@pytest.mark.parametrize(
+    "template", [None, "/policies/{policy_id}/evaluations", "/policies/" + "x" * 160]
+)
+async def test_authenticated_rate_rejection_fits_index_and_keeps_safe_evidence(template):
     session = Mock()
     database = Mock()
     database.sessions.begin.return_value.__aenter__ = AsyncMock(return_value=session)
@@ -222,6 +225,7 @@ async def test_authenticated_rate_rejection_fits_index_and_keeps_safe_evidence()
     request = SimpleNamespace(
         app=SimpleNamespace(state=SimpleNamespace(database=database)),
         state=SimpleNamespace(authenticated_actor=actor),
+        scope={"route": SimpleNamespace(path=template)} if template else {},
         method="POST",
         url=SimpleNamespace(path=path + "/token/hidden"),
     )
@@ -230,7 +234,7 @@ async def test_authenticated_rate_rejection_fits_index_and_keeps_safe_evidence()
     record = session.add.call_args.args[0]
     assert record.tenant_id == "t" and record.actor_id == 42
     assert record.category == "security" and record.outcome == "rejected"
-    assert record.resource_id == path[: AuditRecord.__table__.c.resource_id.type.length]
+    assert record.resource_id == (template or path)[: AuditRecord.__table__.c.resource_id.type.length]
     assert record.payload["path"] == path + "/token/[redacted]"
     assert record.payload["status"] == 429
 
@@ -250,9 +254,14 @@ async def test_confirmed_rollback_and_uncertain_commit_audit(monkeypatch, phase)
             if phase != "commit":
                 raise SQLAlchemyError("private database exception")
     assert isinstance(failed.value, AcceptanceRolledBack) == (phase == "write")
-    actor = SimpleNamespace(tenant_id="t", id="actor")
+    actor = SimpleNamespace(tenant_id="t", id="actor", internal_id=42)
+    audit_database, audit_session = Mock(), Mock()
+    audit_transaction = audit_database.sessions.begin.return_value
+    audit_transaction.__aenter__ = AsyncMock(return_value=audit_session)
+    audit_transaction.__aexit__ = AsyncMock(return_value=False)
     request = SimpleNamespace(
         method="POST",
+        app=SimpleNamespace(state=SimpleNamespace(database=audit_database)),
         state=SimpleNamespace(authenticated_actor=actor, trace_id="trace"),
         url=SimpleNamespace(path="/rpc-api/riskcenter/policies/p/evaluations"),
     )
@@ -271,6 +280,12 @@ async def test_confirmed_rollback_and_uncertain_commit_audit(monkeypatch, phase)
         assert log.call_args.args[2]["application_id"] == "application"
         assert "private database exception" not in str(log.call_args)
         audit.assert_not_awaited()
+        audit_session.add.assert_called_once()
+        rejected = audit_session.add.call_args.args[0]
+        assert rejected.trace_id == "trace" and rejected.actor_id == 42
+        assert rejected.category == "security" and rejected.outcome == "failure"
+        assert rejected.payload == {"method": "POST", "status": 503, "error_code": "HTTP_503"}
     else:
+        audit_session.add.assert_not_called()
         log.assert_not_called()
         audit.assert_awaited_once_with(request, 503, "ACCEPTANCE_RESULT_UNKNOWN")

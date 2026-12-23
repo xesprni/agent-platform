@@ -1,0 +1,458 @@
+/** 管理台真实组件与协议解析，网络响应使用合成回执，不发起供应商调用。 */
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import {
+  cleanup,
+  render,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter } from "react-router-dom";
+import { ToastProvider } from "../../components/ui";
+import { ApiError, ResponseContractError } from "../../api/client";
+import CliPage from "./CliPage";
+import { cliApi, type Connection, type Preset, type Receipt } from "./api";
+
+const identity = vi.hoisted(() => ({
+  permissions: ["read", "edit", "connections.manage"],
+}));
+vi.mock("../auth/AuthProvider", () => ({
+  useAuth: () => ({
+    user: { id: "1", tenant_id: "t", permissions: identity.permissions },
+    can: (name: string) => identity.permissions.includes(name),
+  }),
+}));
+
+const preset: Preset = {
+  name: "Codex",
+  connectable: true,
+  cli: "codex",
+  version: "1.9.1",
+  model_id: "gpt",
+  credential: "CODEX_API_KEY",
+  executable: "/usr/local/bin/codex",
+  state: "installed",
+  guidance: "需要密钥",
+};
+const saved: Connection = {
+  id: "connection",
+  name: "分析",
+  cli: "codex",
+  model_id: "gpt",
+  revision: 1,
+  enabled: true,
+  version: "1.9.1",
+};
+const result: Receipt = {
+  connection: { ...saved, revision: 2, version: "1.10.0" },
+  profile_id: null,
+  state: "available",
+  guidance: "已升级",
+  logs: ["复检完成"],
+};
+const check = {
+  state: "unknown" as const,
+  guidance: "有新版本",
+  target_version: "1.10.0",
+  update_available: true,
+};
+function load() {
+  const user = userEvent.setup();
+  render(
+    <MemoryRouter>
+      <ToastProvider>
+        <CliPage />
+      </ToastProvider>
+    </MemoryRouter>,
+  );
+  return user;
+}
+beforeEach(() => {
+  identity.permissions = ["read", "edit", "connections.manage"];
+  vi.spyOn(cliApi, "presets").mockResolvedValue([preset]);
+  vi.spyOn(cliApi, "connections").mockResolvedValue({
+    items: [saved],
+    total: 1,
+  });
+});
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+it("无权账号不探测安装或读取连接", () => {
+  identity.permissions = ["read"];
+  load();
+  expect(
+    screen.getByRole("heading", { level: 1, name: "Agent CLI 接入" }),
+  ).toBeVisible();
+  expect(screen.getByText(/没有管理/)).toBeInTheDocument();
+  expect(cliApi.presets).not.toHaveBeenCalled();
+  expect(cliApi.connections).not.toHaveBeenCalled();
+});
+
+it("选择预设后校验输入并仅在成功时打开草稿入口", async () => {
+  const connect = vi
+    .spyOn(cliApi, "connect")
+    .mockResolvedValue({ ...result, profile_id: "agent", connection: saved });
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "快速接入" }));
+  expect(screen.getByText("已安装")).toBeInTheDocument();
+  const model = screen.getByLabelText("模型 ID");
+  const submit = screen.getByRole("button", { name: "验证并保存" });
+  expect(submit).toBeDisabled();
+  await user.type(screen.getByLabelText("API Key"), "demo-key");
+  await user.clear(model);
+  await user.type(model, "--path");
+  expect(submit).toBeDisabled();
+  await user.clear(model);
+  await user.type(model, "gpt");
+  await user.click(submit);
+  expect(
+    await screen.findByRole("link", { name: "打开 Agent 草稿" }),
+  ).toHaveAttribute("href", "/agents/agent/edit");
+  expect(connect).toHaveBeenCalledWith(
+    {
+      api_key: "demo-key",
+      cli: "codex",
+      model_id: "gpt",
+      name: "Codex",
+      version: "1.9.1",
+    },
+    expect.any(AbortSignal),
+  );
+  expect(document.body).not.toHaveTextContent("demo-key");
+});
+
+it("未安装时给出引导并禁止接入，验证连接失败不显示成功", async () => {
+  vi.mocked(cliApi.presets).mockResolvedValue([
+    { ...preset, version: null, state: "missing", guidance: "请部署镜像" },
+  ]);
+  vi.spyOn(cliApi, "verify").mockResolvedValue({
+    state: "unauthenticated",
+    guidance: "凭据失效",
+  });
+  const user = load();
+  expect(await screen.findByText("请部署镜像")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "快速接入" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "验证连接" }));
+  expect(await screen.findByText("凭据失效")).toBeInTheDocument();
+  expect(screen.queryByText("可用")).not.toBeInTheDocument();
+});
+
+it("显式确认才更新，流式跨块中文和回执通过后刷新修订", async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const checkRequest = vi.spyOn(cliApi, "check").mockResolvedValue(check);
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "检查更新" }));
+  expect(checkRequest).toHaveBeenCalledTimes(1);
+  await user.click(
+    await screen.findByRole("button", { name: "更新至 1.10.0" }),
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  let send: (line: string) => void = (line: string) => {
+    throw new Error(line);
+  };
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      send = (line: string) => {
+        const bytes = new TextEncoder().encode(line + "\n");
+        controller.enqueue(bytes.slice(0, 14));
+        controller.enqueue(bytes.slice(14));
+      };
+    },
+  });
+  fetch.mockResolvedValue(new Response(stream));
+  await user.click(screen.getByRole("button", { name: "确认更新" }));
+  expect(fetch).toHaveBeenCalledTimes(1);
+  expect(fetch.mock.calls[0][1].body).toBe(
+    JSON.stringify({ expected_revision: 1, target_version: "1.10.0" }),
+  );
+  send(JSON.stringify({ message: "预检进行中" }));
+  expect(await screen.findByText("预检进行中")).toBeInTheDocument();
+  vi.mocked(cliApi.connections).mockResolvedValue({
+    items: [result.connection],
+    total: 1,
+  });
+  send(JSON.stringify({ message: "复检结束", receipt: result }));
+  expect(await screen.findByText(/v1.10.0 · r2/)).toBeInTheDocument();
+  expect(screen.getAllByText("可用")).toHaveLength(2);
+  await user.click(screen.getByRole("button", { name: "操作记录" }));
+  expect(await screen.findByText("复检完成")).toBeInTheDocument();
+});
+
+it("更新断流保留确认窗口，禁止未知提交自动重发", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValue(new Response('{"message":"已提交，正在复检"}\n'));
+  vi.stubGlobal("fetch", fetch);
+  vi.spyOn(cliApi, "check").mockResolvedValue(check);
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "检查更新" }));
+  await user.click(
+    await screen.findByRole("button", { name: "更新至 1.10.0" }),
+  );
+  const dialog = within(screen.getByRole("alertdialog"));
+  const button = dialog.getByRole("button", { name: "确认更新" });
+  await user.click(button);
+  expect(await dialog.findByText(/提交结果未知/)).toBeInTheDocument();
+  await waitFor(() => expect(button).toBeDisabled());
+  await user.click(dialog.getByRole("button", { name: "关闭" }));
+  expect(await screen.findByRole("button", { name: "停用" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "重新检测" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "停用" })).toBeEnabled(),
+  );
+  expect(fetch).toHaveBeenCalledTimes(1);
+});
+
+it("拒绝错误目标回执与失败事件", async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          message: "完成",
+          receipt: { ...result, connection: saved },
+        }) + "\n",
+      ),
+    )
+    .mockResolvedValueOnce(
+      new Response('{"message":"修订冲突","error_code":"REVISION_CONFLICT"}\n'),
+    );
+  vi.stubGlobal("fetch", fetch);
+  const action = () =>
+    cliApi.upgrade({
+      item: saved,
+      target: "1.10.0",
+      signal: new AbortController().signal,
+      onProgress: vi.fn(),
+    });
+  await expect(action()).rejects.toThrow("响应不完整");
+  await expect(action()).rejects.toThrow("修订冲突");
+});
+
+function streamAction(response: Response, onProgress = vi.fn()) {
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(response));
+  return cliApi.upgrade({
+    item: saved,
+    target: result.connection.version,
+    signal: new AbortController().signal,
+    onProgress,
+  });
+}
+
+it("进度跳过空行，消费无换行尾行并释放流锁", async () => {
+  const response = new Response(
+    ' \n\r\n{"message":"检查通过"}\n  \n' +
+      JSON.stringify({ message: "完成", receipt: result }),
+  );
+  const progress = vi.fn();
+  await expect(streamAction(response, progress)).resolves.toEqual(result);
+  expect(progress.mock.calls).toEqual([["检查通过"]]);
+  expect(response.body?.locked).toBe(false);
+});
+
+it("HTTP 拒绝保留错误码和追踪标识，流内拒绝使用实际状态", async () => {
+  await expect(
+    streamAction(
+      Response.json(
+        {
+          error: { code: "CLI_TARGET_CHANGED", message: "目标已变更" },
+          trace_id: "trace",
+        },
+        { status: 409 },
+      ),
+    ),
+  ).rejects.toMatchObject({
+    status: 409,
+    code: "CLI_TARGET_CHANGED",
+    message: "目标已变更",
+    traceId: "trace",
+  });
+  await expect(
+    streamAction(
+      new Response(
+        '{"message":"未提交","error_code":"CLI_UPDATE_FAILED","status":422}',
+      ),
+    ),
+  ).rejects.toMatchObject({
+    status: 422,
+    code: "CLI_UPDATE_FAILED",
+    message: "未提交",
+  });
+});
+
+it.each([
+  ["非法 JSON", "{bad json}\n"],
+  ["非法事件", '{"message":12}\n'],
+  ["32 KiB 以上", " ".repeat(32769)],
+  ["无效 UTF-8 尾部", new Uint8Array([0xe4, 0xb8])],
+] as const)("升级响应拒绝%s 并释放锁", async (_, body) => {
+  const response = new Response(body);
+  await expect(streamAction(response)).rejects.toBeInstanceOf(
+    ResponseContractError,
+  );
+  expect(response.body?.locked).toBe(false);
+});
+
+it("确认更新在 409 时只展示一处错误，打开停用不残留日志和旧错误", async () => {
+  vi.spyOn(cliApi, "check").mockResolvedValue(check);
+  vi.spyOn(cliApi, "upgrade").mockImplementation(async ({ onProgress }) => {
+    onProgress("已完成前置步骤");
+    throw new ApiError(409, "REVISION_CONFLICT", "修订冲突");
+  });
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "检查更新" }));
+  await user.click(
+    await screen.findByRole("button", { name: "更新至 1.10.0" }),
+  );
+  await user.click(screen.getByRole("button", { name: "确认更新" }));
+  expect(await screen.findAllByText(/修订冲突/)).toHaveLength(1);
+  expect(screen.getByText("已完成前置步骤")).toBeVisible();
+  expect(screen.queryByText(/提交结果未知/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: "取消" }));
+  await user.click(await screen.findByRole("button", { name: "停用" }));
+  const dialog = within(await screen.findByRole("alertdialog"));
+  expect(dialog.queryByText(/修订冲突|已完成前置步骤/)).toBeNull();
+});
+
+it("停用和启用等待新修订，刷新期间禁重复操作并显示明确反馈", async () => {
+  const disabled = { ...saved, enabled: false, revision: 2 };
+  const enabled = { ...saved, revision: 3 };
+  const toggle = vi
+    .spyOn(cliApi, "toggle")
+    .mockResolvedValueOnce(disabled)
+    .mockResolvedValueOnce(enabled);
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "停用" }));
+  expect(
+    screen.getByRole("alertdialog").querySelector(".danger-icon"),
+  ).toBeTruthy();
+  let finish = () => {};
+  vi.mocked(cliApi.connections)
+    .mockReturnValueOnce(
+      new Promise((resolve) => {
+        finish = () => resolve({ items: [disabled], total: 1 });
+      }),
+    )
+    .mockResolvedValueOnce({ items: [enabled], total: 1 });
+  await user.click(screen.getByRole("button", { name: "确认停用" }));
+  expect(await screen.findByText("分析 已停用")).toBeInTheDocument();
+  expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "取消" })).toBeDisabled();
+  finish();
+  await user.click(await screen.findByRole("button", { name: "启用" }));
+  expect(
+    screen.getByRole("alertdialog").querySelector(".danger-icon"),
+  ).toBeNull();
+  await user.click(screen.getByRole("button", { name: "确认启用" }));
+  expect(await screen.findByText(/v1.9.1 · r3/)).toBeVisible();
+  expect(screen.getByText("分析 已启用")).toBeInTheDocument();
+  expect(toggle.mock.calls.map(([item]) => item.revision)).toEqual([1, 2]);
+});
+
+it("升级已提交但刷新失败时保留旧表，重试只读取列表并恢复提示", async () => {
+  vi.spyOn(cliApi, "check").mockResolvedValue(check);
+  const upgrade = vi.spyOn(cliApi, "upgrade").mockResolvedValue(result);
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "检查更新" }));
+  await user.click(
+    await screen.findByRole("button", { name: "更新至 1.10.0" }),
+  );
+  vi.mocked(cliApi.connections)
+    .mockRejectedValueOnce(new Error("暂时离线"))
+    .mockResolvedValueOnce({ items: [result.connection], total: 1 });
+  await user.click(screen.getByRole("button", { name: "确认更新" }));
+  expect(await screen.findByText(/连接列表刷新失败/)).toBeVisible();
+  expect(screen.getByText(/v1.9.1 · r1/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "停用" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "重试读取" }));
+  const row = await screen.findByText(/v1.10.0 · r2/);
+  expect(row.closest("article")).toHaveTextContent("已升级");
+  expect(upgrade).toHaveBeenCalledTimes(1);
+});
+
+it.each([
+  ["missing", "未安装"],
+  ["unknown", "未知"],
+  ["error", "异常"],
+  ["installed", "可用"],
+] as const)("检查返回 %s 时同步健康徽章", async (state, label) => {
+  vi.spyOn(cliApi, "verify").mockResolvedValue({
+    state: "available",
+    guidance: "连接正常",
+  });
+  vi.spyOn(cliApi, "check").mockResolvedValue({
+    ...check,
+    state,
+    guidance: "检查结束",
+  });
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "验证连接" }));
+  expect(await screen.findByText("可用")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "检查更新" }));
+  const hint = await screen.findByText("检查结束");
+  expect(hint.closest("article")).toHaveTextContent(label);
+});
+
+it("缺编辑权限显示说明，接入能力由预设控制", async () => {
+  identity.permissions = ["read", "connections.manage"];
+  vi.mocked(cliApi.presets).mockResolvedValue([
+    preset,
+    { ...preset, cli: "aider", name: "Aider", connectable: false },
+  ]);
+  load();
+  expect(await screen.findByText(/还需要编辑权限/)).toBeVisible();
+  expect(await screen.findByText("仅检测")).toBeVisible();
+  expect(screen.getByRole("button", { name: "快速接入" })).toBeDisabled();
+  expect(screen.getByRole("button", { name: "验证连接" })).toBeEnabled();
+});
+
+it("接入表单按预设显示提示，提交与字段关联的表单，结果未知只能关闭", async () => {
+  vi.mocked(cliApi.presets).mockResolvedValue([
+    { ...preset, model_hint: "指定模型范围" },
+  ]);
+  const connect = vi
+    .spyOn(cliApi, "connect")
+    .mockRejectedValue(new TypeError("fetch failed"));
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "快速接入" }));
+  expect(screen.getByText("指定模型范围")).toBeInTheDocument();
+  expect(screen.getByLabelText("模型 ID")).toHaveAttribute("maxlength", "96");
+  expect(screen.getByText(/不含空格的可打印 ASCII/)).toBeInTheDocument();
+  const input = screen.getByLabelText("API Key");
+  await user.type(input, "demo-key");
+  const submit = screen.getByRole<HTMLButtonElement>("button", {
+    name: "验证并保存",
+  });
+  expect(submit.type).toBe("submit");
+  expect(submit.form).toBe(input.closest("form"));
+  await user.click(submit);
+  expect(await screen.findByText(/提交结果未知/)).toBeInTheDocument();
+  expect(screen.getByRole("button", { name: "验证并保存" })).toBeDisabled();
+  await user.click(screen.getByRole("button", { name: "关闭" }));
+  expect(connect).toHaveBeenCalledTimes(1);
+});
+
+it("卸载取消在途升级且不自动重发", async () => {
+  vi.spyOn(cliApi, "check").mockResolvedValue(check);
+  const upgrade = vi.spyOn(cliApi, "upgrade").mockImplementation(
+    ({ signal }) =>
+      new Promise((_, reject) => {
+        signal.addEventListener("abort", () => reject(signal.reason));
+      }),
+  );
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "检查更新" }));
+  await user.click(
+    await screen.findByRole("button", { name: "更新至 1.10.0" }),
+  );
+  await user.click(screen.getByRole("button", { name: "确认更新" }));
+  cleanup();
+  expect(upgrade.mock.calls[0][0].signal.aborted).toBe(true);
+  expect(upgrade).toHaveBeenCalledTimes(1);
+});

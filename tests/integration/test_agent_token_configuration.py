@@ -204,7 +204,7 @@ async def test_omitted_historical_budgets_preserve_profile_and_fixed_run(
 
 
 async def test_new_default_payload_is_reserved_before_fake_model_transport(
-    core: AgentEnvironment,
+    core: AgentEnvironment, offline_endpoint_ip: str
 ) -> None:
     database, settings, _ = core
     config = AgentConfig.for_creation()
@@ -233,6 +233,8 @@ async def test_new_default_payload_is_reserved_before_fake_model_transport(
         """内存HTTP替身读取真实SDK载荷；验证请求发出前已有持久预留。"""
         nonlocal calls
         calls += 1
+        assert request.url == httpx.URL(f"https://{offline_endpoint_ip}/v1/chat/completions")
+        assert request.headers["host"] == "model.invalid"
         payload = TypeAdapter(dict[str, JsonValue]).validate_json(request.content)
         assert payload.get("max_completion_tokens", payload.get("max_tokens")) == config.model.max_tokens
         async with database.sessions() as session:

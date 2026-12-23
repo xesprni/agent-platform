@@ -92,7 +92,7 @@ async def evaluate(
         raise safe_error(error) from None
     except SQLAlchemyError as failure:
         if isinstance(failure, AcceptanceRolledBack):
-            record_acceptance_rollback(request, access.proof.application_uid)
+            await record_acceptance_rollback(request, access.proof.application_uid)
         else:
             await record_http_rejection(request, 503, "ACCEPTANCE_RESULT_UNKNOWN")
         raise OpenApiError(

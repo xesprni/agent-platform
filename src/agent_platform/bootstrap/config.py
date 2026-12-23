@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from agent_platform.modules.agent_cli.contracts import CliDeployment
 from agent_platform.modules.agents.grafana_mcp import GrafanaMCP
 from agent_platform.modules.identity.constants import SecurityDefaults
 from agent_platform.shared.branding import DeploymentEnvironment
@@ -94,6 +95,7 @@ class Settings(BaseSettings):
     dispatch_retry_seconds: int = Field(default=15, ge=1, le=300)
     payload_max_bytes: int = Field(default=1048576, ge=1024, le=16777216)
     policy_llm_max_concurrency: int = Field(default=8, ge=1, le=64)
+    agent_cli: CliDeployment = Field(default_factory=CliDeployment)
     agent_mcp_timeout_max_seconds: int = Field(default=120, ge=1, le=120)
     grafana_mcp_url: str | None = Field(default=None)
     grafana_mcp_token: SecretStr | None = Field(default=None, repr=False, exclude=True)

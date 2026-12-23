@@ -12,6 +12,7 @@ import {
 import { Suspense, type ReactNode } from "react";
 import { Skeleton } from "../components/feedback";
 import {
+  CliPage,
   WorkflowTriggersPage,
   WorkflowTriggerCreatePage,
   WorkflowTriggerDetailPage,
@@ -268,6 +269,7 @@ export function applicationRoutes() {
             path="/connections/:id/doris-grants"
             element={<DorisGrantsPage />}
           />
+          <Route path="/agent-cli" element={<CliPage />} />
           <Route path="/agents" element={<ChatListPage />} />
           <Route
             path="/agents/manage"
