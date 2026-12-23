@@ -53,6 +53,7 @@ export function useAgentEvents(runId: string, refreshKey = 0) {
     let lastFlush = -Infinity;
     let retries = 0;
     let waiting = false;
+    let paused = document.hidden;
     let eof = false;
 
     // 首包立即可见，连续增量仅在窗口末提交；状态与完成事件在整包消费完后立即刷新。
@@ -61,9 +62,12 @@ export function useAgentEvents(runId: string, refreshKey = 0) {
       batch = undefined;
       if (!pending || controller.signal.aborted) return;
       lastFlush = performance.now();
-      const snapshot = projection.snapshot;
-      const subscribed = subscription.source.publish(snapshot.reply);
-      if (!subscribed || needsParent) setProjection({ subscription, snapshot });
+      const subscribed = subscription.source.publish(
+        projection.currentReply,
+        receiving,
+      );
+      if (!subscribed || needsParent)
+        setProjection({ subscription, snapshot: projection.snapshot });
       needsParent = pending = false;
     }
 
@@ -79,6 +83,8 @@ export function useAgentEvents(runId: string, refreshKey = 0) {
       void connect();
     }
     function visibilityChanged() {
+      if (paused === document.hidden) return;
+      paused = document.hidden;
       if (waiting) resume();
     }
     function retry() {
@@ -127,16 +133,14 @@ export function useAgentEvents(runId: string, refreshKey = 0) {
               if (subscription.historicalTerminal) finished = true;
               break;
             }
-            let urgent = false;
             for (const event of frames.push(
               decoder.decode(chunk.value, { stream: true }),
             )) {
               if (!projection.accept(event)) continue;
               pending = true;
               const delta = event.type === "message.delta";
-              if (!delta || !receiving) needsParent = true;
+              if (!delta) needsParent = true;
               receiving = delta;
-              if (!delta) urgent = true;
               if (event.type === "run.status")
                 finished = AgentDefaults.streamStopStates.has(
                   String(event.payload.status),
@@ -146,7 +150,7 @@ export function useAgentEvents(runId: string, refreshKey = 0) {
             const remaining =
               AgentDefaults.projectionWindowMs -
               (performance.now() - lastFlush);
-            if (urgent || remaining <= 0) flush();
+            if (needsParent || remaining <= 0) flush();
             else batch ??= setTimeout(flush, remaining);
           }
         } finally {

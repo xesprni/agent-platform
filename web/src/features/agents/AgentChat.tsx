@@ -1,7 +1,14 @@
 import { usePagination } from "../../hooks/usePagination";
 import { ArrowDown, MessageSquare, Plus, RefreshCw } from "lucide-react";
 /** 会话索引与 SSE 分开呈现；模型正文通过安全 Markdown 预览，不执行 HTML。 */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import type { z } from "zod";
 import { api, ApiDefaults } from "../../api/client";
 import { listSchema } from "../../api/contracts";
@@ -28,6 +35,7 @@ import { useAgentSteering } from "./useAgentSteering";
 import { AgentSteeringLabels } from "./agentSteering";
 import { AgentConversationTranscript } from "./AgentConversationTranscript";
 import { AgentConversationSettings } from "./AgentConversationSettings";
+import type { AgentReplySource } from "./agentEventProjection";
 import { AgentEventTimeline } from "./AgentEventTimeline";
 import { ThreadProfileRevision } from "./ThreadProfileRevision";
 import { AgentThreadPurge } from "./AgentThreadPurge";
@@ -659,15 +667,10 @@ export function AgentChat({
                 !waitingRun &&
                 messages.data?.items.length === 0 &&
                 recentEvents.events.length === 0 && (
-                  <div className="agent-chat-empty">
-                    <MessageSquare size={26} aria-hidden="true" />
-                    <h3>开始一段对话</h3>
-                    <p>
-                      {threadId
-                        ? "输入消息后发送，回复会保留在当前会话。"
-                        : "直接输入并发送，系统会自动创建会话。"}
-                    </p>
-                  </div>
+                  <EmptyConversation
+                    threadId={threadId}
+                    source={recentEvents.runId ? stream.source : undefined}
+                  />
                 )}
               {canReadConversation && (
                 <AgentNewerMessages
@@ -681,7 +684,6 @@ export function AgentChat({
               <AgentEventTimeline
                 events={recentEvents.callChainEvents ?? recentEvents.events}
                 source={recentEvents.runId ? stream.source : undefined}
-                receiving={recentEvents.events.at(-1)?.type === "message.delta"}
                 reply={recentEvents.reply}
                 runId={recentEvents.runId}
                 runStatus={active.current?.status}
@@ -787,5 +789,31 @@ export function AgentChat({
         </div>
       </div>
     </OverlayActivityScope>
+  );
+}
+
+/** 只有增量而没有执行事件时，首批正文也应替换空态。 */
+function EmptyConversation({
+  threadId,
+  source,
+}: {
+  threadId: string;
+  source?: AgentReplySource;
+}) {
+  const receiving = useSyncExternalStore(
+    source?.subscribe ?? (() => () => undefined),
+    source?.isReceiving ?? (() => false),
+  );
+  if (receiving) return null;
+  return (
+    <div className="agent-chat-empty">
+      <MessageSquare size={26} aria-hidden="true" />
+      <h3>开始一段对话</h3>
+      <p>
+        {threadId
+          ? "输入消息后发送，回复会保留在当前会话。"
+          : "直接输入并发送，系统会自动创建会话。"}
+      </p>
+    </div>
   );
 }

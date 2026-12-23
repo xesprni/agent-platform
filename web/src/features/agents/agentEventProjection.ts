@@ -26,6 +26,10 @@ export class AgentEventProjection {
     this.reply = { runId, content: "", completed: false, truncated: false };
   }
 
+  get currentReply(): AgentReplyProjection {
+    return this.reply;
+  }
+
   get snapshot(): AgentEventSnapshot {
     return {
       events: this.events.snapshot,
@@ -117,6 +121,8 @@ class EventWindow {
 /** 每次订阅独享正文通道。只有正文组件订阅时才省掉父级的连续增量更新。 */
 export class AgentReplySource {
   private current?: AgentReplyProjection;
+  private receiving = false;
+  readonly isReceiving = () => this.receiving;
   private readonly listeners = new Set<() => void>();
   readonly read = () => this.current;
   readonly subscribe = (listener: () => void) => {
@@ -124,7 +130,8 @@ export class AgentReplySource {
     return () => this.listeners.delete(listener);
   };
 
-  publish(reply: AgentReplyProjection): boolean {
+  publish(reply: AgentReplyProjection, receiving: boolean): boolean {
+    this.receiving = receiving;
     this.current = reply;
     for (const notify of this.listeners) notify();
     return this.listeners.size > 0;

@@ -91,6 +91,13 @@ export function useConversationScroll({
         : new ResizeObserver(schedule);
     observer?.observe(viewport);
     observer?.observe(content);
+    // 不支持尺寸观察时，正文子组件独立提交也要唤醒跟随滚动。
+    const mutation = observer ? undefined : new MutationObserver(schedule);
+    mutation?.observe(content, {
+      childList: true,
+      subtree: true,
+      characterData: true,
+    });
     requestScroll.current = schedule;
     captureAnchor.current = () => {
       following = false;
@@ -128,6 +135,7 @@ export function useConversationScroll({
       resumeFollowing.current = () => undefined;
       if (frame !== null) window.cancelAnimationFrame(frame);
       observer?.disconnect();
+      mutation?.disconnect();
       viewport.removeEventListener("scroll", onScroll);
       viewport.removeEventListener("wheel", onWheel);
     };

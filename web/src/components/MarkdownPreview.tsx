@@ -69,16 +69,37 @@ const MarkdownBlock = memo(function MarkdownBlock({ text }: { text: string }) {
   );
 });
 
-/** 只切独立段落。容器块和缩进代码可能跨空行，引用定义/脚注可能回指前文，保守整篇解析。 */
+/** 引用定义和脚注可能回指前文，整篇解析。围栏内部保留原换行，列表等容器保留连续后文。 */
 function streamingBlocks(text: string): string[] {
-  if (
-    /^(?: {0,3}(?:`{3,}|~{3,}|>|[-+*](?:\s|$)|\d+[.)](?:\s|$)|\[|<)| {4}|\t)/m.test(
-      text,
-    ) ||
-    text.includes("[^")
-  )
-    return [text];
-  return text.split(/\r?\n\r?\n/);
+  if (/^ {0,3}\[/m.test(text) || text.includes("[^")) return [text];
+  const blocks: string[] = [];
+  let start = 0;
+  let fence = "";
+  // 只扫描可能影响段落边界的行。遇到不确定的嵌套结构，已闭合的前文仍可复用。
+  const boundaries =
+    /^ {0,3}(?:\x60{3,}|~{3,})[^\r\n]*|^(?: {0,3}(?:>|[-+*](?:\s|$)|\d+[.)](?:\s|$)|<)| {4}|\t)|\r?\n(?:\r?\n)+/gm;
+  for (const match of text.matchAll(boundaries)) {
+    const token = match[0];
+    const line = token.trimStart();
+    if (fence) {
+      if (
+        line.startsWith(fence) &&
+        !line.slice(fence.length).replaceAll(fence[0], "").trim()
+      )
+        fence = "";
+      continue;
+    }
+    if (token.startsWith("\n") || token.startsWith("\r")) {
+      if (match.index > start) blocks.push(text.slice(start, match.index));
+      start = match.index + token.length;
+      continue;
+    }
+    const marker = /^(?:\x60{3,}|~{3,})/.exec(line);
+    if (!marker) break;
+    fence = marker[0];
+  }
+  blocks.push(text.slice(start));
+  return blocks;
 }
 
 /** 流式闭合段落复用同一 Markdown 树，完成时恢复完整文档解析和复制语义。 */

@@ -5,7 +5,7 @@ import { AgentChatMessage } from "./AgentChatMessage";
 import { AgentCallChain } from "./AgentCallChain";
 import { AgentTurnRecord } from "./AgentTurnRecord";
 import type { ReplyPreview } from "./agentMessagePage";
-import { projectCallChain } from "./callChain";
+import { projectCallChain, type CallChainProjection } from "./callChain";
 import type { AgentEvent, AgentMessage } from "./types";
 import type {
   AgentReplyProjection,
@@ -31,7 +31,6 @@ interface TimelineProps {
   runStatus?: string;
   reply?: AgentReplyProjection;
   source?: AgentReplySource;
-  receiving?: boolean;
   preview?: ReplyPreview;
   persistedReplies: readonly Pick<AgentMessage, "run_id" | "content">[];
 }
@@ -39,10 +38,30 @@ interface TimelineProps {
 export const AgentEventTimeline = memo(function AgentEventTimeline(
   props: TimelineProps,
 ) {
-  const { events, runStatus, runId, receiving } = props;
+  const { events, runStatus, runId, source } = props;
   const chain = useMemo(
     () => projectCallChain(events, runStatus),
     [events, runStatus],
+  );
+  return (
+    <>
+      <ChainStatus key={runId} source={source} chain={chain} />
+      <AgentStreamReply {...props} />
+    </>
+  );
+});
+
+/** 只在进入或离开接收阶段切换摘要，逐字增量不重跑调用链投影。 */
+function ChainStatus({
+  source,
+  chain,
+}: {
+  source?: AgentReplySource;
+  chain: CallChainProjection;
+}) {
+  const receiving = useSyncExternalStore(
+    source?.subscribe ?? subscribeNone,
+    source?.isReceiving ?? (() => false),
   );
   const display =
     receiving && !chain.stopped
@@ -51,13 +70,8 @@ export const AgentEventTimeline = memo(function AgentEventTimeline(
           current: { label: "正在接收回复", state: "running" as const },
         }
       : chain;
-  return (
-    <>
-      <AgentCallChain key={runId} chain={display} />
-      <AgentStreamReply {...props} />
-    </>
-  );
-});
+  return <AgentCallChain chain={display} />;
+}
 
 function subscribeNone() {
   return () => undefined;

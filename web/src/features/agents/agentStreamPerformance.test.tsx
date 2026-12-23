@@ -158,3 +158,49 @@ it("已结束的历史运行正常 EOF 不续读", async () => {
   await advance(60000);
   expect(fetch).toHaveBeenCalledTimes(2);
 });
+
+it.each([
+  [0, 1200],
+  [1, 1800],
+])("抖动随机值 %s 时首次重连等待 %i 毫秒", async (random, delay) => {
+  vi.mocked(Math.random).mockReturnValue(random);
+  const fetch = vi.fn(async () => new Response(""));
+  vi.stubGlobal("fetch", fetch);
+  renderHook(() => useAgentEvents("run"));
+  await advance(delay - 1);
+  expect(fetch).toHaveBeenCalledOnce();
+  await advance(1);
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+it("终态与正文同包到达后正常 EOF 不重连", async () => {
+  const events = [
+    {
+      id: "run:1",
+      sequence: 1,
+      type: "message.delta",
+      payload: { content: "正文" },
+    },
+    {
+      id: "run:2",
+      sequence: 2,
+      type: "run.status",
+      payload: { status: "SUCCEEDED" },
+    },
+  ];
+  const fetch = vi.fn(
+    async () =>
+      new Response(
+        events
+          .map((event) => "data: " + JSON.stringify(event) + "\n\n")
+          .join(""),
+      ),
+  );
+  vi.stubGlobal("fetch", fetch);
+  const { result } = renderHook(() => useAgentEvents("run"));
+  await advance(60000);
+  expect(result.current.reply?.content).toBe("正文");
+  expect(result.current.callChainEvents).toEqual([events[1]]);
+  expect(result.current.connected).toBe(false);
+  expect(fetch).toHaveBeenCalledOnce();
+});
