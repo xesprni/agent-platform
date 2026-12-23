@@ -1,9 +1,12 @@
 """开放策略用例；复用RunService固定发布事实，授权与运行同事务接受。"""
 
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from sqlalchemy import ColumnElement, and_, case, false, func, or_, select
 from sqlalchemy.dialects.mysql import insert as mysql_insert
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
@@ -82,18 +85,31 @@ SUMMARY_COLUMNS = (
 )
 
 
+class AcceptanceRolledBack(SQLAlchemyError):
+    """仅表示进入受理事务后、调用 COMMIT 之前的持久化异常。"""
+
+
 class ApplicationEvaluationService:
     """不另建运行服务、队列或状态机，可信目标禁止由正文切换。"""
 
     def __init__(self, database: Database, settings: Settings) -> None:
         self.database, self.settings = database, settings
 
+    @asynccontextmanager
+    async def _acceptance_transaction(self) -> AsyncIterator[AsyncSession]:
+        """只标识事务体的数据库错误。提交或回滚本身异常时必须保留结果未知语义。"""
+        async with self.database.sessions.begin() as session:
+            try:
+                yield session
+            except SQLAlchemyError as error:
+                raise AcceptanceRolledBack() from error
+
     async def accept(
         self, policy_uid: str, command: ExternalEvaluationCommand, access: ApplicationAccessContext,
         *, gate: EvaluationAcceptanceGate | None = None,
     ) -> EvaluationSummary:
         """同应用保留幂等互斥。冻结配置和插入后才进入短并发检查，超限整笔回滚。"""
-        async with self.database.sessions.begin() as session:
+        async with self._acceptance_transaction() as session:
             current = await ApplicationAccessService(session, self.settings).current(
                 access.proof, lock=True
             )

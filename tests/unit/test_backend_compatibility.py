@@ -9,14 +9,20 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import pytest
 from sqlalchemy.dialects import mysql
+from sqlalchemy.exc import SQLAlchemyError
 from supervisor.options import ServerOptions
 
+from agent_platform.api.open import router as open_router
 from agent_platform.entrypoints import apollo_start, container_start
 from agent_platform.entrypoints.runtime_health import CombinedRuntimeEnv
 from agent_platform.modules.applications.budgets import (
     ApplicationBudgetService,
     BucketCharge,
     RedisBudget,
+)
+from agent_platform.modules.applications.evaluations import (
+    AcceptanceRolledBack,
+    ApplicationEvaluationService,
 )
 from agent_platform.modules.applications.models import ApplicationRateBucket
 from agent_platform.modules.audit.http_rejection import record_http_rejection
@@ -227,3 +233,44 @@ async def test_authenticated_rate_rejection_fits_index_and_keeps_safe_evidence()
     assert record.resource_id == path[: AuditRecord.__table__.c.resource_id.type.length]
     assert record.payload["path"] == path + "/token/[redacted]"
     assert record.payload["status"] == 429
+
+
+@pytest.mark.parametrize("phase", ["write", "commit", "rollback"])
+async def test_confirmed_rollback_and_uncertain_commit_audit(monkeypatch, phase):
+    """写入回滚不创造受理事实；事务退出失败必须保留结果未知的独立安全审计。"""
+    db = Mock()
+    context = db.sessions.begin.return_value
+    context.__aenter__ = AsyncMock(return_value=Mock())
+    context.__aexit__ = AsyncMock(return_value=False)
+    if phase != "write":
+        context.__aexit__.side_effect = SQLAlchemyError("transaction failed")
+    service = ApplicationEvaluationService(db, Mock())
+    with pytest.raises(SQLAlchemyError) as failed:
+        async with service._acceptance_transaction():
+            if phase != "commit":
+                raise SQLAlchemyError("private database exception")
+    assert isinstance(failed.value, AcceptanceRolledBack) == (phase == "write")
+    actor = SimpleNamespace(tenant_id="t", id="actor")
+    request = SimpleNamespace(
+        method="POST",
+        state=SimpleNamespace(authenticated_actor=actor, trace_id="trace"),
+        url=SimpleNamespace(path="/rpc-api/riskcenter/policies/p/evaluations"),
+    )
+    access = SimpleNamespace(proof=SimpleNamespace(application_uid="application"))
+    log = Mock()
+    audit = AsyncMock()
+    monkeypatch.setattr("agent_platform.modules.audit.http_rejection.write_event", log)
+    monkeypatch.setattr(open_router, "record_http_rejection", audit)
+    monkeypatch.setattr(ApplicationEvaluationService, "accept", AsyncMock(side_effect=failed.value))
+    with pytest.raises(DomainError) as error:
+        await open_router.evaluate("p", Mock(), access, db, Mock(), Mock(), request)
+    assert error.value.status_code == 503 and error.value.code == "ACCEPTANCE_UNAVAILABLE"
+    if phase == "write":
+        assert request.state.rejection_audited
+        assert log.call_args.args[1] == "security.application.acceptance_rolled_back"
+        assert log.call_args.args[2]["application_id"] == "application"
+        assert "private database exception" not in str(log.call_args)
+        audit.assert_not_awaited()
+    else:
+        log.assert_not_called()
+        audit.assert_awaited_once_with(request, 503, "ACCEPTANCE_RESULT_UNKNOWN")

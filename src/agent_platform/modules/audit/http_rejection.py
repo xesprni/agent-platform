@@ -17,6 +17,22 @@ if not logger.hasHandlers():
     logger.addHandler(handler)
 
 
+def record_acceptance_rollback(request: Request, application_uid: str) -> None:
+    """受理事实与业务审计一起回滚，只输出可关联的脱敏失败事件和原 HTTP 指标。"""
+    actor = request.state.authenticated_actor
+    write_event(logger, "security.application.acceptance_rolled_back", {
+        "trace_id": request.state.trace_id,
+        "tenant_id": actor.tenant_id,
+        "actor_id": actor.id,
+        "application_id": application_uid,
+        "resource_id": safe_request_path(request.url.path)[: AuditLimits.REJECTION_PATH_CHARS],
+        "method": request.method,
+        "status": 503,
+        "error_code": "ACCEPTANCE_UNAVAILABLE",
+    })
+    request.state.rejection_audited = True
+
+
 async def record_http_rejection(request: Request, status: int, code: str) -> None:
     """只接收服务端错误码；数据库失败有明确告警事件，不能静默声称已持久化。"""
     request.state.rejection_audited = True
