@@ -7,7 +7,7 @@
 3. 点击 **验证并保存**。平台用固定短消息请求模型回复 `OK`。通过后，在同一事务内加密保存租户连接并创建私有、未发布的 Agent 草稿。连接可供租户内其他获授权的 Agent 选用，私有可见性仅针对草稿。
 4. 从回执打开草稿，调试后按现有权限发布。已有 Agent 可在模型连接选择器中选择 CLI 和对应模型。使用只读工作区，关闭流式、重试、工具和技能，清空采样参数与结构化输出要求。CLI 不支持平台文件工具、交互登录、OAuth、宿主机项目和个人配置。
 
-**验证并保存、验证连接、确认更新** 都会发送模型请求，可能计费。仅查看目录、重新检测和检查更新只在当前 API 节点离线验版。Worker 调用前会在自身节点复核。不同节点可能存在部署偏差。预设目录按进程合并并发请求，缓存一份不含身份或凭据的结果，默认 10 秒。重新检测可能在期限内复用目录。检查更新、验证连接和实际调用都重新验版。目录与检查更新共用一个离线名额，验证及推理使用独立的业务并发额度。
+**验证并保存、验证连接、确认更新** 都会发送模型请求，可能计费。仅查看目录、重新检测和检查更新只在当前 API 节点离线验版。Worker 调用前会在自身节点复核。不同节点可能存在部署偏差。预设目录按进程合并并发请求，缓存一份不含身份或凭据的结果，默认 10 秒。重新检测可能在期限内复用目录。检查更新、验证连接和实际调用都重新验版。目录发现与单连接检查各有一个离线名额，验证及推理使用独立的业务并发额度。目录中出现异常时仅向本轮请求返回结果，不更新缓存或延长有效期，下一次请求可立即重试。
 
 ## 部署者准备执行环境
 
@@ -57,7 +57,7 @@ AGENT_PLATFORM_AGENT_CLI={"releases":{"codex":[{"version":"0.180.0","image_id":"
 | Cursor CLI | `V` |
 | Aider | `V` 或 `aider V` |
 
-Gemini 仅挂载包内 `adapters/agent_cli/gemini_policy` 到只读的 `/etc/gemini-cli`，需要服务端安装目录可读且仅管理员可写。通过 [Gemini 系统设置](https://geminicli.com/docs/reference/configuration/) 的非匹配核心工具清单关闭内置工具，禁用 MCP 和扩展，并用 [Linux 管理员策略](https://geminicli.com/docs/reference/policy-engine/) 的通配拒绝规则禁止调用。策略文件缺失时不启动。仅接受 `stats.tools.totalCalls` 明确为整数零且 `byName` 为空对象的响应，冲突统计、工具活动、缺失字段和异常格式均拒绝。该检查仅作第二道防线。仅批准已验证支持上述策略的可信镜像，不能用响应统计替代执行前的工具限制。
+Gemini 仅挂载包内 `adapters/agent_cli/gemini_policy` 到只读的 `/etc/gemini-cli`。宿主机上的策略目录和文件仅允许管理员写入。挂载根目录和 `policies` 子目录须具备其他用户读取及遍历权限（`o+rx`），两个策略文件须具备其他用户读取权限（`o+r`）。启用 SELinux 时，部署者还须为该目录及文件设置允许容器只读访问的标签。通过 [Gemini 系统设置](https://geminicli.com/docs/reference/configuration/) 的非匹配核心工具清单关闭内置工具，禁用 MCP 和扩展，并用 [Linux 管理员策略](https://geminicli.com/docs/reference/policy-engine/) 的通配拒绝规则禁止调用。策略文件缺失或权限位不足时拒绝启动并返回 `CLI_POLICY`。仅接受 `stats.tools.totalCalls` 明确为整数零且 `byName` 为空对象的响应，冲突统计、工具活动、缺失字段和异常格式均拒绝。该检查仅作第二道防线。仅批准已验证支持上述策略的可信镜像，不能用响应统计替代执行前的工具限制。
 
 ## 检查和更新
 
@@ -78,7 +78,7 @@ Gemini 仅挂载包内 `adapters/agent_cli/gemini_policy` 到只读的 `/etc/gem
 - `api/agents/cli.py` 挂在 `/admin/riskcenter/agent-cli`。读取 `GET /presets` 及分页 `GET /connections`，接入使用 `POST /connections`。对 `/connections/{asset_id}/verify|check|upgrade|enabled` 发送 POST，带 `expected_revision`，升级还需 `target_version`，启停还需 `enabled`。升级在响应头发出前完成授权、归属、启用、修订和目标预检，失败按实际 HTTP 状态拒绝并审计。成功握手返回 `application/x-ndjson`，每行是 OpenAPI 的 `CliProgress`。失败行包含 `error_code` 和 `status`，`CLI_UPGRADE_RESULT_UNKNOWN` 或断流时先重新检测并核实。只有最终 `receipt` 能确认提交。代理需要关闭缓冲。
 - `modules/agent_cli` 定义类型、版本和用例。复用 MySQL 的 Agent 连接、凭据、修订、审计和草稿，无建表变更。接入及升级在付费验证之后、写入前以短事务重新锁定账号和会话，复核有效期、撤销状态及当前权限。独立 `cli` 类型仅在 Agent 选择器显式请求 `include_cli=true` 时并入模型目录，隐藏内部镜像绑定。单条 `GET /model-connections/{id}?metadata_only=true` 可读取两种连接的标签，完整详情仅支持 HTTP 模型。已发布运行根据快照选择镜像并复核当前权限。
 - `adapters/agent_cli` 的注册表按稳定 ID 装配参数与解析策略。新增实现需同步 `CliId`、注册项、版本和响应测试，运行 `pnpm --dir web api:generate`。页面的枚举和接入约束由 OpenAPI 生成。预设用 `connectable` 和可选 `model_hint` 控制接入能力与模型说明。前端入口为 `web/src/features/agent-cli/CliPage.tsx`。
-- `PodmanProcess` 使用参数数组和固定完整镜像 ID，禁止拉取与 shell 拼接。探测断网。推理时仅按名称传递单项供应商凭据，正文走标准输入。镜像与专用服务账号是信任边界，需限制进程、容器检查及日志访问。使用容器 init 回收子进程，禁止隐式可写 tmpfs 和额外交换空间。仅为 `/tmp` 和临时 HOME 各分配 128 MiB 不可执行 tmpfs。需要从临时目录运行辅助程序的镜像不受支持。超时或取消时终止进程组，使用独立的 10 秒清理期限调用 [podman rm --force --time=0](https://docs.podman.io/en/latest/markdown/podman-rm.1.html)。引擎失联时仍需运维人员检查遗留容器。输入最多 512 KiB，标准输出与错误流各最多 256 KiB，管理台仅显示受控阶段和错误提示。
+- `PodmanProcess` 使用参数数组和固定完整镜像 ID，禁止拉取与 shell 拼接。探测断网。推理时仅按名称传递单项供应商凭据，正文走标准输入。镜像与专用服务账号是信任边界，需限制进程、容器检查及日志访问。使用容器 init 回收子进程，禁止隐式可写 tmpfs 和额外交换空间。仅为 `/tmp` 和临时 HOME 各分配 128 MiB 不可执行 tmpfs。需要从临时目录运行辅助程序的镜像不受支持。超时或取消时终止进程组，使用独立的 10 秒清理期限调用 [podman rm --force --time=0](https://docs.podman.io/en/latest/markdown/podman-rm.1.html)。回收后最多再等待 10 秒排空输出管道。引擎失联时仍需运维人员检查遗留容器。输入最多 512 KiB，标准输出与错误流各最多 256 KiB，管理台仅显示受控阶段和错误提示。
 - `AgentWorker → ModelGateway → BudgetedCliChat` 复用现有预算和截止时间。一次 CLI 调用计一次平台模型尝试，默认输出预算为 160000 token，重试次数为 0。按每 token 估算 3 个 UTF-8 字节，进程输出硬限制仍然生效。上下文摘要超出 512 token 的预算时退回原有界归档索引，保留用户原文。供应商内部重试、多次请求、隐藏提示和计费无法逐项计量，需另设供应商额度。容器隔离和镜像策略对 CLI 内置能力仍然必要。
 
 在仓库根目录运行 `uv run --frozen pytest tests/unit/test_agent_cli.py -q` 与 `pnpm --dir web exec vitest run src/features/agent-cli`。仅在**隔离测试库**按项目集成测试要求配置环境，再运行 `uv run --frozen pytest tests/integration/test_agent_cli.py -q`。集成测试使用真实 MySQL 和 Agent 图、模拟 CLI 进程。真实部署需另用受控测试账号在 API 与 Worker 节点分别验证镜像、出口、模型回复和升级后的新会话。

@@ -3,6 +3,7 @@
 import asyncio
 import os
 import signal
+import stat
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -70,6 +71,23 @@ class PodmanProcess:
             },
         }
 
+    @staticmethod
+    def _policy_readable(root: Path) -> bool:
+        """容器 UID 与宿主账号不同，逐层检查挂载树的 other 权限并拒绝符号链接。"""
+        traverse = stat.S_IROTH | stat.S_IXOTH
+        try:
+            for directory in (root, root / "policies"):
+                mode = directory.lstat().st_mode
+                if not stat.S_ISDIR(mode) or mode & traverse != traverse:
+                    return False
+            for file in (root / "settings.json", root / "policies/deny.toml"):
+                mode = file.lstat().st_mode
+                if not stat.S_ISREG(mode) or not mode & stat.S_IROTH:
+                    return False
+        except OSError:
+            return False
+        return True
+
     async def run(self, call: Invocation) -> str:
         """不经 shell，敏感信息只通过独立环境项和管道传递。异常不含命令输出。"""
         if os.geteuid() == 0:
@@ -85,11 +103,10 @@ class PodmanProcess:
         if adapter.cli == CliId.GEMINI:
             # 仅挂载包内管理员配置，屏蔽镜像默认策略，也不接受外部路径。
             policy = self.GEMINI_POLICY
-            if (
-                not (policy / "policies/deny.toml").is_file()
-                or not (policy / "settings.json").is_file()
-            ):
-                raise DomainError("CLI_POLICY", "Gemini 禁工具策略缺失，请重新部署", 503)
+            if not self._policy_readable(policy):
+                raise DomainError(
+                    "CLI_POLICY", "Gemini 禁工具策略缺失或不可读，请核对部署权限", 503
+                )
             options.append(f"--mount=type=bind,src={policy},dst=/etc/gemini-cli,ro=true")
         args = ["--version"]
         if call.model is None:
@@ -135,15 +152,14 @@ class PodmanProcess:
                             self._kill_group(process)
                             await self._cleanup(name)
                     finally:
-                        # 超限时读取任务可能先退出。排空有限管道尾部，避免 wait 卡在暂停读取。
-                        await asyncio.gather(
-                            *(
-                                self._discard(stream)
-                                for stream in (process.stdout, process.stderr)
-                                if stream
-                            ),
-                            return_exceptions=True,
-                        )
+                        # 回收失败后其他进程可能仍持有管道，不能无限等待 EOF。
+                        streams = (process.stdout, process.stderr)
+                        with suppress(TimeoutError):
+                            async with asyncio.timeout(self.CLEANUP_SECONDS):
+                                await asyncio.gather(
+                                    *(self._discard(stream) for stream in streams if stream),
+                                    return_exceptions=True,
+                                )
                         await process.wait()
 
     @staticmethod

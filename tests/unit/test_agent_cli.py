@@ -18,6 +18,7 @@ from agent_platform.modules.agent_cli.contracts import (
     CliId,
     CliLimits,
     CliRelease,
+    CliRevision,
     CliState,
     CliUpgrade,
     version_key,
@@ -319,6 +320,38 @@ async def test_missing_gemini_policy_blocks_startup(fake_podman, tmp_path, monke
     assert not fake_podman.exists()
 
 
+@pytest.mark.parametrize(
+    ("entry", "mode"),
+    [
+        (".", 0o754),
+        (".", 0o751),
+        ("policies", 0o754),
+        ("policies", 0o751),
+        ("settings.json", 0o640),
+        ("policies/deny.toml", 0o640),
+    ],
+)
+async def test_gemini_policy_requires_container_access(
+    fake_podman, tmp_path, monkeypatch, entry, mode
+):
+    """只在策略副本上撤去 other 读或遍历位，宿主进程仍有读权限。"""
+    import shutil
+    from unittest.mock import AsyncMock
+
+    policy = tmp_path / "policy"
+    await asyncio.to_thread(shutil.copytree, PodmanProcess.GEMINI_POLICY, policy)
+    await asyncio.to_thread((policy / entry).chmod, mode)
+    monkeypatch.setattr(PodmanProcess, "GEMINI_POLICY", policy)
+    spawn = AsyncMock(side_effect=AssertionError("策略不可读时不能启动 Podman"))
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
+    with pytest.raises(DomainError) as error:
+        await PodmanProcess().run(
+            Invocation(adapter=CliRegistry().require(CliId.GEMINI), release=RELEASE, seconds=5)
+        )
+    assert (error.value.code, error.value.status_code) == ("CLI_POLICY", 503)
+    spawn.assert_not_called()
+
+
 def test_version_length_rejected_before_regex(monkeypatch):
     over = "1.2.3-" + "x" * CliLimits.MAX_VERSION
     monkeypatch.setattr(CliLimits, "VERSION", None)
@@ -369,10 +402,113 @@ async def test_directory_singleflight_ttl_and_independent_capacity(monkeypatch):
     assert all(item.state == CliState.UNKNOWN for item in await runtime.presets())
 
 
-@pytest.mark.parametrize("hang_cleanup", [False, True])
-async def test_process_reaps_after_failed_cleanup(fake_podman, monkeypatch, hang_cleanup):
+async def test_directory_does_not_compete_with_connection_check(monkeypatch):
+    """用事件精确暂停单连接检查，期间目录和业务应各自有可用名额。"""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock, Mock
+
+    from cryptography.fernet import Fernet
+    from pydantic import SecretStr
+
+    entered, resume = asyncio.Event(), asyncio.Event()
+    calls = []
+
+    async def run(call: Invocation) -> str:
+        calls.append(call)
+        if len(calls) == 1:
+            entered.set()
+            await resume.wait()
+        return "OK" if call.prompt else f"codex-cli {call.release.version}"
+
+    runtime = CliRuntime(
+        CliDeployment(releases={CliId.CODEX: [RELEASE]}, concurrency=1), process=Mock(run=run)
+    )
+    binding = CliBinding(cli=CliId.CODEX, release=RELEASE, model_id="demo")
+    settings = Mock(credential_key=SecretStr(Fernet.generate_key().decode()))
+    service = CliService(AsyncMock(), settings, runtime)
+    monkeypatch.setattr(service, "_read", AsyncMock(return_value=SimpleNamespace(binding=binding)))
+    async with asyncio.timeout(3):
+        check = asyncio.create_task(service.check("test", CliRevision(expected_revision=1), Mock()))
+        try:
+            await entered.wait()
+            entries = await runtime.presets()
+            assert (
+                next(item for item in entries if item.cli == CliId.CODEX).state
+                == CliState.INSTALLED
+            )
+            assert (await runtime.verify(binding, "temporary-key")).state == CliState.AVAILABLE
+            assert await runtime.presets() == entries and len(calls) == 4
+        finally:
+            resume.set()
+            result = await check
+    assert result.state == CliState.INSTALLED
+
+
+@pytest.mark.parametrize("code", ["CLI_BUSY", "CLI_TIMEOUT", "CLI_RUNTIME", "CLI_VERSION"])
+async def test_directory_error_shared_only_in_flight(monkeypatch, code):
+    """错误只返回给本轮并发调用者，保留已过期的正常快照，下一次立即重试。"""
+    from types import SimpleNamespace
+    from unittest.mock import Mock
+
+    clock = 0
+    monkeypatch.setattr(
+        "agent_platform.adapters.agent_cli.runtime.time", SimpleNamespace(monotonic=lambda: clock)
+    )
+    calls = []
+
+    async def run(call: Invocation) -> str:
+        calls.append(call)
+        if len(calls) == 2:
+            # 让同批请求都进入目录读取，再结束本轮探测。
+            await asyncio.sleep(0)
+            raise DomainError(code, "临时探测异常", 503)
+        return f"codex-cli {call.release.version}"
+
+    runtime = CliRuntime(CliDeployment(releases={CliId.CODEX: [RELEASE]}), process=Mock(run=run))
+    expected = await runtime.presets()
+    snapshot, deadline = runtime._preset_cache, runtime._cache_deadline
+    clock = deadline
+    failed = await asyncio.gather(*(runtime.presets() for _ in range(4)))
+    assert all(
+        next(item for item in page if item.cli == CliId.CODEX).state == CliState.ERROR
+        for page in failed
+    )
+    assert runtime._preset_cache is snapshot and runtime._cache_deadline == deadline
+    assert len(calls) == 2
+    recovered = await runtime.presets()
+    assert recovered == expected and runtime._cache_deadline > deadline
+    assert await runtime.presets() == recovered and len(calls) == 3
+
+
+async def test_directory_owner_cancellation_wakes_waiter():
+    from unittest.mock import Mock
+
+    entered = asyncio.Event()
+
+    async def run(call: Invocation) -> str:
+        if not entered.is_set():
+            entered.set()
+            await asyncio.Event().wait()
+        return f"codex-cli {call.release.version}"
+
+    runtime = CliRuntime(CliDeployment(releases={CliId.CODEX: [RELEASE]}), process=Mock(run=run))
+    async with asyncio.timeout(3):
+        owner = asyncio.create_task(runtime.presets())
+        await entered.wait()
+        waiter = asyncio.create_task(runtime.presets())
+        await asyncio.sleep(0)
+        owner.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await owner
+        entries = await waiter
+    assert next(item for item in entries if item.cli == CliId.CODEX).state == CliState.INSTALLED
+
+
+@pytest.mark.parametrize("failure", ["rm_unavailable", "rm_timeout", "stalled_pipes"])
+async def test_process_reaps_after_failed_cleanup(fake_podman, monkeypatch, failure):
     from unittest.mock import AsyncMock
 
+    hang_cleanup = failure == "rm_timeout"
     created = []
     spawn = asyncio.create_subprocess_exec
 
@@ -380,6 +516,11 @@ async def test_process_reaps_after_failed_cleanup(fake_podman, monkeypatch, hang
         if args[1] == "rm" and not hang_cleanup:
             raise OSError("不可启动")
         process = await spawn(*args, **kwargs)
+        if failure == "stalled_pipes":
+            # 模拟超限后仍有其他进程持有写端。两个读取器均不会收到 EOF。
+            process.stdout = asyncio.StreamReader()
+            process.stderr = asyncio.StreamReader()
+            process.stdout.feed_data(b"x" * (CliLimits.OUTPUT_BYTES + 1))
         process.wait = AsyncMock(wraps=process.wait)
         created.append(process)
         return process
@@ -402,10 +543,10 @@ async def test_process_reaps_after_failed_cleanup(fake_podman, monkeypatch, hang
                     model="demo",
                     key="temporary-key",
                     prompt=b"timeout",
-                    seconds=1,
+                    seconds=15 if failure == "stalled_pipes" else 1,
                 )
             )
-    assert error.value.code == "CLI_TIMEOUT"
+    assert error.value.code == ("CLI_OUTPUT_LIMIT" if failure == "stalled_pipes" else "CLI_TIMEOUT")
     assert len(created) == 1 + int(hang_cleanup)
     for process in created:
         assert process.returncode is not None
