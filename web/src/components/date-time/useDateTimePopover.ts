@@ -56,6 +56,7 @@ export function useDateTimePopover({
     if (!active || disabled) setOpen(false);
   }, [active, disabled]);
   useLayoutEffect(() => {
+    if (!visible || !root.current?.closest("fieldset")) return;
     const observer = new MutationObserver(() => {
       if (trigger.current?.matches(":disabled")) setOpen(false);
     });
@@ -69,7 +70,7 @@ export function useDateTimePopover({
       ancestor = ancestor.parentElement;
     }
     return () => observer.disconnect();
-  }, []);
+  }, [visible]);
   useLayoutEffect(() => {
     if (!visible) return;
     function reposition() {

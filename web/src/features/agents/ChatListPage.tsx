@@ -47,6 +47,7 @@ function ChatListSession() {
         ),
       [page, pageSize],
     ),
+    { keepPreviousData: true },
   );
   const { readError, refresh } = useActionQueryFeedback(query);
   useDirectoryPageBounds({

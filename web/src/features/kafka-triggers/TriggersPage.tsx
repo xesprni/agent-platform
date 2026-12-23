@@ -55,6 +55,7 @@ function TriggerDirectory() {
         triggerApi.list(new URLSearchParams(queryKey), signal),
       [queryKey],
     ),
+    { keepPreviousData: true, previousDataKey: search.get("topic") ?? "" },
   );
   const { readError, reloadForAction, refresh } = useActionQueryFeedback(query);
   useDirectoryPageBounds({

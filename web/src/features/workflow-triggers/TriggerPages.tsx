@@ -53,6 +53,7 @@ function TriggerList({ kind }: { kind: TriggerKind }) {
         ),
       [kind, page, pageSize],
     ),
+    { keepPreviousData: true, previousDataKey: kind },
   );
   return (
     <WorkspaceFrame

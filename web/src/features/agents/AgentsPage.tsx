@@ -57,6 +57,10 @@ function AgentsPageSession() {
           : Promise.resolve(null),
       [page, pageSize, allowed, identity],
     ),
+    {
+      keepPreviousData: true,
+      previousDataKey: JSON.stringify([identity, allowed]),
+    },
   );
 
   useDirectoryPageBounds({

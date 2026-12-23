@@ -15,6 +15,7 @@ export function useResources(kind: ResourceKind) {
         resourceApi.list(kind, { page, pageSize }, signal),
       [kind, page, pageSize],
     ),
+    { keepPreviousData: true, previousDataKey: kind },
   );
   useDirectoryPageBounds({
     page,

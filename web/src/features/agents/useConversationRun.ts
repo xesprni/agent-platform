@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { z } from "zod";
 import { api } from "../../api/client";
+import { scheduleVisibleTimeout } from "../../hooks/scheduleVisibleTimeout";
 import { useRequest } from "../../hooks/useRequest";
 import { agentRunSchema } from "./types";
 import { useAgentEvents } from "./useAgentEvents";
@@ -94,11 +95,10 @@ export function useConversationRun({
       stopPoll.current.attempts >= ConversationRunState.stopPollMaxAttempts
     )
       return;
-    const timer = setTimeout(() => {
+    return scheduleVisibleTimeout(() => {
       stopPoll.current.attempts += 1;
       reload();
     }, ConversationRunState.stopPollIntervalMs);
-    return () => clearTimeout(timer);
   }, [current, terminal, runId, activeRunId, reload, onSettled]);
   const currentIsActive = Boolean(activeRunId && current?.id === activeRunId);
   // 重读期间保留同一批卡片及其输入。按钮仍以最新查询完成后的停写事实为准。

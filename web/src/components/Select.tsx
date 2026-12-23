@@ -278,6 +278,7 @@ export function Select({
   }, [invalid, required, value, disabled]);
   useLayoutEffect(() => {
     // portal 脱离原 fieldset，必须同步继承任务开始提交后的禁用状态。
+    if (!visible || !trigger.current?.closest("fieldset")) return;
     const observer = new MutationObserver(() => {
       if (trigger.current?.matches(":disabled")) {
         setOpen(false);
@@ -294,7 +295,7 @@ export function Select({
       ancestor = ancestor.parentElement;
     }
     return () => observer.disconnect();
-  }, []);
+  }, [visible]);
   useLayoutEffect(() => {
     if (!visible) return;
     function reposition() {

@@ -81,12 +81,21 @@ function Directory({
       },
       [baseId, page, pageSize, q, revision],
     ),
+    {
+      keepPreviousData: true,
+      previousDataKey: JSON.stringify([baseId, revision, q]),
+    },
   );
   const total = rows.data?.total;
   useEffect(() => {
-    if (total !== undefined && page > 0 && page * pageSize >= total)
+    if (
+      !rows.loading &&
+      total !== undefined &&
+      page > 0 &&
+      page * pageSize >= total
+    )
       setPage(Math.max(0, Math.ceil(total / pageSize) - 1));
-  }, [total, page, pageSize, setPage]);
+  }, [total, page, pageSize, setPage, rows.loading]);
   const [editor, setEditor] = useState<EditorTarget>();
   const [preview, setPreview] = useState(false);
   const [confirm, setConfirm] = useState<Confirmation>();

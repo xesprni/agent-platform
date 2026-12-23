@@ -49,6 +49,10 @@ export function useDirectory<T>(
         ),
       [path, schema, page, pageSize, filters],
     ),
+    {
+      keepPreviousData: true,
+      previousDataKey: JSON.stringify([path, filters]),
+    },
   );
   useDirectoryPageBounds({
     page,
