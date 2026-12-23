@@ -4,6 +4,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -55,6 +56,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
   const generation = useRef(0);
   const logoutBusy = useRef(false);
+  // 续期仍替换令牌与定时器。只在校验后的完整用户视图（含角色、权限）相等时复用引用。
+  const renew = useCallback((value: LoginComplete) => {
+    setSession((previous) =>
+      previous && JSON.stringify(previous.user) === JSON.stringify(value.user)
+        ? { ...value, user: previous.user }
+        : value,
+    );
+  }, []);
   const clear = useCallback(() => {
     generation.current += 1;
     resetSession();
@@ -77,11 +86,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const current = generation.current;
     api.setRefreshHandler(async () => {
       const value = await refreshSession();
-      if (active) setSession(value);
+      if (active) renew(value);
     });
     void refreshSession()
       .then((value) => {
-        if (active && current === generation.current) setSession(value);
+        if (active && current === generation.current) renew(value);
       })
       .catch(() => {
         /* 无有效cookie时显示登录；不把匿名引导当作业务错误。 */
@@ -97,7 +106,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("auth-expired", clear);
       api.setRefreshHandler();
     };
-  }, [clear]);
+  }, [clear, renew]);
   useEffect(() => {
     if (!session) return;
     const current = generation.current;
@@ -119,7 +128,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
         void refreshSession()
           .then((value) => {
-            if (current === generation.current) setSession(value);
+            if (current === generation.current) renew(value);
           })
           .catch((cause) => {
             if (current === generation.current) {
@@ -131,37 +140,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       Math.max(0, delay),
     );
     return () => clearTimeout(timer);
-  }, [session, clear]);
-  const login = async (username: string, password: string) => {
-    resetSession();
-    const current = ++generation.current;
-    const value = await authRequest(
-      "/auth/login",
-      loginResultSchema,
-      { username, password } satisfies LoginRequest,
-      "POST",
-      { anonymous: true },
-    );
-    if (current !== generation.current) return;
-    if ("next_step" in value) setChallenge(value);
-    else adopt(value);
-  };
-  const verifyMfa = async (factor: FactorInput) => {
-    if (!challenge) return;
-    const current = generation.current;
-    const value = await authRequest(
-      "/auth/mfa/verify",
-      completeSchema,
-      {
-        challenge_token: challenge.challenge_token,
-        ...factor,
-      } satisfies VerifyMfaRequest,
-      "POST",
-      { anonymous: true },
-    );
-    if (current === generation.current) adopt(value);
-  };
-  const logout = () => {
+  }, [session, clear, renew]);
+  const login = useCallback(
+    async (username: string, password: string) => {
+      resetSession();
+      const current = ++generation.current;
+      const value = await authRequest(
+        "/auth/login",
+        loginResultSchema,
+        { username, password } satisfies LoginRequest,
+        "POST",
+        { anonymous: true },
+      );
+      if (current !== generation.current) return;
+      if ("next_step" in value) setChallenge(value);
+      else adopt(value);
+    },
+    [adopt],
+  );
+  const verifyMfa = useCallback(
+    async (factor: FactorInput) => {
+      if (!challenge) return;
+      const current = generation.current;
+      const value = await authRequest(
+        "/auth/mfa/verify",
+        completeSchema,
+        {
+          challenge_token: challenge.challenge_token,
+          ...factor,
+        } satisfies VerifyMfaRequest,
+        "POST",
+        { anonymous: true },
+      );
+      if (current === generation.current) adopt(value);
+    },
+    [adopt, challenge],
+  );
+  const logout = useCallback(() => {
     if (logoutBusy.current) return;
     logoutBusy.current = true;
     setError("");
@@ -179,36 +194,52 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       .finally(() => {
         logoutBusy.current = false;
       });
-  };
-  return (
-    <AuthContext.Provider
-      value={{
-        user: session?.user ?? null,
-        recoveryCodes,
-        acknowledgeRecoveryCodes: () => setRecoveryCodes(null),
-        loading,
-        error,
-        challenge,
-        sessionExpiresAt: session?.session_expires_at ?? null,
-        login,
-        verifyMfa,
-        cancelChallenge: () => {
-          generation.current += 1;
-          setChallenge(null);
-        },
-        logout,
-        invalidate: (message) => {
-          clear();
-          setError(message);
-        },
-        adopt,
-        can: (permission) =>
-          Boolean(session?.user.permissions.includes(permission)),
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
+  }, [clear]);
+  const user = session?.user ?? null;
+  const sessionExpiresAt = session?.session_expires_at ?? null;
+  const can = useCallback(
+    (permission: string) => Boolean(user?.permissions.includes(permission)),
+    [user],
   );
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user,
+      recoveryCodes,
+      acknowledgeRecoveryCodes: () => setRecoveryCodes(null),
+      loading,
+      error,
+      challenge,
+      sessionExpiresAt,
+      login,
+      verifyMfa,
+      cancelChallenge: () => {
+        generation.current += 1;
+        setChallenge(null);
+      },
+      logout,
+      invalidate: (message) => {
+        clear();
+        setError(message);
+      },
+      adopt,
+      can,
+    }),
+    [
+      user,
+      sessionExpiresAt,
+      recoveryCodes,
+      loading,
+      error,
+      challenge,
+      login,
+      verifyMfa,
+      logout,
+      clear,
+      adopt,
+      can,
+    ],
+  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 export function useAuth(): AuthContextValue {
   const value = useContext(AuthContext);

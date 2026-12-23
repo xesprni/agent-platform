@@ -1,5 +1,5 @@
 /** 每个登录身份独立持有权威快照；其他标签只通知修订，正文重新从服务端读取。 */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ApiError, errorMessage } from "../api/client";
 import { readAccountTheme, writeAccountTheme } from "./accountThemeApi";
 import {
@@ -52,7 +52,9 @@ export function useAccountTheme(accountKey: string): ThemeController {
   useEffect(() => {
     reload();
     if (typeof BroadcastChannel === "function") {
-      channel.current = new BroadcastChannel(`agent-platform:theme:${accountKey}`);
+      channel.current = new BroadcastChannel(
+        `agent-platform:theme:${accountKey}`,
+      );
       channel.current.onmessage = (event: MessageEvent<unknown>) => {
         const revision = event.data;
         if (typeof revision === "number" && Number.isSafeInteger(revision))
@@ -75,41 +77,48 @@ export function useAccountTheme(accountKey: string): ThemeController {
     }
   }, [notifiedRevision, state.status, state.revision, reload]);
 
-  async function savePreferences(
-    value: ThemePreferences,
-    expectedRevision = state.revision,
-  ): Promise<boolean> {
-    if (state.status !== "ready" || active.current) return false;
-    const request = new AbortController();
-    active.current = request;
-    setState((old) => ({ ...old, status: "saving", error: "" }));
-    try {
-      const view = await writeAccountTheme(
-        { expected_revision: expectedRevision, preferences: value },
-        request.signal,
-      );
-      if (request.signal.aborted) return false;
-      setState({ ...view, status: "ready", error: "" });
+  const savePreferences = useCallback(
+    async (
+      value: ThemePreferences,
+      expectedRevision = state.revision,
+    ): Promise<boolean> => {
+      if (state.status !== "ready" || active.current) return false;
+      const request = new AbortController();
+      active.current = request;
+      setState((old) => ({ ...old, status: "saving", error: "" }));
       try {
-        channel.current?.postMessage(view.revision);
-      } catch {
-        /* 通知失败不影响服务端已确认的保存，其他标签下次读取时恢复。 */
+        const view = await writeAccountTheme(
+          { expected_revision: expectedRevision, preferences: value },
+          request.signal,
+        );
+        if (request.signal.aborted) return false;
+        setState({ ...view, status: "ready", error: "" });
+        try {
+          channel.current?.postMessage(view.revision);
+        } catch {
+          /* 通知失败不影响服务端已确认的保存，其他标签下次读取时恢复。 */
+        }
+        return true;
+      } catch (cause) {
+        if (!request.signal.aborted) {
+          const conflict =
+            cause instanceof ApiError &&
+            cause.code === "THEME_REVISION_CONFLICT";
+          setState((old) => ({
+            ...old,
+            status: conflict ? "conflict" : "error",
+            error: errorMessage(cause),
+          }));
+        }
+        return false;
+      } finally {
+        if (active.current === request) active.current = null;
       }
-      return true;
-    } catch (cause) {
-      if (!request.signal.aborted) {
-        const conflict =
-          cause instanceof ApiError && cause.code === "THEME_REVISION_CONFLICT";
-        setState((old) => ({
-          ...old,
-          status: conflict ? "conflict" : "error",
-          error: errorMessage(cause),
-        }));
-      }
-      return false;
-    } finally {
-      if (active.current === request) active.current = null;
-    }
-  }
-  return { ...state, savePreferences, reload };
+    },
+    [state.status, state.revision],
+  );
+  return useMemo(
+    () => ({ ...state, savePreferences, reload }),
+    [state, savePreferences, reload],
+  );
 }

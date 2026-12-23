@@ -25,7 +25,10 @@ it("使用已有发布指针只读取一次修订，明确未发布不查询", a
     }),
   );
   vi.stubGlobal("fetch", fetch);
-  const { result, rerender } = renderHook(
+  const { result, rerender } = renderHook<
+    ReturnType<typeof useConversationTarget>,
+    number | null
+  >(
     (publishedRevision: number | null) =>
       useConversationTarget({
         profileId: "agent",

@@ -320,7 +320,9 @@ export function AgentToolFields({
       )}
       <ConfirmationDialog
         open={removing !== null}
-        contextKey={`${JSON.stringify(config)}:${disabled}`}
+        contextKey={
+          removing !== null ? `${JSON.stringify(config)}:${disabled}` : ""
+        }
         title="移除工具及中断设置"
         description={
           removing?.length === 1

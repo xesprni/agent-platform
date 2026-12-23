@@ -118,7 +118,7 @@ export function AgentPromptFields({
             </Select>
           </Field>
           <ConfirmationDialog
-            contextKey={JSON.stringify(config.prompt)}
+            contextKey={textConfirm ? JSON.stringify(config.prompt) : ""}
             open={textConfirm}
             title="切换为文本输出"
             description="确认后清空输出 Schema；示例仍保留，请核对示例输出类型。"
