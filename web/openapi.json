@@ -1803,6 +1803,7 @@
             "$ref": "#/components/schemas/CliId"
           },
           "model_id": {
+            "maxLength": 96,
             "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$",
             "title": "Model Id",
             "type": "string"
@@ -1937,6 +1938,10 @@
           "cli": {
             "$ref": "#/components/schemas/CliId"
           },
+          "connectable": {
+            "title": "Connectable",
+            "type": "boolean"
+          },
           "credential": {
             "anyOf": [
               {
@@ -1955,6 +1960,17 @@
           "guidance": {
             "title": "Guidance",
             "type": "string"
+          },
+          "model_hint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Hint"
           },
           "model_id": {
             "anyOf": [
@@ -1994,6 +2010,7 @@
           "executable",
           "model_id",
           "credential",
+          "connectable",
           "version"
         ],
         "title": "CliPreset",
@@ -2027,6 +2044,19 @@
                 "type": "null"
               }
             ]
+          },
+          "status": {
+            "anyOf": [
+              {
+                "maximum": 599.0,
+                "minimum": 400.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Status"
           }
         },
         "required": [
@@ -16301,7 +16331,7 @@
     },
     "/admin/riskcenter/agent-cli/connections/{asset_id}/upgrade": {
       "post": {
-        "description": "每行一个 CliProgress，最终回执表示提交事实。断流不得自动重发。",
+        "description": "首条进度前完成授权、目标及并发预检，HTTP 拒绝由统一异常处理器审计。",
         "operationId": "upgrade_admin_riskcenter_agent_cli_connections__asset_id__upgrade_post",
         "parameters": [
           {
@@ -16329,11 +16359,11 @@
             "content": {
               "application/x-ndjson": {
                 "schema": {
-                  "type": "string"
+                  "$ref": "#/components/schemas/CliProgress"
                 }
               }
             },
-            "description": "Successful Response"
+            "description": "逐行发送 CliProgress，最终回执表示提交事实"
           },
           "422": {
             "content": {
@@ -27485,7 +27515,7 @@
         ]
       },
       "get": {
-        "description": "默认保留完整公开详情；轻量模式仅返回资产元数据。",
+        "description": "完整详情限 HTTP 模型。metadata_only 同时可解析 CLI 标签，绝不加载绑定或凭据。",
         "operationId": "model_admin_riskcenter_model_connections__asset_id__get",
         "parameters": [
           {

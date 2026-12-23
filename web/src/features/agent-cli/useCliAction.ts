@@ -10,7 +10,7 @@ export function useCliAction() {
   useEffect(() => () => active.current?.abort(), []);
   async function run(
     action: (signal: AbortSignal) => Promise<void>,
-    write = false,
+    mode: "read" | "write" | "confirm" = "read",
   ) {
     if (active.current || uncertain) return;
     const controller = new AbortController();
@@ -22,18 +22,23 @@ export function useCliAction() {
       return !controller.signal.aborted;
     } catch (cause) {
       if (controller.signal.aborted) return;
-      if (write && (!(cause instanceof ApiError) || cause.status >= 500)) {
-        setUncertain(true);
-        setError(
-          "提交结果未知。请关闭此窗口并刷新目录，核对连接修订后再操作。",
-        );
-      } else {
-        setError(errorMessage(cause));
-      }
+      const unknown =
+        mode !== "read" &&
+        (!(cause instanceof ApiError) || cause.status >= 500);
+      const message = unknown
+        ? "提交结果未知。请关闭此窗口并重新检测，核对连接修订后再操作。"
+        : errorMessage(cause);
+      if (unknown) setUncertain(true);
+      setError(message);
+      // 确认弹窗自带错误区，交由它展示同一条错误，不触发第二个提示。
+      if (mode === "confirm") throw new Error(message);
     } finally {
       active.current = undefined;
       if (!controller.signal.aborted) setPending(false);
     }
   }
-  return { pending, error, uncertain, run };
+  function clearError() {
+    if (!uncertain) setError("");
+  }
+  return { pending, error, uncertain, run, clearError };
 }

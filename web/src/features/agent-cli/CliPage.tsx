@@ -6,6 +6,7 @@ import {
   Button,
   Disclosure,
   EmptyState,
+  Feedback,
   IconButton,
   Loading,
   PageHeader,
@@ -26,7 +27,11 @@ import "./cli.css";
 export default function CliPage() {
   const { user, can } = useAuth();
   if (!user || !can("read") || !can("connections.manage"))
-    return <p role="status">没有管理 CLI 连接的权限。</p>;
+    return (
+      <WorkspaceFrame header={<PageHeader title="Agent CLI 接入" />}>
+        <p role="status">没有管理 CLI 连接的权限。</p>
+      </WorkspaceFrame>
+    );
   return (
     <Directory
       key={`${user.tenant_id}:${user.id}:${user.permissions.join(",")}`}
@@ -55,12 +60,15 @@ function Directory({ editable }: { editable: boolean }) {
     presets.reload();
     saved.reload();
   }
-  function changed(result?: Receipt) {
+  async function changed(result?: Receipt): Promise<void> {
     setSelected(undefined);
     setReceipt(result);
     if (result?.state === "available") toast.notify(result.guidance);
     if (result?.profile_id && page > 0) setPage(0);
-    else saved.reload();
+    else {
+      // 写入已有权威回执，重读失败时锁住旧行，只允许重试读取。
+      await saved.reloadAsync().catch(() => undefined);
+    }
   }
   return (
     <WorkspaceFrame
@@ -75,7 +83,7 @@ function Directory({ editable }: { editable: boolean }) {
               disabled={saved.loading || presets.loading}
               onClick={refresh}
             >
-              <RefreshCw size={16} />
+              <RefreshCw aria-hidden="true" size={16} />
             </IconButton>
           }
         />
@@ -115,8 +123,8 @@ function Directory({ editable }: { editable: boolean }) {
             ID，并配置仅允许模型服务的出站网络。
             重启服务后重新检测。平台不会读取个人电脑上的 CLI 登录信息。
           </p>
-          {!editable && <p>创建私有草稿还需要编辑权限。</p>}
         </Disclosure>
+        {!editable && <p role="status">创建私有草稿还需要编辑权限。</p>}
         <Loading {...presets} retry={presets.reload} />
         {presets.data && !presets.loading && !presets.error && (
           <div className="cli-presets">
@@ -131,7 +139,7 @@ function Directory({ editable }: { editable: boolean }) {
                   {item.version && ` · ${item.version}`}
                 </code>
                 <small>{item.guidance}</small>
-                {item.model_id ? (
+                {item.connectable ? (
                   <Button
                     disabled={
                       !editable || !item.version || item.state !== "installed"
@@ -149,8 +157,18 @@ function Directory({ editable }: { editable: boolean }) {
         )}
       </Panel>
       <Panel title="已保存的连接">
-        <Loading {...saved} retry={saved.reload} />
-        {saved.data && !saved.error && (
+        {saved.data && saved.error ? (
+          <div>
+            <Feedback
+              placement="inline"
+              error={`连接列表刷新失败，以下为上次结果。${saved.error}`}
+            />
+            <Button onClick={saved.reload}>重试读取</Button>
+          </div>
+        ) : (
+          <Loading {...saved} retry={saved.reload} />
+        )}
+        {saved.data && (
           <>
             {saved.data.items.length === 0 && !saved.loading && (
               <EmptyState
@@ -162,6 +180,7 @@ function Directory({ editable }: { editable: boolean }) {
               <ConnectionRow
                 key={`${item.id}:${item.revision}:${epoch}`}
                 item={item}
+                locked={saved.loading || Boolean(saved.error)}
                 initialHealth={
                   receipt?.connection.id === item.id &&
                   receipt.connection.revision === item.revision

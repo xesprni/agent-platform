@@ -1,6 +1,11 @@
 /** 复用管理台认证和 OpenAPI 类型。升级只消费有界 NDJSON，断流不重发。 */
 import { z } from "zod";
-import { api, ApiError, ResponseContractError } from "../../api/client";
+import {
+  api,
+  ApiError,
+  ResponseContractError,
+  responseError,
+} from "../../api/client";
 import { cliConstraints } from "../../api/generated/cliConstraints";
 import type { components } from "../../api/generated/openapi";
 
@@ -29,6 +34,8 @@ const preset = health.extend({
   executable: z.string(),
   model_id: z.string().nullable(),
   credential: z.string().nullable(),
+  connectable: z.boolean(),
+  model_hint: z.string().nullish(),
   version: z.string().nullable(),
 }) satisfies z.ZodType<Preset>;
 const connection = z.object({
@@ -53,6 +60,7 @@ const progress = z.object({
   message: z.string(),
   receipt: receipt.nullish(),
   error_code: z.string().nullish(),
+  status: z.number().int().min(400).max(599).nullish(),
 }) satisfies z.ZodType<Schema["CliProgress"]>;
 
 function endpoint(item: Connection, action: string) {
@@ -94,45 +102,61 @@ async function upgrade({
     signal: AbortSignal.any([signal, AbortSignal.timeout(CliLimits.timeoutMs)]),
   });
   if (!response.ok)
-    throw new ApiError(
+    throw responseError(
       response.status,
-      "CLI_HTTP",
-      "更新请求失败，请核对登录状态和连接修订",
+      await response.json().catch(() => null),
     );
   if (!response.body) throw new ResponseContractError();
   const reader = response.body.getReader();
-  const decoder = new TextDecoder();
+  const decoder = new TextDecoder("utf-8", { fatal: true });
   let buffer = "",
     total = 0;
+  function consumeLine(line: string): Receipt | undefined {
+    if (!line.trim()) return;
+    let event: Schema["CliProgress"];
+    try {
+      event = progress.parse(JSON.parse(line));
+    } catch {
+      throw new ResponseContractError();
+    }
+    if (event.error_code)
+      throw new ApiError(event.status ?? 500, event.error_code, event.message);
+    if (!event.receipt) {
+      onProgress(event.message);
+      return;
+    }
+    const saved = event.receipt.connection;
+    if (
+      saved.id !== item.id ||
+      saved.version !== target ||
+      saved.revision !== item.revision + 1
+    )
+      throw new ResponseContractError();
+    return event.receipt;
+  }
   try {
     while (true) {
       const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
+      total += value?.byteLength ?? 0;
       if (total > CliLimits.streamBytes) throw new ResponseContractError();
-      buffer += decoder.decode(value, { stream: true });
-      const lines = buffer.split("\n");
-      buffer = lines.pop() ?? "";
-      for (const line of lines) {
-        const event = progress.parse(JSON.parse(line));
-        if (event.error_code)
-          throw new ApiError(409, event.error_code, event.message);
-        onProgress(event.message);
-        if (event.receipt) {
-          const saved = event.receipt.connection;
-          if (
-            saved.id !== item.id ||
-            saved.version !== target ||
-            saved.revision !== item.revision + 1
-          )
-            throw new ResponseContractError();
-          return event.receipt;
-        }
+      try {
+        buffer += done
+          ? decoder.decode()
+          : decoder.decode(value, { stream: true });
+      } catch {
+        throw new ResponseContractError();
       }
+      const lines = buffer.split("\n");
+      buffer = done ? "" : (lines.pop() ?? "");
+      for (const line of lines) {
+        const result = consumeLine(line);
+        if (result) return result;
+      }
+      if (done) throw new ResponseContractError();
     }
-    throw new ResponseContractError();
   } finally {
     await reader.cancel().catch(() => undefined);
+    reader.releaseLock();
   }
 }
 

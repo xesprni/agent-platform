@@ -41,9 +41,11 @@ const catalogSchema = listSchema(model).extend({
 });
 export function AgentModelFields({
   config,
+  fixedModelRevision,
   onChange,
 }: {
   config: AgentConfig;
+  fixedModelRevision?: number;
   onChange: (config: AgentConfig) => void;
 }) {
   const { page, setPage, pageSize, setPageSize } = usePagination();
@@ -155,13 +157,21 @@ export function AgentModelFields({
         )}
       {catalog.data && (
         <p className="muted">
-          {catalog.data.provider} · {catalog.data.base_url} · 当前连接 r
-          {catalog.data.revision}，发布时固定依赖修订。
+          {catalog.data.provider} · {catalog.data.base_url} ·{" "}
+          {fixedModelRevision && `当前已固定修订 r${fixedModelRevision} · `}
+          连接最新修订 r{catalog.data.revision}，发布时固定依赖修订。
         </p>
       )}
+      {catalog.data?.provider === "cli" &&
+        config.model.retry.max_retries > 0 && (
+          <p role="alert">
+            CLI 不支持自动重试，请将最大重试次数改为 0 后再发布。
+          </p>
+        )}
       {catalog.data?.provider === "cli" && (
         <p className="muted">
-          CLI 只支持纯文本。请关闭流式输出、重试及全部工具和技能，采样参数留空，工作区选择只读。
+          CLI
+          只支持纯文本。请关闭流式输出、重试及全部工具和技能，采样参数留空，工作区选择只读。
         </p>
       )}
       {current && (
@@ -266,13 +276,18 @@ export function AgentModelFields({
           <div>
             <p>模型单次请求时限</p>
             {config.model.request_timeout_seconds === null ? (
-              <p className="muted">不设单次时限，仍受整轮运行预算和主动取消控制。</p>
+              <p className="muted">
+                不设单次时限，仍受整轮运行预算和主动取消控制。
+              </p>
             ) : (
               <>
                 <p className="muted">
-                  当前修订保留每次 {config.model.request_timeout_seconds} 秒的时限。
+                  当前修订保留每次 {config.model.request_timeout_seconds}{" "}
+                  秒的时限。
                 </p>
-                <Button onClick={() => update({ request_timeout_seconds: null })}>
+                <Button
+                  onClick={() => update({ request_timeout_seconds: null })}
+                >
                   取消单次时限
                 </Button>
               </>

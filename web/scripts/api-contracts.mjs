@@ -365,6 +365,7 @@ const cliConstraints = {
   ids: schema.components.schemas.CliId.enum,
   states: schema.components.schemas.CliState.enum,
   modelPattern: cliInput.model_id.pattern,
+  modelLength: cliInput.model_id.maxLength,
   nameLength: cliInput.name.maxLength,
   keyLength: cliInput.api_key.maxLength,
 };

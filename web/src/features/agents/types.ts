@@ -156,6 +156,9 @@ export const agentSummarySchema = z.object({
 });
 export type AgentSummary = z.infer<typeof agentSummarySchema>;
 export const agentSchema = agentSummarySchema.extend({
+  dependency_bindings: z
+    .object({ model_revision: z.number().int().positive() })
+    .nullish(),
   config: agentConfigSchema,
 });
 export type Agent = z.infer<typeof agentSchema>;

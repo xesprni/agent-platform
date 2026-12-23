@@ -203,7 +203,7 @@ export interface paths {
     put?: never;
     /**
      * Upgrade
-     * @description 每行一个 CliProgress，最终回执表示提交事实。断流不得自动重发。
+     * @description 首条进度前完成授权、目标及并发预检，HTTP 拒绝由统一异常处理器审计。
      */
     post: operations["upgrade_admin_riskcenter_agent_cli_connections__asset_id__upgrade_post"];
     delete?: never;
@@ -2972,7 +2972,7 @@ export interface paths {
     };
     /**
      * Model
-     * @description 默认保留完整公开详情；轻量模式仅返回资产元数据。
+     * @description 完整详情限 HTTP 模型。metadata_only 同时可解析 CLI 标签，绝不加载绑定或凭据。
      */
     get: operations["model_admin_riskcenter_model_connections__asset_id__get"];
     put?: never;
@@ -5107,12 +5107,16 @@ export interface components {
      */
     CliPreset: {
       cli: components["schemas"]["CliId"];
+      /** Connectable */
+      connectable: boolean;
       /** Credential */
       credential: string | null;
       /** Executable */
       executable: string;
       /** Guidance */
       guidance: string;
+      /** Model Hint */
+      model_hint?: string | null;
       /** Model Id */
       model_id: string | null;
       /** Name */
@@ -5131,6 +5135,8 @@ export interface components {
       /** Message */
       message: string;
       receipt?: components["schemas"]["CliReceipt"] | null;
+      /** Status */
+      status?: number | null;
     };
     /**
      * CliReceipt
@@ -11141,13 +11147,13 @@ export interface operations {
       };
     };
     responses: {
-      /** @description Successful Response */
+      /** @description 逐行发送 CliProgress，最终回执表示提交事实 */
       200: {
         headers: {
           [name: string]: unknown;
         };
         content: {
-          "application/x-ndjson": string;
+          "application/x-ndjson": components["schemas"]["CliProgress"];
         };
       };
       /** @description Validation Error */

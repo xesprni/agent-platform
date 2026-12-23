@@ -58,7 +58,10 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) => {
-      if (url === "/admin/riskcenter/agents/profile" && options?.method === "PATCH") {
+      if (
+        url === "/admin/riskcenter/agents/profile" &&
+        options?.method === "PATCH"
+      ) {
         const command = updateSchema.parse(JSON.parse(String(options.body)));
         patches.push(command);
         if (failPatch || command.expected_revision !== agent.revision)
@@ -79,10 +82,15 @@ beforeEach(() => {
           visibility: command.visibility,
           config: command.config,
           revision: agent.revision + 1,
+          dependency_notice: null,
+          dependency_bindings: null,
         };
         return Response.json(agent);
       }
-      if (url === "/admin/riskcenter/agents/profile/publish" && options?.method === "POST") {
+      if (
+        url === "/admin/riskcenter/agents/profile/publish" &&
+        options?.method === "POST"
+      ) {
         const command = z
           .object({ expected_revision: z.number() })
           .parse(JSON.parse(String(options.body)));
@@ -105,6 +113,19 @@ beforeEach(() => {
           throw new TypeError("发布状态读取失败");
         return Response.json(agent);
       }
+      if (url.startsWith("/admin/riskcenter/model-connections/cli/catalog?"))
+        return Response.json({
+          items: [],
+          total: 0,
+          revision: 2,
+          provider: "cli",
+          base_url: "codex",
+        });
+      if (url.startsWith("/admin/riskcenter/model-connections?"))
+        return Response.json({
+          items: [{ id: "cli", name: "Codex", enabled: true }],
+          total: 1,
+        });
       if (url.startsWith("/admin/riskcenter/agent-threads?"))
         return Response.json({
           items: [
@@ -298,4 +319,36 @@ it("保存其他章节不重挂调试会话或丢未发送消息，消息仍参�
   expect(message).toHaveValue("尚未发送的调试消息");
   expect(patches).toHaveLength(1);
   expect(publications).toEqual([]);
+});
+
+it("已发布的 CLI 连接升级后，配置未改动也能保存新草稿再发布", async () => {
+  agent.revision = 1;
+  agent.config.model.connection_id = "cli";
+  agent.config.model.model_id = "demo";
+  agent.config.model.retry.max_retries = 0;
+  agent.dependency_bindings = { model_revision: 1 };
+  agent.dependency_notice =
+    "当前 CLI 固定在 r1，连接最新为 r2。请先保存草稿再发布。";
+  mount();
+  expect(await screen.findByText(/当前 CLI 固定在 r1/)).toBeVisible();
+  fireEvent.click(screen.getByRole("tab", { name: "模型" }));
+  expect(
+    await screen.findByText(/当前已固定修订 r1 · 连接最新修订 r2/),
+  ).toBeVisible();
+  expect(screen.getByRole("button", { name: "保存草稿" })).toBeEnabled();
+  await saveDraft(2);
+  expect(patches[0].expected_revision).toBe(1);
+  expect(patches[0].config.model.connection_id).toBe("cli");
+  fireEvent.click(screen.getByRole("button", { name: "发布配置" }));
+  fireEvent.click(screen.getByRole("button", { name: "确认发布配置" }));
+  await waitFor(() => expect(publications).toEqual([2]));
+  expect(patches).toHaveLength(1);
+});
+
+it("CLI 模型选择器明确提示关闭重试", async () => {
+  agent.config.model.connection_id = "cli";
+  agent.config.model.retry.max_retries = 2;
+  mount();
+  fireEvent.click(await screen.findByRole("tab", { name: "模型" }));
+  expect(await screen.findByText(/CLI 不支持自动重试/)).toBeVisible();
 });

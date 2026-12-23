@@ -11,6 +11,7 @@ export const cliConstraints = {
     "disabled",
   ],
   modelPattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$",
+  modelLength: 96,
   nameLength: 120,
   keyLength: 4096,
 } as const;

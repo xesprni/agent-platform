@@ -310,6 +310,12 @@ function AgentEditor({ agent: initialAgent }: { agent: Agent }) {
                 >
                   <AgentConfigForm
                     tab={section}
+                    fixedModelRevision={
+                      agent.config.model.connection_id ===
+                      config.model.connection_id
+                        ? agent.dependency_bindings?.model_revision
+                        : undefined
+                    }
                     onRawDirtyChange={reportRawDirty}
                     config={config}
                     onChange={setConfig}

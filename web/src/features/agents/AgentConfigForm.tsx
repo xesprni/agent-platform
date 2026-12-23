@@ -21,17 +21,25 @@ export const agentTabs = [
 ] as const;
 export function AgentConfigForm({
   tab,
+  fixedModelRevision,
   config,
   onChange,
   disabled = false,
   onRawDirtyChange,
 }: AgentConfigFieldsProps & {
   tab: string;
+  fixedModelRevision?: number;
   disabled?: boolean;
   onRawDirtyChange?: (source: string, dirty: boolean) => void;
 }) {
   if (tab === "model")
-    return <AgentModelFields config={config} onChange={onChange} />;
+    return (
+      <AgentModelFields
+        fixedModelRevision={fixedModelRevision}
+        config={config}
+        onChange={onChange}
+      />
+    );
   if (tab === "prompt")
     return (
       <AgentPromptFields

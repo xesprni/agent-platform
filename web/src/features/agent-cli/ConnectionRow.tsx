@@ -5,6 +5,7 @@ import {
   ConfirmationDialog,
   Feedback,
   Status,
+  useToast,
 } from "../../components/ui";
 import { cliApi, type Connection, type Health, type Receipt } from "./api";
 import { CliStatus } from "./CliStatus";
@@ -13,24 +14,32 @@ import { useCliAction } from "./useCliAction";
 interface ConnectionProps {
   item: Connection;
   initialHealth?: Health;
-  onChange: (receipt?: Receipt) => void;
+  locked: boolean;
+  onChange: (receipt?: Receipt) => Promise<void>;
 }
 
 type Confirmation = "upgrade" | "toggle";
 export function ConnectionRow({
   item,
   initialHealth,
+  locked,
   onChange,
 }: ConnectionProps) {
   const request = useCliAction();
+  const toast = useToast();
   const [health, setHealth] = useState<Health | undefined>(initialHealth);
-  const [hint, setHint] = useState("");
+  const [hint, setHint] = useState(initialHealth?.guidance ?? "");
   const [target, setTarget] = useState<string>();
   const [confirm, setConfirm] = useState<Confirmation>();
   const [logs, setLogs] = useState<string[]>([]);
   const isUpgrade = confirm === "upgrade";
   const toggleLabel = item.enabled ? "停用" : "启用";
-  const blocked = request.pending || request.uncertain;
+  const blocked = locked || request.pending || request.uncertain;
+  function open(action: Confirmation) {
+    request.clearError();
+    setLogs([]);
+    setConfirm(action);
+  }
   function check() {
     setTarget(undefined);
     setHint("正在检查批准版本…");
@@ -38,6 +47,9 @@ export function ConnectionRow({
       const result = await cliApi.check(item, signal);
       if (signal.aborted) return;
       setHint(result.guidance);
+      if (result.state !== "installed" || health?.state !== "available") {
+        setHealth({ state: result.state, guidance: result.guidance });
+      }
       if (result.update_available && result.target_version)
         setTarget(result.target_version);
     });
@@ -54,7 +66,7 @@ export function ConnectionRow({
   }
   async function commit() {
     setLogs([]);
-    const completed = await request.run(async (signal) => {
+    await request.run(async (signal) => {
       if (isUpgrade && target) {
         const receipt = await cliApi.upgrade({
           item,
@@ -64,13 +76,15 @@ export function ConnectionRow({
             if (!signal.aborted) setLogs((current) => [...current, message]);
           },
         });
-        if (!signal.aborted) onChange(receipt);
+        if (!signal.aborted) await onChange(receipt);
       } else if (confirm === "toggle") {
-        await cliApi.toggle(item, signal);
-        if (!signal.aborted) onChange();
+        const saved = await cliApi.toggle(item, signal);
+        if (!signal.aborted) {
+          toast.notify(`${saved.name} 已${saved.enabled ? "启用" : "停用"}`);
+          await onChange();
+        }
       }
-    }, true);
-    if (!completed) throw new Error("请核对下方提示和当前连接修订。");
+    }, "confirm");
   }
   return (
     <article className="cli-row">
@@ -88,7 +102,7 @@ export function ConnectionRow({
             state={item.enabled ? (health?.state ?? "unknown") : "disabled"}
           />
         )}
-        {request.error ? (
+        {request.error && !confirm ? (
           <Feedback error={request.error} placement="inline" />
         ) : (
           <small>
@@ -112,7 +126,7 @@ export function ConnectionRow({
               <Button
                 variant="primary"
                 disabled={blocked}
-                onClick={() => setConfirm("upgrade")}
+                onClick={() => open("upgrade")}
               >
                 更新至 {target}
               </Button>
@@ -122,7 +136,7 @@ export function ConnectionRow({
         <Button
           variant="quiet"
           disabled={blocked}
-          onClick={() => setConfirm("toggle")}
+          onClick={() => open("toggle")}
         >
           {toggleLabel}
         </Button>
@@ -136,17 +150,20 @@ export function ConnectionRow({
             ? `将连接从 ${item.version} 升至 ${target}。会发送一次可能计费的验证消息。已发布的 Agent 仍使用原版本。`
             : `此操作将${toggleLabel}使用该连接的所有 Agent 的后续 CLI 调用。`
         }
-        confirmDisabled={request.uncertain}
+        confirmDisabled={locked || request.uncertain}
+        cancelLabel={request.uncertain ? "关闭" : "取消"}
+        tone={confirm === "toggle" && item.enabled ? "danger" : "primary"}
         confirmLabel={isUpgrade ? "确认更新" : `确认${toggleLabel}`}
         onClose={() => setConfirm(undefined)}
         onConfirm={commit}
       >
-        <div role="status">
-          {logs.map((message, index) => (
-            <p key={index}>{message}</p>
-          ))}
-        </div>
-        <Feedback placement="inline" error={request.error} />
+        {isUpgrade && logs.length > 0 && (
+          <div role="status">
+            {logs.map((message, index) => (
+              <p key={index}>{message}</p>
+            ))}
+          </div>
+        )}
       </ConfirmationDialog>
     </article>
   );

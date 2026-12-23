@@ -37,6 +37,19 @@ export class ResponseContractError extends Error {
     this.name = "ResponseContractError";
   }
 }
+/** 普通请求和流式握手共用错误码及追踪号解析，禁止回显无法识别的响应。 */
+export function responseError(status: number, value: unknown): ApiError {
+  const parsed = errorSchema.safeParse(value);
+  return parsed.success
+    ? new ApiError(
+        status,
+        parsed.data.error.code,
+        parsed.data.error.message,
+        parsed.data.trace_id,
+      )
+    : new ApiError(status, "HTTP_ERROR", `请求失败（HTTP ${status}）`);
+}
+
 export interface RequestOptions {
   method?: "GET" | "POST" | "PATCH" | "PUT" | "DELETE";
   body?: unknown;
@@ -104,7 +117,8 @@ export class ApiClient {
       const parsed = errorSchema.safeParse(failure);
       // 此错误只由已复核会话的二次验证返回，保留表单让用户更正密码或因子。
       const code = parsed.success ? parsed.data.error.code : undefined;
-      if (code === consoleSessionErrors.REAUTHENTICATION_FAILED) return response;
+      if (code === consoleSessionErrors.REAUTHENTICATION_FAILED)
+        return response;
       if (
         code === consoleSessionErrors.ACCESS_EXPIRED &&
         (init.method ?? "GET") === "GET" &&
@@ -185,21 +199,7 @@ export class ApiClient {
         // 失败HTTP仍以原状态返回受控错误，不把原始JSON解析异常展示给用户。
       }
     }
-    if (!response.ok) {
-      const parsed = errorSchema.safeParse(value);
-      throw parsed.success
-        ? new ApiError(
-            response.status,
-            parsed.data.error.code,
-            parsed.data.error.message,
-            parsed.data.trace_id,
-          )
-        : new ApiError(
-            response.status,
-            "HTTP_ERROR",
-            `请求失败（HTTP ${response.status}）`,
-          );
-    }
+    if (!response.ok) throw responseError(response.status, value);
     if (!readable) throw new ResponseContractError();
     const parsed = schema.safeParse(value);
     if (!parsed.success)
