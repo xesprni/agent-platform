@@ -15,6 +15,7 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from agent_platform.adapters.agent_runtime.checkpoint_metrics import ObservedAsyncMySaver
+from agent_platform.adapters.agent_runtime.store_json import deserialize_store_value
 from agent_platform.bootstrap.sdk_schema import SdkSchemaService
 from agent_platform.shared.observability.contracts import MetricsRecorder
 from agent_platform.shared.observability.registry import NullMetrics
@@ -81,7 +82,10 @@ class AgentPersistenceFactory:
             self.checkpointer = ObservedAsyncMySaver(
                 cast(AsyncPool[asyncmy.Connection], self._pools[0]), metrics=self.metrics
             )
-            self.store = AsyncMyStore(cast(AsyncPool[asyncmy.Connection], self._pools[1]))
+            self.store = AsyncMyStore(
+                cast(AsyncPool[asyncmy.Connection], self._pools[1]),
+                deserializer=deserialize_store_value,
+            )
             self._owner = owner
         except BaseException:
             await self.close()

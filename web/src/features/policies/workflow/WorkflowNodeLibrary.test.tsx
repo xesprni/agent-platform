@@ -2,6 +2,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { WorkflowNodeLibrary } from "./WorkflowNodeLibrary";
+import { nodeCatalog } from "./nodeCatalog";
 
 afterEach(cleanup);
 
@@ -32,11 +33,17 @@ it("按用途列出全部单项能力，每个入口提交对应的节点类型"
     特征: "feature",
     聚合: "aggregate",
     输出: "output",
-  };
+  } as const;
   expect(actions).toHaveLength(Object.keys(presets).length);
   for (const [name, preset] of Object.entries(presets)) {
+    // jsdom 对相邻行内元素不一定插入空格，仍核对完整标题和用途。
+    const description = nodeCatalog[preset].description;
     await userEvent.click(
-      screen.getByRole("button", { name: new RegExp(`^${name} `) }),
+      screen.getByRole("button", {
+        name: (label) =>
+          label === `${name} ${description}` ||
+          label === `${name}${description}`,
+      }),
     );
     expect(add).toHaveBeenLastCalledWith(preset);
   }

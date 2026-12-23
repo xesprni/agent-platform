@@ -20,6 +20,8 @@
 docker build -t agent-platform:latest .
 ```
 
+默认基础镜像为 `python:3.12.16-slim-bookworm`。构建时先按[微软 Debian 12 仓库公钥指纹](https://learn.microsoft.com/en-us/linux/packages#microsoftasc)校验下载的密钥，再由 APT 校验仓库签名，安装 `msodbcsql18=18.7.2.1-1` 并检查驱动注册。指纹变化或固定版本下架会中止构建。升级前应核对微软公告和 amd64、arm64 两个仓库索引，更新 `Dockerfile` 并在目标架构重新构建。
+
 镜像默认 `APOLLO_ENABLED=false`，直接读取进程环境变量（推荐通过 Kubernetes Secret / ConfigMap 注入）。如需对接自建 Apollo 配置中心，在容器环境中设置：
 
 - `APOLLO_ENABLED=true`

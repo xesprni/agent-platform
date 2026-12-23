@@ -1,9 +1,9 @@
-ARG PYTHON_IMAGE=python:3.12.11-slim-bookworm
+ARG PYTHON_IMAGE=python:3.12.16-slim-bookworm
 FROM ${PYTHON_IMAGE} AS build
 
 WORKDIR /app
 ENV UV_PYTHON_DOWNLOADS=never
-RUN python -m pip install --no-cache-dir uv==0.11.19
+RUN python -m pip install --no-cache-dir uv==0.14.0
 
 # 先安装锁定的第三方依赖，让只改业务代码的构建复用这一层。
 COPY pyproject.toml uv.lock ./
@@ -23,16 +23,20 @@ ENV APOLLO_ENABLED=false \
     APOLLO_CLUSTER=default \
     APOLLO_NAMESPACES=bootstrap
 
-# aioodbc/pyodbc 运行时需要 unixODBC 和固定的 Microsoft ODBC Driver 18。
-# 驱动版本由微软 Debian 12 仓库锁定，避免“镜像构建成功、运行期才发现驱动缺失”。
+# Debian 12 使用微软原始发布密钥。校验完整指纹列表，拒绝额外密钥或静默换钥。
+# 轮换时对照 https://learn.microsoft.com/linux/packages 并核对两种架构的驱动版本。
 RUN apt-get update \
     && apt-get install --no-install-recommends -y ca-certificates curl gnupg unixodbc \
-    && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
-        | gpg --dearmor -o /usr/share/keyrings/microsoft-prod.gpg \
+    && key_dir="$(mktemp -d)" \
+    && curl -fsSL https://packages.microsoft.com/keys/microsoft.asc -o "$key_dir/microsoft.asc" \
+    && gpg --batch --homedir "$key_dir" --dearmor -o /usr/share/keyrings/microsoft-prod.gpg "$key_dir/microsoft.asc" \
+    && gpg --batch --homedir "$key_dir" --show-keys --with-colons /usr/share/keyrings/microsoft-prod.gpg > "$key_dir/info" \
+    && test "$(awk -F: '$1 == "fpr" {print $10}' "$key_dir/info")" = "BC528686B50D79E339D3721CEB3E94ADBE1229CF" \
+    && rm -rf "$key_dir" \
     && echo "deb [arch=amd64,arm64 signed-by=/usr/share/keyrings/microsoft-prod.gpg] https://packages.microsoft.com/debian/12/prod bookworm main" \
         > /etc/apt/sources.list.d/microsoft-prod.list \
     && apt-get update \
-    && ACCEPT_EULA=Y apt-get install --no-install-recommends -y msodbcsql18 \
+    && ACCEPT_EULA=Y apt-get install --no-install-recommends -y msodbcsql18=18.7.2.1-1 \
     && odbcinst -q -d | grep -F "ODBC Driver 18 for SQL Server" \
     && rm -rf /var/lib/apt/lists/*
 
