@@ -1,3 +1,4 @@
+import { observePopupViewport, reusePosition } from "./popupPosition";
 /** 自绘提示复用最近模态层，不加载外部内容，也不接管焦点。 */
 import {
   cloneElement,
@@ -65,24 +66,26 @@ export function Tooltip({
       const bounds = anchor.current.getBoundingClientRect();
       const tooltip = bubble.current.getBoundingClientRect();
       const gap = 8;
-      setPosition({
-        top: Math.max(
-          gap,
-          Math.min(
-            bounds.top >= tooltip.height + gap
-              ? bounds.top - tooltip.height - gap
-              : bounds.bottom + gap,
-            window.innerHeight - tooltip.height - gap,
+      setPosition(
+        reusePosition({
+          top: Math.max(
+            gap,
+            Math.min(
+              bounds.top >= tooltip.height + gap
+                ? bounds.top - tooltip.height - gap
+                : bounds.bottom + gap,
+              window.innerHeight - tooltip.height - gap,
+            ),
           ),
-        ),
-        left: Math.max(
-          gap,
-          Math.min(
-            bounds.left + (bounds.width - tooltip.width) / 2,
-            window.innerWidth - tooltip.width - gap,
+          left: Math.max(
+            gap,
+            Math.min(
+              bounds.left + (bounds.width - tooltip.width) / 2,
+              window.innerWidth - tooltip.width - gap,
+            ),
           ),
-        ),
-      });
+        }),
+      );
     }
     function dismiss(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
@@ -107,13 +110,11 @@ export function Tooltip({
     positionTooltip();
     document.addEventListener("keydown", dismiss, true);
     document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", positionTooltip);
-    window.addEventListener("scroll", positionTooltip, true);
+    const stopViewport = observePopupViewport(bubble.current, positionTooltip);
     return () => {
       document.removeEventListener("keydown", dismiss, true);
       document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("resize", positionTooltip);
-      window.removeEventListener("scroll", positionTooltip, true);
+      stopViewport();
     };
   }, [visible, clickToToggle]);
   useLayoutEffect(() => {

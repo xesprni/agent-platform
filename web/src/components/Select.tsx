@@ -4,6 +4,7 @@ import {
   Fragment,
   isValidElement,
   useId,
+  useMemo,
   useLayoutEffect,
   useRef,
   useState,
@@ -15,8 +16,13 @@ import { createPortal } from "react-dom";
 import { Check, ChevronDown, Search } from "lucide-react";
 import type { ControlSize } from "./controls";
 import { focusInvalidControl } from "./validation";
+import { useOptionWindow } from "./useOptionWindow";
 import { usePopupPresence } from "./overlay/usePopupPresence";
-import { positionPopup } from "./popupPosition";
+import {
+  positionPopup,
+  observePopupViewport,
+  reusePosition,
+} from "./popupPosition";
 import { useOverlayActivity } from "./overlay/ModalSurface";
 
 export interface SelectOption {
@@ -113,9 +119,14 @@ function childOptions(
 }
 
 /** 仅合并相邻同名分组，保持可视顺序与键盘索引，同时为读屏提供原生 optgroup 的分组语义。 */
-function groupOptions(options: readonly SelectOption[]): OptionGroup[] {
+function groupOptions(
+  options: readonly SelectOption[],
+  start: number,
+  end: number,
+): OptionGroup[] {
   const groups: OptionGroup[] = [];
-  options.forEach((item, index) => {
+  options.slice(start, end).forEach((item, offset) => {
+    const index = start + offset;
     const previous = groups.at(-1);
     if (previous && previous.name === item.group)
       previous.options.push({ item, index });
@@ -160,20 +171,52 @@ export function Select({
   const [active, setActive] = useState(-1);
   const [invalid, setInvalid] = useState(false);
   const [position, setPosition] = useState({
+    transformOrigin: "",
     top: 0,
     left: 0,
     width: 0,
     maxHeight: SelectLayout.maxHeight,
   });
-  const available = options ?? childOptions(children);
-  const selected = available.find(
-    (item) => String(item.value) === String(value),
+  const available = useMemo(
+    () => options ?? childOptions(children),
+    [options, children],
+  );
+  const selected = useMemo(
+    () => available.find((item) => String(item.value) === String(value)),
+    [available, value],
+  );
+  const searchKeys = useMemo(
+    () =>
+      searchable && painted
+        ? available.map((item) =>
+            [item.label, item.value, item.keywords ?? ""]
+              .join(" ")
+              .toLocaleLowerCase(),
+          )
+        : [],
+    [available, searchable, painted],
   );
   const normalized = query.trim().toLocaleLowerCase();
-  const filtered = available.filter((item) =>
-    `${item.label} ${item.value} ${item.keywords ?? ""}`
-      .toLocaleLowerCase()
-      .includes(normalized),
+  const filtered = useMemo(() => {
+    if (!painted) return [];
+    if (!normalized) return available;
+    return available.filter((_, index) =>
+      searchKeys[index]?.includes(normalized),
+    );
+  }, [available, painted, normalized, searchKeys]);
+  const enabled = useMemo(
+    () => filtered.flatMap((item, index) => (item.disabled ? [] : [index])),
+    [filtered],
+  );
+  const windowed = useOptionWindow({
+    list: listbox,
+    options: filtered,
+    active,
+    visible,
+  });
+  const groups = useMemo(
+    () => groupOptions(filtered, windowed.start, windowed.end),
+    [filtered, windowed.start, windowed.end],
   );
   const activeOption = filtered[active];
   const optionId = (index: number) => `${id}-option-${index}`;
@@ -257,41 +300,43 @@ export function Select({
     function reposition() {
       if (!trigger.current || !popup.current) return;
       setPosition(
-        positionPopup({
-          trigger: trigger.current,
-          popup: popup.current,
-          width:
-            popupWidth === "trigger"
-              ? Math.max(
-                  trigger.current.getBoundingClientRect().width,
-                  SelectLayout.minWidth,
-                )
-              : Math.max(
-                  popupWidth === "wide"
-                    ? SelectLayout.wideMinWidth
-                    : SelectLayout.minWidth,
-                  Math.min(
+        reusePosition(
+          positionPopup({
+            trigger: trigger.current,
+            popup: popup.current,
+            width:
+              popupWidth === "trigger"
+                ? Math.max(
                     trigger.current.getBoundingClientRect().width,
+                    SelectLayout.minWidth,
+                  )
+                : Math.max(
                     popupWidth === "wide"
-                      ? SelectLayout.wideMaxWidth
-                      : SelectLayout.compactMaxWidth,
+                      ? SelectLayout.wideMinWidth
+                      : SelectLayout.minWidth,
+                    Math.min(
+                      trigger.current.getBoundingClientRect().width,
+                      popupWidth === "wide"
+                        ? SelectLayout.wideMaxWidth
+                        : SelectLayout.compactMaxWidth,
+                    ),
                   ),
-                ),
-          // 列表自身承担滚动，外壳 scrollHeight 只包含可见区，需补上被隐藏的选项高度。
-          contentHeight:
-            Math.max(
-              popup.current.scrollHeight,
-              popup.current.offsetHeight ||
-                popup.current.getBoundingClientRect().height,
-            ) +
-            (listbox.current
-              ? Math.max(
-                  0,
-                  listbox.current.scrollHeight - listbox.current.clientHeight,
-                )
-              : 0),
-          maxHeight: SelectLayout.maxHeight,
-        }),
+            // 列表自身承担滚动，外壳 scrollHeight 只包含可见区，需补上被隐藏的选项高度。
+            contentHeight:
+              Math.max(
+                popup.current.scrollHeight,
+                popup.current.offsetHeight ||
+                  popup.current.getBoundingClientRect().height,
+              ) +
+              (listbox.current
+                ? Math.max(
+                    0,
+                    listbox.current.scrollHeight - listbox.current.clientHeight,
+                  )
+                : 0),
+            maxHeight: SelectLayout.maxHeight,
+          }),
+        ),
       );
     }
     function outside(event: Event) {
@@ -306,8 +351,7 @@ export function Select({
     (searchable ? search.current : listbox.current)?.focus();
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
-    window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition, true);
+    const stopViewport = observePopupViewport(popup.current, reposition);
     const observer =
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(reposition)
@@ -317,18 +361,10 @@ export function Select({
     return () => {
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
-      window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
+      stopViewport();
       observer?.disconnect();
     };
   }, [visible, searchable, popupWidth]);
-  useLayoutEffect(() => {
-    if (visible && active >= 0)
-      popup.current
-        ?.querySelector<HTMLElement>(`[data-option-index="${active}"]`)
-        ?.scrollIntoView?.({ block: "nearest" });
-  }, [active, visible]);
-
   function handleKey(event: KeyboardEvent<HTMLElement>) {
     if (!surfaceActivity.current) return;
     if (event.key === "Escape") {
@@ -346,9 +382,6 @@ export function Select({
       choose(activeOption);
       return;
     }
-    const enabled = filtered
-      .map((item, index) => (item.disabled ? -1 : index))
-      .filter((index) => index >= 0);
     const current = enabled.indexOf(active);
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) {
       event.preventDefault();
@@ -359,6 +392,7 @@ export function Select({
             ? enabled.length - 1
             : (current + (event.key === "ArrowUp" ? -1 : 1) + enabled.length) %
               enabled.length;
+      windowed.keyboard.current = true;
       setActive(enabled[next] ?? -1);
     } else if (
       !searchable &&
@@ -377,7 +411,10 @@ export function Select({
         (item) =>
           !item.disabled && item.label.toLocaleLowerCase().startsWith(prefix),
       );
-      if (index >= 0) setActive(index);
+      if (index >= 0) {
+        windowed.keyboard.current = true;
+        setActive(index);
+      }
     }
   }
   const host =
@@ -485,15 +522,14 @@ export function Select({
                   onChange={(event) => {
                     const next = event.target.value;
                     setQuery(next);
-                    setActive(
-                      available
-                        .filter((item) =>
-                          `${item.label} ${item.value} ${item.keywords ?? ""}`
-                            .toLocaleLowerCase()
-                            .includes(next.trim().toLocaleLowerCase()),
-                        )
-                        .findIndex((item) => !item.disabled),
-                    );
+                    const term = next.trim().toLocaleLowerCase();
+                    let index = -1;
+                    const first = available.findIndex((item, position) => {
+                      if (!searchKeys[position].includes(term)) return false;
+                      index++;
+                      return !item.disabled;
+                    });
+                    setActive(first < 0 ? -1 : index);
                   }}
                 />
               </div>
@@ -508,44 +544,71 @@ export function Select({
                 activeOption ? optionId(active) : undefined
               }
               className="ui-select__options"
+              onScroll={windowed.onScroll}
             >
-              {groupOptions(filtered).map((group) => (
-                <div
-                  key={group.options[0].index}
-                  role={group.name ? "group" : "none"}
-                  aria-label={group.name || undefined}
-                >
-                  {group.name && (
-                    <div className="ui-select__group" aria-hidden="true">
-                      {group.name}
+              <div role="none" style={windowed.padding}>
+                {activeOption &&
+                  (active < windowed.start || active >= windowed.end) && (
+                    <div
+                      className="sr-only"
+                      id={optionId(active)}
+                      role="option"
+                      aria-selected={
+                        String(activeOption.value) === String(value)
+                      }
+                      aria-setsize={filtered.length}
+                      aria-posinset={active + 1}
+                    >
+                      {activeOption.label}
                     </div>
                   )}
-                  {group.options.map(({ item, index }) => (
-                    <div
-                      key={String(item.value)}
-                      id={optionId(index)}
-                      role="option"
-                      aria-label={item.label}
-                      aria-selected={String(item.value) === String(value)}
-                      aria-disabled={item.disabled || undefined}
-                      className={`ui-select__option${index === active ? " ui-select__option--active" : ""}`}
-                      data-option-index={index}
-                      onMouseDown={(event) => event.preventDefault()}
-                      onMouseMove={() => {
-                        if (!item.disabled) setActive(index);
-                      }}
-                      onClick={() => choose(item)}
-                    >
-                      <span className="ui-select__check" aria-hidden="true">
-                        {String(item.value) === String(value) && (
-                          <Check size={14} />
-                        )}
-                      </span>
-                      <span>{item.label}</span>
-                    </div>
-                  ))}
-                </div>
-              ))}
+                {groups.map((group) => (
+                  <div
+                    key={group.options[0].index}
+                    role={group.name ? "group" : "none"}
+                    aria-label={group.name || undefined}
+                  >
+                    {group.name &&
+                      filtered[group.options[0].index - 1]?.group !==
+                        group.name && (
+                        <div
+                          style={windowed.rowStyle}
+                          className="ui-select__group"
+                          aria-hidden="true"
+                        >
+                          {group.name}
+                        </div>
+                      )}
+                    {group.options.map(({ item, index }) => (
+                      <div
+                        key={String(item.value)}
+                        id={optionId(index)}
+                        role="option"
+                        aria-label={item.label}
+                        style={windowed.rowStyle}
+                        aria-setsize={filtered.length}
+                        aria-posinset={index + 1}
+                        aria-selected={String(item.value) === String(value)}
+                        aria-disabled={item.disabled || undefined}
+                        className={`ui-select__option${index === active ? " ui-select__option--active" : ""}`}
+                        data-option-index={index}
+                        onMouseDown={(event) => event.preventDefault()}
+                        onMouseMove={() => {
+                          if (!item.disabled) setActive(index);
+                        }}
+                        onClick={() => choose(item)}
+                      >
+                        <span className="ui-select__check" aria-hidden="true">
+                          {String(item.value) === String(value) && (
+                            <Check size={14} />
+                          )}
+                        </span>
+                        <span>{item.label}</span>
+                      </div>
+                    ))}
+                  </div>
+                ))}
+              </div>
               {!filtered.length && (
                 <p className="ui-select__empty" role="status">
                   没有匹配的选项

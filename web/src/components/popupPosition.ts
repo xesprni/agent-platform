@@ -119,3 +119,33 @@ export function positionPopup({
     maxHeight: availableHeight,
   };
 }
+
+/** 用于 setState，坐标与展开方向均未变化时沿用上次引用。 */
+export function reusePosition<T extends object>(next: T) {
+  return (previous: T): T => {
+    for (const key in next) if (next[key] !== previous[key]) return next;
+    return previous;
+  };
+}
+
+/** 捕获外部滚动并按帧合并，窗口尺寸变化同步定位，列表内部滚动不改变浮层锚点。 */
+export function observePopupViewport(
+  popup: HTMLElement | null,
+  reposition: () => void,
+) {
+  let frame: number | undefined;
+  function schedule(event: Event) {
+    if (event.target instanceof Node && popup?.contains(event.target)) return;
+    frame ??= window.requestAnimationFrame(() => {
+      frame = undefined;
+      reposition();
+    });
+  }
+  window.addEventListener("resize", reposition);
+  window.addEventListener("scroll", schedule, true);
+  return () => {
+    window.removeEventListener("resize", reposition);
+    window.removeEventListener("scroll", schedule, true);
+    if (frame !== undefined) window.cancelAnimationFrame(frame);
+  };
+}
