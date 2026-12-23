@@ -96,6 +96,7 @@ class ApplicationBudgetService:
     """全局桶受控幂等懒建；其余缺桶或数据库不可用失败关闭。"""
 
     SHARDS: Final = 10
+    TOKEN_SCALE: Final = 12  # 与持久桶 DECIMAL(18, 12) 保持一致。
 
     def __init__(self, database: Database, redis: RedisBudget | None = None) -> None:
         self.database, self.redis = database, redis
@@ -161,27 +162,36 @@ class ApplicationBudgetService:
         # Redis 丢键、部分副本断连或回切都不允许获得第二份突发额度。
         # 一次请求只锁一个分片，热点分片空时保守拒绝，不跨分片借用。
         shard = secrets.randbelow(self.SHARDS)
+        ordered = sorted(charges, key=lambda item: item.key)
+        selected = [self._shard(item, shard) for item in ordered]
+        if not selected:
+            return
+        # 应用桶与旧 token 租户桶由管理事务初始化，其余固定分片仅在首次命中时创建。
+        lazy = [
+            {"key": charge.key, "tokens": charge.capacity, "updated_at": func.utc_timestamp(6)}
+            for original, charge in zip(ordered, selected, strict=True)
+            if charge.key != original.key
+            or charge.key.startswith(f"{ApplicationLimits.GLOBAL_BUCKET_PREFIX}:")
+        ]
         async with self.database.sessions.begin() as session:
-            for original in sorted(charges, key=lambda item: item.key):
-                charge = self._shard(original, shard)
-                if charge.key != original.key or charge.key.startswith(
-                    f"{ApplicationLimits.GLOBAL_BUCKET_PREFIX}:"
-                ):
-                    await session.execute(
-                        mysql_insert(ApplicationRateBucket)
-                        .values(
-                            key=charge.key, tokens=charge.capacity, updated_at=func.utc_timestamp(6)
-                        )
-                        .on_duplicate_key_update(key=ApplicationRateBucket.key)
-                    )
-                row = await session.scalar(
-                    select(ApplicationRateBucket)
-                    .where(ApplicationRateBucket.key == charge.key)
-                    .with_for_update()
+            if lazy:
+                await session.execute(
+                    mysql_insert(ApplicationRateBucket).values(lazy)
+                    .on_duplicate_key_update(key=ApplicationRateBucket.key)
                 )
+            # 按主键有序批量加锁，全部拿到后只读一次数据库时间，避免锁等待虚增额度。
+            locked = await session.scalars(
+                select(ApplicationRateBucket)
+                .where(ApplicationRateBucket.key.in_([charge.key for charge in selected]))
+                .order_by(ApplicationRateBucket.key)
+                .with_for_update()
+            )
+            balances = {row.key: row for row in locked}
+            now = await database_now(session)
+            for charge in selected:
+                row = balances.get(charge.key)
                 if row is None:
                     raise DomainError("BUDGET_UNAVAILABLE", "共享调用预算未初始化", 503)
-                now = await database_now(session)
                 elapsed = max(0, (now - row.updated_at).total_seconds())
                 available = min(
                     float(charge.capacity),
@@ -189,5 +199,5 @@ class ApplicationBudgetService:
                 )
                 if available < 1:
                     raise DomainError("APPLICATION_RATE_LIMITED", "调用频率超过共享预算", 429)
-                row.tokens = available - 1
+                row.tokens = round(available - 1, self.TOKEN_SCALE)
                 row.updated_at = now

@@ -1,6 +1,10 @@
 """Kafka 接收前匹配触发器，单事务保存唯一原文与全部固定策略任务。"""
 
+from typing import Final
+
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import load_only
 
 from agent_platform.adapters.kafka.models import InboxStatus, KafkaInbox
 from agent_platform.bootstrap.config import Settings
@@ -29,7 +33,9 @@ from agent_platform.shared.contracts import DomainError
 
 
 class KafkaIngressService:
-    """外部拉取不在此发生；只有返回 STORED 时入口才可确认分区位置。"""
+    """外部拉取不在此发生。仅全部 STORED 或 FILTERED 后允许确认分区位置。"""
+
+    MYSQL_DUPLICATE_KEY: Final = 1062
 
     def __init__(self, database: Database, settings: Settings) -> None:
         self.database = database
@@ -57,6 +63,20 @@ class KafkaIngressService:
             for item in commands
         ):
             raise DomainError("INVALID_BATCH", "接入子批来源或位点不一致")
+        try:
+            return await self._store(commands)
+        except IntegrityError as error:
+            # 共享锁允许并发接收同一坐标。唯一键失败已回滚全部子批，最多重读一次；
+            # 再次核对来源摘要和原有分支，不补写新配置后新增的触发器。
+            if not error.orig or not error.orig.args or error.orig.args[0] != self.MYSQL_DUPLICATE_KEY:
+                raise
+            return await self._store(commands)
+
+    async def _store(
+        self, commands: tuple[ReceiveKafkaCommand, ...]
+    ) -> tuple[IngressReceipt, ...]:
+        command = commands[0]
+        offsets = [item.record.offset for item in commands]
         rejected = (IngressReceipt(status=IngressStatus.NO_ROUTE),) * len(commands)
         async with self.database.sessions.begin() as session:
             subscription, connection = await lock_subscription(
@@ -87,7 +107,10 @@ class KafkaIngressService:
             )
             previous = (
                 await session.scalars(
-                    select(KafkaInbox).where(
+                    select(KafkaInbox).options(load_only(
+                        KafkaInbox.uid, KafkaInbox.offset, KafkaInbox.status, KafkaInbox.actor_id,
+                        KafkaInbox.payload_digest, KafkaInbox.record_digest
+                    )).where(
                         KafkaInbox.tenant_id == actor.tenant_id,
                         KafkaInbox.source_id == source.source_id,
                         KafkaInbox.topic == command.record.topic,
@@ -134,14 +157,12 @@ class KafkaIngressService:
             if len(candidates) > KafkaTriggerLimits.MAX_ROUTES:
                 raise DomainError("KAFKA_TRIGGER_LIMIT", "Topic 命中策略超过预算，接收未提交", 409)
             now = await database_now(session)
-            new_rows = {
-                item.record.offset: self.messages.new_inbox(
-                    ReceiveMessageCommand(record=item.record, source=source), actor, now
-                )
-                for item in commands
-                if item.record.offset not in by_offset
-            }
-            session.add_all(new_rows.values())
+            new_rows: dict[int, KafkaInbox] = {}
+            for item in commands:
+                if item.record.offset not in by_offset:
+                    new_rows[item.record.offset] = await self.messages.receive_locked(
+                        session, ReceiveMessageCommand(record=item.record, source=source, batch_time=now), actor
+                    )
             await session.flush()
             results: list[IngressReceipt] = []
             for command in commands:

@@ -100,9 +100,16 @@ class KafkaMessageService:
     async def receive_locked(
         self, session: AsyncSession, command: ReceiveMessageCommand, actor: Actor
     ) -> KafkaInbox:
-        """调用方已锁来源后保存唯一原文，只 flush，不独立提交；用于完整路由集合原子保存。"""
+        """来源锁内登记原文。单条立即 flush，已批量判重时随整批 flush。
+
+        批量路径只暂存新坐标，若确认期间并发命中唯一键，调用方须回滚整批并重读。
+        """
         actor.require(Permission.EXECUTE)
         record, source = command.record, command.source
+        if command.batch_time is not None:
+            row = self.new_inbox(command, actor, command.batch_time)
+            session.add(row)
+            return row
         existing = await session.scalar(self.source_query(record, source, actor))
         if existing:
             self.verify_record(existing, record, actor)
