@@ -1,11 +1,12 @@
 """CLI 接入管理。身份来自管理台会话，执行器来自进程装配。"""
 
-from collections.abc import AsyncIterator
-from contextlib import aclosing
+from collections.abc import AsyncGenerator, AsyncIterator
 from typing import Annotated
 
+from anyio import CancelScope
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
+from starlette.types import Receive, Scope, Send
 
 from agent_platform.api.common.pagination import Limit, Offset
 from agent_platform.api.dependencies import ActorDep, SessionDep, SettingsDep
@@ -23,6 +24,7 @@ from agent_platform.modules.agent_cli.contracts import (
     CliUpgrade,
 )
 from agent_platform.modules.agent_cli.service import CliService
+from agent_platform.modules.audit.http_rejection import record_http_rejection
 from agent_platform.shared.contracts import DomainError
 
 router = APIRouter(prefix="/admin/riskcenter/agent-cli", tags=["Agent CLI"])
@@ -75,25 +77,67 @@ class CliStream(StreamingResponse):
 
     media_type = "application/x-ndjson"
 
+    def __init__(
+        self, events: AsyncIterator[str], steps: AsyncGenerator[CliProgress, None]
+    ) -> None:
+        super().__init__(events, headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+        self.steps = steps
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        """响应头或首块发送时断开也必须归还预检已取得的并发名额。"""
+        try:
+            await super().__call__(scope, receive, send)
+        finally:
+            with CancelScope(shield=True):
+                await self.steps.aclose()
+
 
 @router.post(
-    "/connections/{asset_id}/upgrade", response_class=CliStream, response_model=CliProgress
+    "/connections/{asset_id}/upgrade",
+    response_class=StreamingResponse,
+    status_code=200,
+    response_model=CliProgress,
+    responses={
+        200: {
+            "content": {
+                CliStream.media_type: {"schema": {"$ref": "#/components/schemas/CliProgress"}}
+            },
+            "description": "逐行发送 CliProgress，最终回执表示提交事实",
+        }
+    },
 )
 async def upgrade(
-    asset_id: str, cli: ServiceDep, actor: ActorDep, command: CliUpgrade
+    asset_id: str, cli: ServiceDep, actor: ActorDep, command: CliUpgrade, request: Request
 ) -> CliStream:
-    """每行一个 CliProgress，最终回执表示提交事实。断流不得自动重发。"""
-    cli.authorize(actor)
+    """首条进度前完成授权、目标及并发预检，HTTP 拒绝由统一异常处理器审计。"""
+    steps = cli.upgrade(asset_id, command, actor)
+    first = await anext(steps)
 
     async def events() -> AsyncIterator[str]:
+        yield first.model_dump_json() + "\n"
         try:
-            async with aclosing(cli.upgrade(asset_id, command, actor)) as steps:
-                async for step in steps:
-                    yield step.model_dump_json() + "\n"
+            async for step in steps:
+                yield step.model_dump_json() + "\n"
+            return
         except DomainError as error:
-            yield CliProgress(message=error.message, error_code=error.code).model_dump_json() + "\n"
+            failure = CliProgress(
+                message=error.message, error_code=error.code, status=error.status_code
+            )
+        except Exception:
+            failure = CliProgress(
+                message="升级结果未知，请重新检测并核对连接修订",
+                error_code="CLI_UPGRADE_RESULT_UNKNOWN",
+                status=500,
+            )
+        # 必须在发送错误行之前释放业务事务。异常也走统一拒绝审计，禁止转发驱动原文。
+        if cli.session.in_transaction():
+            await cli.session.rollback()
+        await record_http_rejection(
+            request, failure.status or 500, failure.error_code or "CLI_UPGRADE_ERROR"
+        )
+        yield failure.model_dump_json() + "\n"
 
-    return CliStream(events(), headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"})
+    return CliStream(events(), steps)
 
 
 @router.post("/connections/{asset_id}/enabled")

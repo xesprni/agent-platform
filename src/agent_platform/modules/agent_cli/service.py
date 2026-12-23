@@ -29,10 +29,11 @@ from agent_platform.modules.agents.profiles import AgentProfileService
 from agent_platform.modules.agents.schemas import (
     AgentConfig,
     CreateAgentCommand,
-    RequestModelSelection,
+    ModelRetryOptions,
     WorkspaceOptions,
 )
 from agent_platform.modules.identity.schemas import Actor, Permission
+from agent_platform.modules.identity.session_service import SessionService
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.schemas import JsonObject
 
@@ -71,6 +72,12 @@ class CliService:
         if actor.kind != "human":
             raise DomainError("HUMAN_REQUIRED", "仅人工身份可管理 CLI", 403)
 
+    async def _lock_operator(self, actor: Actor) -> Actor:
+        """只在即将落库的短事务中锁住当前会话，外部模型调用期间不持锁。"""
+        current = await SessionService(self.session, self.settings).lock_current_actor(actor)
+        self.authorize(current)
+        return current
+
     async def presets(self, actor: Actor) -> list[CliPreset]:
         """安装探测不发送凭据或模型请求。"""
         self.authorize(actor)
@@ -98,15 +105,21 @@ class CliService:
         health = await self.runtime.verify(binding, command.api_key.get_secret_value())
         if health.state != CliState.AVAILABLE:
             raise DomainError("CLI_CONNECT_FAILED", health.guidance, 422)
+        actor = await self._lock_operator(actor)
+        actor.require(Permission.EDIT)
         assets = AgentAssetService(self.session, self.settings, autocommit=False)
         connection = _connection(await assets.create_cli(command, binding, actor))
-        config = AgentConfig.for_creation().model_copy(
+        defaults = AgentConfig.for_creation()
+        config = defaults.model_copy(
             update={
-                "model": RequestModelSelection(
-                    connection_id=connection.id,
-                    model_id=command.model_id,
-                    streaming=False,
-                    request_timeout_seconds=None,
+                "model": defaults.model.model_copy(
+                    update={
+                        "connection_id": connection.id,
+                        "model_id": command.model_id,
+                        "streaming": False,
+                        "request_timeout_seconds": None,
+                        "retry": ModelRetryOptions(max_retries=0),
+                    }
                 ),
                 "workspace": WorkspaceOptions(mode="read_only"),
             }
@@ -155,7 +168,7 @@ class CliService:
         cli = saved.binding.cli
         latest = self.runtime.deployment.latest(cli)
         try:
-            await self.runtime.inspect(self.runtime.registry.require(cli), latest)
+            await self.runtime.inspect(self.runtime.registry.require(cli), latest, offline=True)
         except DomainError as error:
             health = health_error(error)
             return CliCheck(
@@ -193,8 +206,12 @@ class CliService:
                     "CLI_UPDATE_FAILED", f"更新前验证失败，未提交。{health.guidance}", 422
                 )
             yield CliProgress(message="模型验证通过，正在提交新修订")
-            connection = _connection(await self.assets.revise_cli(asset_id, command, actor))
-            await self.session.rollback()
+            try:
+                current = await self._lock_operator(actor)
+                connection = _connection(await self.assets.revise_cli(asset_id, command, current))
+            finally:
+                if self.session.in_transaction():
+                    await self.session.rollback()
             yield CliProgress(message=f"已提交 r{connection.revision}，正在复检镜像")
             try:
                 await self.runtime.inspect(self.runtime.registry.require(candidate.cli), target)

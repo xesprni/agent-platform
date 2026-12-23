@@ -128,6 +128,7 @@ def fake_podman(tmp_path: Path, monkeypatch):
 import json,sys,os,time
 from pathlib import Path
 if sys.argv[1]=='rm':
+    Path({str(record.with_suffix(".rm"))!r}).write_text(json.dumps([sys.argv,os.getpid(),os.getpgrp()]))
     sys.exit(0)
 if '--version' in sys.argv:
     assert '--network=none' in sys.argv
@@ -176,6 +177,17 @@ async def test_fixed_entry_argv_and_isolated_environment(cli, expected, key, fak
     argv, env = json.loads(fake_podman.read_text())
     assert expected in argv and f"--entrypoint={adapter.executable}" in argv
     assert "--env=HOME=/home/agent" in argv
+    assert {"--init", "--stop-timeout=0", "--read-only-tmpfs=false", "--memory-swap=1g"} <= set(
+        argv
+    )
+    for mount in ("/tmp", "/home/agent"):
+        assert f"--tmpfs={mount}:rw,nosuid,nodev,noexec,size=128m,mode=1777" in argv
+    if cli == CliId.GEMINI:
+        assert "--env=GEMINI_CLI_SYSTEM_SETTINGS_PATH=/etc/gemini-cli/settings.json" in argv
+        assert (
+            f"--mount=type=bind,src={PodmanProcess.GEMINI_POLICY},dst=/etc/gemini-cli,ro=true"
+            in argv
+        )
     if cli == CliId.OPENCODE:
         assert argv[argv.index("--title") + 1] == "Agent"
         assert "--env=OPENCODE_DISABLE_MODELS_FETCH=true" in argv
@@ -230,13 +242,19 @@ async def test_cancel_releases_slot(fake_podman):
         with pytest.raises(asyncio.CancelledError):
             await request
     assert not runtime.slots.locked()
+    argv, pid, group = json.loads(fake_podman.with_suffix(".rm").read_text())
+    assert argv[1:4] == ["rm", "--force", "--time=0"] and argv[4].startswith("agent-cli-")
+    assert pid == group
 
 
 def test_structured_replies_and_secrets():
     registry = CliRegistry()
     gemini = registry.require(CliId.GEMINI)
     opencode = registry.require(CliId.OPENCODE)
-    assert gemini.reply('{"response":"OK","stats":{}}', "fake") == "OK"
+    assert (
+        gemini.reply('{"response":"OK","stats":{"tools":{"totalCalls":0,"byName":{}}}}', "fake")
+        == "OK"
+    )
     assert (
         opencode.reply(
             '{"type":"reasoning","part":{"text":"hidden"}}\n{"type":"text","part":{"text":"OK"}}',
@@ -262,3 +280,284 @@ async def test_rootful_process_is_rejected(fake_podman, monkeypatch):
     item = next(item for item in await runtime.presets() if item.cli == CliId.CODEX)
     assert item.state == CliState.ERROR and "rootless" in item.guidance
     assert not fake_podman.exists()
+
+
+@pytest.mark.parametrize(
+    "tools",
+    [
+        None,
+        {},
+        {"totalCalls": 0},
+        {"totalCalls": False, "byName": {}},
+        {"totalCalls": 1, "byName": {}},
+        {"totalCalls": 0, "byName": {"shell": {}}},
+        {"totalCalls": 0, "totalSuccess": 1, "byName": {}},
+        {"totalCalls": 0, "totalDecisions": {"accept": 1}, "byName": {}},
+    ],
+)
+def test_gemini_requires_explicit_proof_of_no_tools(tools):
+    raw = json.dumps({"response": "OK", "stats": {"tools": tools}})
+    with pytest.raises(DomainError) as error:
+        CliRegistry().require(CliId.GEMINI).reply(raw, "private")
+    assert error.value.code == "CLI_RESPONSE"
+
+
+async def test_missing_gemini_policy_blocks_startup(fake_podman, tmp_path, monkeypatch):
+    import tomllib
+
+    policy = PodmanProcess.GEMINI_POLICY
+    rule = tomllib.loads((policy / "policies/deny.toml").read_text())["rule"][0]
+    assert rule == {"toolName": "*", "decision": "deny", "priority": 999}
+    assert json.loads((policy / "settings.json").read_text())["tools"]["core"] == [
+        "__agent_platform_no_tool__"
+    ]
+    monkeypatch.setattr(PodmanProcess, "GEMINI_POLICY", tmp_path)
+    with pytest.raises(DomainError, match="禁工具"):
+        await PodmanProcess().run(
+            Invocation(adapter=CliRegistry().require(CliId.GEMINI), release=RELEASE, seconds=5)
+        )
+    assert not fake_podman.exists()
+
+
+def test_version_length_rejected_before_regex(monkeypatch):
+    over = "1.2.3-" + "x" * CliLimits.MAX_VERSION
+    monkeypatch.setattr(CliLimits, "VERSION", None)
+    with pytest.raises(ValueError, match="过长"):
+        version_key(over)
+    with pytest.raises(ValidationError) as invalid:
+        CliRelease(version=over, image_id=RELEASE.image_id)
+    assert invalid.value.errors()[0]["type"] == "string_too_long"
+
+
+async def test_directory_singleflight_ttl_and_independent_capacity(monkeypatch):
+    from types import SimpleNamespace
+
+    clock = 0
+    monkeypatch.setattr(
+        "agent_platform.adapters.agent_cli.runtime.time", SimpleNamespace(monotonic=lambda: clock)
+    )
+    entered, resume = asyncio.Event(), asyncio.Event()
+    calls = []
+
+    class Process:
+        async def run(self, call: Invocation) -> str:
+            calls.append(call)
+            if len(calls) == 1:
+                entered.set()
+                await resume.wait()
+            return "OK" if call.prompt else f"codex-cli {call.release.version}"
+
+    runtime = CliRuntime(
+        CliDeployment(releases={CliId.CODEX: [RELEASE]}, concurrency=1), process=Process()
+    )
+    async with asyncio.timeout(3):
+        directory = asyncio.gather(*(runtime.presets() for _ in range(12)))
+        await entered.wait()
+        binding = CliBinding(cli=CliId.CODEX, release=RELEASE, model_id="demo")
+        assert (await runtime.verify(binding, "sensitive-key")).state == CliState.AVAILABLE
+        resume.set()
+        results = await directory
+    assert len(calls) == 3
+    results[0][0].guidance = "不可传播"
+    assert (await runtime.presets())[0].guidance != "不可传播" and len(calls) == 3
+    clock += runtime.deployment.preset_ttl_seconds
+    async with runtime.slots:
+        entries = await runtime.presets()
+    assert len(calls) == 4
+    assert next(item for item in entries if item.cli == CliId.CODEX).state == CliState.INSTALLED
+    runtime.deployment.releases.clear()
+    assert all(item.state == CliState.UNKNOWN for item in await runtime.presets())
+
+
+@pytest.mark.parametrize("hang_cleanup", [False, True])
+async def test_process_reaps_after_failed_cleanup(fake_podman, monkeypatch, hang_cleanup):
+    from unittest.mock import AsyncMock
+
+    created = []
+    spawn = asyncio.create_subprocess_exec
+
+    async def observe(*args, **kwargs):
+        if args[1] == "rm" and not hang_cleanup:
+            raise OSError("不可启动")
+        process = await spawn(*args, **kwargs)
+        process.wait = AsyncMock(wraps=process.wait)
+        created.append(process)
+        return process
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", observe)
+    monkeypatch.setattr(PodmanProcess, "CLEANUP_SECONDS", 0.35)
+    binary = Path(PodmanProcess.BINARY)
+    await asyncio.to_thread(
+        binary.write_text,
+        (await asyncio.to_thread(binary.read_text)).replace(
+            "if sys.argv[1]=='rm':", "if sys.argv[1]=='rm':\n    time.sleep(15)"
+        ),
+    )
+    async with asyncio.timeout(4):
+        with pytest.raises(DomainError) as error:
+            await PodmanProcess().run(
+                Invocation(
+                    adapter=CliRegistry().require(CliId.CODEX),
+                    release=RELEASE,
+                    model="demo",
+                    key="temporary-key",
+                    prompt=b"timeout",
+                    seconds=1,
+                )
+            )
+    assert error.value.code == "CLI_TIMEOUT"
+    assert len(created) == 1 + int(hang_cleanup)
+    for process in created:
+        assert process.returncode is not None
+        process.wait.assert_awaited()
+
+
+async def test_parallel_stdin_drain_and_early_exit(fake_podman):
+    binary = Path(PodmanProcess.BINARY)
+    call = Invocation(
+        adapter=CliRegistry().require(CliId.CODEX),
+        release=RELEASE,
+        model="demo",
+        key="temporary-key",
+        prompt=b"x" * CliLimits.INPUT_BYTES,
+        seconds=3,
+    )
+    script = await asyncio.to_thread(binary.read_text)
+    await asyncio.to_thread(
+        binary.write_text,
+        script.replace(
+            "action=sys.stdin.read()",
+            f"print('X'*{CliLimits.OUTPUT_BYTES - 10}, flush=True)\naction=sys.stdin.read()",
+        ),
+    )
+    assert (await PodmanProcess().run(call)).endswith("OK")
+    await asyncio.to_thread(
+        binary.write_text,
+        script.replace(
+            "action=sys.stdin.read()", "print('invalid_api_key',file=sys.stderr)\nsys.exit(1)"
+        ),
+    )
+    with pytest.raises(DomainError) as error:
+        await PodmanProcess().run(call)
+    assert error.value.code == "CLI_AUTH"
+
+
+async def test_chinese_token_estimate_boundary():
+    from agent_platform.adapters.agent_runtime.cli_model import CliChat, CliEndpoint
+
+    class Process:
+        async def run(self, call: Invocation) -> str:
+            return "答" * length if call.prompt else f"codex-cli {call.release.version}"
+
+    runtime = CliRuntime(CliDeployment(releases={CliId.CODEX: [RELEASE]}), process=Process())
+    model = CliChat()
+    model.configure(
+        CliEndpoint(
+            runtime=runtime,
+            binding=CliBinding(cli=CliId.CODEX, release=RELEASE, model_id="demo"),
+            key="temporary-key",
+            max_tokens=512,
+        )
+    )
+    length = 512
+    assert (await model.ainvoke("问题")).text == "答" * length
+    length += 1
+    with pytest.raises(DomainError) as error:
+        await model.ainvoke("问题")
+    assert error.value.code == "CLI_OUTPUT_LIMIT"
+
+
+@pytest.mark.parametrize(
+    "failure", [DomainError("REVISION_CONFLICT", "修订冲突", 409), RuntimeError("不能返回给调用方")]
+)
+async def test_upgrade_stream_rollback_before_yield(monkeypatch, failure):
+    """入口先预读首条进度。错误行发出前必须结束请求事务并审计。"""
+    from unittest.mock import AsyncMock, Mock
+
+    from agent_platform.api.agents import cli as routes
+    from agent_platform.modules.agent_cli.contracts import CliProgress
+
+    session = Mock()
+    session.in_transaction.return_value = True
+    session.rollback = AsyncMock()
+
+    async def steps(*args):
+        yield CliProgress(message="开始")
+        raise failure
+
+    cli = Mock(session=session, upgrade=steps)
+    audit = AsyncMock()
+    monkeypatch.setattr(routes, "record_http_rejection", audit)
+    stream = await routes.upgrade("connection", cli, Mock(), Mock(), Mock())
+    assert "开始" in await anext(stream.body_iterator)
+    line = await anext(stream.body_iterator)
+    session.rollback.assert_awaited_once()
+    audit.assert_awaited_once()
+    assert json.loads(line)["status"] == (409 if isinstance(failure, DomainError) else 500)
+    assert "不能返回给调用方" not in line
+    with pytest.raises(StopAsyncIteration):
+        await anext(stream.body_iterator)
+
+
+async def test_upgrade_disconnect_before_headers_releases_slot():
+    from unittest.mock import Mock
+
+    from agent_platform.api.agents import cli as routes
+    from agent_platform.modules.agent_cli.contracts import CliProgress
+
+    runtime = CliRuntime(CliDeployment())
+
+    async def steps(*args):
+        with runtime.upgrade_slot("id"):
+            yield CliProgress(message="开始")
+
+    stream = await routes.upgrade("id", Mock(upgrade=steps), Mock(), Mock(), Mock())
+
+    async def disconnect(message):
+        raise RuntimeError("客户端已离线")
+
+    with pytest.raises(RuntimeError, match="离线"):
+        await stream({"type": "http", "asgi": {"spec_version": "2.4"}}, Mock(), disconnect)
+    with runtime.upgrade_slot("id"):
+        pass
+
+
+@pytest.mark.parametrize("missing", ["read", "edit", "connections.manage"])
+async def test_connect_checks_current_permissions_after_verify(monkeypatch, missing):
+    from secrets import token_hex
+    from unittest.mock import AsyncMock, Mock
+
+    from cryptography.fernet import Fernet
+
+    from agent_platform.bootstrap.config import Settings
+    from agent_platform.modules.agents.assets import AgentAssetService
+    from agent_platform.modules.identity.session_service import SessionService
+
+    permissions = frozenset({"read", "edit", "connections.manage"})
+    actor = Actor(
+        id="one", tenant_id="test", internal_id=1, username="person", permissions=permissions
+    )
+    current = actor.model_copy(update={"permissions": permissions - {missing}})
+    operator = AsyncMock(return_value=current)
+    create = AsyncMock()
+    monkeypatch.setattr(SessionService, "lock_current_actor", operator)
+    monkeypatch.setattr(AgentAssetService, "create_cli", create)
+    process = Mock(run=AsyncMock(side_effect=["codex-cli 1.10.2", "OK"]))
+    runtime = CliRuntime(CliDeployment(releases={CliId.CODEX: [RELEASE]}), process=process)
+    command = CliConnect.model_validate(
+        {
+            "cli": "codex",
+            "name": "隔离",
+            "version": RELEASE.version,
+            "model_id": "demo",
+            "api_key": "temporary-key",
+        }
+    )
+    with pytest.raises(DomainError, match="权限"):
+        settings = Settings(
+            _env_file=None, secret_key=token_hex(16), credential_key=Fernet.generate_key().decode()
+        )
+        await CliService(AsyncMock(), settings, runtime).connect(command, actor)
+    assert process.run.await_count == 2
+    operator.assert_awaited_once_with(actor)
+    create.assert_not_called()

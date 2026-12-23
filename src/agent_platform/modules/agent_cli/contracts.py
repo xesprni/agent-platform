@@ -37,6 +37,7 @@ class CliLimits:
     """协议上限，避免长标签、参数或命令输出进入日志。"""
 
     PROVIDER: Final = "cli"
+    MAX_MODEL_LENGTH: Final = 96
     MODEL_PATTERN: Final = r"^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$"
     VERSION: Final = re.compile(
         r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
@@ -54,8 +55,10 @@ type VersionKey = tuple[int, int, int, bool, tuple[tuple[int, int | str], ...]]
 
 def version_key(version: str) -> VersionKey:
     """按 SemVer 2.0 比较。忽略构建元数据，预发行数字段按整数排在非数字段前。"""
+    if len(version) > CliLimits.MAX_VERSION:
+        raise ValueError("版本号过长")
     match = CliLimits.VERSION.fullmatch(version)
-    if not match or len(version) > CliLimits.MAX_VERSION:
+    if not match:
         raise ValueError("需要完整的 SemVer 版本")
     major, minor, patch, prerelease = match.groups()
     parts: list[tuple[int, int | str]] = []
@@ -73,7 +76,7 @@ def version_key(version: str) -> VersionKey:
 class CliRelease(StrictModel):
     """部署者在所有 API 和 Agent Worker 预装的不可变本地 OCI 镜像。"""
 
-    version: str
+    version: str = Field(min_length=1, max_length=CliLimits.MAX_VERSION)
     image_id: str = Field(pattern="^[0-9a-f]{64}$")
 
     @field_validator("version")
@@ -90,6 +93,7 @@ class CliDeployment(StrictModel):
     releases: dict[CliId, Annotated[list[CliRelease], Field(max_length=CliLimits.MAX_IMAGES)]] = (
         Field(default_factory=dict)
     )
+    preset_ttl_seconds: int = Field(default=10, ge=1, le=60)
     concurrency: int = Field(default=3, ge=1, le=8)
     probe_seconds: int = Field(default=6, ge=1, le=15)
     request_seconds: int = Field(default=45, ge=1, le=90)
@@ -133,7 +137,7 @@ class CliConnect(StrictModel):
 
     cli: CliId
     name: str = Field(min_length=1, max_length=120, pattern=r".*\S.*")
-    model_id: str = Field(pattern=CliLimits.MODEL_PATTERN)
+    model_id: str = Field(pattern=CliLimits.MODEL_PATTERN, max_length=CliLimits.MAX_MODEL_LENGTH)
     version: str = Field(min_length=1, max_length=CliLimits.MAX_VERSION)
     api_key: SecretStr = Field(min_length=1, max_length=4096, repr=False)
 
@@ -179,6 +183,8 @@ class CliPreset(CliHealth):
     executable: str
     model_id: str | None
     credential: str | None
+    connectable: bool
+    model_hint: str | None = None
     version: str | None
 
 
@@ -222,3 +228,4 @@ class CliProgress(StrictModel):
     message: str
     receipt: CliReceipt | None = None
     error_code: str | None = None
+    status: int | None = Field(default=None, ge=400, le=599)

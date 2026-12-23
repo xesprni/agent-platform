@@ -1,6 +1,7 @@
 """CLI 探测、连接校验和 Worker 调用共用相同的注册表、镜像授权与并发边界。"""
 
 import asyncio
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from typing import Protocol
@@ -50,6 +51,11 @@ class CliRuntime:
         self.registry = registry or CliRegistry()
         self.slots = asyncio.Semaphore(deployment.concurrency)
         self._updating: set[str] = set()
+        self._probe_slots = asyncio.Semaphore(1)
+        self._directory_lock = asyncio.Lock()
+        self._preset_cache: tuple[CliPreset, ...] = ()
+        self._cache_deadline = 0.0
+        self._cache_key = ""
 
     @contextmanager
     def upgrade_slot(self, uid: str) -> Iterator[None]:
@@ -62,30 +68,44 @@ class CliRuntime:
         finally:
             self._updating.discard(uid)
 
-    async def _run(self, request: Invocation) -> str:
+    async def _run(self, request: Invocation, *, offline: bool = False) -> str:
         if request.release not in self.deployment.releases.get(request.adapter.cli, []):
             raise DomainError("CLI_REVOKED", "当前执行节点未批准此固定镜像，请核对部署清单", 409)
-        if self.slots.locked():
+        slots = self._probe_slots if offline else self.slots
+        if slots.locked():
             raise DomainError("CLI_BUSY", "CLI 执行名额已满，请稍后再试", 409)
-        async with self.slots:
+        async with slots:
             return await self.process.run(request)
 
-    async def inspect(self, adapter: CliAdapter, release: CliRelease) -> None:
+    async def inspect(
+        self, adapter: CliAdapter, release: CliRelease, *, offline: bool = False
+    ) -> None:
         """本地无网络探测，只返回与清单完全一致的版本。"""
         output = await self._run(
-            Invocation(adapter=adapter, release=release, seconds=self.deployment.probe_seconds)
+            Invocation(adapter=adapter, release=release, seconds=self.deployment.probe_seconds),
+            offline=offline,
         )
         if output not in adapter.version_outputs(release.version):
             raise DomainError("CLI_VERSION", "版本输出与部署清单不符，请核对镜像和入口", 409)
 
     async def presets(self) -> list[CliPreset]:
-        """顺序探测固定小目录，未配置的条目不产生 I/O。"""
+        """单进程合并相同目录探测。仅缓存一份无身份/凭据的部署信息，验连与执行始终实时探测。"""
+        async with self._directory_lock:
+            key = self.deployment.model_dump_json()
+            if self._cache_key != key or time.monotonic() >= self._cache_deadline:
+                self._preset_cache = tuple(await self._discover())
+                self._cache_key = key
+                self._cache_deadline = time.monotonic() + self.deployment.preset_ttl_seconds
+            return [preset.model_copy() for preset in self._preset_cache]
+
+    async def _discover(self) -> list[CliPreset]:
+        """顺序共用单个离线名额，取消后自动释放锁，不留后台任务。"""
         items = []
         for adapter in self.registry.all():
             version = None
             try:
                 release = self.deployment.latest(adapter.cli)
-                await self.inspect(adapter, release)
+                await self.inspect(adapter, release, offline=True)
                 version = release.version
                 health = CliHealth(
                     state=CliState.INSTALLED,
@@ -101,6 +121,8 @@ class CliRuntime:
                     name=adapter.name,
                     executable=adapter.executable,
                     model_id=adapter.default_model,
+                    connectable=bool(adapter.key_name and adapter.arguments),
+                    model_hint=adapter.model_hint,
                     credential=adapter.key_name,
                     version=version,
                     state=health.state,

@@ -115,6 +115,14 @@ class ManagedSummarySlot(AgentMiddleware):
         return "SummarizationMiddleware"
 
 
+class DisabledFilesystem(AgentMiddleware):
+    """CLI 纯文本模式替换整个槽位。锁定 SDK 强制文件中间件含 read_file，不能传空列表。"""
+
+    @property
+    def name(self) -> str:
+        return "FilesystemMiddleware"
+
+
 class DisabledSubagents(AgentMiddleware):
     """替换默认子 Agent 中间件，不注册 task 或后台执行能力。"""
 
@@ -500,13 +508,18 @@ class AgentFactory:
             raise DomainError("AGENT_PERSISTENCE_CLOSED", "Agent 持久化尚未打开", 503)
         backend = StateBackend()
         sources = SkillPresentationPlan.create(TypeAdapter(list[JsonObject]).validate_python(build.claim.bundle.get("skills", []))).sources
+        filesystem = (
+            DisabledFilesystem()
+            if isinstance(build.model, CliChat) and not build.middleware.allowed_tools
+            else cast(AgentMiddleware, ManagedFilesystemMiddleware(
+                backend=backend, tools=sorted(RuntimeLimits.file_tools(build.config)),
+                guard=build.middleware.execute_tool_call))
+        )
         return create_deep_agent(model=build.model, tools=build.tools,
             system_prompt=build.config.prompt.system_prompt,
             backend=backend, checkpointer=self.persistence.checkpointer, store=self.persistence.store,
             skills=sources or None,
-            middleware=[cast(AgentMiddleware, ManagedFilesystemMiddleware(backend=backend,
-                            tools=sorted(RuntimeLimits.file_tools(build.config)), guard=build.middleware.execute_tool_call)),
-                        ManagedSummarySlot(), DisabledSubagents(),
+            middleware=[filesystem, ManagedSummarySlot(), DisabledSubagents(),
                         *([cast(AgentMiddleware, AgentSteeringMiddleware(build.middleware.steering, build.claim))]
                           if build.middleware.steering is not None else []), build.middleware],
             interrupt_on={name: {"allowed_decisions": ["approve", "reject"]} for name in build.interrupt_tools},

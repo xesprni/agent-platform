@@ -1,0 +1,5 @@
+# Linux 管理员策略覆盖镜像内策略目录，所有模型工具均拒绝执行。
+[[rule]]
+toolName = "*"
+decision = "deny"
+priority = 999

@@ -20,6 +20,20 @@ def _text(output: str) -> str:
 def _gemini(output: str) -> str:
     response = _OBJECT.validate_json(output)
     text = response.get("response")
+    stats = response.get("stats")
+    tools = stats.get("tools") if isinstance(stats, dict) else None
+    # 只信任明确报告零调用的版本，统计缺失、类型错误及矛盾记录全部拒绝。
+    if not isinstance(tools, dict) or tools.get("byName") != {}:
+        raise ValueError
+    for name in ("totalCalls", "totalSuccess", "totalFail", "totalDurationMs"):
+        count = tools.get(name, None if name == "totalCalls" else 0)
+        if type(count) is not int or count != 0:
+            raise ValueError
+    decisions = tools.get("totalDecisions", {})
+    if not isinstance(decisions, dict) or any(
+        type(count) is not int or count != 0 for count in decisions.values()
+    ):
+        raise ValueError
     if response.get("error") or not isinstance(text, str):
         raise ValueError
     return text
@@ -51,6 +65,7 @@ class CliAdapter:
     binary: str
     default_model: str | None = None
     key_name: str | None = None
+    model_hint: str | None = None
     arguments: tuple[str, ...] = ()
     environment: tuple[str, ...] = ()
     parse: Callable[[str], str] = _text
@@ -131,6 +146,7 @@ BUILTINS: Final = (
         binary="gemini",
         default_model="gemini-2.5-flash",
         key_name="GEMINI_API_KEY",
+        environment=("GEMINI_CLI_SYSTEM_SETTINGS_PATH=/etc/gemini-cli/settings.json",),
         arguments=("--output-format", "json", "--model", "{}"),
         parse=_gemini,
     ),
@@ -141,6 +157,7 @@ BUILTINS: Final = (
         binary="opencode",
         default_model="gpt-5.4",
         key_name="OPENAI_API_KEY",
+        model_hint="使用 OpenAI 提供商，只填模型 ID。",
         # 固定会话标题，避免 OpenCode 另发一次自动命名请求。
         arguments=(
             "run",

@@ -101,7 +101,7 @@ class AgentAssetService:
             raise DomainError("ASSET_NOT_FOUND", "资产不存在", 404)
         return row
 
-    async def metadata(self, asset_id: str, kind: str, actor: Actor) -> JsonObject:
+    async def metadata(self, asset_id: str, kind: str | tuple[str, ...], actor: Actor) -> JsonObject:
         """解析分页以外的已绑定资产标签，只查询一行元数据，不读取固定正文或秘密。"""
         asset = await self.get(asset_id, kind, actor, metadata_only=True)
         return {"id": asset.uid, "name": asset.name, "description": asset.description,
@@ -158,7 +158,16 @@ class AgentAssetService:
         return {"items": [{"id": asset.uid, "name": asset.name, "description": asset.description,
             "revision": asset.revision, "enabled": asset.enabled,
             "deleted_at": aware(asset.deleted_at).isoformat() if asset.deleted_at else None, "has_credential": bool(asset.encrypted_credential),
-            **(public_model_config(revision.config) if asset.kind == AssetKinds.MODEL else revision.config)} for asset, revision in rows], "total": total or 0}
+            **self._list_config(asset.kind, revision.config, include_binding=kind == AssetKinds.CLI)} for asset, revision in rows], "total": total or 0}
+
+    @staticmethod
+    def _list_config(kind: str, config: JsonObject, *, include_binding: bool) -> JsonObject:
+        """混合模型目录只返回选择器所需公开信息。内部 CLI 服务单独解析绑定。"""
+        if kind == AssetKinds.MODEL:
+            return public_model_config(config)
+        if kind == AssetKinds.CLI and not include_binding:
+            return {"provider": CliLimits.PROVIDER, "model_ids": config["model_ids"]}
+        return config
 
     async def model_catalog(self, asset_id: str, query: ModelCatalogQuery, actor: Actor) -> JsonObject:
         """固定修订模型目录；有界投影不解密凭据或发送供应商网络请求。"""

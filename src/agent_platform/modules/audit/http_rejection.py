@@ -6,7 +6,7 @@ import logging
 from fastapi import Request
 
 from agent_platform.api.middleware.access_fields import safe_request_path
-from agent_platform.modules.audit.models import AuditRecord
+from agent_platform.modules.audit.models import RESOURCE_ID_CHARS, AuditRecord
 from agent_platform.shared.request_context import write_event
 
 logger = logging.getLogger("agent_platform.security")
@@ -30,6 +30,11 @@ async def record_http_rejection(request: Request, status: int, code: str) -> Non
             metrics.audit_failures.inc()
         write_event(logger, "security.audit.unavailable", fields)
         return
+    resource = safe_request_path(request.url.path)
+    if len(resource) > RESOURCE_ID_CHARS:
+        # UUID 等长参数会挤掉末尾动作甚至使审计写入失败。优先保留服务端路由模板。
+        route = request.scope.get("route")
+        resource = safe_request_path(getattr(route, "path", resource))[:RESOURCE_ID_CHARS]
     try:
         async with asyncio.timeout(2):
             # 先释放失败用例的行锁，独立审计事务不能等待本请求尚未退出的业务事务。
@@ -51,7 +56,7 @@ async def record_http_rejection(request: Request, status: int, code: str) -> Non
                     if status >= 500
                     else "rejected",
                     trace_id=trace,
-                    resource_id=safe_request_path(request.url.path)[:160],
+                    resource_id=resource,
                     payload={"method": request.method, "status": status, "error_code": code},
                 )
             )

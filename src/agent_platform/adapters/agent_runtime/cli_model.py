@@ -11,6 +11,7 @@ from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import PrivateAttr
 
 from agent_platform.adapters.agent_cli.runtime import CliRuntime
+from agent_platform.adapters.agent_runtime.context_compaction import ContextLimits
 from agent_platform.modules.agent_cli.contracts import CliBinding
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import canonical_json
@@ -73,7 +74,7 @@ class CliChat(BaseChatModel):
         reply = await endpoint.runtime.complete(
             endpoint.binding, endpoint.key, canonical_json(self._get_request_payload(messages))
         )
-        # 各家 CLI 没有统一的服务端输出上限，按 UTF-8 字节保守约束平台接收量。
-        if len(reply.encode()) > endpoint.max_tokens:
+        # 与上下文估算共用每 token 字节数，原始输出另受进程级硬上限约束。
+        if len(reply.encode()) > endpoint.max_tokens * ContextLimits.ESTIMATED_BYTES_PER_TOKEN:
             raise DomainError("CLI_OUTPUT_LIMIT", "CLI 回复超过输出预算，请调整输出上限", 409)
         return ChatResult(generations=[ChatGeneration(message=AIMessage(content=reply))])

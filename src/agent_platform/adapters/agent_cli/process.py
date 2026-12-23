@@ -1,15 +1,18 @@
-"""仅调用 Linux rootless Podman 的本地镜像。无主机目录、用户配置或引擎套接字挂载。"""
+"""仅调用 Linux rootless Podman 的本地镜像。仅 Gemini 挂载包内只读策略，禁止用户配置或引擎套接字挂载。"""
 
 import asyncio
 import os
 import signal
 from contextlib import suppress
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Final
 from uuid import uuid4
 
+from anyio import CancelScope
+
 from agent_platform.adapters.agent_cli.registry import CliAdapter
-from agent_platform.modules.agent_cli.contracts import CliLimits, CliRelease
+from agent_platform.modules.agent_cli.contracts import CliId, CliLimits, CliRelease
 from agent_platform.shared.contracts import DomainError
 
 
@@ -29,9 +32,13 @@ class PodmanProcess:
     """每次调用独立容器。外层超时或取消主动回收，conmon 另设容器硬时限兜底。"""
 
     BINARY: Final = "/usr/bin/podman"
-    CLEANUP_SECONDS: Final = 3
+    CLEANUP_SECONDS: Final = 10
+    GEMINI_POLICY: Final = Path(__file__).resolve().with_name("gemini_policy")
     OPTIONS: Final = (
         "--rm",
+        "--stop-timeout=0",
+        "--init",
+        "--read-only-tmpfs=false",
         "--pull=never",
         "--read-only",
         "--http-proxy=false",
@@ -41,10 +48,11 @@ class PodmanProcess:
         "--user=65532:65532",
         "--pids-limit=128",
         "--memory=1g",
+        "--memory-swap=1g",
         "--cpus=1",
-        "--tmpfs=/tmp:rw,nosuid,nodev,size=128m,mode=1777",
+        "--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=128m,mode=1777",
         # Codex 拒绝在系统临时目录下创建辅助入口。单独隔离 HOME，结束后和工作目录一起丢弃。
-        "--tmpfs=/home/agent:rw,nosuid,nodev,size=128m,mode=1777",
+        "--tmpfs=/home/agent:rw,nosuid,nodev,noexec,size=128m,mode=1777",
         "--env=HOME=/home/agent",
         "--workdir=/tmp",
         "--env=NO_COLOR=1",
@@ -74,6 +82,15 @@ class PodmanProcess:
             f"--timeout={call.seconds}",
             f"--entrypoint={adapter.executable}",
         ]
+        if adapter.cli == CliId.GEMINI:
+            # 仅挂载包内管理员配置，屏蔽镜像默认策略，也不接受外部路径。
+            policy = self.GEMINI_POLICY
+            if (
+                not (policy / "policies/deny.toml").is_file()
+                or not (policy / "settings.json").is_file()
+            ):
+                raise DomainError("CLI_POLICY", "Gemini 禁工具策略缺失，请重新部署", 503)
+            options.append(f"--mount=type=bind,src={policy},dst=/etc/gemini-cli,ro=true")
         args = ["--version"]
         if call.model is None:
             options.append("--network=none")
@@ -84,6 +101,7 @@ class PodmanProcess:
             options.extend(("--network=agent-cli", f"--env={adapter.key_name}"))
             options.extend(f"--env={item}" for item in adapter.environment)
             args = [item.format(call.model) for item in adapter.arguments]
+        process = None
         try:
             async with asyncio.timeout(call.seconds):
                 process = await asyncio.create_subprocess_exec(
@@ -100,13 +118,7 @@ class PodmanProcess:
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                 )
-                try:
-                    return await self._exchange(process, call.prompt)
-                finally:
-                    if process.returncode is None:
-                        with suppress(ProcessLookupError):
-                            os.killpg(process.pid, signal.SIGKILL)
-                        await self._cleanup(process, name)
+                return await self._exchange(process, call.prompt)
         except TimeoutError:
             raise DomainError("CLI_TIMEOUT", "CLI 调用超时，请检查网络与主机资源", 504) from None
         except OSError:
@@ -114,27 +126,77 @@ class PodmanProcess:
                 "CLI_RUNTIME", "无法启动隔离运行时，请检查 Podman 安装与权限", 503
             ) from None
 
-    async def _cleanup(self, process: asyncio.subprocess.Process, name: str) -> None:
-        """只允许清理本次服务端生成的容器名。失败时仍有 --timeout 和 --rm。"""
-        with suppress(TimeoutError, OSError):
+        finally:
+            # 调用时限和回收时限分离。断流引起的 AnyIO 取消不能打断回收。
+            if process is not None:
+                with CancelScope(shield=True):
+                    try:
+                        if process.returncode is None:
+                            self._kill_group(process)
+                            await self._cleanup(name)
+                    finally:
+                        # 超限时读取任务可能先退出。排空有限管道尾部，避免 wait 卡在暂停读取。
+                        await asyncio.gather(
+                            *(
+                                self._discard(stream)
+                                for stream in (process.stdout, process.stderr)
+                                if stream
+                            ),
+                            return_exceptions=True,
+                        )
+                        await process.wait()
+
+    @staticmethod
+    async def _discard(stream: asyncio.StreamReader) -> None:
+        while await stream.read(8192):
+            pass
+
+    @staticmethod
+    def _kill_group(process: asyncio.subprocess.Process) -> None:
+        with suppress(ProcessLookupError):
+            os.killpg(process.pid, signal.SIGKILL)
+
+    async def _cleanup(self, name: str) -> None:
+        """立即强制回收本次容器。回收命令也独占进程组，异常时由 --timeout 和 --rm 兜底。"""
+        cleanup = None
+        try:
             async with asyncio.timeout(self.CLEANUP_SECONDS):
                 cleanup = await asyncio.create_subprocess_exec(
                     self.BINARY,
                     "rm",
                     "--force",
+                    "--time=0",
                     name,
                     cwd="/",
                     env=self._environment(),
+                    start_new_session=True,
                     stdin=asyncio.subprocess.DEVNULL,
                     stdout=asyncio.subprocess.DEVNULL,
                     stderr=asyncio.subprocess.DEVNULL,
                 )
-                try:
-                    await asyncio.gather(process.wait(), cleanup.wait())
-                finally:
-                    if cleanup.returncode is None:
-                        cleanup.kill()
-                        await cleanup.wait()
+                await cleanup.wait()
+        except (TimeoutError, OSError):
+            pass
+        finally:
+            if cleanup is not None and cleanup.returncode is None:
+                self._kill_group(cleanup)
+                await cleanup.wait()
+
+    @staticmethod
+    async def _write(stream: asyncio.StreamWriter, prompt: bytes) -> None:
+        """子进程提前拒绝时仍读取其退出码和诊断，不将管道关闭误报为引擎故障。"""
+        try:
+            with suppress(BrokenPipeError, ConnectionResetError):
+                stream.write(prompt)
+                await stream.drain()
+        except asyncio.CancelledError:
+            # 子进程不读 stdin 时 close 会等待缓冲区排空，取消必须立即丢弃待写数据。
+            stream.transport.abort()
+            raise
+        finally:
+            stream.close()
+            with suppress(BrokenPipeError, ConnectionResetError):
+                await stream.wait_closed()
 
     @staticmethod
     async def _read(stream: asyncio.StreamReader) -> bytes:
@@ -149,15 +211,14 @@ class PodmanProcess:
         """并行排空两条管道并限制内存。只识别明确认证拒绝，其他错误保守分类。"""
         if not process.stdin or not process.stdout or not process.stderr:
             raise DomainError("CLI_RUNTIME", "CLI 管道不可用", 503)
-        process.stdin.write(prompt)
-        process.stdin.close()
-        readers = [
-            asyncio.create_task(self._read(stream)) for stream in (process.stdout, process.stderr)
-        ]
+        stdout_task = asyncio.create_task(self._read(process.stdout))
+        stderr_task = asyncio.create_task(self._read(process.stderr))
+        writer = asyncio.create_task(self._write(process.stdin, prompt))
         try:
-            stdout, stderr = await asyncio.gather(*readers)
+            stdout, stderr, _ = await asyncio.gather(stdout_task, stderr_task, writer)
             code = await process.wait()
         finally:
+            readers = (stdout_task, stderr_task, writer)
             for task in readers:
                 task.cancel()
             await asyncio.gather(*readers, return_exceptions=True)

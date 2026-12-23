@@ -1,12 +1,17 @@
 """真实 MySQL、Agent 受理与 Deep Agents 图，仅替换 Podman 进程。"""
 
 import asyncio
+import json
 
+import httpx
 import pytest
+from runtime_fixtures import human_access_token
 from sqlalchemy import select
 
 from agent_platform.adapters.agent_cli.process import Invocation
 from agent_platform.adapters.agent_cli.runtime import CliRuntime
+from agent_platform.api.app import create_app
+from agent_platform.bootstrap.database import utcnow
 from agent_platform.modules.agent_cli.contracts import (
     CliConnect,
     CliDeployment,
@@ -29,6 +34,11 @@ from agent_platform.modules.agents.schemas import (
     UpdateAgentCommand,
 )
 from agent_platform.modules.agents.worker import AgentWorker
+from agent_platform.modules.audit.models import AuditRecord
+from agent_platform.modules.identity.models import Identity
+from agent_platform.modules.identity.schemas import HumanPermissions, Permission
+from agent_platform.modules.identity.service import IdentityService
+from agent_platform.modules.identity.session_models import AuthSession
 from agent_platform.shared.contracts import DomainError
 
 pytestmark = pytest.mark.integration
@@ -54,8 +64,21 @@ class IsolatedCli:
 
 
 @pytest.fixture
-async def connected(environment):
-    database, settings, runtime, _, actor = environment
+async def credentials(environment):
+    """人工写入使用测试租户真实的完整 MFA 会话，生产入口与测试共用实时复查。"""
+    database, settings, _, _, actor = environment
+    settings.bootstrap_tenant_id = actor.tenant_id
+    settings.local_dev_skip_mfa = False
+    token = await human_access_token(database, settings, actor)
+    async with database.sessions() as session:
+        current = await IdentityService(session, settings).authenticate(token)
+    return token, current
+
+
+@pytest.fixture
+async def connected(environment, credentials):
+    database, settings, runtime, _, _ = environment
+    _, actor = credentials
     first = CliRelease(version="1.9.1", image_id="1" * 64)
     settings.agent_cli = CliDeployment(releases={CliId.CODEX: [first]})
     process = IsolatedCli()
@@ -75,13 +98,15 @@ async def connected(environment):
         profile = await AgentProfileService(session, settings).publish(receipt.profile_id, 1, actor)
         assert profile["dependency_bindings"]["model_revision"] == 1
         assert profile["visibility"] == "private"
+        assert profile["config"]["model"]["max_tokens"] == 160_000
+        assert profile["config"]["model"]["retry"]["max_retries"] == 0
     settings.agent_cli.releases[CliId.CODEX].append(CliRelease(version="1.10.0", image_id="2" * 64))
-    return receipt, process
+    return receipt, process, actor
 
 
 async def test_cli_upgrade_preserves_snapshot_and_real_worker(environment, connected):
     database, settings, runtime, persistence, actor = environment
-    receipt, process = connected
+    receipt, process, actor = connected
     identifier = receipt.connection.id
     async with database.sessions() as session:
         service = CliService(session, settings, runtime.cli)
@@ -128,12 +153,16 @@ async def test_cli_upgrade_preserves_snapshot_and_real_worker(environment, conne
     assert run["status"] == "SUCCEEDED", run
     assert run["result"]["content"] == "已收到"
     assert process.calls[-1].release.version == "1.9.1"
+    assert all(
+        tool not in process.calls[-1].prompt for tool in (b"read_file", b"write_file", b"edit_file")
+    )
     assert "temporary-key" not in str(run)
 
     # 显式创建下一版并发布后，新会话才真正切到已升级的镜像。
     async with database.sessions() as session:
         profiles = AgentProfileService(session, settings)
         previous = await profiles.describe(await profiles.get(receipt.profile_id, actor))
+        assert "r1" in previous["dependency_notice"] and "r2" in previous["dependency_notice"]
         update = UpdateAgentCommand.model_validate(
             {"expected_revision": 1, "config": previous["config"]}
         )
@@ -153,7 +182,7 @@ async def test_cli_upgrade_preserves_snapshot_and_real_worker(environment, conne
 
 async def test_cli_failure_concurrency_and_tenant(environment, connected):
     database, settings, runtime, _, actor = environment
-    receipt, process = connected
+    receipt, process, actor = connected
     identifier = receipt.connection.id
     command = CliUpgrade(expected_revision=1, target_version="1.10.0")
     async with database.sessions() as session:
@@ -193,7 +222,7 @@ async def test_cli_failure_concurrency_and_tenant(environment, connected):
 async def test_cli_stream_disconnect_and_post_commit_failure(environment, connected):
     """预检期间断开可安全释放名额。已提交后的版本异常必须报告新修订。"""
     database, settings, runtime, _, actor = environment
-    receipt, process = connected
+    receipt, process, actor = connected
     identifier = receipt.connection.id
     command = CliUpgrade(expected_revision=1, target_version="1.10.0")
     async with database.sessions() as session:
@@ -218,3 +247,378 @@ async def test_cli_stream_disconnect_and_post_commit_failure(environment, connec
         assert event.receipt.connection.revision == 2
         assert (await service.connections(actor, 0, 10)).items[0].revision == 2
         assert len([call for call in process.calls if call.prompt]) == 2
+
+
+ROOT = "/admin/riskcenter/agent-cli"
+CONNECTIONS = ROOT + "/connections"
+MODELS = "/admin/riskcenter/model-connections"
+UPGRADE = {"expected_revision": 1, "target_version": "1.10.0"}
+CONNECT = dict(
+    cli="codex", name="隔离连接", model_id="demo", api_key="temporary-key", version="1.10.0"
+)
+
+
+def cli_client(environment, settings, token):
+    """使用生产路由、中间件和异常处理器，复用隔离测试数据库与运行时。"""
+    database, _, runtime, _, _ = environment
+    app = create_app(settings)
+    app.state.database = database
+    app.state.runtime = runtime
+    return httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://test",
+        headers={"Authorization": f"Bearer {token}"},
+    )
+
+
+@pytest.fixture
+async def browser(environment, credentials):
+    async with cli_client(environment, environment[1], credentials[0]) as client:
+        yield client
+
+
+async def rejections(database, actor):
+    async with database.sessions() as session:
+        return (
+            await session.scalars(
+                select(AuditRecord)
+                .where(
+                    AuditRecord.tenant_id == actor.tenant_id,
+                    AuditRecord.action == "http.request.rejected",
+                )
+                .order_by(AuditRecord.id)
+            )
+        ).all()
+
+
+def progress(response):
+    assert response.status_code == 200
+    assert response.headers["content-type"].startswith("application/x-ndjson")
+    assert "temporary-key" not in response.text
+    return [json.loads(line) for line in response.text.splitlines()]
+
+
+async def test_cli_http_preflight_stream_and_audit(environment, connected, browser):
+    receipt, process, actor = connected
+    base = f"{CONNECTIONS}/{receipt.connection.id}"
+    path = base + "/upgrade"
+    assert (await browser.get(ROOT + "/presets", headers={"Authorization": ""})).status_code == 401
+    before = len(process.calls)
+    for payload, status in [
+        ({**UPGRADE, "expected_revision": 2}, 409),
+        ({**UPGRADE, "target_version": "2.0.0"}, 409),
+        ({**UPGRADE, "expected_revision": 0}, 422),
+    ]:
+        response = await browser.post(path, json=payload)
+        assert response.status_code == status, response.text
+        assert response.headers["content-type"].startswith("application/json")
+    assert len(process.calls) == before
+    process.fail = True
+    error = progress(await browser.post(path, json=UPGRADE))[-1]
+    assert error["error_code"] == "CLI_UPDATE_FAILED" and error["status"] == 422
+    assert [row.payload["status"] for row in await rejections(environment[0], actor)] == [
+        401,
+        409,
+        409,
+        422,
+        422,
+    ]
+    assert (await rejections(environment[0], actor))[-1].resource_id.endswith("/{asset_id}/upgrade")
+    process.fail = False
+    events = progress(await browser.post(path, json=UPGRADE))
+    assert len(events) == 4 and events[-1]["receipt"]["connection"]["revision"] == 2
+    disabled = await browser.post(
+        base + "/enabled", json={"expected_revision": 2, "enabled": False}
+    )
+    assert disabled.status_code == 200 and not disabled.json()["enabled"]
+    assert (await browser.post(path, json={**UPGRADE, "expected_revision": 3})).status_code == 409
+
+
+async def test_cli_http_metadata_and_tenant_boundaries(environment, connected, browser):
+    from uuid import uuid4
+
+    from identity_fixtures import ActorFixtureOptions, persisted_actor
+
+    database, settings, _, _, _ = environment
+    receipt, process, actor = connected
+    base = f"{CONNECTIONS}/{receipt.connection.id}"
+    model = f"{MODELS}/{receipt.connection.id}"
+    assert (await browser.get(MODELS)).json()["total"] == 0
+    assert (await browser.get(model)).status_code == 404
+    for path in [
+        MODELS + "?include_cli=true",
+        model + "?metadata_only=true",
+        model + "/catalog",
+        CONNECTIONS,
+    ]:
+        response = await browser.get(path)
+        assert response.status_code == 200
+        assert not any(item in response.text for item in ("image_id", "temporary-key", "binding"))
+    other_settings = settings.model_copy(update={"bootstrap_tenant_id": f"cli-{uuid4()}"})
+    other = await persisted_actor(
+        database,
+        ActorFixtureOptions(tenant_id=other_settings.bootstrap_tenant_id, username="cli-other"),
+    )
+    token = await human_access_token(database, other_settings, other)
+    async with cli_client(environment, other_settings, token) as outsider:
+        directory = await outsider.get(ROOT + "/presets")
+        assert directory.status_code == 200
+        assert all(item["connectable"] == bool(item["credential"]) for item in directory.json())
+        assert (await outsider.get(CONNECTIONS)).json()["total"] == 0
+        before = len(process.calls)
+        for suffix, payload in [
+            ("/verify", {"expected_revision": 1}),
+            ("/check", {"expected_revision": 1}),
+            ("/upgrade", UPGRADE),
+            ("/enabled", {"expected_revision": 1, "enabled": False}),
+        ]:
+            denied = await outsider.post(base + suffix, json=payload)
+            assert denied.status_code == 404 and receipt.connection.name not in denied.text
+        assert len(process.calls) == before
+        assert [row.payload["status"] for row in await rejections(database, other)] == [404] * 4
+        for path in [model + "?metadata_only=true", model + "/catalog"]:
+            assert (await outsider.get(path)).status_code == 404
+        created = await outsider.post(CONNECTIONS, json=CONNECT)
+        assert created.status_code == 201 and "temporary-key" not in created.text
+        assert (
+            await browser.get(f"{MODELS}/{created.json()['connection']['id']}?metadata_only=true")
+        ).status_code == 404
+        assert (await browser.get(CONNECTIONS)).json()["total"] == 1
+
+
+async def test_cli_http_forbidden(environment, connected):
+    from agent_platform.api.dependencies import get_actor
+
+    receipt, process, actor = connected
+    database, settings, runtime, _, _ = environment
+    app = create_app(settings)
+    app.state.database = database
+    app.state.runtime = runtime
+    # 人工账号默认具有连接权限，仅此用例注入缺失能力的主体，仍走真实授权与拒绝审计。
+    app.dependency_overrides[get_actor] = lambda: actor.model_copy(
+        update={"permissions": frozenset()}
+    )
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://test"
+    ) as client:
+        before = len(process.calls)
+        assert (await client.get(ROOT + "/presets")).status_code == 403
+        assert (await client.post(CONNECTIONS, json=CONNECT)).status_code == 403
+        assert (
+            await client.post(f"{CONNECTIONS}/{receipt.connection.id}/upgrade", json=UPGRADE)
+        ).status_code == 403
+        assert len(process.calls) == before
+        assert [row.payload["status"] for row in await rejections(database, actor)] == [403] * 3
+
+
+@pytest.mark.parametrize("operation", ["connect", "upgrade"])
+@pytest.mark.parametrize("revoke", ["session", "identity", "permission"])
+async def test_cli_http_revoke_during_verification(
+    environment, connected, browser, monkeypatch, operation, revoke
+):
+    database, _, _, _, _ = environment
+    receipt, process, actor = connected
+    run = process.run
+    denied = 403 if revoke == "permission" else 401
+
+    async def revoke_before_return(call):
+        reply = await run(call)
+        if call.prompt and revoke == "permission":
+            # 人工能力以账号类型固定映射。仅在此测试进程收窄普通账号能力，复查走真实读取链。
+            permission = Permission.EDIT if operation == "connect" else Permission.CONNECTION_MANAGE
+            monkeypatch.setattr(
+                HumanPermissions, "STANDARD", HumanPermissions.STANDARD - {permission}
+            )
+        elif call.prompt:
+            async with database.sessions.begin() as session:
+                if revoke == "identity":
+                    identity = await session.get(Identity, actor.internal_id)
+                    identity.enabled = False
+                else:
+                    row = await session.scalar(
+                        select(AuthSession).where(
+                            AuthSession.identity_id == actor.internal_id,
+                            AuthSession.revoked_at.is_(None),
+                        )
+                    )
+                    row.revoked_at = utcnow()
+        return reply
+
+    monkeypatch.setattr(process, "run", revoke_before_return)
+    if operation == "connect":
+        response = await browser.post(CONNECTIONS, json=CONNECT)
+        assert response.status_code == denied, response.text
+    else:
+        response = await browser.post(
+            f"{CONNECTIONS}/{receipt.connection.id}/upgrade", json=UPGRADE
+        )
+        assert progress(response)[-1]["status"] == denied
+    assert (await rejections(database, actor))[-1].payload["status"] == denied
+    async with database.sessions() as session:
+        revisions = (
+            await session.scalars(
+                select(AgentAsset.revision).where(AgentAsset.tenant_id == actor.tenant_id)
+            )
+        ).all()
+        assert revisions == [1]
+
+
+@pytest.mark.parametrize("unexpected", [True, False])
+async def test_cli_http_releases_lock_before_error_event(
+    environment, connected, browser, monkeypatch, unexpected
+):
+    from agent_platform.api.agents import cli as routes
+
+    receipt, _, actor = connected
+    original = routes.record_http_rejection
+    observed = []
+
+    async def fail_locked(self, asset_id, command, current):
+        await self.get(asset_id, AssetKinds.CLI, current, lock=True)
+        if unexpected:
+            raise RuntimeError("temporary-key")
+        raise DomainError("REVISION_CONFLICT", "其他请求已更改修订", 409)
+
+    async def audit(request, status, code):
+        observed.append(request.state.business_session.in_transaction())
+        await original(request, status, code)
+
+    monkeypatch.setattr(AgentAssetService, "revise_cli", fail_locked)
+    monkeypatch.setattr(routes, "record_http_rejection", audit)
+    error = progress(
+        await browser.post(f"{CONNECTIONS}/{receipt.connection.id}/upgrade", json=UPGRADE)
+    )[-1]
+    assert observed == [False]
+    assert error["status"] == (500 if unexpected else 409)
+    assert error["error_code"] == (
+        "CLI_UPGRADE_RESULT_UNKNOWN" if unexpected else "REVISION_CONFLICT"
+    )
+    assert (await rejections(environment[0], actor))[-1].payload["error_code"] == error[
+        "error_code"
+    ]
+    assert (await browser.get(CONNECTIONS)).json()["items"][0]["revision"] == 1
+
+
+@pytest.mark.parametrize("length", [400, 513])
+async def test_cli_summary_and_followup_model_attempt(environment, connected, monkeypatch, length):
+    """真实压缩、模型账本、凭据和续答，超额回退索引且不重发。"""
+    from langchain_core.messages import AIMessage, HumanMessage
+
+    from agent_platform.adapters.agent_runtime.access import RuntimeAssetAccess
+    from agent_platform.adapters.agent_runtime.budget import AgentBudget
+    from agent_platform.adapters.agent_runtime.context_compaction import ContextCompactor
+    from agent_platform.adapters.agent_runtime.factory import ModelGateway
+    from agent_platform.modules.agents.schemas import AgentConfig
+    from agent_platform.modules.runs.service import RunService
+
+    database, settings, runtime, _, _ = environment
+    receipt, process, actor = connected
+    async with database.sessions() as session:
+        profiles = AgentProfileService(session, settings)
+        detail = await profiles.describe(await profiles.get(receipt.profile_id, actor))
+        config = AgentConfig.model_validate(detail["config"])
+    conversations = ConversationService(database, settings)
+    thread = await conversations.create(CreateThreadCommand(profile_id=receipt.profile_id), actor)
+    accepted = await conversations.send(
+        thread["id"], SendMessageCommand(content="继续", idempotency_key="compact"), actor
+    )
+    claim = await RunService(database, settings).claim(accepted["id"], kind="AGENT")
+    budget = AgentBudget(database, claim, config)
+    await budget.start()
+    run = process.run
+    requests = []
+
+    async def respond(call):
+        reply = await run(call)
+        if not call.prompt:
+            return reply
+        requests.append(call)
+        return "摘" * length if "压缩为简短事实摘要".encode() in call.prompt else "答" * 5000
+
+    monkeypatch.setattr(process, "run", respond)
+
+    async def emit(kind, payload):
+        assert "temporary-key" not in str(payload)
+
+    async with httpx.AsyncClient(trust_env=False) as client:
+        gateway = ModelGateway(
+            RuntimeAssetAccess(database, settings, claim), claim, config, client, cli=runtime.cli
+        )
+        compactor = ContextCompactor(
+            window=gateway.window(),
+            summarize=lambda messages: gateway.summarize(messages, budget),
+            emit=emit,
+        )
+        history = await compactor.compact(
+            [
+                HumanMessage(content="原始目标"),
+                AIMessage(content="历史" * 4000),
+                HumanMessage(content="继续"),
+            ],
+            input_target=2000,
+        )
+        assert history[0].text == "原始目标" and history[-1].text == "继续"
+        assert ("摘" * length if length <= 512 else "仅索引") in history[1].text
+        answer = await (await gateway.model(budget)).ainvoke(history)
+        assert answer.text == "答" * 5000
+        assert len(requests) == 2
+
+
+async def test_cli_gemini_http_with_isolated_process(
+    environment, credentials, browser, tmp_path, monkeypatch
+):
+    """走真实进程和管道，用临时可执行文件验证隔离参数、拒绝工具、回收超时与预设合并。"""
+    import sys
+
+    from agent_platform.adapters.agent_cli.process import PodmanProcess
+
+    _, settings, runtime, _, _ = environment
+    settings.agent_cli = CliDeployment(
+        releases={CliId.GEMINI: [CliRelease(version="1.10.0", image_id="b" * 64)]},
+        request_seconds=1,
+        concurrency=1,
+    )
+    runtime.cli = CliRuntime(settings.agent_cli)
+    binary = tmp_path / "podman"
+    log = tmp_path / "calls"
+    binary.write_text(f"""#!{sys.executable}
+import sys,os,json,time
+with open({str(log)!r}, "a") as record:
+    print(json.dumps(sys.argv[1:]),file=record)
+if sys.argv[1]=='rm':
+    sys.exit(0)
+if '--version' in sys.argv:
+    print('1.10.0')
+    sys.exit(0)
+model=sys.argv[sys.argv.index('--model')+1]
+if model=='timeout':
+    time.sleep(10)
+print(json.dumps(dict(response="OK",stats=dict(tools=dict(totalCalls=int(model=='tool'),byName={{}})))))
+""")
+    binary.chmod(0o700)
+    monkeypatch.setattr(PodmanProcess, "BINARY", str(binary))
+    monkeypatch.setattr("os.geteuid", lambda: 1000)
+    results = await asyncio.gather(*(browser.get(ROOT + "/presets") for _ in range(4)))
+    assert all(result.status_code == 200 for result in results)
+    assert len(log.read_text().splitlines()) == 1
+    for model, expected in [("tool", 422), ("timeout", 422), ("safe", 201)]:
+        response = await browser.post(
+            CONNECTIONS, json={**CONNECT, "cli": "gemini", "model_id": model}
+        )
+        assert response.status_code == expected
+        assert "temporary-key" not in response.text
+    assert (await browser.get(CONNECTIONS)).json()["total"] == 1
+    calls = [json.loads(line) for line in log.read_text().splitlines()]
+    assert "temporary-key" not in str(calls)
+    (cleanup,) = [args for args in calls if args[0] == "rm"]
+    assert cleanup[:3] == ["rm", "--force", "--time=0"]
+    for args in calls:
+        if args[0] == "run":
+            assert {
+                "--stop-timeout=0",
+                "--init",
+                "--read-only-tmpfs=false",
+                "--memory-swap=1g",
+                "--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=128m,mode=1777",
+                f"--mount=type=bind,src={PodmanProcess.GEMINI_POLICY},dst=/etc/gemini-cli,ro=true",
+            } <= set(args)

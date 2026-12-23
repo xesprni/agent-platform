@@ -50,10 +50,10 @@ async def create_model(command: ModelConnectionCommand, session: SessionDep, set
 @router.get("/model-connections/{asset_id}")
 async def model(asset_id: str, session: SessionDep, settings: SettingsDep, actor: ActorDep,
                 metadata_only: bool = False) -> JsonObject:
-    """默认保留完整公开详情；轻量模式仅返回资产元数据。"""
+    """完整详情限 HTTP 模型。metadata_only 同时可解析 CLI 标签，绝不加载绑定或凭据。"""
     service = AgentAssetService(session, settings)
     if metadata_only:
-        return await service.metadata(asset_id, AssetKinds.MODEL, actor)
+        return await service.metadata(asset_id, AssetKinds.AGENT_MODELS, actor)
     return await service.describe(await service.get(asset_id, AssetKinds.MODEL, actor))
 
 

@@ -495,6 +495,27 @@ class SessionService:
             raise self.invalid()
         return identity, row
 
+    async def lock_current_actor(self, actor: Actor) -> Actor:
+        """耗时 I/O 后按身份、会话、因子顺序锁定并重新授权，锁保留到调用方短事务结束。"""
+        identity, row = await self.require_session(actor)
+        factor = await self._factor(identity)
+        now = await database_now(self.session)
+        if (
+            actor.id != identity.uid
+            or actor.tenant_id != identity.tenant_id
+            or actor.token_expires_at is None
+            or actor.token_expires_at <= now
+            or row.effective_expires_at <= now
+            or row.access_level(
+                factor_enabled=factor is not None,
+                local_dev_skip_mfa=self.settings.local_dev_skip_mfa,
+            )
+            != SessionAccess.FULL
+        ):
+            raise self.invalid()
+        current = await AuthorizationReader(self.session).actor(identity)
+        return current.model_copy(update={"permissions": actor.permissions & current.permissions})
+
     async def refresh(self, token: str, metadata: LoginMetadata | None = None) -> SessionGrant:
         """只消费当前部署的单代刷新；跨部署拒绝不能触发原会话重放撤销。"""
         if not 32 <= len(token) <= 128:
