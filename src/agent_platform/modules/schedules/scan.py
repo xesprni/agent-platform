@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
+from itertools import batched
 
 from pydantic import Field, JsonValue, field_validator, model_validator
 from sqlalchemy import select
@@ -20,8 +21,7 @@ from agent_platform.modules.runs.business_identity import BusinessId
 from agent_platform.modules.runs.schemas import (
     GenericRunCommand,
     RunClaim,
-    RunOrigin,
-    RunSourceKind,
+    RunLimits,
 )
 from agent_platform.modules.runs.service import RunService
 from agent_platform.modules.runs.snapshots import DbSnapshotStore
@@ -76,7 +76,12 @@ class DataScanRunner:
         connection = ConnectionSnapshot.model_validate(claim.bundle["connection"])
         schedule_id = str(claim.inputs["schedule_id"])
         async with self.database.sessions() as session:
-            schedule_internal_id = await session.scalar(select(Schedule.id).where(Schedule.uid == parse_public_uid(schedule_id), Schedule.tenant_id == claim.context.tenant_id))
+            schedule_internal_id = await session.scalar(
+                select(Schedule.id).where(
+                    Schedule.uid == parse_public_uid(schedule_id),
+                    Schedule.tenant_id == claim.context.tenant_id,
+                )
+            )
         if schedule_internal_id is None:
             raise DomainError("SCAN_NOT_ACTIVE", "扫描计划不存在", 409)
         window_end = datetime.fromisoformat(str(claim.inputs["window_end"]))
@@ -129,44 +134,22 @@ class DataScanRunner:
                     "caught_up": True,
                 }
             events = self._events(rows, cursor, window_end, spec.batch_size)
-            for event in events:
-                payload: JsonObject = {
-                    **event.data,
-                    "request_id": f"scan:{digest({'schedule': schedule_id, 'event': event.event_id})}",
-                    "scenario": scenario,
-                    "subject_id": event.subject_id,
-                    "event_time": event.event_time.isoformat(),
-                    "data": event.data,
-                }
+            for batch in batched(events, RunLimits.SCAN_ACCEPT_BATCH):
+                commands = tuple(self._command(claim, scenario, event) for event in batch)
                 async with self.database.sessions.begin() as session:
-                    schedule = await self._locked_schedule(session, schedule_internal_id, claim)
-                    await self.runs.fenced(session, claim)
+                    schedule = await self._locked_schedule(
+                        session, schedule_internal_id, claim, read=True
+                    )
+                    await self.runs.assert_fenced(session, claim)
                     actor = await ScheduleService.service_actor(session, schedule)
                     actor.require(Permission.DATA_READ)
-                    await self.runs.accept_generic(
-                        session,
-                        GenericRunCommand(
-                            kind="RULE",
-                            mode="DATA_SCAN_EVENT",
-                            request_id=str(payload["request_id"]),
-                            business_id=event.business_id,
-                            scenario=str(payload["scenario"]),
-                            payload=payload,
-                            snapshot=claim.bundle["policy_bundle"],
-                            policy_id=str(claim.bundle["policy_id"]),
-                            policy_version=int(claim.bundle["policy_version"]),
-                            deadline_seconds=self.settings.run_deadline_seconds,
-                            max_attempts=int(claim.bundle["max_attempts"]),
-                        ),
-                        actor,
-                        origin=RunOrigin(kind=RunSourceKind.SCHEDULE),
-                    )
-                accepted += 1
+                    await self.runs.accept_scan_batch(session, commands, actor)
+                accepted += len(batch)
             last = events[-1]
             next_cursor = ScanCursor(event_time=last.event_time, event_id=last.event_id)
             async with self.database.sessions.begin() as session:
                 schedule = await self._locked_schedule(session, schedule_internal_id, claim)
-                await self.runs.fenced(session, claim)
+                await self.runs.assert_fenced(session, claim)
                 current = ScanCursor.model_validate(schedule.scan_cursor)
                 if current != cursor:
                     raise DomainError("SCAN_CURSOR_CONFLICT", "扫描游标已变更", 409)
@@ -177,6 +160,30 @@ class DataScanRunner:
             "cursor": cursor.model_dump(mode="json"),
             "caught_up": False,
         }
+
+    def _command(self, claim: RunClaim, scenario: str, event: ScanEvent) -> GenericRunCommand:
+        schedule_id = str(claim.inputs["schedule_id"])
+        payload: JsonObject = {
+            **event.data,
+            "request_id": f"scan:{digest({'schedule': schedule_id, 'event': event.event_id})}",
+            "scenario": scenario,
+            "subject_id": event.subject_id,
+            "event_time": event.event_time.isoformat(),
+            "data": event.data,
+        }
+        return GenericRunCommand(
+            kind="RULE",
+            mode="DATA_SCAN_EVENT",
+            request_id=str(payload["request_id"]),
+            business_id=event.business_id,
+            scenario=str(payload["scenario"]),
+            payload=payload,
+            snapshot=claim.bundle["policy_bundle"],
+            policy_id=str(claim.bundle["policy_id"]),
+            policy_version=int(claim.bundle["policy_version"]),
+            deadline_seconds=self.settings.run_deadline_seconds,
+            max_attempts=int(claim.bundle["max_attempts"]),
+        )
 
     @staticmethod
     def _validate_watermark(value: JsonObject, spec: ScanSpec, window_end: datetime) -> None:
@@ -197,27 +204,31 @@ class DataScanRunner:
         from agent_platform.modules.runs.models import Run
 
         async with self.database.sessions() as session:
-            row = await session.get(Run, claim.internal_id)
+            row = await session.scalar(select(Run.scenario).where(Run.id == claim.internal_id))
             if row is None:
                 raise DomainError("RUN_NOT_FOUND", "扫描运行不存在")
-            return row.scenario
+            return row
 
-    async def _current(self, claim: RunClaim, schedule_internal_id: int) -> tuple[ScanCursor, Actor]:
+    async def _current(
+        self, claim: RunClaim, schedule_internal_id: int
+    ) -> tuple[ScanCursor, Actor]:
         async with self.database.sessions.begin() as session:
-            schedule = await self._locked_schedule(session, schedule_internal_id, claim)
-            await self.runs.fenced(session, claim)
+            schedule = await self._locked_schedule(session, schedule_internal_id, claim, read=True)
+            await self.runs.assert_fenced(session, claim)
             actor = await ScheduleService.service_actor(session, schedule)
             actor.require(Permission.DATA_READ)
             return ScanCursor.model_validate(schedule.scan_cursor), actor
 
     @staticmethod
     async def _locked_schedule(
-        session: AsyncSession, schedule_internal_id: int, claim: RunClaim
+        session: AsyncSession, schedule_internal_id: int, claim: RunClaim, *, read: bool = False
     ) -> Schedule:
         row = await session.scalar(
             select(Schedule)
-            .where(Schedule.id == schedule_internal_id, Schedule.tenant_id == claim.context.tenant_id)
-            .with_for_update()
+            .where(
+                Schedule.id == schedule_internal_id, Schedule.tenant_id == claim.context.tenant_id
+            )
+            .with_for_update(read=read)
         )
         if row is None or row.active_run_id != claim.internal_id:
             raise DomainError("SCAN_NOT_ACTIVE", "当前扫描不再占用计划", 409)

@@ -13,6 +13,7 @@ from sqlalchemy.ext.asyncio import AsyncEngine, async_sessionmaker, create_async
 from agent_platform.bootstrap.models import load_models
 from agent_platform.bootstrap.references import ApplicationSession
 from agent_platform.bootstrap.schema import explicit_url
+from agent_platform.modules.changes.models import Change
 from agent_platform.modules.deliveries.models import DeliveryAttempt, ResultDelivery
 from agent_platform.modules.runs.models import Run
 
@@ -41,7 +42,14 @@ class Backfill:
             .correlate(ResultDelivery)
             .scalar_subquery()
         )
+        schema = Change.bundle["schema_version"]
         for model, statement in (
+            (
+                Change,
+                update(Change).values(
+                    schema_version=case((func.json_type(schema) == "INTEGER", schema.as_integer()))
+                ),
+            ),
             (Run, update(Run).values(agent_profile_ref=profile_ref)),
             (
                 ResultDelivery,

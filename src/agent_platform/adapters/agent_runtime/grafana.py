@@ -3,12 +3,15 @@
 import asyncio
 import ssl
 import sys
+from collections import OrderedDict
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
+from copy import deepcopy
 from datetime import UTC, datetime
 from pathlib import Path
 from time import monotonic
 from typing import Final
+from weakref import ReferenceType, ref
 
 import httpx
 from jsonschema.exceptions import ValidationError as JSONSchemaValidationError
@@ -42,6 +45,8 @@ def grafana_tls_context(ca_file: str | Path | None = None) -> ssl.SSLContext:
 class GrafanaMCPClient:
     """每个 Runtime 持有独立连接池。未配置凭据不建池，未使用工具不请求内网。"""
 
+    DIRECTORY_TTL_SECONDS: Final = 15.0
+    DIRECTORY_CAPACITY: Final = 32
     DIRECTORY_KEY: Final = GrafanaMCP.SNAPSHOT_KEY + ":schemas"
     # 每个 Streamable HTTP 会话可能同时占用事件流和请求连接。
     CONNECTIONS_PER_SESSION: Final = 2
@@ -49,6 +54,10 @@ class GrafanaMCPClient:
     MAX_LIMIT_DIGITS: Final = len(str(sys.maxsize))
 
     def __init__(self, settings: Settings) -> None:
+        # 按运行快照对象身份隔离，不强引用运行。缓存只服务目录展示，不授予调用权限。
+        self._directories: OrderedDict[
+            int, tuple[ReferenceType[SnapshotStore], float, dict[str, JsonObject]]
+        ] = OrderedDict()
         self.timeout = min(
             settings.grafana_mcp_timeout_seconds, settings.agent_mcp_timeout_max_seconds
         )
@@ -174,8 +183,33 @@ class GrafanaMCPClient:
             raise DomainError("MCP_TOOL_DENIED", "本次运行未授权默认 Grafana MCP", 403)
         InputValidation.check_size(command.model_dump(mode="json"), self.max_bytes)
         deadline = MCPDeadline.after(self.timeout)
+        if isinstance(command, GrafanaDirectoryQuery):
+            entry = self._directories.get(id(snapshots))
+            if entry and entry[0]() is snapshots and monotonic() < entry[1]:
+                async with asyncio.timeout(deadline.remaining()):
+                    (await authorize()).require(Permission.DATA_READ)
+                    tool = entry[2].get(command.tool_name) if command.tool_name else None
+                    if command.tool_name and tool is None:
+                        raise DomainError("MCP_CATALOG_CHANGED", "Grafana 查询工具不可用或已变更", 409)
+                    if reserve is not None:
+                        cached = await reserve()
+                        if cached is not None:
+                            return cached
+                    return deepcopy(tool) if tool is not None else {"tools": [*sorted(entry[2])]}
         async with self._query_session(deadline, authorize) as session:
             directory = await self._directory(session.tools, snapshots)
+            try:
+                reference = ref(snapshots)
+            except TypeError:
+                # 不支持弱引用的快照实现只走实时目录。
+                pass
+            else:
+                self._directories[id(snapshots)] = (
+                    reference, monotonic() + self.DIRECTORY_TTL_SECONDS, deepcopy(directory)
+                )
+                self._directories.move_to_end(id(snapshots))
+                while len(self._directories) > self.DIRECTORY_CAPACITY:
+                    self._directories.popitem(last=False)
             tool = directory.get(command.tool_name) if command.tool_name else None
             if command.tool_name and tool is None:
                 raise DomainError("MCP_CATALOG_CHANGED", "Grafana 查询工具不可用或已变更", 409)

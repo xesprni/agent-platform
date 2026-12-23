@@ -914,6 +914,7 @@ CREATE TABLE policy_change (
 	status VARCHAR(24) NOT NULL COMMENT '业务状态',
 	origin VARCHAR(24) NOT NULL COMMENT '可信候选来源' DEFAULT 'HUMAN_UI',
 	base_version INTEGER COMMENT '候选基线版本号',
+	schema_version INTEGER COMMENT '候选固定格式版本；旧未声明为空',
 	bundle JSON NOT NULL COMMENT '可编辑候选策略包',
 	content_digest VARCHAR(64) NOT NULL COMMENT '规范化内容摘要',
 	check_report JSON COMMENT '固定检查报告',
@@ -922,6 +923,10 @@ CREATE TABLE policy_change (
 	CONSTRAINT pk_policy_change PRIMARY KEY (id),
 	CONSTRAINT uq_policy_change_uid UNIQUE (uid)
 ) COMMENT='受管理候选';
+
+CREATE INDEX ix_change_policy_schema_created ON policy_change (tenant_id, policy_id, schema_version, created_at, id);
+
+CREATE INDEX ix_change_schema_created ON policy_change (tenant_id, schema_version, created_at, id);
 
 CREATE INDEX ix_policy_change_created_by ON policy_change (created_by);
 

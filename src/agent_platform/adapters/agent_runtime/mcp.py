@@ -391,8 +391,8 @@ class MCPRemoteClient:
         return error if isinstance(error, DomainError) else None
 
     @asynccontextmanager
-    async def session(self) -> AsyncGenerator[ClientSession, None]:
-        """总期限覆盖初始化和流关闭；SDK 子超时不允许再开启完整新预算。"""
+    async def session(self, *, managed: bool = False) -> AsyncGenerator[ClientSession, None]:
+        """单次调用使用原始总期限。仅运行内的会话所有者可在握手后接管超时与关闭。"""
         url = str(self.config["url"])
         try:
             parsed_url = httpx.URL(url)
@@ -403,7 +403,7 @@ class MCPRemoteClient:
         except (httpx.InvalidURL, ValueError) as error:
             raise DomainError("INVALID_ENDPOINT", "MCP 连接地址或端口无效", 422) from error
         remaining = self.deadline.remaining() if self.deadline else MCPRequestLimits.LEGACY_TIMEOUT_SECONDS
-        async with asyncio.timeout(remaining):
+        async with asyncio.timeout(remaining) as budget:
             addresses: tuple[str, ...] = ()
             if not self.allow_private_network:
                 addresses = await validate_resolved_target(url, allowlist=self.allowed_hosts)
@@ -435,6 +435,9 @@ class MCPRemoteClient:
                 ) as streams:
                     async with ClientSession(streams[0], streams[1], read_timeout_seconds=timedelta(seconds=min(20, remaining))) as client:
                         await client.initialize()
+                        if managed:
+                            # 运行持有会话，各操作由借用方独立约束，空闲期间不占用操作预算。
+                            budget.reschedule(None)
                         yield client
             else:
                 # 每次会话新建固定传输层客户端，避免 SDK 绕过 SSRF 校验再次解析 DNS。
@@ -459,6 +462,9 @@ class MCPRemoteClient:
                     async with transport as streams:
                         async with ClientSession(streams[0], streams[1], read_timeout_seconds=timedelta(seconds=remaining)) as client:
                             await client.initialize()
+                            if managed:
+                                # 运行持有会话，各操作由借用方独立约束，空闲期间不占用操作预算。
+                                budget.reschedule(None)
                             yield client
                 finally:
                     if client_to_close is not None:

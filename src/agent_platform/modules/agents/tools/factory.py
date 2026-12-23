@@ -9,6 +9,7 @@ from sqlalchemy import select
 
 from agent_platform.adapters.agent_runtime.access import RuntimeAssetAccess
 from agent_platform.adapters.agent_runtime.mcp import MCPDeadline, MCPRemoteClient
+from agent_platform.adapters.agent_runtime.run_mcp import RunMCPSessions
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, aware, database_now
 from agent_platform.bootstrap.runtime import Runtime
@@ -53,6 +54,7 @@ class AgentToolFactory:
         self.snapshots = DbSnapshotStore(database, claim, settings.payload_max_bytes)
         self.builtin = BuiltinToolDispatcher(database, settings, runtime, claim,
             config=tool_configuration(self.config))
+        self.sessions = RunMCPSessions()
         self.interrupt_tools: set[str] = set()
 
     async def build(self) -> list[BaseTool]:
@@ -149,13 +151,15 @@ class AgentToolFactory:
                 continue
             deadline = await self._deadline(str(connection["id"]))
             secret = await self.access.credential(str(connection["id"]), "mcp")
-            directory = await MCPRemoteClient(
+            client = MCPRemoteClient(
                 selected,
                 secret,
                 deadline=deadline,
                 allowed_hosts=self.settings.outbound_host_allowlist,
-            ).list_tools()
-            for tool in JSON_OBJECT_LIST_ADAPTER.validate_python(directory["tools"]):
+            )
+            async with self.sessions.query(client) as directory:
+                tools = directory.tools
+            for tool in tools:
                 name = str(tool["name"])
                 await self.access.credential(str(connection["id"]), "mcp", capability=name)
                 schema = JSON_OBJECT_ADAPTER.validate_python(tool["inputSchema"])
@@ -212,24 +216,26 @@ class AgentToolFactory:
             deadline=deadline,
             allowed_hosts=self.settings.outbound_host_allowlist,
         )
-        directory = await client.list_tools()
-        matching = [item for item in JSON_OBJECT_LIST_ADAPTER.validate_python(directory["tools"])
-                    if item["name"] == descriptor["name"]]
-        if len(matching) != 1 or matching[0]["inputSchema"] != descriptor["schema"]:
-            raise DomainError("MCP_CATALOG_CHANGED", "远端工具目录已变更，请新建运行重新确认", 409)
-        self._validate_mcp_arguments(JSON_OBJECT_ADAPTER.validate_python(descriptor["schema"]), arguments)
-        # 目录发现可能耗时；真正发送前再次验证撤权，不延长已建立的 deadline。
-        secret = await self.access.credential(str(connection["id"]), "mcp", capability=str(descriptor["name"]))
-        client = MCPRemoteClient(
-            self._mcp_connection(connection),
-            secret,
-            deadline=deadline,
-            allowed_hosts=self.settings.outbound_host_allowlist,
-        )
-        cached = await self._receipt(call_id, fingerprint, reserve=True)
-        if cached is not None:
-            return cached
-        result = await client.call(str(descriptor["name"]), arguments)
+        async with self.sessions.query(client) as directory:
+            matching = [item for item in directory.tools if item["name"] == descriptor["name"]]
+            if len(matching) != 1 or matching[0]["inputSchema"] != descriptor["schema"]:
+                raise DomainError("MCP_CATALOG_CHANGED", "远端工具目录已变更，请新建运行重新确认", 409)
+            self._validate_mcp_arguments(JSON_OBJECT_ADAPTER.validate_python(descriptor["schema"]), arguments)
+            # 发现与发送共用已握手会话。排队期间撤权或轮换必须在预留回执前中止。
+            current = await self.access.credential(
+                str(connection["id"]), "mcp", capability=str(descriptor["name"])
+            )
+            if secret != current:
+                raise DomainError("MCP_CREDENTIAL_CHANGED", "MCP 凭据已轮换，请重新确认", 409)
+            cached = await self._receipt(call_id, fingerprint, reserve=True)
+            if cached is not None:
+                return cached
+            try:
+                result = await directory.call(str(descriptor["name"]), arguments)
+            except (DomainError, TimeoutError):
+                raise
+            except Exception as error:
+                raise DomainError("MCP_TOOL_FAILED", "远程 MCP 工具调用失败", 502) from error
         await self.access.credential(
             str(connection["id"]), "mcp", capability=str(descriptor["name"])
         )

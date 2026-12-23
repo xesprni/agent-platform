@@ -455,14 +455,55 @@ class PinnedHTTPTransport(httpx.AsyncBaseTransport):
         self,
         pins: MutableMapping[str, tuple[str, ...]],
         transport: httpx.AsyncBaseTransport | None = None,
+        *,
+        origin: str | None = None,
+        allowed_hosts: tuple[str, ...] = (),
     ) -> None:
+        self._origin = httpx.URL(origin) if origin else None
+        self._allowed_hosts = allowed_hosts
+        self._resolve_lock = asyncio.Lock()
         self.pins = pins
         self.transport = transport or httpx.AsyncHTTPTransport(trust_env=False)
         # Preserve the transport's diagnostic pool surface for existing
         # connection-limit checks without exposing a second connection pool.
         self._pool = getattr(self.transport, "_pool", None)
 
+    async def _prepare(self, request: httpx.Request, origin: httpx.URL) -> None:
+        """普通池首次发送才做 DNS 并固定全部校验通过的地址，失败时不交付传输层。
+
+        回调在发送前已独立解析和固定 IP，必须携带原始主机身份。其余请求禁止换源。
+        """
+        url = request.url
+        if (url.scheme, url.port) != (origin.scheme, origin.port):
+            raise DomainError("INVALID_ENDPOINT", "请求协议或端口与来源不一致", 422)
+        if url.host != origin.host:
+            if request.extensions.get("sni_hostname") == origin.host:
+                try:
+                    address = ipaddress.ip_address(url.host)
+                except ValueError:
+                    pass
+                else:
+                    if _all_addresses_allowed(origin.host, (address,), self._allowed_hosts):
+                        return
+            raise DomainError("INVALID_ENDPOINT", "请求主机与来源不一致", 422)
+        await self.prepare()
+
+    async def prepare(self) -> None:
+        """池首次交付前先固定地址，耗时的 DNS 等待之后仍由租约层复验授权。"""
+        origin = self._origin
+        if origin is None:
+            return
+        host = origin.host.lower().rstrip(".")
+        if host not in self.pins:
+            async with self._resolve_lock:
+                if host not in self.pins:
+                    self.pins[host] = await validate_resolved_target(
+                        str(origin), allowlist=self._allowed_hosts
+                    )
+
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        if self._origin is not None:
+            await self._prepare(request, self._origin)
         addresses = self.pins.get(request.url.host.lower().rstrip("."))
         if addresses:
             original_host = request.url.host

@@ -15,6 +15,7 @@ from agent_platform.modules.applications.access import ApplicationAccessService
 from agent_platform.modules.applications.constants import ApplicationLimits, ApplicationScope
 from agent_platform.modules.applications.models import (
     Application,
+    ApplicationCredential,
     ApplicationPolicyGrant,
     ApplicationRateBucket,
     RunAccessContext,
@@ -35,6 +36,7 @@ from agent_platform.modules.applications.schemas import (
     ExternalEvaluationResult,
 )
 from agent_platform.modules.audit.service import AuditEvent, record_audit
+from agent_platform.modules.identity.models import ApiKey, Identity
 from agent_platform.modules.policies.models import Policy
 from agent_platform.modules.runs.models import TERMINAL_STATUSES, Run, RunStatus
 from agent_platform.modules.runs.schemas import (
@@ -219,8 +221,7 @@ class ApplicationEvaluationService:
     ) -> EvaluationPage:
         """列表和计数共用同租户、本应用、当前具体策略读取授权，结果正文不加载。"""
         async with self.database.sessions() as session:
-            current = await ApplicationAccessService(session, self.settings).current(access.proof)
-            conditions = self._visible(current)
+            conditions = self._visible(access)
             if query.policy_id is not None:
                 conditions.append(Policy.uid == str(query.policy_id))
             if query.request_id is not None:
@@ -256,7 +257,6 @@ class ApplicationEvaluationService:
     async def detail(self, uid: str, access: ApplicationAccessContext) -> ExternalEvaluationResult:
         """成功结果按接受字段与当前字段交集重建；撤权后无原文降级。"""
         async with self.database.sessions() as session:
-            current = await ApplicationAccessService(session, self.settings).current(access.proof)
             row = (
                 await session.execute(
                     select(Run, RunAccessContext, ApplicationPolicyGrant, Policy.uid)
@@ -267,7 +267,7 @@ class ApplicationEvaluationService:
                         (ApplicationPolicyGrant.application_id == RunAccessContext.application_id)
                         & (ApplicationPolicyGrant.policy_id == RunAccessContext.policy_id),
                     )
-                    .where(*self._visible(current), Run.uid == parse_public_uid(uid))
+                    .where(*self._visible(access), Run.uid == parse_public_uid(uid))
                     .options(load_only(*SUMMARY_COLUMNS, Run.result))
                 )
             ).one_or_none()
@@ -282,7 +282,7 @@ class ApplicationEvaluationService:
                         "RESULT_PROJECTION_UNAVAILABLE", "固定结果投影无法安全读取", 503
                     )
                 accepted = ApplicationBudgets.model_validate(fixed.budgets)
-                maximum = min(accepted.max_result_bytes, current.budgets.max_result_bytes)
+                maximum = min(accepted.max_result_bytes, access.budgets.max_result_bytes)
                 if BusinessResultReader.is_business_mode(fixed.fixed_projection):
                     result = BusinessResultReader.read(run.result, fixed.fixed_projection, maximum)
                 else:
@@ -307,7 +307,35 @@ class ApplicationEvaluationService:
     @staticmethod
     def _visible(access: ApplicationAccessContext) -> list[ColumnElement[bool]]:
         """同一条件用于列表、计数和详情；旧无应用归属运行自然不可见。"""
+        # 只复用本次请求已认证的身份。SQL 仍同时过滤凭据轮换、服务停用及当前归属。
+        valid = (
+            select(Application.id)
+            .join(ApplicationCredential, ApplicationCredential.application_id == Application.id)
+            .join(ApiKey, ApiKey.id == ApplicationCredential.api_key_id)
+            .join(Identity, Identity.id == Application.service_identity_id)
+            .where(
+                Application.id == access.application_id,
+                Application.tenant_id == access.actor.tenant_id,
+                Application.enabled.is_(True),
+                Application.uid == parse_public_uid(access.proof.application_uid),
+                ApplicationCredential.id == access.credential_id,
+                ApplicationCredential.uid == parse_public_uid(access.proof.credential_uid),
+                ApplicationCredential.enabled.is_(True),
+                ApplicationCredential.revoked_at.is_(None),
+                or_(ApplicationCredential.expires_at.is_(None),
+                    ApplicationCredential.expires_at > func.utc_timestamp(6)),
+                ApiKey.identity_id == access.actor.internal_id,
+                ApiKey.enabled.is_(True),
+                ApiKey.token_hash == access.proof.token_hash,
+                Identity.id == access.actor.internal_id,
+                Identity.tenant_id == access.actor.tenant_id,
+                Identity.kind == "service",
+                Identity.service_purpose == "application",
+                Identity.enabled.is_(True),
+            ).exists()
+        )
         return [
+            valid,
             Run.tenant_id == access.actor.tenant_id,
             RunAccessContext.tenant_id == access.actor.tenant_id,
             RunAccessContext.application_id == access.application_id,
@@ -317,7 +345,13 @@ class ApplicationEvaluationService:
                     RunAccessContext.fixed_projection["mode"].as_string() == "business_result",
                     RunAccessContext.fixed_projection["version"].as_integer() == 2,
                 ),
-                ApplicationPolicyGrant.can_read.is_(True)
+                and_(
+                    ApplicationPolicyGrant.can_read.is_(True),
+                    select(Application.id).where(
+                        Application.id == access.application_id,
+                        func.json_contains(Application.scopes, func.json_quote(ApplicationScope.READ)) == 1,
+                    ).exists(),
+                )
                 if ApplicationScope.READ in access.legacy_scopes
                 else false(),
             ),

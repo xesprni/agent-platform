@@ -72,7 +72,7 @@ from agent_platform.shared.observability.contracts import (
 )
 from agent_platform.shared.observability.registry import NullMetrics
 from agent_platform.shared.request_context import request_trace_id
-from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER
+from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -83,6 +83,35 @@ class _EvaluationSnapshot:
     policy: Policy
     selection: SelectedVersion
     origin: RunOrigin
+
+
+@dataclass(frozen=True, kw_only=True)
+class _AcceptedVersion:
+    """同一事务内复用的已确认版本、投递快照与数据库时钟。"""
+
+    policy_id: int | None
+    bundle_digest: str
+    delivery: JsonObject | None
+    now: datetime
+
+
+@dataclass(frozen=True, kw_only=True)
+class _GenericRequest:
+    """一次内部接受的输入事实，来源仅由可信调用者传入。"""
+
+    command: GenericRunCommand
+    origin: RunOrigin
+    request_digest: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class _ScanOrigin(RunOrigin):
+    """仅批处理内部使用。授权和版本不能脱离原事务、调用身份和已核验命令复用。"""
+
+    request: _GenericRequest
+    version: _AcceptedVersion
+    session: AsyncSession
+    actor: Actor
 
 
 class KafkaEvaluationFailure(DomainError):
@@ -463,49 +492,121 @@ class RunService:
         """
         origin = origin or RunOrigin()
         actor.require(Permission.EXECUTE)
+        if isinstance(origin, _ScanOrigin):
+            if origin.session is not session or origin.actor is not actor or origin.request.command is not command:
+                raise DomainError("SCAN_BATCH_INVALID", "不能跨事务或请求复用扫描授权", 409)
+            # 子批已在当前事务统一核验幂等键和值，批末统一 flush、固定扩展及审计。
+            return await self._stage_generic(session, origin.request, actor, origin.version)
+        request_digest = self._generic_digest(command)
+        lookup = select(Run).where(
+            Run.tenant_id == actor.tenant_id,
+            Run.client_id == actor.internal_id,
+            Run.kind == command.kind,
+            Run.scenario == command.scenario,
+            Run.request_id == command.request_id,
+        )
+        existing = await session.scalar(lookup)
+        if existing:
+            return self._same_request(existing, request_digest)
+        policy = await self._lock_policy(session, command, actor)
+        if command.policy_id is not None:
+            # 等待管理写锁时可能有相同请求完成，优先返回原始事实。
+            repeated = await session.scalar(lookup)
+            if repeated is not None:
+                return self._same_request(repeated, request_digest)
+        version = await self._published_version(session, command, actor, policy)
+        request = _GenericRequest(command=command, origin=origin, request_digest=request_digest)
+        row = await self._stage_generic(session, request, actor, version)
+        await session.flush()
+        self._record_accepted(session, row, actor)
+        return row
+
+    def _generic_digest(self, command: GenericRunCommand) -> str:
         # 非策略任务没有此业务字段，不能因新增默认 null 改变已有请求摘要。
         data = command.model_dump(
             mode="json", exclude={"business_id"} if command.business_id is None else set()
         )
         check_size(data, self.settings.payload_max_bytes)
-        request_digest = digest(data)
-        existing = await session.scalar(
-            select(Run).where(
-                Run.tenant_id == actor.tenant_id,
-                Run.client_id == actor.internal_id,
-                Run.kind == command.kind,
-                Run.scenario == command.scenario,
-                Run.request_id == command.request_id,
+        return digest(data)
+
+    async def accept_scan_batch(
+        self, session: AsyncSession, commands: tuple[GenericRunCommand, ...], actor: Actor
+    ) -> None:
+        """调用方已锁定计划并核验父租约。子批同策略、同版本，重复事件须匹配原请求。
+
+        每批只冻结一次投递目标。全部写入与审计同事务提交，异常回滚整批；
+        下一次重读通过稳定事件键跳过已提交的子批。
+        """
+        actor.require(Permission.EXECUTE)
+        if not commands or len(commands) > RunLimits.SCAN_ACCEPT_BATCH:
+            raise DomainError("SCAN_BATCH_INVALID", "扫描接受批次大小无效")
+        first = commands[0]
+        requests: dict[str, _GenericRequest] = {}
+        for command in commands:
+            if (
+                command.kind != "RULE" or command.mode != "DATA_SCAN_EVENT"
+                or command.policy_id != first.policy_id
+                or command.policy_version != first.policy_version
+                or command.scenario != first.scenario
+                or command.candidate_change_id is not None
+                or command.candidate_revision is not None
+            ):
+                raise DomainError("SCAN_BATCH_INVALID", "扫描批次必须引用同一发布版本")
+            request = _GenericRequest(
+                command=command, origin=RunOrigin(kind=RunSourceKind.SCHEDULE),
+                request_digest=self._generic_digest(command),
+            )
+            previous = requests.get(command.request_id)
+            if previous and previous.request_digest != request.request_digest:
+                raise DomainError("IDEMPOTENCY_CONFLICT", "同一事件标识已绑定不同输入", 409)
+            requests[command.request_id] = request
+        existing = await session.scalars(
+            select(Run).options(load_only(Run.request_id, Run.input_digest)).where(
+                Run.tenant_id == actor.tenant_id, Run.client_id == actor.internal_id,
+                Run.kind == first.kind, Run.scenario == first.scenario,
+                Run.request_id.in_(requests.keys()),
             )
         )
-        if existing:
-            return self._same_request(existing, request_digest)
-        business_id = command.business_id
-        if command.kind in BusinessIdLimits.POLICY_RUN_KINDS:
-            business_id = require_business_id(business_id)
-        policy: Policy | None = None
+        for row in existing:
+            self._same_request(row, requests.pop(row.request_id).request_digest)
+        if not requests:
+            return
+        initial = next(iter(requests.values()))
+        policy = await self._lock_policy(session, initial.command, actor)
+        version = await self._published_version(session, initial.command, actor, policy)
+        staged: list[Run] = []
+        for item in requests.values():
+            if item is not initial and digest(item.command.snapshot) != version.bundle_digest:
+                raise DomainError("VERSION_NOT_PUBLISHED", "扫描批次策略快照不一致", 409)
+            origin = _ScanOrigin(
+                kind=RunSourceKind.SCHEDULE, request=item, version=version, session=session, actor=actor
+            )
+            staged.append(await self.accept_generic(session, item.command, actor, origin=origin))
+        await session.flush()
+        for accepted in staged:
+            self._record_accepted(session, accepted, actor)
+
+    @staticmethod
+    async def _lock_policy(
+        session: AsyncSession, command: GenericRunCommand, actor: Actor
+    ) -> Policy | None:
+        if command.policy_id is None:
+            return None
+        return await session.scalar(
+            select(Policy)
+            .where(
+                Policy.uid == parse_public_uid(command.policy_id),
+                Policy.tenant_id == actor.tenant_id,
+            )
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
+        )
+
+    @staticmethod
+    async def _published_version(
+        session: AsyncSession, command: GenericRunCommand, actor: Actor, policy: Policy | None
+    ) -> _AcceptedVersion:
         if command.policy_id is not None:
-            # 新接受与删除共用父策略锁；等待期间可能已有同请求提交，先重读幂等事实。
-            policy = await session.scalar(
-                select(Policy)
-                .where(
-                    Policy.uid == parse_public_uid(command.policy_id),
-                    Policy.tenant_id == actor.tenant_id,
-                )
-                .with_for_update(read=True)
-                .execution_options(populate_existing=True)
-            )
-            repeated = await session.scalar(
-                select(Run).where(
-                    Run.tenant_id == actor.tenant_id,
-                    Run.client_id == actor.internal_id,
-                    Run.kind == command.kind,
-                    Run.scenario == command.scenario,
-                    Run.request_id == command.request_id,
-                )
-            )
-            if repeated is not None:
-                return self._same_request(repeated, request_digest)
             if policy is None:
                 raise DomainError("POLICY_NOT_FOUND", "策略不存在", 404)
             require_policy_available(policy)
@@ -515,11 +616,12 @@ class RunService:
             require_current_policy(command.snapshot)
         if command.kind in {"RULE", "SCHEDULE"} and policy is not None:
             require_policy_executable(policy)
+        bundle_digest = digest(command.snapshot)
         if command.kind == "RULE":
             if policy is None:
                 raise DomainError("POLICY_NOT_FOUND", "策略不存在", 404)
             fixed = await session.scalar(
-                select(PolicyVersion)
+                select(PolicyVersion.content_digest)
                 .join(Policy, Policy.id == PolicyVersion.policy_id)
                 .where(
                     PolicyVersion.policy_id == policy.id,
@@ -528,11 +630,24 @@ class RunService:
                     Policy.scenario == command.scenario,
                 )
             )
-            if fixed is None or fixed.bundle != command.snapshot:
+            if fixed != bundle_digest:
                 raise DomainError(
                     "VERSION_NOT_PUBLISHED", "调度规则必须引用本租户已发布的完整版本", 409
                 )
-        now = await database_now(session)
+        return _AcceptedVersion(
+            policy_id=policy.id if policy else None, bundle_digest=bundle_digest,
+            delivery=await DestinationBindings.freeze(session, command.snapshot, actor.tenant_id)
+            if RunService._should_freeze_delivery(command) else None,
+            now=await database_now(session),
+        )
+
+    async def _stage_generic(
+        self, session: AsyncSession, request: _GenericRequest, actor: Actor, version: _AcceptedVersion
+    ) -> Run:
+        command, origin, now = request.command, request.origin, version.now
+        business_id = command.business_id
+        if command.kind in BusinessIdLimits.POLICY_RUN_KINDS:
+            business_id = require_business_id(business_id)
         row = Run(
             tenant_id=actor.tenant_id,
             client_id=actor.internal_id,
@@ -546,20 +661,16 @@ class RunService:
             source_kind=origin.kind,
             source_message_id=await self._message_id(session, origin.message_id, actor),
             source_run_id=await self._source_id(session, origin.run_id, actor),
-            input_digest=request_digest,
-            policy_id=policy.id if policy else None,
+            input_digest=request.request_digest,
+            policy_id=version.policy_id,
             policy_version=command.policy_version,
             candidate_change_id=await self._candidate_id(
-                session, command.candidate_change_id, actor, policy.id if policy else None
+                session, command.candidate_change_id, actor, version.policy_id
             ),
             candidate_revision=command.candidate_revision,
-            delivery_snapshot=await DestinationBindings.freeze(
-                session, command.snapshot, actor.tenant_id
-            )
-            if self._should_freeze_delivery(command)
-            else None,
+            delivery_snapshot=version.delivery,
             bundle=command.snapshot,
-            bundle_digest=digest(command.snapshot),
+            bundle_digest=version.bundle_digest,
             # 回放保持原消费输入，编号只作新运行关联；其他策略输入以显式编号为准。
             inputs={**command.payload, "business_id": business_id}
             if command.kind in BusinessIdLimits.INPUT_RUN_KINDS
@@ -575,7 +686,9 @@ class RunService:
             next_attempt_at=now,
         )
         session.add(row)
-        await session.flush()
+        return row
+
+    def _record_accepted(self, session: AsyncSession, row: Run, actor: Actor) -> None:
         self._pin_default_mcp(session, row)
         record_audit(
             session,
@@ -591,7 +704,6 @@ class RunService:
                 },
             ),
         )
-        return row
 
     async def accept_reprocessing(
         self, session: AsyncSession, command: ReprocessRunCommand, actor: Actor
