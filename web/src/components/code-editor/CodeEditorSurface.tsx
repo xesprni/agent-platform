@@ -79,6 +79,10 @@ function editorAppearance(theme: ResolvedTheme) {
   ];
 }
 
+const appearances = {
+  light: editorAppearance("light"),
+  dark: editorAppearance("dark"),
+};
 const externalChange = Annotation.define<boolean>();
 class EditorLimits {
   static readonly MAX_CACHED_DOCUMENTS = 64;
@@ -96,6 +100,7 @@ export function CodeEditorSurface(props: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView>();
   const documents = useRef(new Map<string, CachedDocument>());
+  const lastEmittedRef = useRef<string>();
   const activeId = useRef(props.documentId);
   const current = useRef(props);
   current.current = props;
@@ -128,7 +133,7 @@ export function CodeEditorSurface(props: CodeEditorProps) {
           drawSelection(),
           highlightActiveLine(),
           bracketMatching(),
-          compartments.appearance.of(editorAppearance(currentTheme.current)),
+          compartments.appearance.of(appearances[currentTheme.current]),
           compartments.language.of([]),
           compartments.access.of(makeAccess(Boolean(current.current.readOnly))),
           compartments.wrap.of(EditorView.lineWrapping),
@@ -157,10 +162,9 @@ export function CodeEditorSurface(props: CodeEditorProps) {
                 item.annotation(externalChange),
               )
             ) {
-              current.current.onChange?.(
-                update.state.doc.toString(),
-                activeId.current,
-              );
+              const text = update.state.doc.toString();
+              lastEmittedRef.current = text;
+              current.current.onChange?.(text, activeId.current);
             }
             if (update.docChanged || update.selectionSet) {
               const at = update.state.selection.main.head;
@@ -193,6 +197,7 @@ export function CodeEditorSurface(props: CodeEditorProps) {
     const editor = view.current;
     if (!editor) return;
     if (activeId.current !== props.documentId) {
+      lastEmittedRef.current = undefined;
       documents.current.set(activeId.current, {
         state: editor.state,
         top: editor.scrollDOM.scrollTop,
@@ -208,6 +213,20 @@ export function CodeEditorSurface(props: CodeEditorProps) {
       const line = state.doc.lineAt(at);
       setPosition({ line: line.number, column: at - line.from + 1 });
     }
+    // 外部覆写和跨文档恢复仍需核对实际正文，受控输入回流直接复用已发出的文本。
+    if (lastEmittedRef.current === props.value) return;
+    lastEmittedRef.current = undefined;
+    if (editor.state.doc.toString() !== props.value)
+      editor.dispatch({
+        changes: { from: 0, to: editor.state.doc.length, insert: props.value },
+        annotations: [
+          externalChange.of(true),
+          Transaction.addToHistory.of(false),
+        ],
+      });
+  }, [props.documentId, props.value, createState]);
+
+  useLayoutEffect(() => {
     const allowed = props.documentIds ? new Set(props.documentIds) : undefined;
     for (const key of documents.current.keys())
       if (allowed && !allowed.has(key)) documents.current.delete(key);
@@ -218,35 +237,32 @@ export function CodeEditorSurface(props: CodeEditorProps) {
       if (!oldest) break;
       documents.current.delete(oldest);
     }
-    if (editor.state.doc.toString() !== props.value)
-      editor.dispatch({
-        changes: { from: 0, to: editor.state.doc.length, insert: props.value },
-        annotations: [
-          externalChange.of(true),
-          Transaction.addToHistory.of(false),
-        ],
-      });
-  }, [props.documentId, props.documentIds, props.value, createState]);
+  }, [props.documentIds, props.documentId]);
 
   useLayoutEffect(() => {
-    const editor = view.current;
-    if (!editor) return;
-    editor.contentDOM.setAttribute("aria-label", props.label);
-    editor.dispatch({
-      effects: [
-        compartments.access.reconfigure(makeAccess(Boolean(props.readOnly))),
-        compartments.wrap.reconfigure(wrap ? EditorView.lineWrapping : []),
-        compartments.appearance.reconfigure(editorAppearance(resolvedTheme)),
-      ],
+    view.current?.contentDOM.setAttribute("aria-label", props.label);
+  }, [props.documentId, props.label]);
+
+  // 恢复历史文档时各隔间可能保留当时的设置，切文档需重新应用当前配置。
+  useLayoutEffect(() => {
+    view.current?.dispatch({
+      effects: compartments.access.reconfigure(
+        makeAccess(Boolean(props.readOnly)),
+      ),
     });
-  }, [
-    props.label,
-    props.readOnly,
-    props.documentId,
-    compartments,
-    wrap,
-    resolvedTheme,
-  ]);
+  }, [compartments, props.documentId, props.readOnly]);
+  useLayoutEffect(() => {
+    view.current?.dispatch({
+      effects: compartments.wrap.reconfigure(
+        wrap ? EditorView.lineWrapping : [],
+      ),
+    });
+  }, [compartments, props.documentId, wrap]);
+  useLayoutEffect(() => {
+    view.current?.dispatch({
+      effects: compartments.appearance.reconfigure(appearances[resolvedTheme]),
+    });
+  }, [compartments, props.documentId, resolvedTheme]);
 
   useEffect(() => {
     let alive = true;

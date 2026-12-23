@@ -2,6 +2,7 @@
 import { OverlayPresence } from "../../components/overlay/OverlayPresence";
 import {
   useEffect,
+  useDeferredValue,
   useId,
   useMemo,
   useRef,
@@ -81,15 +82,30 @@ export function SkillPackageWorkspace({
   const active = files.find((file) => file.path === selected) ?? files[0];
   const namespace = (path: string) =>
     `${documentKey}:${encodeURIComponent(path)}`;
-  const documentIds = useMemo(
+  const baselineByPath = useMemo(
     () =>
-      skillPackageFiles(value).map(
-        (file) => `${documentKey}:${encodeURIComponent(file.path)}`,
+      new Map(
+        initialValue
+          ? skillPackageFiles(initialValue).map((file) => [file.path, file])
+          : [],
       ),
-    [documentKey, value],
+    [initialValue],
+  );
+  // 路径已编码，分隔符不会与文件名冲突。正文输入不触发编辑器的文档缓存回收。
+  const paths = files.map((file) => encodeURIComponent(file.path)).join(":");
+  const documentIds = useMemo(
+    () => paths.split(":").map((path) => documentKey + ":" + path),
+    [documentKey, paths],
   );
   const isMarkdown = codeLanguage(active.path) === "markdown";
-  const problems = skillPackageProblems(value, true);
+  const deferred = useDeferredValue(value);
+  const { problems, packageBytes } = useMemo(() => {
+    const packageBytes = skillPackageBytes(deferred);
+    return {
+      packageBytes,
+      problems: skillPackageProblems(deferred, true, packageBytes),
+    };
+  }, [deferred]);
   const selectedProblems = problems.filter(
     (problem) => !problem.path || problem.path === active.path,
   );
@@ -160,8 +176,7 @@ export function SkillPackageWorkspace({
     >
       <div className="skill-package__summary">
         <span>
-          {files.length} 个文件 · {(skillPackageBytes(value) / 1024).toFixed(1)}{" "}
-          KiB
+          {files.length} 个文件 · {(packageBytes / 1024).toFixed(1)} KiB
         </span>
         <span className="muted">
           {readOnly ? "固定修订，只读查阅" : "文件修改在保存技能后生效"}
@@ -184,11 +199,7 @@ export function SkillPackageWorkspace({
           </div>
           <ul>
             {files.map((file) => {
-              const baseline =
-                initialValue &&
-                skillPackageFiles(initialValue).find(
-                  (entry) => entry.path === file.path,
-                );
+              const baseline = baselineByPath.get(file.path);
               const changed =
                 initialValue &&
                 (!baseline || baseline.content !== file.content);

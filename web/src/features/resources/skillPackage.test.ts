@@ -72,3 +72,13 @@ it("相对引用可以回父目录但不能越包根，缺失不会变成网络�
       resolveSkillReference({ currentPath: "SKILL.md", href, paths }),
     ).toBeUndefined();
 });
+
+it("入口正文按 Unicode 码点计数，UTF-8 字节预算独立生效", () => {
+  const content = "😀".repeat(64000);
+  expect(skillPackageProblems({ content, files: [] })).toEqual([]);
+  const errors = skillPackageProblems({ content: content + "字", files: [] });
+  expect(errors.map((error) => error.message)).toEqual([
+    "入口正文最多64000个字符。",
+    "单文件最多256000个UTF-8字节。",
+  ]);
+});
