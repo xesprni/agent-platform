@@ -1,30 +1,102 @@
-import { useEffect, useState } from "react";
+/** 每个运行独占 SSE、正文快照和续读游标；身份切换取消传输及所有未提交批次。 */
+import { useEffect, useMemo, useState } from "react";
 import { api, errorMessage } from "../../api/client";
 import { AgentDefaults } from "./types";
 import { EventDecoder } from "./eventStream";
 import {
   AgentEventProjection,
+  AgentReplySource,
   type AgentEventSnapshot,
 } from "./agentEventProjection";
-/** fetch SSE 可携带 Bearer。掉线按 Last-Event-ID 重连；卸载取消网络与重连定时器。 */
+
+function retryDelay(attempt: number): number {
+  const delays = AgentDefaults.reconnectDelaysMs;
+  const last = delays.length - 1;
+  const jitter = (Math.random() * 2 - 1) * AgentDefaults.jitter;
+  return Math.min(
+    delays[last],
+    Math.round(delays[Math.min(attempt, last)] * (1 + jitter)),
+  );
+}
+
 export function useAgentEvents(runId: string, refreshKey = 0) {
+  const subscription = useMemo(
+    () => ({
+      runId,
+      refreshKey,
+      source: new AgentReplySource(),
+      historicalTerminal: false,
+    }),
+    [runId, refreshKey],
+  );
   const [projection, setProjection] = useState<{
-    runId: string;
-    refreshKey: number;
+    subscription: typeof subscription;
     snapshot: AgentEventSnapshot;
   }>();
   const [error, setError] = useState("");
   const [connected, setConnected] = useState(false);
+  const [exhausted, setExhausted] = useState(false);
   useEffect(() => {
     const projection = new AgentEventProjection(runId);
-    setProjection({ runId, refreshKey, snapshot: projection.snapshot });
+    setProjection({ subscription, snapshot: projection.snapshot });
     setError("");
     setConnected(false);
+    setExhausted(false);
     if (!runId) return;
     const controller = new AbortController();
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let batch: ReturnType<typeof setTimeout> | undefined;
     let finished = false;
-    const connect = async () => {
+    let pending = false;
+    let needsParent = false;
+    let receiving = false;
+    let lastFlush = -Infinity;
+    let retries = 0;
+    let waiting = false;
+    let eof = false;
+
+    // 首包立即可见，连续增量仅在窗口末提交；状态与完成事件在整包消费完后立即刷新。
+    function flush() {
+      clearTimeout(batch);
+      batch = undefined;
+      if (!pending || controller.signal.aborted) return;
+      lastFlush = performance.now();
+      const snapshot = projection.snapshot;
+      const subscribed = subscription.source.publish(snapshot.reply);
+      if (!subscribed || needsParent) setProjection({ subscription, snapshot });
+      needsParent = pending = false;
+    }
+
+    function resume() {
+      clearTimeout(timer);
+      timer = undefined;
+      if (!waiting || document.hidden || controller.signal.aborted || finished)
+        return;
+      waiting = false;
+      // REST 可能在空历史流 EOF 后才返回，排期到点前再次检查。
+      if (eof && subscription.historicalTerminal) return;
+      retries++;
+      void connect();
+    }
+    function visibilityChanged() {
+      if (waiting) resume();
+    }
+    function retry() {
+      if (finished || (eof && subscription.historicalTerminal)) return;
+      if (retries >= AgentDefaults.reconnectAttempts) {
+        setExhausted(true);
+        setError(
+          (previous) => previous || "事件流已断开，自动重连次数已用尽。",
+        );
+        return;
+      }
+      waiting = true;
+      if (!document.hidden) timer = setTimeout(resume, retryDelay(retries));
+    }
+
+    async function connect() {
+      eof = false;
+      lastFlush = -Infinity;
       try {
         const headers = new Headers({ Accept: "text/event-stream" });
         if (projection.cursor) headers.set("Last-Event-ID", projection.cursor);
@@ -32,14 +104,13 @@ export function useAgentEvents(runId: string, refreshKey = 0) {
           `/agent-runs/${runId}/events`,
           { headers, signal: controller.signal },
         );
-        // 切换运行后，传输层仍可能交付已排队的响应；不能让旧连接更新新会话。
         if (controller.signal.aborted) {
           await response.body?.cancel();
           return;
         }
         if (!response.ok || !response.body) {
-          if (response.status === 401 || response.status === 403)
-            finished = true;
+          finished = AgentDefaults.fatalStreamStatuses.has(response.status);
+          await response.body?.cancel();
           throw new Error(`事件流连接失败（HTTP ${response.status}）`);
         }
         setConnected(true);
@@ -50,32 +121,33 @@ export function useAgentEvents(runId: string, refreshKey = 0) {
         try {
           while (!controller.signal.aborted) {
             const chunk = await reader.read();
-            // read 等待期间也可能取消；仅在 await 前检查会接纳旧运行的迟到分块。
             if (controller.signal.aborted) break;
-            if (chunk.done) break;
+            if (chunk.done) {
+              eof = true;
+              if (subscription.historicalTerminal) finished = true;
+              break;
+            }
+            let urgent = false;
             for (const event of frames.push(
               decoder.decode(chunk.value, { stream: true }),
             )) {
               if (!projection.accept(event)) continue;
-              setProjection({
-                runId,
-                refreshKey,
-                snapshot: projection.snapshot,
-              });
-              if (
-                event.type === "run.status" &&
-                [
-                  "SUCCEEDED",
-                  "FAILED",
-                  "CANCELLED",
-                  "TIMED_OUT",
-                  "WAITING_APPROVAL",
-                  "RECOVERY_PENDING",
-                  "INTERRUPTED",
-                ].includes(String(event.payload.status))
-              )
-                finished = true;
+              pending = true;
+              const delta = event.type === "message.delta";
+              if (!delta || !receiving) needsParent = true;
+              receiving = delta;
+              if (!delta) urgent = true;
+              if (event.type === "run.status")
+                finished = AgentDefaults.streamStopStates.has(
+                  String(event.payload.status),
+                );
             }
+            if (!pending) continue;
+            const remaining =
+              AgentDefaults.projectionWindowMs -
+              (performance.now() - lastFlush);
+            if (urgent || remaining <= 0) flush();
+            else batch ??= setTimeout(flush, remaining);
           }
         } finally {
           reader.releaseLock();
@@ -84,26 +156,33 @@ export function useAgentEvents(runId: string, refreshKey = 0) {
         if (!controller.signal.aborted) setError(errorMessage(cause));
       } finally {
         if (!controller.signal.aborted) {
+          flush();
           setConnected(false);
-          if (!finished)
-            timer = setTimeout(() => void connect(), AgentDefaults.reconnectMs);
+          retry();
         }
       }
-    };
+    }
+    document.addEventListener("visibilitychange", visibilityChanged);
     void connect();
     return () => {
       controller.abort();
       clearTimeout(timer);
+      clearTimeout(batch);
+      document.removeEventListener("visibilitychange", visibilityChanged);
     };
-  }, [runId, refreshKey]);
+  }, [runId, subscription]);
   const current =
-    projection?.runId === runId && projection.refreshKey === refreshKey
-      ? projection.snapshot
-      : undefined;
+    projection?.subscription === subscription ? projection.snapshot : undefined;
   return {
     events: current?.events ?? [],
+    callChainEvents: current?.callChainEvents,
     reply: current?.reply,
+    source: subscription.source,
+    setHistoricalTerminal(terminal: boolean) {
+      subscription.historicalTerminal = terminal;
+    },
     error,
     connected,
+    exhausted,
   };
 }

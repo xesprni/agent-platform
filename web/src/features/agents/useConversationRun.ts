@@ -1,5 +1,5 @@
 /** 读取当前展示运行；只有权威 active_run_id 参与占用、取消与恢复，历史回放只读。 */
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { z } from "zod";
 import { api } from "../../api/client";
 import { useRequest } from "../../hooks/useRequest";
@@ -55,7 +55,7 @@ export function useConversationRun({
     ),
   );
   const stream = useAgentEvents(runId, refreshKey);
-  const statusEvent = stream.events
+  const statusEvent = (stream.callChainEvents ?? stream.events)
     .filter(
       (event) =>
         event.type === "run.status" &&
@@ -71,6 +71,9 @@ export function useConversationRun({
   const terminal = current
     ? ConversationRunState.terminal.has(current.status)
     : false;
+  useLayoutEffect(() => {
+    stream.setHistoricalTerminal?.(runId !== activeRunId && terminal);
+  }, [stream, runId, activeRunId, terminal]);
   useEffect(() => {
     if (!current || runId !== activeRunId) return;
     // 每次暂停及最终停写分别计数，前一批等候不会耗尽下一批的重读额度。

@@ -10,24 +10,28 @@ export interface AgentReplyProjection {
 
 export interface AgentEventSnapshot {
   events: AgentEvent[];
+  callChainEvents: AgentEvent[];
   reply: AgentReplyProjection;
 }
 
 /** 一个订阅生命周期拥有一个实例；重连复用，换运行或显式刷新重新回放。 */
 export class AgentEventProjection {
   private sequence = 0;
-  private value: AgentEventSnapshot;
+  private readonly events = new EventWindow();
+  private readonly chain = new EventWindow();
+  private reply: AgentReplyProjection;
   cursor = "";
 
   constructor(private readonly runId: string) {
-    this.value = {
-      events: [],
-      reply: { runId, content: "", completed: false, truncated: false },
-    };
+    this.reply = { runId, content: "", completed: false, truncated: false };
   }
 
   get snapshot(): AgentEventSnapshot {
-    return this.value;
+    return {
+      events: this.events.snapshot,
+      callChainEvents: this.chain.snapshot,
+      reply: this.reply,
+    };
   }
 
   accept(event: AgentEvent): boolean {
@@ -42,16 +46,14 @@ export class AgentEventProjection {
       this.sequence = event.sequence;
       this.cursor = event.id;
     }
-    const events = this.value.events.filter((item) => item.id !== event.id);
-    this.value = {
-      events: [...events, event].slice(-AgentDefaults.maxEvents),
-      reply: this.projectReply(event),
-    };
+    this.events.append(event);
+    if (event.type !== "message.delta") this.chain.append(event);
+    this.reply = this.projectReply(event);
     return true;
   }
 
   private projectReply(event: AgentEvent): AgentReplyProjection {
-    const previous = this.value.reply;
+    const previous = this.reply;
     const content = event.payload.content;
     if (typeof content !== "string") return previous;
     if (event.type === "message.completed") {
@@ -89,5 +91,42 @@ export class AgentEventProjection {
       completed,
       truncated,
     };
+  }
+}
+
+/** Map 按插入顺序淘汰；只在提交时复制变动的窗口，已交给 React 的数组保持不变。 */
+class EventWindow {
+  private readonly items = new Map<string, AgentEvent>();
+  private cached?: AgentEvent[];
+
+  append(event: AgentEvent): void {
+    this.items.delete(event.id);
+    this.items.set(event.id, event);
+    if (this.items.size > AgentDefaults.maxEvents) {
+      const first = this.items.keys().next();
+      if (!first.done) this.items.delete(first.value);
+    }
+    this.cached = undefined;
+  }
+
+  get snapshot(): AgentEvent[] {
+    return (this.cached ??= Array.from(this.items.values()));
+  }
+}
+
+/** 每次订阅独享正文通道。只有正文组件订阅时才省掉父级的连续增量更新。 */
+export class AgentReplySource {
+  private current?: AgentReplyProjection;
+  private readonly listeners = new Set<() => void>();
+  readonly read = () => this.current;
+  readonly subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  publish(reply: AgentReplyProjection): boolean {
+    this.current = reply;
+    for (const notify of this.listeners) notify();
+    return this.listeners.size > 0;
   }
 }

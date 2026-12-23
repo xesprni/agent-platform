@@ -1,5 +1,5 @@
 /** 仅保留当前会话最近一次已观察运行的展示事件，不延长运行占用或建立额外 SSE。 */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AgentDefaults, type AgentEvent } from "./types";
 import type { AgentReplyProjection } from "./agentEventProjection";
 
@@ -9,6 +9,7 @@ interface RecentAgentEventsOptions {
   /** 活动运行或服务端确认的最近运行；单一SSE负责读取持久历史事件。 */
   runId: string;
   events: readonly AgentEvent[];
+  callChainEvents?: readonly AgentEvent[];
   reply?: AgentReplyProjection;
   enabled: boolean;
 }
@@ -17,6 +18,7 @@ interface RecentAgentEvents {
   identityKey: string;
   runId: string;
   events: readonly AgentEvent[];
+  callChainEvents?: readonly AgentEvent[];
   reply?: AgentReplyProjection;
 }
 
@@ -35,10 +37,11 @@ export function useRecentAgentEvents({
   identityKey,
   runId,
   events,
+  callChainEvents,
   reply,
   enabled,
 }: RecentAgentEventsOptions) {
-  const [recent, setRecent] = useState<RecentAgentEvents | null>(null);
+  const recent = useRef<RecentAgentEvents | null>(null);
   const [source, setSource] = useState<EventSourceIdentity>({
     identityKey,
     runId,
@@ -71,34 +74,43 @@ export function useRecentAgentEvents({
         : [],
     [visible, runId, events],
   );
+  const ownedChain = useMemo(
+    () =>
+      visible && runId && callChainEvents
+        ? callChainEvents
+            .filter((event) => event.id.startsWith(runId + ":"))
+            .slice(-AgentDefaults.maxEvents)
+        : undefined,
+    [visible, runId, callChainEvents],
+  );
   useEffect(() => {
-    setRecent((previous) => {
-      if (!visible || !runId) return null;
-      const sameRun =
-        previous?.identityKey === identityKey && previous.runId === runId;
-      if (ownedEvents.length === 0) return sameRun ? previous : null;
-      // 常规事件对象稳定；合成终态可能同ID更新payload，必须保留最后快照。
-      if (
-        sameRun &&
-        previous.reply === ownedReply &&
-        previous.events.length === ownedEvents.length &&
-        previous.events.every((event, index) => event === ownedEvents[index])
-      )
-        return previous;
-      return { identityKey, runId, events: ownedEvents, reply: ownedReply };
-    });
-  }, [visible, identityKey, runId, ownedEvents, ownedReply]);
-  const cachedEvents =
-    visible && recent?.identityKey === identityKey && recent.runId === runId
-      ? recent.events
-      : [];
+    if (
+      !visible ||
+      !runId ||
+      recent.current?.identityKey !== identityKey ||
+      recent.current.runId !== runId
+    )
+      recent.current = null;
+    if (ownedEvents.length)
+      recent.current = {
+        identityKey,
+        runId,
+        events: ownedEvents,
+        reply: ownedReply,
+        callChainEvents: ownedChain,
+      };
+  }, [visible, identityKey, runId, ownedEvents, ownedReply, ownedChain]);
+  if (
+    ownedEvents.length === 0 &&
+    visible &&
+    recent.current?.identityKey === identityKey &&
+    recent.current.runId === runId
+  )
+    return recent.current;
   return {
     runId: visible ? runId : "",
-    events: ownedEvents.length ? ownedEvents : cachedEvents,
-    reply: ownedEvents.length
-      ? ownedReply
-      : visible && recent?.identityKey === identityKey && recent.runId === runId
-        ? recent.reply
-        : undefined,
+    events: ownedEvents,
+    callChainEvents: ownedChain,
+    reply: ownedReply,
   };
 }

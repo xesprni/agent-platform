@@ -10,6 +10,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 function frame(
@@ -141,6 +142,7 @@ it("掉线重连保持游标和完整正文，重复帧不重复显示，最终�
   });
   expect(screen.getByText("首段第二段")).toBeVisible();
   vi.useFakeTimers();
+  vi.spyOn(Math, "random").mockReturnValue(0.5);
   await act(async () => {
     first?.close();
   });

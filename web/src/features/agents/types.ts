@@ -226,7 +226,27 @@ export class AgentDefaults {
   /** 仅限制客户端流式预览的 UTF-16 长度；服务端正文和持久消息不裁剪。 */
   static readonly maxReplyCharacters = 1048576;
   static readonly maxFrameBytes = 1048576;
+  static readonly projectionWindowMs = 50;
   static readonly reconnectMs = 1500;
+  static readonly reconnectDelaysMs = [
+    AgentDefaults.reconnectMs,
+    3000,
+    6000,
+    12000,
+    30000,
+  ];
+  static readonly reconnectAttempts = 10;
+  static readonly jitter = 0.2;
+  static readonly fatalStreamStatuses = new Set([400, 401, 403, 404, 410, 422]);
+  static readonly streamStopStates = new Set([
+    "SUCCEEDED",
+    "FAILED",
+    "CANCELLED",
+    "TIMED_OUT",
+    "WAITING_APPROVAL",
+    "RECOVERY_PENDING",
+    "INTERRUPTED",
+  ]);
 }
 /** 每次创建独立草稿；默认值来自后端工厂的生成文件，不共享可变数组。 */
 export function defaultConfig(): AgentConfig {

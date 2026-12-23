@@ -1,7 +1,7 @@
 import { usePagination } from "../../hooks/usePagination";
 import { ArrowDown, MessageSquare, Plus, RefreshCw } from "lucide-react";
 /** 会话索引与 SSE 分开呈现；模型正文通过安全 Markdown 预览，不执行 HTML。 */
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { z } from "zod";
 import { api, ApiDefaults } from "../../api/client";
 import { listSchema } from "../../api/contracts";
@@ -259,6 +259,7 @@ export function AgentChat({
     identityKey: `${selectionKey}:${threadId}:${can("read")}:${canExecute}:${canDebug}`,
     runId: displayRunId,
     events: stream.events,
+    callChainEvents: stream.callChainEvents,
     reply: stream.reply,
     enabled: canReadConversation,
   });
@@ -351,15 +352,26 @@ export function AgentChat({
     canRead: canReadConversation,
     canExecute: canExecute && !frozen,
     canSubmit: acceptingCorrections && canExecute && !frozen && !disabled,
-    events: stream.events,
+    events: stream.callChainEvents ?? stream.events,
     onChanged: reloadMessages,
   });
   const steeringMode = acceptingCorrections || steering.locked;
-  const correctionById = new Map(
-    steering.items.map((item) => [
-      item.id,
-      AgentSteeringLabels.status[item.status],
-    ]),
+  const correctionById = useMemo(
+    () =>
+      new Map(
+        steering.items.map((item) => [
+          item.id,
+          AgentSteeringLabels.status[item.status],
+        ]),
+      ),
+    [steering.items],
+  );
+  const persistedReplies = useMemo(
+    () =>
+      (canReadConversation ? messages.data?.items : undefined)
+        ?.filter((message) => message.role === "assistant")
+        .map(({ run_id, content }) => ({ run_id, content })) ?? [],
+    [canReadConversation, messages.data?.items],
   );
   const nextTarget = submission.target ?? target.target;
   const canSend =
@@ -666,7 +678,9 @@ export function AgentChat({
                 />
               )}
               <AgentEventTimeline
-                events={recentEvents.events}
+                events={recentEvents.callChainEvents ?? recentEvents.events}
+                source={recentEvents.runId ? stream.source : undefined}
+                receiving={recentEvents.events.at(-1)?.type === "message.delta"}
                 reply={recentEvents.reply}
                 runId={recentEvents.runId}
                 runStatus={active.current?.status}
@@ -675,11 +689,7 @@ export function AgentChat({
                     ? messages.data?.replyPreviews[recentEvents.runId]
                     : undefined
                 }
-                persistedReplies={
-                  (canReadConversation ? messages.data?.items : undefined)
-                    ?.filter((message) => message.role === "assistant")
-                    .map(({ run_id, content }) => ({ run_id, content })) ?? []
-                }
+                persistedReplies={persistedReplies}
               />
               {waitingRun && (
                 <AgentRunApproval
@@ -703,6 +713,11 @@ export function AgentChat({
             </div>
           </div>
           <Feedback error={stream.error || steering.query.error} />
+          {stream.exhausted && (
+            <Button onClick={() => setStreamRevision((value) => value + 1)}>
+              重新连接事件流
+            </Button>
+          )}
           <AgentMessageComposer
             key={composerKey}
             actions={
