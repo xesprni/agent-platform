@@ -5,6 +5,7 @@ import {
   useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -70,8 +71,12 @@ export function PolicyDraftInputs({
     [navigationKey],
   );
   useEffect(() => setTransition(null), [navigationKey]);
+  const value = useMemo(
+    () => ({ dirty, blocking, report, protect }),
+    [dirty, blocking, report, protect],
+  );
   return (
-    <Context.Provider value={{ dirty, blocking, report, protect }}>
+    <Context.Provider value={value}>
       {children}
       <ConfirmationDialog
         open={transition !== null && transition.navigationKey === navigationKey}
@@ -112,18 +117,12 @@ export function PolicyDraftInputScope({
     (action: () => void) => parentProtect(action, scope),
     [parentProtect, scope],
   );
-  return (
-    <Context.Provider
-      value={{
-        dirty: parent.dirty,
-        blocking: parent.blocking,
-        report,
-        protect,
-      }}
-    >
-      {children}
-    </Context.Provider>
+  const { dirty, blocking } = parent;
+  const value = useMemo(
+    () => ({ dirty, blocking, report, protect }),
+    [dirty, blocking, report, protect],
   );
+  return <Context.Provider value={value}>{children}</Context.Provider>;
 }
 
 export function usePolicyDraftInputs(): DraftInputContext {

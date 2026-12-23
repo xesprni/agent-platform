@@ -13,7 +13,11 @@ import { Button } from "./Button";
 import { Tooltip } from "./Tooltip";
 import { Feedback } from "./feedback";
 import { usePopupPresence } from "./overlay/usePopupPresence";
-import { positionPopup } from "./popupPosition";
+import {
+  positionPopup,
+  observePopupViewport,
+  reusePosition,
+} from "./popupPosition";
 import { useOverlayActivity } from "./overlay/ModalSurface";
 import "./action-menu.css";
 
@@ -71,6 +75,7 @@ export function ActionMenu({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
   const [position, setPosition] = useState({
+    transformOrigin: "",
     top: 0,
     left: 0,
     width: ActionMenuLayout.width,
@@ -119,12 +124,14 @@ export function ActionMenu({
     function reposition() {
       if (!trigger.current || !menu.current) return;
       setPosition(
-        positionPopup({
-          trigger: trigger.current,
-          popup: menu.current,
-          width: ActionMenuLayout.width,
-          align: "end",
-        }),
+        reusePosition(
+          positionPopup({
+            trigger: trigger.current,
+            popup: menu.current,
+            width: ActionMenuLayout.width,
+            align: "end",
+          }),
+        ),
       );
     }
     reposition();
@@ -146,8 +153,7 @@ export function ActionMenu({
     }
     document.addEventListener("pointerdown", outside);
     document.addEventListener("focusin", outside);
-    window.addEventListener("resize", reposition);
-    window.addEventListener("scroll", reposition, true);
+    const stopViewport = observePopupViewport(menu.current, reposition);
     const observer =
       typeof ResizeObserver !== "undefined"
         ? new ResizeObserver(reposition)
@@ -157,8 +163,7 @@ export function ActionMenu({
     return () => {
       document.removeEventListener("pointerdown", outside);
       document.removeEventListener("focusin", outside);
-      window.removeEventListener("resize", reposition);
-      window.removeEventListener("scroll", reposition, true);
+      stopViewport();
       observer?.disconnect();
     };
   }, [visible]);

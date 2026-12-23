@@ -1,6 +1,8 @@
 /** 适配ZEN与锁定编辑器的展示字段差异；只创建视图副本，不修改或保存业务规则。 */
 import { decisionModelSchema } from "@gorules/jdm-editor/dist/schema";
 import { jdmEditorLimits } from "../../api/generated/controlFlowDefaults";
+import { isObject } from "./editorEquality";
+export { isSameRuleSetView } from "./editorEquality";
 
 type RuleSetIssue = {
   path: (string | number)[];
@@ -14,10 +16,6 @@ type RuleSetParseResult =
 class JdmDiagnosticLimits {
   static readonly paths = 3;
   static readonly pathCharacters = 120;
-}
-
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 /** 先查数组长度，再计原始规则的紧凑 JSON 字节数，避免为超限输入复制边或构造大量校验错误。
@@ -72,28 +70,6 @@ export function parseRuleSetForEditor(value: unknown): RuleSetParseResult {
         }
       : value;
   return decisionModelSchema.safeParse(view);
-}
-
-/** 编辑器会在挂载及受控值更新时回传相同视图；字段顺序差异不构成用户编辑。 */
-export function isSameRuleSetView(left: unknown, right: unknown): boolean {
-  if (Object.is(left, right)) return true;
-  if (Array.isArray(left) && Array.isArray(right)) {
-    return (
-      left.length === right.length &&
-      left.every((value: unknown, index) =>
-        isSameRuleSetView(value, right[index]),
-      )
-    );
-  }
-  if (!isObject(left) || !isObject(right)) return false;
-  const keys = Object.keys(left);
-  return (
-    keys.length === Object.keys(right).length &&
-    keys.every(
-      (key) =>
-        Object.hasOwn(right, key) && isSameRuleSetView(left[key], right[key]),
-    )
-  );
 }
 
 /** 只显示有界字段路径，不将规则正文或第三方异常原文带进错误提示。 */

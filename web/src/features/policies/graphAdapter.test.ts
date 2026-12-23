@@ -1,5 +1,9 @@
 import { expect, it } from "vitest";
-import { fromEditorGraph, toEditorGraph } from "./graphAdapter";
+import {
+  fromEditorGraph,
+  toEditorGraph,
+  sameGraphStructure,
+} from "./graphAdapter";
 import { bundleSchema, type PolicyBundle } from "../../api/contracts";
 import { emptyBundle } from "./api";
 it("业务图通过编辑器往返后保留规则引用、质量与绑定", () => {
@@ -463,4 +467,23 @@ it("条件出口初始布局预留名称空间并显示命名连线", async () =
   expect(
     view.edges.find((edge) => edge.id === "case:risk_branch:blocked:reject"),
   ).toMatchObject({ name: "1. 风险条件命中", type: "default" });
+});
+
+it("坐标拖动不触发领域转换，复制后的配置与边变化仍可识别", () => {
+  const view = toEditorGraph({
+    nodes: [
+      { id: "a", kind: "context", bindings: {}, config: {} },
+      { id: "b", kind: "output", bindings: {}, config: {} },
+    ],
+    edges: [{ source: "a", target: "b" }],
+  });
+  const moved = structuredClone(view);
+  moved.nodes[0].position.x += 100;
+  expect(sameGraphStructure(moved, view)).toBe(true);
+  expect(sameGraphStructure({ ...moved, edges: [] }, view)).toBe(false);
+  moved.nodes[0].content = {
+    kind: "context",
+    config: { bindings: { field: "request.amount" } },
+  };
+  expect(sameGraphStructure(moved, view)).toBe(false);
 });

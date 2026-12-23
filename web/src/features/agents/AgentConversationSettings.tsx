@@ -1,5 +1,5 @@
 /** 设置以独立阅读面呈现，开关不参与消息布局；辅助表单保留同一实例。 */
-import { useId, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
 import { Settings2 } from "lucide-react";
 import { Button, Drawer, IconButton } from "../../components/ui";
 
@@ -27,6 +27,20 @@ export function AgentConversationSettings({
   children,
 }: AgentConversationSettingsProps) {
   const [open, setOpen] = useState(false);
+  // 首次打开才加载辅助请求。同会话关闭时保留草稿及已读结果，切会话后重新按需挂载。
+  // 保留挂载的清理组件通过 useOverlayActivity 暂停进度轮询，迟到的冻结状态仍立即生效。
+  const [visited, setVisited] = useState<string>();
+  useEffect(
+    () =>
+      setVisited((previous) =>
+        open || previous === contextKey ? contextKey : undefined,
+      ),
+    [contextKey, open],
+  );
+  const show = () => {
+    setVisited(contextKey);
+    setOpen(true);
+  };
   const summaryId = useId();
   let revisionSummary = "固定配置未读取";
   if (newConversation) revisionSummary = "新对话";
@@ -46,7 +60,7 @@ export function AgentConversationSettings({
       </span>
       {availableRevision && (
         <>
-          <Button variant="quiet" onClick={() => setOpen(true)}>
+          <Button variant="quiet" onClick={show}>
             已发布 r{availableRevision} 可采用
           </Button>
           <span className="muted">
@@ -67,7 +81,7 @@ export function AgentConversationSettings({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-describedby={summaryId}
-        onClick={() => setOpen(true)}
+        onClick={show}
       >
         <Settings2 size={16} aria-hidden="true" />
       </IconButton>
@@ -79,7 +93,9 @@ export function AgentConversationSettings({
         contextKey={contextKey}
         onClose={() => setOpen(false)}
       >
-        <div className="agent-conversation-settings__controls">{children}</div>
+        <div className="agent-conversation-settings__controls">
+          {(open || visited === contextKey) && children}
+        </div>
       </Drawer>
     </div>
   );

@@ -1,4 +1,5 @@
 /** 投递目标独立管理；Workflow 只引用目标 ID。 */
+import { displayTime } from "../../components/date-time/displayTime";
 import { useCallback, useState, type ReactNode } from "react";
 import { Link, useParams } from "react-router-dom";
 import { z } from "zod";
@@ -115,6 +116,10 @@ function Directory({ kind }: { kind: z.infer<typeof destinationKind> }) {
         api.request(path, listSchema(destinationSchema), { signal }),
       [path],
     ),
+    {
+      keepPreviousData: true,
+      previousDataKey: JSON.stringify([kind, filter, deleted]),
+    },
   );
   useDirectoryPageBounds({
     page,
@@ -327,9 +332,7 @@ function Directory({ kind }: { kind: z.infer<typeof destinationKind> }) {
                   <EllipsisText text={`v${row.active_version}`} />
                 </td>
                 <td>
-                  <EllipsisText
-                    text={new Date(row.created_at).toLocaleString()}
-                  />
+                  <EllipsisText text={displayTime(row.created_at, "local")} />
                 </td>
                 <td className="row-actions-column">
                   <RowActions>

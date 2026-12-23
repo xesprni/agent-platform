@@ -1,6 +1,6 @@
 import { Button, Feedback } from "../../components/ui";
 /** 资源选择先形成本地副本，应用才合并到同一 Profile 草稿；取消不改变绑定。 */
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Drawer } from "../../components/overlay/Drawer";
 import type { AgentConfig } from "./types";
 interface AgentSelectionDrawerProps {
@@ -29,7 +29,14 @@ export function AgentSelectionDrawer({
   const [open, setOpen] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [draft, setDraft] = useState(config);
-  const dirty = open && JSON.stringify(draft) !== JSON.stringify(config);
+  const configJson = useMemo(
+    () => (open ? JSON.stringify(config) : ""),
+    [open, config],
+  );
+  const dirty = useMemo(
+    () => open && JSON.stringify(draft) !== configJson,
+    [open, draft, configJson],
+  );
   const callback = useRef(onDirtyChange);
   callback.current = onDirtyChange;
   useEffect(() => {
@@ -61,9 +68,9 @@ export function AgentSelectionDrawer({
         title={title}
         size="large"
         description="仅调整当前本地草稿，应用后仍需保存 Agent 配置。"
-        contextKey={`${title}:${JSON.stringify(config)}:${disabled}`}
+        contextKey={open ? `${title}:${configJson}:${disabled}` : undefined}
         onClose={() => setOpen(false)}
-        dirty={JSON.stringify(draft) !== JSON.stringify(config)}
+        dirty={dirty}
         footer={
           <Button
             type="button"

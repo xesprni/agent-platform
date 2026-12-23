@@ -22,9 +22,10 @@ export class ThreadPurgeLimits {
 }
 interface Options {
   threadId: string;
+  active: boolean;
   onFrozen: (state: FrozenThreadState) => void;
 }
-export function useThreadPurge({ threadId, onFrozen }: Options) {
+export function useThreadPurge({ threadId, onFrozen, active }: Options) {
   const query = useRequest(
     useCallback(
       (signal: AbortSignal) =>
@@ -36,6 +37,9 @@ export function useThreadPurge({ threadId, onFrozen }: Options) {
   );
   const mutation = useMutation();
   const attempts = useRef(0);
+  const refreshPending = useRef(false);
+  const visible = useRef(active);
+  visible.current = active;
   const notified = useRef("");
   const reload = query.reload;
   const notify = useCallback(
@@ -48,19 +52,30 @@ export function useThreadPurge({ threadId, onFrozen }: Options) {
     [onFrozen],
   );
   useEffect(() => {
+    // 抽屉保留草稿时不轮询，也不丢弃已接受的清理。恢复后再读取服务端进度。
+    if (active && refreshPending.current) {
+      refreshPending.current = false;
+      attempts.current = 0;
+      reload();
+      return;
+    }
     if (!query.data || query.data.state === "ACTIVE") return;
     notify(query.data.state);
     if (
+      !active ||
+      query.loading ||
+      query.error ||
       query.data.state !== "PURGING" ||
       attempts.current >= ThreadPurgeLimits.maxPollAttempts
     )
       return;
     const timer = setTimeout(() => {
+      if (!visible.current) return;
       attempts.current += 1;
       reload();
     }, ThreadPurgeLimits.pollIntervalMs);
     return () => clearTimeout(timer);
-  }, [query.data, reload, notify]);
+  }, [active, query.data, query.loading, query.error, reload, notify]);
   const refresh = () => {
     attempts.current = 0;
     reload();
@@ -76,7 +91,8 @@ export function useThreadPurge({ threadId, onFrozen }: Options) {
         },
       );
       if (result.state !== "ACTIVE") notify(result.state);
-      refresh();
+      if (visible.current) refresh();
+      else refreshPending.current = true;
     }, "清理请求已接受；请以下方服务端进度为准。");
   return {
     query,

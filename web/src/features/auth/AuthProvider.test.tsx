@@ -217,3 +217,62 @@ it("旧退出正文迟到完成不会清除随后建立的新会话", async () =
   expect(screen.getByText("当前：new")).toBeInTheDocument();
   expect(api.token).toBe("access-new");
 });
+
+it("续期仅令牌变化时复用上下文，角色和权限改变时立即更新", async () => {
+  vi.useFakeTimers();
+  const absolute = new Date(Date.now() + 3600000).toISOString();
+  let revision = 0;
+  const values: ReturnType<typeof useAuth>[] = [];
+  function Observer() {
+    const auth = useAuth();
+    if (auth.user) values.push(auth);
+    return null;
+  }
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string) => {
+      if (input.endsWith("/csrf")) return Response.json({ csrf_token: "csrf" });
+      revision++;
+      const changed = revision > 2;
+      return Response.json({
+        access_token: "token-" + revision,
+        token_type: "bearer",
+        expires_in: 60,
+        session_expires_at: absolute,
+        user: {
+          id: "u",
+          tenant_id: "t",
+          username: "operator",
+          mfa_enabled: false,
+          permissions: changed ? [] : ["read"],
+          roles: [{ id: "r", code: "read", name: "读取", enabled: !changed }],
+        },
+      });
+    }),
+  );
+  const { act } = await import("@testing-library/react");
+  try {
+    await act(async () => {
+      render(
+        <AuthProvider>
+          <Observer />
+        </AuthProvider>,
+      );
+    });
+    const first = values.at(-1);
+    expect(first?.can("read")).toBe(true);
+    const count = values.length;
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30000);
+    });
+    expect(revision).toBe(2);
+    expect(values.length).toBe(count);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(30000);
+    });
+    expect(values.at(-1)?.user?.roles?.[0].enabled).toBe(false);
+    expect(values.at(-1)?.can("read")).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});

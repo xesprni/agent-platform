@@ -531,3 +531,24 @@ it("策略 JSON 回调显式拒绝仍保留原始输入与父级 dirty，成功�
   expect(screen.getByRole("status")).toHaveTextContent("全部已应用");
   expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 });
+
+it("有效策略刷新并发读取详情与草稿，刷新中删除时只显示历史", async () => {
+  detail();
+  await screen.findByRole("heading", { name: "授信策略" });
+  let resolveDetail:
+    | ((value: typeof policy & { deleted_at: string }) => void)
+    | undefined;
+  vi.mocked(policyApi.detail).mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        resolveDetail = resolve;
+      }),
+  );
+  fireEvent.click(screen.getByRole("button", { name: "刷新" }));
+  await waitFor(() => expect(policyApi.changes).toHaveBeenCalledTimes(2));
+  resolveDetail?.({ ...policy, deleted_at: "2026-10-27T11:00:00Z" });
+  await screen.findByText(/策略已删除/);
+  expect(
+    screen.queryByRole("button", { name: "测试修改画布" }),
+  ).not.toBeInTheDocument();
+});

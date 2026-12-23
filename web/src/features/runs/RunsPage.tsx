@@ -1,3 +1,4 @@
+import { displayTime } from "../../components/date-time/displayTime";
 import { useListPagination } from "../../hooks/usePagination";
 import { useDirectoryPageBounds } from "../resource-management/useDirectoryPageBounds";
 import "./run-task.css";
@@ -64,10 +65,20 @@ export function RunsPage() {
         const data = await api.request(listPath, listSchema(runSchema), {
           signal,
         });
-        return { path: listPath, data };
+        return data;
       },
       [listPath],
     ),
+    {
+      keepPreviousData: true,
+      previousDataKey: JSON.stringify([
+        user?.tenant_id,
+        user?.id,
+        policyId,
+        filter,
+        businessId,
+      ]),
+    },
   );
   const executionCount = useRequest(
     useCallback(
@@ -84,7 +95,7 @@ export function RunsPage() {
       [policyId, narrowed, scope],
     ),
   );
-  const listing = query.data?.path === listPath ? query.data.data : undefined;
+  const listing = query.data;
   const total = narrowed
     ? executionCount.data?.policyId === policyId
       ? executionCount.data.total
@@ -244,14 +255,10 @@ export function RunsPage() {
                       <Status value={run.status} />
                     </td>
                     <td>
-                      {run.created_at
-                        ? new Date(run.created_at).toLocaleString("zh-CN")
-                        : "—"}
+                      {run.created_at ? displayTime(run.created_at) : "—"}
                     </td>
                     <td>
-                      {run.completed_at
-                        ? new Date(run.completed_at).toLocaleString("zh-CN")
-                        : "—"}
+                      {run.completed_at ? displayTime(run.completed_at) : "—"}
                     </td>
                     <td>
                       <Link

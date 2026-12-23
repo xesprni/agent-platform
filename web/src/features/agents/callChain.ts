@@ -37,6 +37,7 @@ export interface CallChainStep {
 }
 
 export interface CallChainProjection {
+  stopped?: boolean;
   steps: readonly CallChainStep[];
   rawEvents: readonly AgentEvent[];
   current:
@@ -484,5 +485,10 @@ export function projectCallChain(
     closePending(pending);
     current = CallChainDisplay.runStates.get(runStatus);
   }
-  return { steps, rawEvents, current };
+  return {
+    steps,
+    rawEvents,
+    current,
+    stopped: stopped || CallChainDisplay.stoppedRunStates.has(runStatus ?? ""),
+  };
 }

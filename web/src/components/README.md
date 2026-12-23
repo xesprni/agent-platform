@@ -14,6 +14,7 @@
 - `RowActions.tsx`：行内主动作与更多菜单的末端对齐组，无 toolbar 的换行和底边距；表格操作列的表头与单元格同时使用 `row-actions-column`，以相同末端内边距保持对齐。
 - `Select.tsx`：受控自绘单选，兼容现有 option 声明，也接受类型明确的 options；不挂载原生 select。搜索、键盘、required 错误和 fieldset 禁用都由组件处理；不代管业务加载或请求。
 - `Tooltip.tsx`：悬停/键盘焦点短暂停留后显示提示，portal 位于最近对话框内。焦点所属提示优先消费 Escape；悬停的非聚焦内容不会抢占其它控件的 Escape。`IconButton` 和兼容的 `Button.title` 使用此组件，不输出原生 title。
+- `EllipsisText.tsx` 在悬停、聚焦和点击时核验实际截断。共享的 Tab 监听只沿当前方向检查到下一个可聚焦控件或首个截断项，按需提供临时停靠点，失焦后清除。Tab 和 Shift+Tab 都使用原生焦点移动，模态首尾循环沿用既有模态栈。组件卸载后释放最后一个共享监听，不为每格监听尺寸。
 - `HelpTip.tsx`：复杂参数的小型灰色帮助入口，Props 为 `label/children`，通过 Tooltip 支持悬停、焦点、点击、外点及 Escape；必填说明、错误和真实副作用不能只藏在帮助里。
 - `Toast.tsx`：`ToastProvider/useToast`提供success/error/info反馈；成功默认3秒，错误持久且可重试/关闭。字段错误仍inline，未知防重与人工等待保留业务状态。
 - `Disclosure.tsx`：高级参数渐进展示，Props 为 `title/description?/children/defaultOpen?/keepMounted?`。`keepMounted` 默认 true，收起仅通过 hidden 隐藏，始终保留字段挂载与草稿；隐藏字段触发浏览器约束失败时自动展开，配合 Input 的站内错误反馈。仅昂贵只读证据使用 `keepMounted=false`，展开才挂载，收起释放内容。

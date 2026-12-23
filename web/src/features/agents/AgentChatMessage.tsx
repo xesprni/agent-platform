@@ -1,5 +1,5 @@
 /** 消息复用安全呈现和原文复制；流式回复完成前不提供整条复制。 */
-import { useState } from "react";
+import { memo, useState } from "react";
 import { Bot, Copy, UserRound } from "lucide-react";
 import { IconButton, MarkdownPreview, useToast } from "../../components/ui";
 
@@ -33,7 +33,7 @@ class MessageLabels {
     system: "系统",
   };
 }
-export function AgentChatMessage({
+export const AgentChatMessage = memo(function AgentChatMessage({
   messageId,
   role,
   content,
@@ -99,7 +99,7 @@ export function AgentChatMessage({
         </IconButton>
       </div>
       {role === "assistant" ? (
-        <MarkdownPreview text={content} />
+        <MarkdownPreview text={content} streaming={pending} />
       ) : (
         <p>{content}</p>
       )}
@@ -110,4 +110,4 @@ export function AgentChatMessage({
       )}
     </article>
   );
-}
+});

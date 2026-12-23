@@ -26,6 +26,7 @@ interface ConversationTargetOptions {
   profileId: string;
   revision: number;
   debug: boolean;
+  publishedRevision?: number | null;
   threadId: string;
   thread?: z.infer<typeof threadSchema>;
 }
@@ -33,15 +34,16 @@ interface ConversationTargetOptions {
 export function useConversationTarget(options: ConversationTargetOptions) {
   const { scopeKey, profileId, revision, debug, threadId, thread } = options;
   const currentRevision = thread?.profile_revision;
+  const published = !debug && !threadId ? options.publishedRevision : undefined;
   const hasThread = Boolean(thread);
-  const targetKey = `${scopeKey}:${threadId}:${debug}:${revision}:${currentRevision}`;
+  const targetKey = `${scopeKey}:${threadId}:${debug}:${revision}:${currentRevision}:${published}`;
   const query = useRequest(
     useCallback(
       async (signal: AbortSignal) => {
         if (threadId && (!hasThread || !currentRevision))
           return { key: targetKey, target: null };
-        let targetRevision = debug ? revision : currentRevision;
-        if (!targetRevision) {
+        let targetRevision = debug ? revision : (currentRevision ?? published);
+        if (targetRevision === undefined) {
           const profile = await api.request(
             `/agents/${encodeURIComponent(profileId)}`,
             profilePointerSchema,
@@ -79,6 +81,7 @@ export function useConversationTarget(options: ConversationTargetOptions) {
         threadId,
         hasThread,
         currentRevision,
+        published,
       ],
     ),
   );

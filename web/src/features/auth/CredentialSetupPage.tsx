@@ -1,7 +1,11 @@
 /** 一次性凭证手动粘贴，不从URL读取；消费成功后回到密码登录。 */
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { Button, Field, Input, Feedback, Panel } from "../../components/ui";
+import { Button } from "../../components/Button";
+import { Field } from "../../components/Field";
+import { Input } from "../../components/controls";
+import { Feedback } from "../../components/feedback";
+import { Panel } from "../../components/layout";
 import { useManagedAction } from "../management/useManagedAction";
 import { api } from "../../api/client";
 import { authRequest, resetSession } from "./session";

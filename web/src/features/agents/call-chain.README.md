@@ -11,3 +11,9 @@
 组件依赖共享 Disclosure、JsonDetails、Tooltip、安全 Markdown 与现有设计 token；独立样式位于 `agent-call-chain.css`。没有自身副作用或重试路径；权威失败、取消、批准与恢复操作仍由父级会话服务负责。`runId` 变化会重置阅读层展开状态，正文按现有 `run_id` 和旧消息 completed 全文规则去重。
 
 验证命令：`pnpm --dir web test src/features/agents/callChain.test.ts src/features/agents/AgentEventTimeline.test.tsx`。投影测试覆盖重试、失败、等待、同名不同 ID、缺失时间、未知事件和未结束调用；组件测试覆盖正文去重、按需证据与切运行重置。真实 SDK 与不同视口截图由父任务另行核验，单测不代表真实运行验收。
+
+### 前端订阅与刷新
+
+每次运行订阅独立持有原始事件和非正文增量事件两个窗口，各保留最近 500 项。相同事件对象共享引用，切运行、显式重连或卸载释放。正常首包、状态和完成帧按包提交，连续正文按 50ms 窗口更新。AgentChat 通过 AgentReplySource 将正文订阅限定到回复组件，非增量事件才向父级提交新窗口，进入接收阶段只更新摘要与空态。独立使用 useAgentEvents 仍会获得原始窗口。Markdown 流式分段仅用于可独立解析的普通段落，容器语法和最终正文整体解析。
+
+断线或缺少终态的 EOF 按 1.5、3、6、12、30 秒退避，加入 ±20% 抖动且不超过 30 秒。每次订阅最多自动重试 10 次，仅打开连接不重置额度，耗尽后可手动重新连接。后台暂停重连计时，回前台立即恢复待重连项。历史运行已确认终态时正常 EOF 即结束。HTTP 400、401、403、404、410、422 不自动重试。回归见 agentStreamPerformance.test.tsx 和 StreamingMarkdown.test.tsx。

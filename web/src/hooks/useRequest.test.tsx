@@ -42,7 +42,10 @@ it("切换查询使前一对象的迟到响应失效", async () => {
   unmount();
 });
 it("旧动作的迟到刷新不能重新读取旧对象或中止新对象请求", async () => {
-  const oldLoad = vi.fn(async (signal: AbortSignal) => { void signal; return "old-object"; });
+  const oldLoad = vi.fn(async (signal: AbortSignal) => {
+    void signal;
+    return "old-object";
+  });
   let finish: ((value: string) => void) | undefined;
   let newSignal: AbortSignal | undefined;
   const newLoad = vi.fn((signal: AbortSignal) => {
@@ -74,4 +77,49 @@ it("卸载后保存的刷新回调拒绝重新启动请求", async () => {
   unmount();
   await expect(reload()).rejects.toMatchObject({ name: "AbortError" });
   expect(load).toHaveBeenCalledTimes(1);
+});
+
+it.each([false, true])(
+  "切页保留选项 %s，默认清除，迟到的中间页不覆盖新结果",
+  async (keep) => {
+    let resolvePage: ((value: string) => void) | undefined;
+    const first = async () => "第一页";
+    const second = () =>
+      new Promise<string>((resolve) => {
+        resolvePage = resolve;
+      });
+    const third = async () => "第三页";
+    const { result, rerender, unmount } = renderHook(
+      ({ load }: { load: () => Promise<string> }) =>
+        useRequest(load, keep ? { keepPreviousData: true } : undefined),
+      { initialProps: { load: first } },
+    );
+    await waitFor(() => expect(result.current.data).toBe("第一页"));
+    rerender({ load: second });
+    expect(result.current.loading).toBe(true);
+    expect(result.current.data).toBe(keep ? "第一页" : undefined);
+    rerender({ load: third });
+    await waitFor(() => expect(result.current.data).toBe("第三页"));
+    await act(async () => resolvePage?.("第二页"));
+    expect(result.current.data).toBe("第三页");
+    unmount();
+  },
+);
+it("保留分页数据不跨筛选范围，换页失败时清除旧页", async () => {
+  const load = vi.fn(async () => "第一组");
+  const fail = vi.fn(async () => {
+    throw new Error("目录失败");
+  });
+  const { result, rerender, unmount } = renderHook(
+    ({ request, key }: { request: () => Promise<string>; key: string }) =>
+      useRequest(request, { keepPreviousData: true, previousDataKey: key }),
+    { initialProps: { request: load, key: "a" } },
+  );
+  await waitFor(() => expect(result.current.data).toBe("第一组"));
+  rerender({ request: fail, key: "a" });
+  await waitFor(() => expect(result.current.error).toBe("目录失败"));
+  expect(result.current.data).toBeUndefined();
+  rerender({ request: load, key: "b" });
+  expect(result.current.data).toBeUndefined();
+  unmount();
 });

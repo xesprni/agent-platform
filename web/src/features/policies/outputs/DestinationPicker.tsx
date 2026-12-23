@@ -31,21 +31,24 @@ export function DestinationPicker({
       [path],
     ),
   );
+  const items = query.data?.items ?? [];
+  const matched = items.find((item) => item.id === value);
+  const missing = Boolean(value) && !query.loading && !matched;
   const selectedQuery = useRequest(
     useCallback(
       (signal: AbortSignal) =>
-        value
+        missing
           ? api.request(
               `/delivery-destinations/${encodeURIComponent(value)}`,
               destinationSchema,
               { signal },
             )
           : Promise.resolve(null),
-      [value],
+      [value, missing],
     ),
   );
-  const selected = selectedQuery.data,
-    items = query.data?.items ?? [];
+  const selected =
+    matched ?? (selectedQuery.data?.id === value ? selectedQuery.data : null);
   return (
     <div className="form-stack">
       <div className="toolbar">
@@ -71,7 +74,7 @@ export function DestinationPicker({
           onChange={(e) => onChange(e.target.value)}
         >
           <option value="">请选择投递目标</option>
-          {value && !items.some((x) => x.id === value) && (
+          {value && !matched && (
             <option value={value}>
               {selected?.name ?? value}
               {selected && (!selected.enabled || selected.deleted_at)

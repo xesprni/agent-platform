@@ -96,6 +96,10 @@
   min-width: 0;
   gap: var(--space-4);
 }
+.message[data-message-id] {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 120px;
+}
 .message {
   font-size: var(--font-body);
   padding: 12px 16px;

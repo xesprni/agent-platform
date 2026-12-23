@@ -1,3 +1,4 @@
+import { observePopupViewport, reusePosition } from "./popupPosition";
 /** 自绘提示复用最近模态层，不加载外部内容，也不接管焦点。 */
 import {
   cloneElement,
@@ -16,6 +17,8 @@ export interface TooltipProps {
   content: ReactNode;
   children: ReactElement<HTMLAttributes<HTMLElement>>;
   disabled?: boolean;
+  /** 仅在用户触发提示时检查截断等布局条件。 */
+  canReveal?: () => boolean;
   /** 帮助图标可通过点击切换，触屏不依赖悬停。 */
   clickToToggle?: boolean;
 }
@@ -29,6 +32,7 @@ export function Tooltip({
   content,
   children,
   disabled = false,
+  canReveal,
   clickToToggle = false,
 }: TooltipProps) {
   const surfaceActive = useOverlayActivity();
@@ -47,7 +51,7 @@ export function Tooltip({
     setOpen(false);
   }
   function reveal() {
-    if (!enabledRef.current) return;
+    if (!enabledRef.current || (canReveal && !canReveal())) return hide();
     window.clearTimeout(revealTimer.current);
     // 短暂停留才显示，避免任务初始回焦或快速跨越图标时闪现提示。
     revealTimer.current = window.setTimeout(() => {
@@ -62,24 +66,26 @@ export function Tooltip({
       const bounds = anchor.current.getBoundingClientRect();
       const tooltip = bubble.current.getBoundingClientRect();
       const gap = 8;
-      setPosition({
-        top: Math.max(
-          gap,
-          Math.min(
-            bounds.top >= tooltip.height + gap
-              ? bounds.top - tooltip.height - gap
-              : bounds.bottom + gap,
-            window.innerHeight - tooltip.height - gap,
+      setPosition(
+        reusePosition({
+          top: Math.max(
+            gap,
+            Math.min(
+              bounds.top >= tooltip.height + gap
+                ? bounds.top - tooltip.height - gap
+                : bounds.bottom + gap,
+              window.innerHeight - tooltip.height - gap,
+            ),
           ),
-        ),
-        left: Math.max(
-          gap,
-          Math.min(
-            bounds.left + (bounds.width - tooltip.width) / 2,
-            window.innerWidth - tooltip.width - gap,
+          left: Math.max(
+            gap,
+            Math.min(
+              bounds.left + (bounds.width - tooltip.width) / 2,
+              window.innerWidth - tooltip.width - gap,
+            ),
           ),
-        ),
-      });
+        }),
+      );
     }
     function dismiss(event: KeyboardEvent) {
       if (event.key !== "Escape") return;
@@ -104,13 +110,11 @@ export function Tooltip({
     positionTooltip();
     document.addEventListener("keydown", dismiss, true);
     document.addEventListener("pointerdown", outside);
-    window.addEventListener("resize", positionTooltip);
-    window.addEventListener("scroll", positionTooltip, true);
+    const stopViewport = observePopupViewport(bubble.current, positionTooltip);
     return () => {
       document.removeEventListener("keydown", dismiss, true);
       document.removeEventListener("pointerdown", outside);
-      window.removeEventListener("resize", positionTooltip);
-      window.removeEventListener("scroll", positionTooltip, true);
+      stopViewport();
     };
   }, [visible, clickToToggle]);
   useLayoutEffect(() => {
@@ -132,7 +136,8 @@ export function Tooltip({
         onClick={
           clickToToggle
             ? () => {
-                if (!enabledRef.current) return;
+                if (!enabledRef.current || (canReveal && !canReveal()))
+                  return hide();
                 window.clearTimeout(revealTimer.current);
                 setOpen((value) => !value);
               }

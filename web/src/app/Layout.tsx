@@ -11,7 +11,9 @@ import {
   UserRound,
 } from "lucide-react";
 import { ErrorBoundary } from "../components/ErrorBoundary";
-import { Drawer, IconButton, Feedback, Skeleton } from "../components/ui";
+import { Drawer } from "../components/overlay/Drawer";
+import { IconButton } from "../components/Button";
+import { Feedback, Skeleton } from "../components/feedback";
 import { useAuth } from "../features/auth/AuthProvider";
 import { ProductBrand } from "./branding";
 import { navigation, navigationMatches } from "./navigation";

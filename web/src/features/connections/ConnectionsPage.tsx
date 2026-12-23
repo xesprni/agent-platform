@@ -76,6 +76,10 @@ function ConnectionDirectory({ category }: { category: ConnectionCategory }) {
         ),
       [page, pageSize, includeDeleted, category],
     ),
+    {
+      keepPreviousData: true,
+      previousDataKey: JSON.stringify([category, includeDeleted]),
+    },
   );
 
   useDirectoryPageBounds({

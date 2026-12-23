@@ -58,6 +58,7 @@ function SchedulesSession() {
           : Promise.resolve(null),
       [page, pageSize, allowed],
     ),
+    { keepPreviousData: true },
   );
 
   useDirectoryPageBounds({

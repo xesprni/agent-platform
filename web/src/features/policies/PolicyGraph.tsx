@@ -1,6 +1,7 @@
 /** 可编辑策略画布的 JDM 适配层。仅在可编辑画布真正挂载时加载 JDM 与 WASM 依赖。 */
 import {
   createContext,
+  memo,
   useCallback,
   useContext,
   useEffect,
@@ -56,27 +57,56 @@ const definitions = [
   { kind: "output", name: "输出", icon: <LogOut size={16} /> },
 ] satisfies { kind: PolicyNode["kind"]; name: string; icon: React.ReactNode }[];
 const SelectionContext = createContext<(id: string) => void>(() => undefined);
-const NodeDisplayContext = createContext<PolicyBundle | null>(null);
-/** JDM 1.52.0 的 renderNode.selected 来自真实 ReactFlow 选择状态，不猜测不存在的 onNodeClick API。 */
-function BusinessNode(
-  props: MinimalNodeProps & {
-    specification: MinimalNodeSpecification;
-    kind: PolicyNode["kind"];
-  },
-) {
+const EMPTY_COMPONENTS: never[] = [];
+function nodeDisplay(node: PolicyNode, bundle: PolicyBundle) {
+  const summary = workflowNodeSummary(node, bundle);
+  const { branch, merge, display_name } = node.config;
+  return {
+    displayName: display_name,
+    label: summary?.label,
+    detail: summary?.detail,
+    caseCount: branch?.cases.length,
+    fallback: branch?.default_case.label,
+    mergeLabel: merge
+      ? merge.branch_ref
+        ? "汇合 " + merge.branch_ref
+        : "待选择分支"
+      : undefined,
+  };
+}
+type Display = ReturnType<typeof nodeDisplay>;
+const NodeDisplayContext = createContext<ReadonlyMap<string, Display>>(
+  new Map(),
+);
+type BusinessNodeProps = MinimalNodeProps & {
+  specification: MinimalNodeSpecification;
+  kind: PolicyNode["kind"];
+};
+
+/** 仅薄适配层消费索引，摘要以标量传入，其他节点变化不重绘 GraphNode。 */
+function NodeDisplay(props: BusinessNodeProps) {
+  const display = useContext(NodeDisplayContext).get(props.id);
+  return <BusinessNode {...props} {...display} />;
+}
+
+const BusinessNode = memo(function BusinessNode({
+  displayName,
+  label,
+  detail,
+  caseCount,
+  fallback,
+  mergeLabel,
+  ...props
+}: BusinessNodeProps & Partial<Display>) {
   const select = useContext(SelectionContext);
   useEffect(() => {
     if (props.selected) select(props.id);
   }, [props.selected, props.id, select]);
   const definition = definitions.find((item) => item.kind === props.kind);
-  const bundle = useContext(NodeDisplayContext);
-  const display = bundle?.graph.nodes.find((node) => node.id === props.id);
-  const summary =
-    display && bundle ? workflowNodeSummary(display, bundle) : undefined;
   return (
     <GraphNode
       {...props}
-      name={display?.config.display_name || props.id}
+      name={displayName || props.id}
       isSelected={props.selected}
       icon={definition?.icon}
       handleLeft={definition?.kind !== "context"}
@@ -87,25 +117,19 @@ function BusinessNode(
       }
     >
       <div className="node-description">
-        {summary?.label ?? props.specification.displayName}
+        {label ?? props.specification.displayName}
       </div>
-      {summary && <div className="node-description">{summary.detail}</div>}
-      {display?.config.branch && (
+      {detail && <div className="node-description">{detail}</div>}
+      {caseCount !== undefined && (
         <div className="node-description">
-          {display.config.branch.cases.length} 个条件，取首个匹配项
-          <div>未命中时走「{display.config.branch.default_case.label}」</div>
+          {caseCount} 个条件，取首个匹配项
+          <div>未命中时走「{fallback}」</div>
         </div>
       )}
-      {display?.config.merge && (
-        <div className="node-description">
-          {display.config.merge.branch_ref
-            ? `汇合 ${display.config.merge.branch_ref}`
-            : "待选择分支"}
-        </div>
-      )}
+      {mergeLabel && <div className="node-description">{mergeLabel}</div>}
     </GraphNode>
   );
-}
+});
 function createSpecifications(nodes: {
   current: PolicyNode[];
 }): CustomNodeSpecification<object, string>[] {
@@ -125,7 +149,7 @@ function createSpecifications(nodes: {
         bindings: def.kind === "knowledge" ? { query: "request.question" } : {},
       },
     }),
-    renderNode: (props) => <BusinessNode {...props} kind={def.kind} />,
+    renderNode: (props) => <NodeDisplay {...props} kind={def.kind} />,
   }));
 }
 
@@ -152,6 +176,13 @@ export default function PolicyGraph({
   onError,
 }: PolicyGraphProps) {
   const jdmTheme = useJdmTheme();
+  const displays = useMemo(
+    () =>
+      new Map(
+        bundle.graph.nodes.map((node) => [node.id, nodeDisplay(node, bundle)]),
+      ),
+    [bundle],
+  );
   const customNodes = useMemo(() => createSpecifications(nodesRef), [nodesRef]);
   const select = useCallback(
     (id: string) => onNodeSelected(id),
@@ -159,13 +190,13 @@ export default function PolicyGraph({
   );
   return (
     <SelectionContext.Provider value={select}>
-      <NodeDisplayContext.Provider value={bundle}>
+      <NodeDisplayContext.Provider value={displays}>
         <JdmConfigProvider theme={jdmTheme}>
           <DecisionGraph
             ref={editorRef}
             value={value}
             customNodes={customNodes}
-            components={[]}
+            components={EMPTY_COMPONENTS}
             hideLeftToolbar
             disabled={disabled}
             onChange={(next) => {

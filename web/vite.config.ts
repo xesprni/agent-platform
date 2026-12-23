@@ -76,7 +76,19 @@ export default defineConfig(({ mode }) => ({
       "Cross-Origin-Embedder-Policy": "require-corp",
     },
   },
-  build: { target: "es2022" },
+  build: {
+    target: "es2022",
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes("/node_modules/")) return;
+          if (/\/node_modules\/(react|react-dom|scheduler)\//.test(id)) return "vendor-react";
+          if (id.includes("/node_modules/zod/")) return "vendor-zod";
+          if (/\/node_modules\/(react-markdown|remark-gfm)\//.test(id)) return "vendor-markdown";
+        },
+      },
+    },
+  },
   test: {
     environment: "./test-environment.ts",
     setupFiles: ["./src/test/setup.ts"],

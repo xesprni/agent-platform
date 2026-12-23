@@ -1,7 +1,8 @@
 /** 读取当前展示运行；只有权威 active_run_id 参与占用、取消与恢复，历史回放只读。 */
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { z } from "zod";
 import { api } from "../../api/client";
+import { scheduleVisibleTimeout } from "../../hooks/scheduleVisibleTimeout";
 import { useRequest } from "../../hooks/useRequest";
 import { agentRunSchema } from "./types";
 import { useAgentEvents } from "./useAgentEvents";
@@ -55,7 +56,7 @@ export function useConversationRun({
     ),
   );
   const stream = useAgentEvents(runId, refreshKey);
-  const statusEvent = stream.events
+  const statusEvent = (stream.callChainEvents ?? stream.events)
     .filter(
       (event) =>
         event.type === "run.status" &&
@@ -71,6 +72,9 @@ export function useConversationRun({
   const terminal = current
     ? ConversationRunState.terminal.has(current.status)
     : false;
+  useLayoutEffect(() => {
+    stream.setHistoricalTerminal?.(runId !== activeRunId && terminal);
+  }, [stream, runId, activeRunId, terminal]);
   useEffect(() => {
     if (!current || runId !== activeRunId) return;
     // 每次暂停及最终停写分别计数，前一批等候不会耗尽下一批的重读额度。
@@ -91,11 +95,10 @@ export function useConversationRun({
       stopPoll.current.attempts >= ConversationRunState.stopPollMaxAttempts
     )
       return;
-    const timer = setTimeout(() => {
+    return scheduleVisibleTimeout(() => {
       stopPoll.current.attempts += 1;
       reload();
     }, ConversationRunState.stopPollIntervalMs);
-    return () => clearTimeout(timer);
   }, [current, terminal, runId, activeRunId, reload, onSettled]);
   const currentIsActive = Boolean(activeRunId && current?.id === activeRunId);
   // 重读期间保留同一批卡片及其输入。按钮仍以最新查询完成后的停写事实为准。

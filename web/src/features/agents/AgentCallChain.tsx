@@ -1,4 +1,5 @@
 /** 当前响应进度保持可见；完整步骤和原始证据使用共享折叠组件按需挂载。 */
+import { displayTime } from "../../components/date-time/displayTime";
 import {
   ArrowDownLeft,
   Check,
@@ -61,7 +62,7 @@ function StepTime({ step }: { step: CallChainStep }) {
   return (
     <span className="agent-call-chain__timing">
       {timestamp ? (
-        <Tooltip content={new Date(timestamp).toLocaleString("zh-CN")}>
+        <Tooltip content={displayTime(timestamp)}>
           <time dateTime={timestamp} tabIndex={0}>
             {CallChainLayout.timeFormat.format(new Date(timestamp))}
           </time>

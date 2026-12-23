@@ -92,13 +92,31 @@ function PolicyDetailSession({ identity }: { identity: string }) {
     dirtyRef.current = value;
     setDirty(value);
   }, []);
+  // 身份或深链切换会重挂会话。首次读取须确认未删除，后续同策略刷新才可并发。
+  const knownActive = useRef(false);
   const query = useRequest(
     useCallback(
       async (signal: AbortSignal) => {
-        const policy = await policyApi.detail(id, signal);
-        if (policy.deleted_at)
+        const detail = policyApi.detail(id, signal);
+        const readChanges = () =>
+          policyApi.changes(id, signal).then(
+            (changes) => ({ changes }),
+            (error: unknown) => ({ error }),
+          );
+        const [policy, result] = await Promise.all([
+          detail,
+          knownActive.current
+            ? readChanges()
+            : detail.then((item) =>
+                item.deleted_at || signal.aborted ? null : readChanges(),
+              ),
+        ]);
+        if (!signal.aborted) knownActive.current = !policy.deleted_at;
+        // 并发刷新期间如已删除，仍以详情为准，只允许阅读历史版本与审计。
+        if (policy.deleted_at || !result)
           return { policy, changes: { items: [], total: 0 } };
-        const changes = await policyApi.changes(id, signal);
+        if ("error" in result) throw result.error;
+        const changes = result.changes;
         // 报告中的草稿可能不在当前列表页，单独读取并验证归属，不能误展示最新草稿。
         if (
           requestedChangeId &&

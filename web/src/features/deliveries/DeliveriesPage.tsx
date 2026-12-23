@@ -28,6 +28,7 @@ import {
 import { destinationSchema } from "./destinationContracts";
 import { PolicyFilter } from "../../components/PolicyFilter";
 
+import { scheduleVisibleTimeout } from "../../hooks/scheduleVisibleTimeout";
 import { useRequest } from "../../hooks/useRequest";
 import { useAuth } from "../auth/AuthProvider";
 import { deliverySchema, DeliveryPresentation } from "./contracts";
@@ -74,18 +75,23 @@ function DeliveryDirectory() {
     if (value) params.set(key, value);
   }
   const path = `/deliveries?${params}`;
+  const filterScope = new URLSearchParams(params);
+  filterScope.delete("offset");
+  filterScope.delete("limit");
   const query = useRequest(
     useCallback(
       (signal: AbortSignal) =>
         api.request(path, listSchema(deliverySchema), { signal }),
       [path],
     ),
+    { keepPreviousData: true, previousDataKey: filterScope.toString() },
   );
 
   const { data: pollPage, error: pollError, reload: pollReload } = query;
   // 对等待/执行中的记录有限刷新，重试后可看到实际回执，不无限轮询待投递样例。
   const polling = useRef({ signature: "", remaining: 0 });
   useEffect(() => {
+    if (query.loading) return;
     const signature =
       pollPage?.items
         .filter((item) =>
@@ -99,12 +105,11 @@ function DeliveryDirectory() {
         remaining: DeliveryPresentation.refreshAttempts,
       };
     if (!signature || pollError || polling.current.remaining <= 0) return;
-    const timer = window.setTimeout(() => {
+    return scheduleVisibleTimeout(() => {
       polling.current.remaining--;
       pollReload();
     }, DeliveryPresentation.refreshIntervalMs);
-    return () => window.clearTimeout(timer);
-  }, [pollPage, pollError, pollReload]);
+  }, [pollPage, pollError, pollReload, query.loading]);
   useDirectoryPageBounds({
     page,
     pageSize,
@@ -154,7 +159,6 @@ function DeliveryDirectory() {
       }
       toolbar={
         <DeliveryRecordFilters
-          key={`${search.get("message")}:${search.get("policy_id")}:${search.get("start_at")}:${search.get("end_at")}`}
           search={search}
           canReadData={auth.can("data.read")}
           onApply={(values) => {
@@ -213,8 +217,10 @@ function DeliveryRecordFilters({
 }) {
   const startTime = readDeliveryTimeFilter(search.get("start_at"), "开始时间");
   const endTime = readDeliveryTimeFilter(search.get("end_at"), "结束时间");
-  const [message, setMessage] = useState(search.get("message") ?? ""),
-    [workflow, setWorkflow] = useState(search.get("policy_id") ?? "");
+  const appliedMessage = search.get("message") ?? "";
+  const appliedWorkflow = search.get("policy_id") ?? "";
+  const [message, setMessage] = useState(appliedMessage),
+    [workflow, setWorkflow] = useState(appliedWorkflow);
   const [range, setRange] = useState<DateTimeRangeValue>({
     start: startTime.local,
     end: endTime.local,
@@ -222,6 +228,20 @@ function DeliveryRecordFilters({
   const [error, setError] = useState(
     [startTime.error, endTime.error].filter(Boolean).join(" "),
   );
+  // 仅在已提交的筛选变化时同步草稿，分页与历史导航保留同一策略目录实例。
+  useEffect(() => {
+    setMessage(appliedMessage);
+    setWorkflow(appliedWorkflow);
+    setRange({ start: startTime.local, end: endTime.local });
+    setError([startTime.error, endTime.error].filter(Boolean).join(" "));
+  }, [
+    appliedMessage,
+    appliedWorkflow,
+    startTime.local,
+    endTime.local,
+    startTime.error,
+    endTime.error,
+  ]);
   return (
     <form
       className="delivery-record-filters list-filters"

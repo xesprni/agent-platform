@@ -402,3 +402,88 @@ it("内部列表已限高时仍按完整内容翻转，不把裁切后的高度�
   expect(Number.parseFloat(popup.style.top)).toBe(176);
   expect(Number.parseFloat(popup.style.maxHeight)).toBe(320);
 });
+
+it("长列表按窗口挂载，跨组键盘导航与搜索保持焦点和全局位置", () => {
+  const options = Array.from({ length: 1000 }, (_, value) => ({
+    value,
+    label: "项" + value,
+    group: value < 500 ? "甲" : "乙",
+    disabled: value === 998,
+  }));
+  const change = vi.fn();
+  render(<Select searchable value={650} options={options} onChange={change} />);
+  fireEvent.click(screen.getByRole("combobox"));
+  const search = screen.getByRole("combobox", { name: "搜索选项" });
+  const list = screen.getByRole("listbox");
+  expect(screen.getAllByRole("option").length).toBeLessThan(30);
+  expect(screen.getByRole("option", { selected: true })).toHaveTextContent(
+    "项650",
+  );
+  fireEvent.scroll(list, { target: { scrollTop: 0 } });
+  expect(screen.getByRole("option", { name: "项0" })).toHaveAttribute(
+    "aria-posinset",
+    "1",
+  );
+  fireEvent.keyDown(search, { key: "End" });
+  const last = screen.getByRole("option", { name: "项999" });
+  expect(search).toHaveAttribute("aria-activedescendant", last.id);
+  expect(last).toHaveAttribute("aria-setsize", "1000");
+  fireEvent.keyDown(search, { key: "ArrowUp" });
+  expect(search).toHaveAttribute(
+    "aria-activedescendant",
+    screen.getByRole("option", { name: "项997" }).id,
+  );
+  fireEvent.change(search, { target: { value: "项25" } });
+  expect(search).toHaveFocus();
+  fireEvent.keyDown(search, { key: "Enter" });
+  expect(change.mock.calls[0][0].target.value).toBe("25");
+});
+
+it("列表内部滚动不重定位，外部连续滚动按帧合并", async () => {
+  render(
+    <Select value="a">
+      <option value="a">甲</option>
+    </Select>,
+  );
+  const trigger = screen.getByRole("combobox");
+  fireEvent.click(trigger);
+  const bounds = vi.spyOn(trigger, "getBoundingClientRect");
+  fireEvent.scroll(screen.getByRole("listbox"));
+  await act(
+    () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  );
+  expect(bounds).not.toHaveBeenCalled();
+  fireEvent.scroll(window);
+  fireEvent.scroll(window);
+  await act(
+    () =>
+      new Promise<void>((resolve) => requestAnimationFrame(() => resolve())),
+  );
+  expect(bounds).toHaveBeenCalledOnce();
+});
+
+it("仅打开且拥有 fieldset 祖先时观察禁用变化，关闭后释放", async () => {
+  const observer = vi.spyOn(MutationObserver.prototype, "observe");
+  const disconnect = vi.spyOn(MutationObserver.prototype, "disconnect");
+  const { container } = render(
+    <fieldset>
+      <Select value="a">
+        <option value="a">甲</option>
+      </Select>
+    </fieldset>,
+  );
+  const fieldset = container.querySelector("fieldset");
+  if (!fieldset) throw new Error("未找到字段组");
+  const observed = () =>
+    observer.mock.calls.some(([node]) => node === fieldset);
+  expect(observed()).toBe(false);
+  fireEvent.click(screen.getByRole("combobox"));
+  expect(observed()).toBe(true);
+  await act(async () => {
+    fieldset.disabled = true;
+  });
+  expect(screen.getByRole("combobox")).toBeDisabled();
+  expect(screen.queryByRole("listbox")).toBeNull();
+  expect(disconnect).toHaveBeenCalled();
+});
