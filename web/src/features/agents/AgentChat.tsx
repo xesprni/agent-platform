@@ -245,8 +245,7 @@ export function AgentChat({
   const reloadMessages = messages.reload;
   const freezeThread = useCallback(() => {
     setFrozenThreadId(threadId);
-    reloadThreads();
-  }, [threadId, reloadThreads]);
+  }, [threadId]);
   const syncSettled = useCallback(() => {
     reloadThreads();
     reloadMessages();
@@ -530,6 +529,7 @@ export function AgentChat({
                   selectedThread?.active_run_id === null
                 }
                 onFrozen={freezeThread}
+                onRefreshThreads={reloadThreads}
                 onDirtyChange={(value) =>
                   setAuxiliaryDirty((current) =>
                     current.purge === value

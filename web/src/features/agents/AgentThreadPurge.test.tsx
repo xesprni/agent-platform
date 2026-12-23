@@ -1,4 +1,5 @@
 /** 不执行真实清理：覆盖明确确认、服务端进度与自动轮询上限。 */
+import { AgentConversationSettings } from "./AgentConversationSettings";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
   act,
@@ -14,6 +15,18 @@ let state: "ACTIVE" | "PURGING" | "PURGED";
 const posts: unknown[] = [];
 let reads: number;
 const frozen = vi.fn();
+function purgeResponse(): Response {
+  return Response.json({
+    thread_id: "thread-a",
+    state,
+    phase:
+      state === "ACTIVE" ? null : state === "PURGING" ? "EXTERNAL" : "DONE",
+    requested_at: state === "ACTIVE" ? null : "2026-10-23T00:00:00Z",
+    completed_at: state === "PURGED" ? "2026-10-23T00:00:01Z" : null,
+    error_code: null,
+    retains_business_evidence: true,
+  });
+}
 beforeEach(() => {
   state = "ACTIVE";
   posts.length = 0;
@@ -26,16 +39,7 @@ beforeEach(() => {
         posts.push(JSON.parse(String(options.body)));
         state = "PURGING";
       } else reads += 1;
-      return Response.json({
-        thread_id: "thread-a",
-        state,
-        phase:
-          state === "ACTIVE" ? null : state === "PURGING" ? "EXTERNAL" : "DONE",
-        requested_at: state === "ACTIVE" ? null : "2026-10-23T00:00:00Z",
-        completed_at: state === "PURGED" ? "2026-10-23T00:00:01Z" : null,
-        error_code: null,
-        retains_business_evidence: true,
-      });
+      return purgeResponse();
     }),
   );
 });
@@ -117,4 +121,92 @@ it("自动轮询有上限且卸载取消定时器，不反复发起删除请求"
   cleanup();
   await vi.advanceTimersByTimeAsync(ThreadPurgeLimits.pollIntervalMs * 2);
   expect(reads).toBe(ThreadPurgeLimits.maxPollAttempts + 1);
+});
+
+it("设置抽屉关闭后不请求清理进度，重开同会话恢复且沿用原轮询预算", async () => {
+  vi.useFakeTimers();
+  state = "PURGING";
+  const advance = (ms: number) =>
+    act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+  render(
+    <AgentConversationSettings
+      profileRevision={1}
+      activitySummary="已冻结"
+      messageDirty={false}
+      settingsDirty={false}
+      contextKey="thread-a"
+    >
+      <AgentThreadPurge
+        threadId="thread-a"
+        canRequest={false}
+        onFrozen={frozen}
+      />
+    </AgentConversationSettings>,
+  );
+  const settings = screen.getByRole("button", { name: "会话与设置" });
+  expect(reads).toBe(0);
+  fireEvent.click(settings);
+  await advance(0);
+  expect(reads).toBe(1);
+  await advance(ThreadPurgeLimits.pollIntervalMs);
+  expect(reads).toBe(2);
+  fireEvent.click(screen.getByRole("button", { name: "关闭侧栏" }));
+  await advance(
+    ThreadPurgeLimits.pollIntervalMs * (ThreadPurgeLimits.maxPollAttempts + 1),
+  );
+  expect(reads).toBe(2);
+  fireEvent.click(settings);
+  await advance(0);
+  expect(reads).toBe(2);
+  for (let index = 0; index < ThreadPurgeLimits.maxPollAttempts; index++)
+    await advance(ThreadPurgeLimits.pollIntervalMs);
+  expect(reads).toBe(ThreadPurgeLimits.maxPollAttempts + 1);
+  expect(posts).toHaveLength(0);
+});
+
+it("关闭后迟到的清理结果立即冻结会话，关联目录等重新展开才刷新", async () => {
+  const refreshThreads = vi.fn();
+  state = "PURGING";
+  const result = purgeResponse();
+  let complete: (response: Response) => void = () => {
+    throw new Error("未发起进度读取");
+  };
+  const progress = vi.fn(
+    () =>
+      new Promise<Response>((resolve) => {
+        complete = resolve;
+      }),
+  );
+  vi.stubGlobal("fetch", progress);
+  render(
+    <AgentConversationSettings
+      profileRevision={1}
+      activitySummary="已有会话"
+      messageDirty={false}
+      settingsDirty={false}
+      contextKey="thread-a"
+    >
+      <AgentThreadPurge
+        threadId="thread-a"
+        canRequest={false}
+        onFrozen={frozen}
+        onRefreshThreads={refreshThreads}
+      />
+    </AgentConversationSettings>,
+  );
+  const settings = screen.getByRole("button", { name: "会话与设置" });
+  fireEvent.click(settings);
+  await waitFor(() => expect(progress).toHaveBeenCalledOnce());
+  fireEvent.click(screen.getByRole("button", { name: "关闭侧栏" }));
+  await act(async () => complete(result));
+  await waitFor(() => expect(frozen).toHaveBeenCalledWith("PURGING"));
+  expect(refreshThreads).not.toHaveBeenCalled();
+  expect(progress).toHaveBeenCalledOnce();
+  fireEvent.click(settings);
+  expect(refreshThreads).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole("button", { name: "关闭侧栏" }));
+  fireEvent.click(settings);
+  expect(refreshThreads).toHaveBeenCalledOnce();
 });

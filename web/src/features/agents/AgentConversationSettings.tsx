@@ -28,6 +28,7 @@ export function AgentConversationSettings({
 }: AgentConversationSettingsProps) {
   const [open, setOpen] = useState(false);
   // 首次打开才加载辅助请求。同会话关闭时保留草稿及已读结果，切会话后重新按需挂载。
+  // 保留挂载的清理组件通过 useOverlayActivity 暂停进度轮询，迟到的冻结状态仍立即生效。
   const [visited, setVisited] = useState<string>();
   useEffect(
     () =>
