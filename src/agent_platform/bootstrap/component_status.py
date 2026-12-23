@@ -115,7 +115,9 @@ class ComponentMonitor:
         self.settings = settings
         self.roles = roles
         self.http_metrics = http_metrics
-        self.sdk = SdkSchemaService(database.engine)
+        self.sdk = SdkSchemaService(
+            database.engine, statement_timeout=settings.database_migration_statement_timeout_seconds
+        )
         self._broker = BrokerProbe(settings.redis_url, roles.settings.database_timeout_seconds)
 
     async def close(self) -> None:

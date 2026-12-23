@@ -6,7 +6,7 @@ from datetime import datetime, timedelta
 from enum import Enum, auto
 from typing import Final
 
-from sqlalchemy import ColumnElement, String, and_, cast, func, literal, or_, select
+from sqlalchemy import ColumnElement, String, and_, case, cast, func, literal, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.adapters.delivery.sinks import SinkRequest
@@ -61,8 +61,9 @@ class _MessageSearch:
     async def page(
         self, session: AsyncSession, *, limit: int, offset: int
     ) -> tuple[list[int], int]:
-        """必须在新会话首条查询前调用。单次请求共用快照，避免翻批间状态变化影响总数。"""
-        await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
+        """MySQL 保持整次快照。SQL Server 使用读提交快照，游标翻批期间不持有长期共享锁。"""
+        if session.get_bind().dialect.name == "mysql":
+            await session.connection(execution_options={"isolation_level": "REPEATABLE READ"})
         ordered = (
             select(ResultDelivery.id, ResultDelivery.created_at)
             .join(Run, Run.id == ResultDelivery.run_id)
@@ -80,7 +81,9 @@ class _MessageSearch:
             batch = window.subquery()
             rows = (
                 await session.execute(
-                    select(batch.c.id, batch.c.created_at, matched.label("matched"))
+                    select(
+                        batch.c.id, batch.c.created_at, case((matched, 1), else_=0).label("matched")
+                    )
                     .select_from(batch)
                     .join(ResultDelivery, ResultDelivery.id == batch.c.id)
                     .where(ResultDelivery.tenant_id == self.tenant_id)

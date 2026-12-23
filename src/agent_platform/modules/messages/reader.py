@@ -196,45 +196,33 @@ class MessageReader:
                 route_exists([*selected_routes, KafkaMessageRoute.status == InboxStatus.REJECTED]),
             ),
         )
+        # SQL Server 不允许在 SUM/MIN 内嵌存在性子查询，先按单条消息投影状态。
+        messages = (
+            select(
+                KafkaInbox.id,
+                case((KafkaInbox.storage_status == StorageStatus.AVAILABLE,
+                      func.coalesce(KafkaInbox.payload_size, 0)
+                      + func.coalesce(KafkaInbox.metadata_size, 0)), else_=0).label("size"),
+                case((pending, 1), else_=0).label("pending"),
+                case((rejected, 1), else_=0).label("rejected"),
+                case((KafkaInbox.storage_status != StorageStatus.AVAILABLE, 1), else_=0).label("unavailable"),
+                KafkaInbox.created_at,
+            )
+            .outerjoin(Run, (Run.id == KafkaInbox.run_id) & (Run.tenant_id == actor.tenant_id))
+            .where(*self.conditions(query, actor))
+            .subquery()
+        )
         async with self.database.sessions() as session:
             row = (
                 await session.execute(
                     select(
-                        func.count(KafkaInbox.id),
-                        func.coalesce(
-                            func.sum(
-                                case(
-                                    (
-                                        KafkaInbox.storage_status == StorageStatus.AVAILABLE,
-                                        func.coalesce(KafkaInbox.payload_size, 0)
-                                        + func.coalesce(KafkaInbox.metadata_size, 0),
-                                    ),
-                                    else_=0,
-                                )
-                            ),
-                            0,
-                        ),
-                        func.coalesce(func.sum(case((pending, 1), else_=0)), 0),
-                        func.coalesce(
-                            func.sum(case((rejected, 1), else_=0)),
-                            0,
-                        ),
-                        func.coalesce(
-                            func.sum(
-                                case(
-                                    (KafkaInbox.storage_status != StorageStatus.AVAILABLE, 1),
-                                    else_=0,
-                                )
-                            ),
-                            0,
-                        ),
-                        func.min(case((pending, KafkaInbox.created_at), else_=None)),
+                        func.count(messages.c.id),
+                        func.coalesce(func.sum(messages.c.size), 0),
+                        func.coalesce(func.sum(messages.c.pending), 0),
+                        func.coalesce(func.sum(messages.c.rejected), 0),
+                        func.coalesce(func.sum(messages.c.unavailable), 0),
+                        func.min(case((messages.c.pending == 1, messages.c.created_at))),
                     )
-                    .select_from(KafkaInbox)
-                    .outerjoin(
-                        Run, (Run.id == KafkaInbox.run_id) & (Run.tenant_id == actor.tenant_id)
-                    )
-                    .where(*self.conditions(query, actor))
                 )
             ).one()
             message_ids = (

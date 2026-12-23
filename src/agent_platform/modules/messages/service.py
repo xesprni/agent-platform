@@ -18,6 +18,7 @@ from agent_platform.adapters.kafka.models import (
 )
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, database_now, new_id
+from agent_platform.bootstrap.db_errors import DatabaseErrors
 from agent_platform.bootstrap.identifiers import parse_public_uid
 from agent_platform.modules.audit.service import AuditEvent, record_audit
 from agent_platform.modules.identity.schemas import Actor, Permission
@@ -198,6 +199,15 @@ class KafkaMessageService:
     async def process(self, message_id: int | str, actor: Actor) -> KafkaInbox:
         """有界恢复接收记录；暂时错误先提交状态，再由桥接入口决定不确认 offset。"""
         actor.require(Permission.EXECUTE)
+        try:
+            return await self._process_once(message_id, actor)
+        except IntegrityError as error:
+            # 不同分区可同时受理同一业务键。失败事务已回滚，重新锁消息并核对原运行摘要。
+            if DatabaseErrors.code(error) not in DatabaseErrors.DUPLICATE:
+                raise
+            return await self._process_once(message_id, actor)
+
+    async def _process_once(self, message_id: int | str, actor: Actor) -> KafkaInbox:
         async with self.database.sessions.begin() as session:
             row = await self.lock(session, message_id, actor)
             if row.routing_mode != MessageRoutingMode.LEGACY or row.subscription_id is not None:

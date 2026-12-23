@@ -5,7 +5,6 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 
 from sqlalchemy import ColumnElement, and_, case, false, func, or_, select
-from sqlalchemy.dialects.mysql import insert as mysql_insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -13,6 +12,7 @@ from sqlalchemy.orm import load_only
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, database_now
 from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.bootstrap.upsert import ensure_rows
 from agent_platform.modules.applications.acceptance import EvaluationAcceptanceGate
 from agent_platform.modules.applications.access import ApplicationAccessService
 from agent_platform.modules.applications.constants import ApplicationLimits, ApplicationScope
@@ -207,11 +207,7 @@ class ApplicationEvaluationService:
         不能使用 Redis 短租约代替事务锁，进程挂起或回滚也必须保持上限。
         """
         key = ApplicationLimits.ADMISSION_GATE
-        await session.execute(
-            mysql_insert(ApplicationRateBucket)
-            .values(key=key, tokens=0)
-            .on_duplicate_key_update(key=ApplicationRateBucket.key)
-        )
+        await ensure_rows(session, ApplicationRateBucket.key, [{"key": key, "tokens": 0}])
         tenant = RunAccessContext.tenant_id == access.actor.tenant_id
         application = and_(tenant, RunAccessContext.application_id == access.application_id)
         counts = (await session.execute(

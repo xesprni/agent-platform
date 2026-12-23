@@ -1,4 +1,4 @@
-"""MySQL 业务连接池和事务基座；每个异步任务单独创建 Session。"""
+"""应用数据库连接池和事务基座；每个异步任务单独创建 Session。"""
 
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -6,11 +6,12 @@ from uuid import uuid4
 
 from pydantic import BaseModel, Field
 from sqlalchemy import MetaData, func, select
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import DeclarativeBase
 from sqlalchemy.pool import QueuePool
 
 from agent_platform.bootstrap.config import Settings
+from agent_platform.bootstrap.engine import application_engine
 from agent_platform.bootstrap.models import load_models
 from agent_platform.bootstrap.references import ApplicationSession
 
@@ -65,15 +66,12 @@ class Database:
         self.agent_publisher: Callable[[str], Awaitable[None]] | None = None
         self.run_wakeup: Callable[[str, str], None] | None = None
         load_models()
-        self.engine = create_async_engine(
+        self.settings = settings
+        self.engine = application_engine(
             settings.database_url,
             pool_size=settings.db_pool_size,
-            max_overflow=settings.db_max_overflow,
-            pool_pre_ping=True,
-            pool_recycle=1800,
-            pool_timeout=10,
-            isolation_level="READ COMMITTED",
-            hide_parameters=True,
+            overflow=settings.db_max_overflow,
+            statement_timeout=settings.database_statement_timeout_seconds,
         )
         self.sessions = async_sessionmaker(
             self.engine, expire_on_commit=False, sync_session_class=ApplicationSession
@@ -83,6 +81,16 @@ class Database:
             if settings.db_pool_size > 0 and settings.db_max_overflow >= 0
             else None
         )
+
+    async def prepare(self, *, force: bool = False) -> None:
+        """在报告就绪或开始接收任务前验证应用库。显式初始化命令可覆盖自动开关。"""
+        from agent_platform.bootstrap.migrations import SchemaMigrator
+
+        await SchemaMigrator(
+            self.engine,
+            self.settings.database_migration_lock_seconds,
+            statement_timeout=self.settings.database_migration_statement_timeout_seconds,
+        ).prepare(enabled=force or self.settings.database_auto_migrate)
 
     def wake_run(self, kind: str, run_id: str) -> None:
         """宿主可注入有界唤醒器。仅供已提交用例调用，维护进程仍由控制轮询派发。"""

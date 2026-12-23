@@ -11,13 +11,13 @@ import os
 import re
 from typing import Final
 
+from pydantic import ValidationError
 from sqlalchemy import CheckConstraint, Index, MetaData, Table, UniqueConstraint, inspect
 from sqlalchemy.engine import URL, Connection, Dialect, make_url
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.ext.asyncio import create_async_engine
-from sqlalchemy.pool import NullPool
 
 from agent_platform.bootstrap.database import Base
+from agent_platform.bootstrap.engine import application_engine
 from agent_platform.bootstrap.models import load_models
 
 
@@ -44,14 +44,40 @@ _LEGACY_UTF8MB4_COLLATIONS: Final = frozenset({"utf8mb4_0900_ai_ci", "utf8mb4_un
 
 
 def explicit_url(variable: str) -> URL:
-    """仅从明确环境变量读取 MySQL 目标，不读 .env，不回退其他数据库。"""
+    """仅从明确环境变量读取选定引擎目标，不读 .env，不回退其他数据库。"""
     value = os.environ.get(variable)
+    if variable == "AGENT_PLATFORM_DATABASE_URL":
+        dsn = os.environ.get("AGENT_PLATFORM_DATABASE_DSN")
+        if dsn is not None and not dsn.strip():
+            dsn = None
+        if value and dsn and value != dsn:
+            raise SchemaError("DATABASE_URL 与 DATABASE_DSN 不能指向不同目标")
+        value = value or dsn
     if not value:
         raise SchemaError(f"必须显式设置环境变量 {variable}")
     try:
         url = make_url(value)
     except Exception:
         raise SchemaError("数据库 URL 格式无效") from None
+    if (
+        url.drivername == "mssql+aioodbc"
+        or os.getenv("AGENT_PLATFORM_DATABASE_ENGINE", "mysql") != "mysql"
+    ):
+        from agent_platform.bootstrap.engine import ODBC_DRIVER, DatabaseEngine, application_url
+
+        try:
+            engine = DatabaseEngine(os.getenv("AGENT_PLATFORM_DATABASE_ENGINE", "mysql"))
+            return make_url(
+                application_url(
+                    value,
+                    engine,
+                    os.getenv("AGENT_PLATFORM_DATABASE_DRIVER", "").strip() or ODBC_DRIVER,
+                )
+            )
+        except ValueError:
+            raise SchemaError("请核对 SQL Server 引擎和显式地址") from None
+    if os.getenv("AGENT_PLATFORM_DATABASE_DRIVER", "").strip() not in ("", "asyncmy"):
+        raise SchemaError("MySQL 数据库驱动必须为 asyncmy")
     if (
         url.drivername != "mysql+asyncmy"
         or not url.host
@@ -73,7 +99,12 @@ def create_schema(connection: Connection) -> None:
     inspector = inspect(connection)
     if inspector.get_table_names() or inspector.get_view_names():
         raise SchemaError("创建结构必须使用全新空库；不会清除或修改已有数据")
-    Base.metadata.create_all(connection, checkfirst=False)
+    if connection.dialect.name == "mssql":
+        from agent_platform.bootstrap.ddl import sqlserver_metadata
+
+        sqlserver_metadata().create_all(connection, checkfirst=False)
+    else:
+        Base.metadata.create_all(connection, checkfirst=False)
 
 
 def _type_name(column_type: object, dialect: Dialect) -> str:
@@ -95,7 +126,7 @@ def _default_value(column: object, dialect: Dialect) -> str | None:
     if not isinstance(column, Column):
         raise SchemaError("结构列无法识别")
     default = column.server_default
-    if default is None:
+    if default is None or (dialect.name == "mssql" and column.identity is not None):
         return None
     argument = getattr(default, "arg", None)
     if argument is None:
@@ -342,13 +373,26 @@ def _legacy_collation_compatible(wanted: dict[str, object], actual: dict[str, ob
 def check_schema(connection: Connection) -> None:
     """只读反射全部项目结构，允许已知 SDK 表；任何漂移均失败，不做自动修补。
 
-    该检查应在部署或 API 启动阶段执行一次，不应放入每次 HTTP 健康探针请求；
+    该检查用于离线部署核对和增量完成后的全量核验，不应放入每次 HTTP 健康探针请求；
     健康探针读取启动阶段的结果并单独执行轻量数据库、Redis 可达性检查。
     """
     load_models()
     inspector = inspect(connection)
     names = set(inspector.get_table_names())
     expected = set(Base.metadata.tables)
+    names.discard("schema_migration")
+    if connection.dialect.name == "mssql":
+        from agent_platform.adapters.agent_runtime.sqlserver_models import StateBase
+        from agent_platform.bootstrap.ddl import check_sqlserver, sqlserver_metadata
+
+        if (
+            expected - names
+            or names - expected - set(StateBase.metadata.tables)
+            or inspector.get_view_names()
+        ):
+            raise SchemaError("SQL Server 数据库表清单与当前 ORM 不一致")
+        check_sqlserver(connection, sqlserver_metadata())
+        return
     if (
         expected - names
         or names - expected - SchemaDefaults.SDK_TABLES
@@ -367,8 +411,25 @@ def check_schema(connection: Connection) -> None:
 
 async def run(action: str, url: URL) -> None:
     """连接明确目标并释放资源；不打印 URL 或底层数据库错误正文。"""
-    engine = create_async_engine(url, poolclass=NullPool, hide_parameters=True)
+    from agent_platform.bootstrap.config import MigrationOptions
+
+    engine = application_engine(
+        url,
+        pool_size=1,
+        overflow=0,
+        statement_timeout=MigrationOptions().database_statement_timeout_seconds,
+    )
     try:
+        if action == "preflight":
+            from agent_platform.bootstrap.migrations import SchemaMigrator
+            from agent_platform.bootstrap.schema import SchemaError as MigrationSchemaError
+
+            try:
+                await SchemaMigrator(engine, wait_seconds=0).preflight()
+            except MigrationSchemaError as error:
+                # -m 会把当前模块加载为 __main__，将导入模块的同类异常归一到 CLI。
+                raise SchemaError(str(error)) from None
+            return
         async with engine.begin() as connection:
             await connection.run_sync(create_schema if action == "create" else check_schema)
     finally:
@@ -378,11 +439,14 @@ async def run(action: str, url: URL) -> None:
 def main() -> int:
     """退出码 0 表示成功，1 表示配置/结构/连接失败；参数错误返回 2。"""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("create", "check"))
+    parser.add_argument("action", choices=("create", "check", "preflight"))
     parser.add_argument("--url-env", default="AGENT_PLATFORM_DATABASE_URL")
     options = parser.parse_args()
     try:
         asyncio.run(run(options.action, explicit_url(options.url_env)))
+    except ValidationError:
+        print("数据库配置无效，请核对数据库预算")
+        return 1
     except (SchemaError, SQLAlchemyError) as error:
         print(
             str(error)

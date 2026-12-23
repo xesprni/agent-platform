@@ -9,6 +9,7 @@ RUN python -m pip install --no-cache-dir uv==0.14.0
 COPY pyproject.toml uv.lock ./
 RUN uv sync --locked --no-dev --no-install-project --no-cache
 COPY src/ src/
+COPY sql/ sql/
 RUN uv sync --locked --no-dev --no-editable --no-cache
 
 FROM ${PYTHON_IMAGE} AS runtime
@@ -38,6 +39,7 @@ RUN apt-get update \
     && apt-get update \
     && ACCEPT_EULA=Y apt-get install --no-install-recommends -y msodbcsql18=18.7.2.1-1 \
     && odbcinst -q -d | grep -F "ODBC Driver 18 for SQL Server" \
+    && apt-get purge -y --auto-remove curl gnupg \
     && rm -rf /var/lib/apt/lists/*
 
 RUN useradd --system --create-home --home-dir /var/lib/agent-platform appuser

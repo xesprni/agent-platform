@@ -249,7 +249,7 @@ async def snapshots(
         await session.scalars(
             select(RunSnapshot).options(load_only(RunSnapshot.snapshot_key, RunSnapshot.payload))
             .where(RunSnapshot.run_id == row.id)
-            .order_by(RunSnapshot.created_at)
+            .order_by(RunSnapshot.created_at, RunSnapshot.id)
             .limit(limit)
             .offset(offset)
         )

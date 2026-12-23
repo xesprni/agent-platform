@@ -139,7 +139,7 @@ class ConnectionDirectoryReader:
         rows = (
             await self.session.execute(
                 select(
-                    Connection, ConnectionRevision, Connection.credential_ciphertext.is_not(None)
+                    Connection, ConnectionRevision, Connection.credential_configured()
                 )
                 .options(load_only(*self._PUBLIC_COLUMNS))
                 .join(
@@ -181,7 +181,7 @@ class ConnectionDirectoryReader:
             )
         found = (
             await self.session.execute(
-                select(Connection, Connection.credential_ciphertext.is_not(None))
+                select(Connection, Connection.credential_configured())
                 .options(load_only(*self._PUBLIC_COLUMNS))
                 .where(*conditions)
             )

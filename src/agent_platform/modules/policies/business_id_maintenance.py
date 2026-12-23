@@ -12,10 +12,10 @@ from typing import Final
 
 from jsonschema import Draft202012Validator
 from pydantic import Field, TypeAdapter
-from sqlalchemy import select, tuple_
+from sqlalchemy import select
 
 from agent_platform.bootstrap.database import Database, new_id
-from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.bootstrap.identifiers import parse_public_uid, revision_pairs
 from agent_platform.modules.audit.models import AuditRecord
 from agent_platform.modules.audit.service import AuditEvent, record_audit
 from agent_platform.modules.changes.checks import CheckRequirements
@@ -275,14 +275,14 @@ class PolicyBusinessIdMaintenanceService:
             version_rows = list(
                 await session.scalars(
                     select(PolicyVersion)
+                    .join(Policy, Policy.id == PolicyVersion.policy_id)
                     .where(
                         PolicyVersion.tenant_id == actor.tenant_id,
-                        tuple_(PolicyVersion.policy_id, PolicyVersion.version).in_(
-                            select(Policy.id, PolicyVersion.version).where(
-                                tuple_(Policy.uid, PolicyVersion.version).in_(
-                                    [_version_selection(value) for value in scope.version_ids]
-                                )
-                            )
+                        Policy.tenant_id == actor.tenant_id,
+                        revision_pairs(
+                            Policy.uid,
+                            PolicyVersion.version,
+                            [_version_selection(value) for value in scope.version_ids],
                         ),
                     )
                     .order_by(PolicyVersion.id)
@@ -444,11 +444,13 @@ class PolicyBusinessIdMaintenanceService:
                     select(PolicyVersion)
                     .where(
                         PolicyVersion.tenant_id == actor.tenant_id,
-                        tuple_(PolicyVersion.policy_id, PolicyVersion.version).in_(
+                        revision_pairs(
+                            PolicyVersion.policy_id,
+                            PolicyVersion.version,
                             [
                                 (policies[target.policy_id].id, target.version)
                                 for target in manifest.versions
-                            ]
+                            ],
                         ),
                     )
                     .order_by(PolicyVersion.id)

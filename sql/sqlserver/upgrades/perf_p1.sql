@@ -1,0 +1,13 @@
+ALTER TABLE run ADD agent_profile_ref NVARCHAR(33) COLLATE Latin1_General_100_BIN2_UTF8 NULL DEFAULT '!';
+ALTER TABLE result_delivery ADD last_attempt_at DATETIME2(6) NULL;
+ALTER TABLE result_delivery ADD destination_uid NVARCHAR(36) COLLATE Latin1_General_100_BIN2_UTF8 NULL;
+CREATE INDEX ix_audit_category_resource_time ON audit_record (tenant_id, category, resource_id, created_at, id);
+CREATE INDEX ix_audit_category_time ON audit_record (tenant_id, category, created_at, id);
+CREATE INDEX ix_result_delivery_created ON result_delivery (tenant_id, created_at, id);
+CREATE INDEX ix_result_delivery_destination ON result_delivery (tenant_id, destination_uid, created_at, id);
+CREATE INDEX ix_result_delivery_next ON result_delivery (next_attempt_at, status, id);
+CREATE INDEX ix_run_agent_profile ON run (tenant_id, agent_profile_ref, actor_id);
+CREATE INDEX ix_run_kind_status_created ON run (tenant_id, kind, status, created_at, id);
+CREATE INDEX ix_run_policy_created ON run (tenant_id, policy_id, created_at, id);
+DROP INDEX ix_run_tenant_created ON run;
+CREATE INDEX ix_run_tenant_created ON run (tenant_id, created_at, id);

@@ -7,7 +7,7 @@ from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
 from agent_platform.bootstrap.runtime import Runtime
 from agent_platform.entrypoints.async_role import run_role
-from agent_platform.entrypoints.runtime_health import Role
+from agent_platform.entrypoints.runtime_health import Role, RolePhase, RuntimeHealth
 from agent_platform.modules.deliveries.service import DeliveryService
 from agent_platform.modules.deliveries.worker import DeliveryWorker, DeliveryWorkerSettings
 
@@ -35,14 +35,19 @@ async def serve() -> None:
                 logging.getLogger(__name__).error("result.delivery.tick_failed")
             await asyncio.sleep(options.tick_seconds)
 
-    try:
+    async def start_workers() -> None:
         async with asyncio.TaskGroup() as tasks:
             for _ in range(options.concurrency):
                 tasks.create_task(consume())
+
+    try:
+        RuntimeHealth.from_environment().report(Role.RESULT_DELIVERY, RolePhase.STARTING)
+        await database.prepare()
+        await run_role(Role.RESULT_DELIVERY, start_workers)
     finally:
         await runtime.close()
         await database.close()
 
 
 if __name__ == "__main__":
-    asyncio.run(run_role(Role.RESULT_DELIVERY, serve))
+    asyncio.run(serve())

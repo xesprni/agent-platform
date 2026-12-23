@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import os
 from datetime import UTC, datetime, timedelta
 
 import pytest
@@ -438,7 +439,6 @@ async def test_real_redis_celery_duplicate_delivery_and_failed_dispatch(
     isolated_schedule_scans, monkeypatch, tmp_path
 ) -> None:
     """专用队列实际启动 prefork 子进程，失败投递仍由 MySQL 补发。"""
-    import os
     import signal
     import subprocess
     import time
@@ -558,7 +558,11 @@ async def test_data_scan_real_mysql_source_json_column_and_fixed_policy(schedule
     from agent_platform.modules.connections.service import ConnectionService
 
     database, settings, actor, policy = scheduled
+    # 此用例的外部数据源始终为 MySQL，应用库可为 SQL Server。
     address = make_url(settings.database_url)
+    if address.get_backend_name() == "mssql":
+        address = make_url(os.environ["AGENT_PLATFORM_TEST_DATABASE_URL"])
+        assert address.drivername == "mysql+asyncmy" and address.database
     async with database.sessions() as session:
         source = await ConnectionService(session, settings).create(
             CreateConnectionCommand(
@@ -629,7 +633,6 @@ async def test_prefork_process_kill_lease_takeover_and_snapshot_fencing(
 ) -> None:
     """真实 HTTP 阻塞取数时强杀整个测试进程组，补投后新 attempt 才能写快照。"""
     import json
-    import os
     import signal
     import subprocess
     import threading
@@ -669,7 +672,10 @@ async def test_prefork_process_kill_lease_takeover_and_snapshot_fencing(
         def log_message(self, *args):
             pass
 
-    server = await asyncio.to_thread(ThreadingHTTPServer, ("127.0.0.1", 0), Handler)
+    from isolated_callback import callback_host
+
+    host = callback_host()
+    server = await asyncio.to_thread(ThreadingHTTPServer, (host, 0), Handler)
     thread = threading.Thread(target=server.serve_forever, daemon=True)
     thread.start()
     processes: list[subprocess.Popen] = []
@@ -682,7 +688,7 @@ async def test_prefork_process_kill_lease_takeover_and_snapshot_fencing(
                     name=new_id(),
                     kind="http",
                     config={
-                        "base_url": f"http://127.0.0.1:{server.server_port}",
+                        "base_url": f"http://{host}:{server.server_port}",
                         "read_timeout_seconds": 30,
                     },
                 ),

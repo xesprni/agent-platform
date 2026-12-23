@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, Boolean, Integer, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, ColumnElement, Integer, String, Text, UniqueConstraint, case
 from sqlalchemy.dialects.mysql import DATETIME
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -50,6 +50,11 @@ class Connection(Base):
     created_at: Mapped[datetime] = mapped_column(
         DATETIME(fsp=6), default=utcnow, comment="创建时间；UTC"
     )
+
+    @classmethod
+    def credential_configured(cls) -> ColumnElement[bool]:
+        """目录仅返回凭据存在标记。SQL Server 不能直接投影 IS NOT NULL 谓词。"""
+        return case((cls.credential_ciphertext.is_not(None), True), else_=False)
 
 
 class ConnectionRevision(Base):

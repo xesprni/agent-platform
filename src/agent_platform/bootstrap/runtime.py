@@ -175,7 +175,7 @@ class Runtime:
         )
         async with self._workflow_persistence_lock:
             if self._workflow_persistence is None:
-                candidate = AgentPersistenceFactory(PersistenceOptions(database_url=self.settings.database_url), metrics=self.metrics)
+                candidate = AgentPersistenceFactory(PersistenceOptions.from_settings(self.settings), metrics=self.metrics)
                 await candidate.open()
                 self._workflow_persistence = candidate
             return self._workflow_persistence

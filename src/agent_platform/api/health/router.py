@@ -66,7 +66,7 @@ async def live(request: Request, response: Response) -> dict[str, str]:
 async def ready(request: Request, response: Response) -> dict[str, str]:
     """验证角色、数据库和 Redis；schema 与认证密钥使用启动阶段的真实校验结果。
 
-    数据库只借用一个 ORM 会话。全库 schema 反射和认证密钥解析在应用启动时完成，
+    数据库只借用一个 ORM 会话。迁移版本检查和认证密钥解析在应用启动时完成，
     此处不再嵌套第二个连接或在每次探针请求重复反射。
     """
     health: RuntimeHealth = request.app.state.role_health

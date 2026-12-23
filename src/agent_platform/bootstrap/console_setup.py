@@ -37,7 +37,9 @@ class ConsoleSetup:
     def __init__(self, database: Database, settings: Settings) -> None:
         self.database = database
         self.settings = settings
-        self.sdk_schema = SdkSchemaService(database.engine)
+        self.sdk_schema = SdkSchemaService(
+            database.engine, statement_timeout=settings.database_migration_statement_timeout_seconds
+        )
 
     async def status(self) -> ConsoleSetupStatus:
         """仅显式开放且未设无人值守密码时允许网页创建；已有安装始终保持关闭。"""

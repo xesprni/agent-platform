@@ -1,9 +1,12 @@
 """区分数据库行身份与公开 UUID；SDK 和外部协议只使用公开身份。"""
 
+from collections.abc import Iterable
 from uuid import UUID
 
+from sqlalchemy import ColumnElement, and_, false, or_
 from sqlalchemy.dialects.mysql import BIGINT, BINARY
 from sqlalchemy.engine import Dialect
+from sqlalchemy.orm import InstrumentedAttribute
 from sqlalchemy.types import TypeDecorator
 
 type InternalId = int
@@ -39,3 +42,15 @@ class PublicUUID(TypeDecorator[str]):
     def process_result_value(self, value: bytes | None, dialect: Dialect) -> str | None:
         """读取时恢复稳定公开字符串，绝不暴露数据库二进制格式。"""
         return str(UUID(bytes=value)) if value is not None else None
+
+
+def revision_pairs(
+    identity: InstrumentedAttribute[str] | InstrumentedAttribute[int],
+    revision: InstrumentedAttribute[int],
+    pairs: Iterable[tuple[str | int | None, int]],
+) -> ColumnElement[bool]:
+    """对有界修订列表进行逐对匹配。SQL Server 不支持行值 IN，拆成两个 IN 会误授权。"""
+    return or_(
+        false(),
+        *(and_(identity == key, revision == version) for key, version in pairs if key is not None),
+    )

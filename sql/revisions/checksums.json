@@ -1,0 +1,19 @@
+{
+  "v1-v6/backfill.py.txt": "5d603b077f8bbae087ad5854bf1a4b61afae14ddcc5c044c1ba45f1dc23ced8c",
+  "v1-v6/initialize_agent_persistence.sql": "fdda3ab9abecb681b6caa490bef63955dcf85d6f11b9b86e65edf4349cbb4bff",
+  "v1-v6/migration_checksums.json": "b96d143276b09de1256bc0c815df1cd10cb9f4f846fc0353cd2c6727f5cbc18c",
+  "v1-v6/schema.sql": "d3c6a1579e3e4376159095ee61a640830453f3c99df38194c84c185c04fd3a4b",
+  "v1-v6/schema_migration.sql": "6e721cd1967cc1b9f642914120befd549ceb2c52935f730df5d479ee1f1e553a",
+  "v1-v6/sqlserver/initialize_agent_persistence.sql": "40b5880a5510bf62aa9f2d564d4b3aa4a0202e7862a2d81b03e3e92f0d1dc840",
+  "v1-v6/sqlserver/schema.sql": "34551714386aae6f6a09deb6dd3aeaa086d8f3fa0c403061d86b14884b510177",
+  "v1-v6/sqlserver/schema_migration.sql": "c76cb69a627d9708e00058c721e99abc1f21f448bdefd8f1f0e2743defebeac0",
+  "v1-v6/sqlserver/upgrades/perf_p0.sql": "ecdf933c1212e8c1ee10bd95eddebd7c280580a4a721ffee02bb1fc3133f9da3",
+  "v1-v6/sqlserver/upgrades/perf_p1.sql": "1f288638083014bb8c268e4a36247f71a92b1c62bd98dfe69574b94a4cd0b6d5",
+  "v1-v6/sqlserver/upgrades/perf_p2.sql": "27cd644390e48ba2dbc6211a96a37794058c0d91118f91f4363dff206f632cc2",
+  "v1-v6/upgrades/perf_p0.sql": "ecdf933c1212e8c1ee10bd95eddebd7c280580a4a721ffee02bb1fc3133f9da3",
+  "v1-v6/upgrades/perf_p1.sql": "3a4343cf9bf8dcd3353e39ad501a43232a66a311805484a4ab51a2af715eb13a",
+  "v1-v6/upgrades/perf_p2.sql": "555346bd36b147023912cc87ecb9ba3c6705c6420c101a5b289790f5b8c4529b",
+  "v7/backfill.py.txt": "5bce87e07d66ed8308ddedcb19fe7bd0b5aeda087ad73f69376c1d2f03138cfb",
+  "v7/legacy/state.sql": "788e9fe46f2eafe9f505539bb9982f74caad283fdc83a18edf02193488743843",
+  "v7/state.sql": "484469819ffcebe2c405d3a250922a3766fee9a6793e37a916158de6b516142a"
+}

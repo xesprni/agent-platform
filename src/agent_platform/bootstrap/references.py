@@ -10,7 +10,7 @@ from functools import lru_cache
 from itertools import batched
 from typing import Final
 
-from sqlalchemy import Column, MetaData, Table, event, select
+from sqlalchemy import Column, MetaData, Table, event, inspect, select
 from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import ORMExecuteState, Session, UOWTransaction
@@ -26,6 +26,7 @@ class ReferenceLimits:
 
     LOOKUP_BATCH: Final = 256
     DELETE_BATCH: Final = 1000
+    LOCKED_PARENTS: Final = "agent_platform.locked_parent_keys"
 
 
 class References:
@@ -67,6 +68,51 @@ def _restrict_removal(connection: Connection, parent: Table, keys: set[int]) -> 
                 raise _violation(f"{parent.name} 仍被 {column} 引用")
 
 
+@event.listens_for(ApplicationSession, "before_flush")
+def _lock_parents_before_write(session: Session, flush: UOWTransaction, instances: object) -> None:
+    """先锁已知父键再写子行，避免删除者持有父 X 锁等新子行、插入者反向等父锁。
+
+    新父子同批或关系在 flush 中才赋值时仍由 after_flush 做最终核验。
+    """
+    needed: dict[Column[int], set[int]] = defaultdict(set)
+    for entity in (*session.new, *session.dirty):
+        state = inspect(entity)
+        table = state.mapper.local_table
+        if not isinstance(table, Table):
+            continue
+        for column, parent_key in _references(table.metadata).outgoing.get(table, {}).items():
+            key = state.mapper.get_property_by_column(column).key
+            if state.pending or state.attrs[key].history.has_changes():
+                value = state.dict.get(key)
+                if value is not None:
+                    needed[parent_key].add(value)
+    # 先删除甲再引用乙与先删除乙再引用甲必须看到同一父键顺序。含删除键的
+    # 一批直接申请排他锁，避免共享锁升级；纯引用批次仍允许其他引用并发。
+    removed: dict[Column[int], set[int]] = defaultdict(set)
+    for entity in session.deleted:
+        state = inspect(entity)
+        table = state.mapper.local_table
+        if (
+            isinstance(table, Table)
+            and state.identity is not None
+            and table in _references(table.metadata).incoming
+        ):
+            parent_key = next(iter(table.primary_key.columns))
+            removed[parent_key].add(state.identity[0])
+            needed[parent_key].add(state.identity[0])
+    locked: dict[Column[int], set[int]] = defaultdict(set)
+    flush.attributes[ReferenceLimits.LOCKED_PARENTS] = locked
+    for parent_key in sorted(needed, key=str):
+        for batch in batched(sorted(needed[parent_key]), ReferenceLimits.LOOKUP_BATCH):
+            query = (
+                select(parent_key)
+                .where(parent_key.in_(batch))
+                .order_by(parent_key)
+                .with_for_update(read=removed[parent_key].isdisjoint(batch))
+            )
+            locked[parent_key].update(session.connection().scalars(query))
+
+
 @event.listens_for(ApplicationSession, "after_flush")
 def _check_flushed_references(session: Session, flush: UOWTransaction) -> None:
     """SQL 已发送且事务未提交。同一 flush 的父子行可见，失败由工作单元回滚。"""
@@ -93,8 +139,12 @@ def _check_flushed_references(session: Session, flush: UOWTransaction) -> None:
     if not needed and not removed:
         return
     connection = session.connection()
+    # 已在同一事务锁定的键无需再次查询，补查只覆盖 flush 后才确定的父键。
+    locked = flush.attributes.pop(ReferenceLimits.LOCKED_PARENTS, {})
     for parent_key in sorted(needed, key=str):
-        for batch in batched(sorted(needed[parent_key]), ReferenceLimits.LOOKUP_BATCH):
+        for batch in batched(
+            sorted(needed[parent_key] - locked.get(parent_key, set())), ReferenceLimits.LOOKUP_BATCH
+        ):
             query = (
                 select(parent_key)
                 .where(parent_key.in_(batch))

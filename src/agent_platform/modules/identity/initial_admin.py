@@ -4,6 +4,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from agent_platform.bootstrap.db_errors import DatabaseErrors
 from agent_platform.modules.identity.access_models import TenantSecurityPolicy
 from agent_platform.modules.identity.constants import AuthorizationMode, IdentityKind
 from agent_platform.modules.identity.models import Identity
@@ -42,7 +43,7 @@ class InitialAdministrator:
             await self.session.flush()
         except IntegrityError as error:
             # 只解释安全策略主键竞争；其他存储错误不能报告初始化成功。
-            if error.orig and error.orig.args and error.orig.args[0] == 1062:
+            if DatabaseErrors.code(error) in DatabaseErrors.DUPLICATE:
                 raise self.already_installed() from error
             raise
         identity = Identity(

@@ -275,7 +275,7 @@ class ScheduleService:
                 await session.scalars(
                     select(Schedule)
                     .where(Schedule.tenant_id == actor.tenant_id)
-                    .order_by(Schedule.created_at.desc())
+                    .order_by(Schedule.created_at.desc(), Schedule.id.desc())
                     .offset(offset)
                     .limit(limit)
                 )
@@ -300,7 +300,7 @@ class ScheduleService:
                 await session.scalars(
                     select(ScheduleTrigger)
                     .where(ScheduleTrigger.schedule_id == schedule.id)
-                    .order_by(ScheduleTrigger.created_at.desc())
+                    .order_by(ScheduleTrigger.created_at.desc(), ScheduleTrigger.id.desc())
                     .offset(offset)
                     .limit(limit)
                 )

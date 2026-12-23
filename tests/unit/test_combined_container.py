@@ -121,6 +121,9 @@ def running_container(
     )
     start = (
         "import sys; from pathlib import Path; "
+        "from agent_platform.entrypoints import container_start as startup; "
+        "from unittest.mock import AsyncMock; "
+        "startup.prepare_database = AsyncMock(); "
         "from agent_platform.entrypoints.container_start import SupervisorFiles, main; "
         "SupervisorFiles.CONFIG = Path(sys.argv[1]); sys.exit(main())"
     )

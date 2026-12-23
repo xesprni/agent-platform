@@ -35,6 +35,7 @@ dependencies = [
   "prometheus-client>=0.26,<1",
   "supervisor>=4.3,<5",
   "aioodbc>=0.5,<1",
+  "pyodbc>=5.5,<6",
 ]
 [dependency-groups]
 dev = [
@@ -51,8 +52,12 @@ dev = [
 [build-system]
 requires = ["hatchling"]
 build-backend = "hatchling.build"
+[tool.hatch.build.targets.sdist]
+include = ["/src", "/sql", "/README.md", "/pyproject.toml", "/uv.lock"]
 [tool.hatch.build.targets.wheel]
 packages = ["src/agent_platform"]
+[tool.hatch.build.targets.wheel.force-include]
+"sql" = "agent_platform/sql"
 [tool.ruff]
 target-version = "py312"
 line-length = 100

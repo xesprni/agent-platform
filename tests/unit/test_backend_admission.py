@@ -48,6 +48,7 @@ def test_control_indexes_and_shard_totals():
 @pytest.mark.parametrize("counts", [(0, 0, 10), (10000, 0, 0), (1000, 1000, 0)])
 async def test_single_aggregate_after_commit_gate(counts):
     session = AsyncMock()
+    session.get_bind = Mock(return_value=SimpleNamespace(dialect=mysql.dialect()))
     session.execute.return_value = SimpleNamespace(one=lambda: counts)
     access = SimpleNamespace(
         actor=SimpleNamespace(tenant_id="tenant"),

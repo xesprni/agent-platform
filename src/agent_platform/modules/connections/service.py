@@ -7,12 +7,12 @@ from dataclasses import dataclass
 from typing import Any, Final, Literal
 
 from cryptography.fernet import Fernet, InvalidToken
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import new_id, utcnow
-from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.bootstrap.identifiers import parse_public_uid, revision_pairs
 from agent_platform.modules.audit.service import AuditEvent, record_audit
 from agent_platform.modules.connections.directory import (
     ConnectionDirectoryQuery,
@@ -199,7 +199,7 @@ class ConnectionService:
             .outerjoin(
                 ConnectionRevision,
                 (ConnectionRevision.connection_id == Connection.id)
-                & tuple_(Connection.uid, ConnectionRevision.revision).in_(pairs),
+                & revision_pairs(Connection.uid, ConnectionRevision.revision, pairs),
             )
             .where(Connection.tenant_id == actor.tenant_id, Connection.uid.in_(ids))
         )

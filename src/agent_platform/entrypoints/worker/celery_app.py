@@ -1,4 +1,4 @@
-"""Celery 仅负责唤醒；固定 Beat tick 扫描 MySQL，禁用独立任务结果后端。"""
+"""Celery 仅负责唤醒；固定 Beat tick 扫描应用数据库，禁用独立任务结果后端。"""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ from pydantic import Field
 from agent_platform.adapters.valkey_cluster import ValkeyBrokerTransport
 from agent_platform.bootstrap.broker import BrokerOptions, TaskQueue
 from agent_platform.bootstrap.config import Settings
+from agent_platform.bootstrap.database import Database
 from agent_platform.bootstrap.valkey import ValkeyClusterConfig
 from agent_platform.entrypoints.worker.beat import BeatDefaults, DistributedBeatScheduler
 from agent_platform.entrypoints.worker.consumer_health import register_consumer_health
@@ -37,7 +38,7 @@ _RUN_ROUTES: Final = {
 
 
 class WorkerOptions(BrokerOptions):
-    """Worker 部署预算均以秒配置；业务截止时间仍由 MySQL run 决定。
+    """Worker 部署预算均以秒配置；业务截止时间仍由应用库 run 决定。
 
     broker 可见性大于最长硬超时。queue_sample 的周期和整轮超时独立于 tick，
     只限制诊断采样，不能延长运行 deadline 或变成业务派发的重试条件。
@@ -99,6 +100,31 @@ app.conf.update(
     },
 )
 _process: ProcessWorker | None = None
+
+
+async def _prepare_database() -> None:
+    """父进程进入消费循环或首次调度前完成校验，预检池在 fork 前关闭。"""
+    database = Database(settings)
+    try:
+        await database.prepare()
+    finally:
+        await database.close()
+
+
+@signals.worker_init.connect
+@signals.beat_init.connect
+def prepare_database(**kwargs: object) -> None:
+    """Celery 信号会记录并忽略普通异常，必须让启动失败以非零状态退出。"""
+    try:
+        asyncio.run(_prepare_database())
+    except Exception as error:
+        from agent_platform.bootstrap.schema import SchemaError
+        from agent_platform.shared.contracts import DomainError
+
+        detail = str(error) if isinstance(error, SchemaError) else type(error).__name__
+        if isinstance(error, DomainError):
+            detail = error.message
+        raise SystemExit(f"数据库启动检查失败：{detail}") from None
 
 
 def process() -> ProcessWorker:

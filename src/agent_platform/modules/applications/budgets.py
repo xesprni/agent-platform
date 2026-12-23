@@ -9,11 +9,11 @@ from typing import Final
 from redis.asyncio import Redis, RedisCluster
 from redis.exceptions import RedisClusterException, RedisError
 from sqlalchemy import func, select
-from sqlalchemy.dialects.mysql import insert as mysql_insert
 
 from agent_platform.bootstrap.broker import BrokerOptions
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, database_now
+from agent_platform.bootstrap.upsert import ensure_rows
 from agent_platform.modules.applications.constants import ApplicationLimits
 from agent_platform.modules.applications.models import ApplicationRateBucket
 from agent_platform.modules.applications.schemas import ApplicationAccessContext
@@ -235,19 +235,17 @@ class ApplicationBudgetService:
             if initialized or any(item.key not in lazy_keys for item in missing):
                 break
             async with self.database.sessions.begin() as session:
-                await session.execute(
-                    mysql_insert(ApplicationRateBucket)
-                    .values(
-                        [
-                            {
-                                "key": item.key,
-                                "tokens": item.capacity,
-                                "updated_at": func.utc_timestamp(6),
-                            }
-                            for item in missing
-                        ]
-                    )
-                    .on_duplicate_key_update(key=ApplicationRateBucket.key)
+                await ensure_rows(
+                    session,
+                    ApplicationRateBucket.key,
+                    [
+                        {
+                            "key": item.key,
+                            "tokens": item.capacity,
+                            "updated_at": func.utc_timestamp(6),
+                        }
+                        for item in missing
+                    ],
                 )
         raise DomainError("BUDGET_UNAVAILABLE", "共享调用预算未初始化", 503)
 

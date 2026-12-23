@@ -11,7 +11,7 @@ from agent_platform.bootstrap.database import Database
 from agent_platform.bootstrap.runtime import DatabaseCredentialResolver
 from agent_platform.entrypoints.async_role import run_role
 from agent_platform.entrypoints.kafka_triggers.runner import ManagedKafkaRunner
-from agent_platform.entrypoints.runtime_health import Role
+from agent_platform.entrypoints.runtime_health import Role, RolePhase, RuntimeHealth
 from agent_platform.entrypoints.worker.dispatch import attach_dispatch
 from agent_platform.modules.kafka_triggers.ingress import KafkaIngressService
 from agent_platform.modules.kafka_triggers.routes import KafkaRouteService
@@ -43,7 +43,9 @@ async def main() -> None:
         options=options,
     )
     try:
-        await runner.serve()
+        RuntimeHealth.from_environment().report(Role.KAFKA_INGRESS, RolePhase.STARTING)
+        await database.prepare()
+        await run_role(Role.KAFKA_INGRESS, runner.serve)
     finally:
         await health.close()
         await dispatch.close()
@@ -52,4 +54,4 @@ async def main() -> None:
 
 if __name__ == "__main__":
     logging.basicConfig(level=logging.INFO)
-    asyncio.run(run_role(Role.KAFKA_INGRESS, main))
+    asyncio.run(main())

@@ -5,7 +5,7 @@
 """
 
 from collections.abc import AsyncGenerator, AsyncIterator, Iterator, Sequence
-from contextlib import contextmanager
+from contextlib import aclosing, contextmanager
 from typing import Any
 
 from asyncmy import Connection
@@ -43,21 +43,9 @@ class ObservedAsyncMySaver(AsyncMySaver):
         # 保留 SDK from_conn_string 构造协议；生产 Worker 工厂仍显式注入 recorder。
         self.metrics = metrics if metrics is not None else NullMetrics()
 
-    @contextmanager
-    def _call(self, operation: CheckpointOperation) -> Iterator[None]:
-        observation = CheckpointCallMetrics(self.metrics, operation)
-        try:
-            with observation.active():
-                yield
-        except BaseException as error:
-            observation.outcome = call_outcome(error)
-            raise
-        finally:
-            observation.emit()
-
     async def aget_tuple(self, config: RunnableConfig) -> CheckpointTuple | None:
         """记录一次读取，包括合法的不存在结果；不读取或记录返回内容。"""
-        with self._call(CheckpointOperation.GET):
+        with observe_call(self.metrics, CheckpointOperation.GET):
             return await super().aget_tuple(config)
 
     async def aput(
@@ -68,7 +56,7 @@ class ObservedAsyncMySaver(AsyncMySaver):
         new_versions: ChannelVersions,
     ) -> RunnableConfig:
         """仅在 SDK 完成后记 success；中断和数据库错误不会变成成功。"""
-        with self._call(CheckpointOperation.PUT):
+        with observe_call(self.metrics, CheckpointOperation.PUT):
             return await super().aput(config, checkpoint, metadata, new_versions)
 
     async def aput_writes(
@@ -79,12 +67,12 @@ class ObservedAsyncMySaver(AsyncMySaver):
         task_path: str = "",
     ) -> None:
         """独立统计 pending writes，保持原 SDK 幂等/恢复语义。"""
-        with self._call(CheckpointOperation.PUT_WRITES):
+        with observe_call(self.metrics, CheckpointOperation.PUT_WRITES):
             await super().aput_writes(config, writes, task_id, task_path)
 
     async def adelete_thread(self, thread_id: str) -> None:
         """只观测已授权的 SDK 删除调用，不输出 thread key。"""
-        with self._call(CheckpointOperation.DELETE):
+        with observe_call(self.metrics, CheckpointOperation.DELETE):
             await super().adelete_thread(thread_id)
 
     async def alist(
@@ -100,30 +88,53 @@ class ObservedAsyncMySaver(AsyncMySaver):
         未开始消费不会创建观测；已开始但被放弃的 iterator 需由调用者 aclose。
         不在适配器缓存条目，也不改变 SDK 的过滤/数量参数。
         """
-        observation = CheckpointCallMetrics(self.metrics, CheckpointOperation.LIST)
-        observation.outcome = Outcome.CANCELLED
-        iterator = super().alist(config, filter=filter, before=before, limit=limit)
-        # 锁版 SDK 的 alist 是 async generator；显式验证以保证其游标关闭协议。
-        if not isinstance(iterator, AsyncGenerator):
-            raise TypeError("Checkpoint SDK 列表关闭协议不兼容")
-        try:
-            while True:
-                try:
-                    with observation.active():
-                        item = await anext(iterator)
-                except StopAsyncIteration:
-                    observation.outcome = Outcome.SUCCESS
-                    return
+        items = super().alist(config, filter=filter, before=before, limit=limit)
+        async with aclosing(observe_list(self.metrics, items)) as observed:
+            async for item in observed:
                 yield item
+
+
+@contextmanager
+def observe_call(metrics: MetricsRecorder, operation: CheckpointOperation) -> Iterator[None]:
+    """只记录已知操作及结果，不读取检查点内容。"""
+    observation = CheckpointCallMetrics(metrics, operation)
+    try:
+        with observation.active():
+            yield
+    except BaseException as error:
+        observation.outcome = call_outcome(error)
+        raise
+    finally:
+        observation.emit()
+
+
+async def observe_list(
+    metrics: MetricsRecorder, iterator: AsyncIterator[CheckpointTuple]
+) -> AsyncGenerator[CheckpointTuple, None]:
+    """按实际消费计时，关闭或取消都归还迭代资源。"""
+    observation = CheckpointCallMetrics(metrics, CheckpointOperation.LIST)
+    observation.outcome = Outcome.CANCELLED
+    # 锁版 SDK 的 alist 是 async generator；显式验证以保证其游标关闭协议。
+    if not isinstance(iterator, AsyncGenerator):
+        raise TypeError("Checkpoint SDK 列表关闭协议不兼容")
+    try:
+        while True:
+            try:
+                with observation.active():
+                    item = await anext(iterator)
+            except StopAsyncIteration:
+                observation.outcome = Outcome.SUCCESS
+                return
+            yield item
+    except BaseException as error:
+        observation.outcome = call_outcome(error)
+        raise
+    finally:
+        try:
+            with observation.active():
+                await iterator.aclose()
         except BaseException as error:
             observation.outcome = call_outcome(error)
             raise
         finally:
-            try:
-                with observation.active():
-                    await iterator.aclose()
-            except BaseException as error:
-                observation.outcome = call_outcome(error)
-                raise
-            finally:
-                observation.emit()
+            observation.emit()

@@ -94,3 +94,26 @@ def test_bulk_writes_cannot_bypass_references_and_status_updates_still_work(sess
     session.commit()
     assert session.scalar(select(func.count()).select_from(Child)) == 1
     assert session.get(Child, 1).label == "有效"
+
+
+def test_flush_prelocks_deleted_new_and_dirty_parent_keys_together(session):
+    """混合 flush 的第一次父键查询必须覆盖删除和两类引用，按键升序先取排他锁。"""
+    from sqlalchemy import event
+
+    child = Child(id=1, parent_id=1)
+    session.add_all([Parent(id=key) for key in range(1, 5)] + [child])
+    session.commit()
+    parent = session.get(Parent, 3)
+    child.parent_id = 4
+    session.delete(parent)
+    session.add(Child(id=2, parent_id=2))
+    queries = []
+
+    def capture(conn, cursor, statement, parameters, context, many):
+        queries.append((statement, parameters, context.compiled.statement))
+
+    event.listen(session.get_bind(), "before_cursor_execute", capture)
+    session.flush()
+    sql, parameters, query = queries[0]
+    assert "ORDER BY parent.id" in sql and parameters == (2, 3, 4)
+    assert query._for_update_arg is not None and not query._for_update_arg.read

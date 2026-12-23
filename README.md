@@ -10,7 +10,7 @@ Agent Platform 是一个融合**可视化规则引擎（ZEN / JDM）**、**受�
 - **受治理 AI 智能体（Deep Agents）**：支持多模型供应（OpenAI / Anthropic / OpenAI-Compatible 等）、固定版本 Skill、MCP 工具白名单、数据库账号执行工具（`database.execute`）、人工审批中断与恢复（`WAITING_APPROVAL`），所有工具调用留存持久回执。
 - **[Agent CLI 快速接入](docs/agent-cli.md)** 支持在隔离环境探测 CLI、验证模型、保存私有草稿，以及显式更新受管连接。
 - **多源连接与取证**：内置 MySQL、PostgreSQL、Apache Doris（2.x / 4.x）、ClickHouse、StarRocks、SQL Server、HTTP、Kafka 与 MCP 连接器，配置版本与加密凭据（Fernet）严格分离，执行过程保留不可变取数快照。
-- **完整的审核发布与运行治理**：配置与历史统一保存在 MySQL（SQLAlchemy 2.x Async ORM），支持草稿修订 CAS、固定样例检查门禁、历史快照回放、人工审批、按比例流量灰度（Rollout）以及完整节点级 Trace。
+- **完整的审核发布与运行治理**：配置与历史统一保存在选定的应用库（SQLAlchemy 2.x Async ORM），支持草稿修订 CAS、固定样例检查门禁、历史快照回放、人工审批、按比例流量灰度（Rollout）以及完整节点级 Trace。
 - **企业级安全与鉴权**：RS256 JWT + HttpOnly Refresh Cookie + CSRF + TOTP MFA + 失败锁定 + 对外应用 Bearer 凭证（`/rpc-api/riskcenter`）+ 脱敏访问日志与 Prometheus 指标（`GET /metrics`）。
 - **开箱即用的离线示例**：内置纯合成的 [`examples/withdrawal-risk/`](examples/withdrawal-risk/README.md) 提现风控演示（6 个 JDM 规则集、27 条规则、40 个正向/边界样例与 7 个错误样例），支持离线验证与一键安装到本地管理台。
 
@@ -18,7 +18,7 @@ Agent Platform 是一个融合**可视化规则引擎（ZEN / JDM）**、**受�
 
 | 层级 | 主要技术 |
 | --- | --- |
-| **后端 API 与服务** | Python 3.12、FastAPI、SQLAlchemy 2.x Async ORM（MySQL 8.0.19+ / 8.4）、Pydantic v2 |
+| **后端 API 与服务** | Python 3.12、FastAPI、SQLAlchemy 2.x Async ORM（MySQL 8.0.19+ / 8.4 或 SQL Server 2022）、Pydantic v2 |
 | **异步执行与消息** | Celery、Redis / Valkey Cluster、aiokafka、Supervisor（组合容器模式） |
 | **规则引擎与 Agent** | `zen-engine`、`deepagents`、`langgraph-checkpoint-mysql`、MCP (`mcp`)、`sqlglot` |
 | **前端控制台** | React 18、TypeScript、Vite、Tailwind CSS、shadcn/ui、`@gorules/jdm-editor`、CodeMirror 6 |
@@ -50,17 +50,15 @@ uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_
 chmod 600 .env
 ```
 
-生成 RS256 签名密钥并初始化空库表结构：
+生成 RS256 签名密钥。服务首次启动会自动初始化应用库。
 
 ```sh
 install -d -m 700 var/auth-keys
 uv run python -m agent_platform.entrypoints.signing_key_init \
   --private-file var/auth-keys/private.pem --public-file var/auth-keys/public.pem
-uv run --env-file .env python -m agent_platform.bootstrap.schema create --url-env AGENT_PLATFORM_DATABASE_URL
-uv run --env-file .env python -m agent_platform.bootstrap.schema check --url-env AGENT_PLATFORM_DATABASE_URL
 ```
 
-> 也可直接使用 `sql/schema.sql` 导入空库，详见 [SQL 安装说明](sql/README.md)。
+> 默认使用 MySQL，可通过 `AGENT_PLATFORM_DATABASE_ENGINE=sqlserver` 和相应连接地址切换 SQL Server 2022。自动升级、历史回填、DBA 模式和本机示例详见 [SQL 安装说明](sql/README.md)。
 
 ### 3. 启动服务与前端控制台
 

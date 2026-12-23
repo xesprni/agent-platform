@@ -56,6 +56,7 @@ from agent_platform.shared.observability.contracts import (
     Workload,
 )
 from agent_platform.shared.observability.registry import NullMetrics
+from agent_platform.shared.odbc import odbc_value as escape_odbc_value
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -428,22 +429,17 @@ class DefaultPoolFactory:
             # Trusted_Connection=Yes 并意外启用宿主机集成认证。
             if not credential.username or not credential.password:
                 raise DomainError("SQLSERVER_CREDENTIAL_REQUIRED", "SQL Server 需要用户名和密码", 422)
-            # Passing ``database=None`` through SQLAlchemy's mssql+aioodbc
-            # URL makes the dialect fall back to ``dsn=<host>`` and silently
-            # drops DRIVER/Server.  Build an explicit ODBC connect string so
-            # an omitted default catalog keeps the server and driver intact.
+            # 数据库可选，不能让方言将主机名误当成 DSN。整个主机与端口一起转义。
             def odbc_value(value: str) -> str:
-                if any(character in value for character in "\x00\r\n"):
+                try:
+                    return escape_odbc_value(value)
+                except ValueError:
                     raise DomainError(
                         "INVALID_CREDENTIAL",
                         "SQL Server 连接参数或凭据不能包含 NUL 或换行控制字符",
                         422,
-                    )
-                return "{" + value.replace("}", "}}") + "}"
+                    ) from None
 
-            # The braces must enclose the complete Server value.  Bracing only
-            # the host leaves `,port` outside the ODBC value and is rejected by
-            # unixODBC/Driver 18 for hosts containing punctuation.
             server = odbc_value(f"{resolved_host or ''},{config.port}")
             connect_string = (
                 f"DRIVER={odbc_value('ODBC Driver 18 for SQL Server')};"

@@ -2,12 +2,12 @@
 
 from dataclasses import dataclass
 
-from sqlalchemy import func, select, tuple_
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.sql.elements import ColumnElement
 
 from agent_platform.bootstrap.database import aware
-from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.bootstrap.identifiers import parse_public_uid, revision_pairs
 from agent_platform.modules.connections.execution_models import DatabaseExecutionReceipt
 from agent_platform.modules.connections.execution_schemas import (
     CompletionState,
@@ -182,8 +182,10 @@ class DatabaseExecutionReceiptReader:
             select(Connection.id)
             .where(
                 Connection.id == DatabaseExecutionReceipt.connection_id,
-                tuple_(Connection.uid, DatabaseExecutionReceipt.connection_revision).in_(
-                    [(parse_public_uid(value), revision) for value, revision in scope.connections]
+                revision_pairs(
+                    Connection.uid,
+                    DatabaseExecutionReceipt.connection_revision,
+                    [(parse_public_uid(value), revision) for value, revision in scope.connections],
                 ),
             )
             .correlate(DatabaseExecutionReceipt)

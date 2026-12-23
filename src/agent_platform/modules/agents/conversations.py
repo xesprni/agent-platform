@@ -217,7 +217,7 @@ class ConversationService:
             rows = (await session.execute(select(AgentThread, AgentProfileRevision.config)
                 .outerjoin(AgentProfileRevision, (AgentProfileRevision.profile_id == AgentThread.profile_id)
                     & (AgentProfileRevision.revision == AgentThread.profile_revision))
-                .where(*predicate).order_by(AgentThread.created_at.desc())
+                .where(*predicate).order_by(AgentThread.created_at.desc(), AgentThread.id.desc())
                 .offset(query.offset).limit(query.limit))).all()
             return JSON_OBJECT_ADAPTER.validate_python({"items": await self.describe_threads(session, [(row, AgentConfigLoader.for_display(raw)) for row, raw in rows]), "total": total or 0})
 
