@@ -334,3 +334,42 @@ async def test_login_uses_remaining_time_and_independent_validation_slots():
         assert await runtime.login(item) == synthetic().decode()
     assert len(calls) == 4 and calls[1].seconds == 3
     assert calls[-1].prompt and not runtime._login_slots.locked()
+
+
+async def test_login_revocation_matches_tenant_operator_and_session():
+    """单会话与全账号吊销只回收对应的本地任务，等待它们完成清理。"""
+    from agent_platform.modules.identity.session_contracts import SessionRevocation
+
+    sessions = LoginSessions(CliDeployment(login_slots=5, tenant_login_slots=4))
+    target = LoginTarget(
+        binding=CliBinding(
+            cli=CliId.CODEX,
+            model_id="sample",
+            release=CliRelease(version="1.0.0", image_id="a" * 64),
+        )
+    )
+    stopped = set()
+
+    async def wait(item):
+        try:
+            await asyncio.Event().wait()
+        finally:
+            await asyncio.sleep(0)
+            stopped.add(item.owner)
+
+    owners = [
+        LoginOwner("one", 1, "a"),
+        LoginOwner("one", 1, "b"),
+        LoginOwner("one", 2, "a"),
+        LoginOwner("two", 1, "a"),
+    ]
+    for owner in owners:
+        sessions.start(owner, target, wait)
+    await asyncio.sleep(0)
+    await sessions.revoke(SessionRevocation("one", 1, "a"))
+    assert stopped == {owners[0]}
+    await sessions.revoke(SessionRevocation("one", 1, None))
+    assert stopped == set(owners[:2])
+    assert {item.owner for item in sessions.items.values()} == set(owners[2:])
+    await sessions.close()
+    assert stopped == set(owners)

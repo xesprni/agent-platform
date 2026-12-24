@@ -11,6 +11,7 @@ from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
 from agent_platform.modules.identity.schemas import Actor
 from agent_platform.modules.identity.service import IdentityService
+from agent_platform.modules.identity.session_contracts import RevocationHandler
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.observability.contracts import MetricsRecorder
 
@@ -85,3 +86,10 @@ def get_metrics(request: Request) -> MetricsRecorder:
 
 
 MetricsDep = Annotated[MetricsRecorder, Depends(get_metrics)]
+
+
+def login_revocation_handler(request: Request) -> RevocationHandler | None:
+    """只有装配了本地 CLI 运行时的 API 进程才有待回收登录。"""
+    runtime = getattr(request.app.state, "runtime", None)
+    cli = getattr(runtime, "cli", None)
+    return cli.logins.revoke if cli is not None else None

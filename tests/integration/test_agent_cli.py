@@ -35,7 +35,9 @@ from agent_platform.modules.agents.schemas import (
 )
 from agent_platform.modules.agents.worker import AgentWorker
 from agent_platform.modules.audit.models import AuditRecord
+from agent_platform.modules.identity.access_models import TenantSecurityPolicy
 from agent_platform.modules.identity.models import Identity
+from agent_platform.modules.identity.passwords import PasswordAuthenticator
 from agent_platform.modules.identity.schemas import HumanPermissions, Permission
 from agent_platform.modules.identity.service import IdentityService
 from agent_platform.modules.identity.session_models import AuthSession
@@ -933,6 +935,9 @@ async def same_tenant_client(environment, *, admin=False):
             tenant_id=actor.tenant_id,
             username="cli-security" if admin else "cli-peer",
             is_admin=admin,
+            password_hash=await PasswordAuthenticator(settings).hash("synthetic-admin")
+            if admin
+            else None,
         ),
     )
     token = await human_access_token(database, settings, other)
@@ -1029,3 +1034,38 @@ async def test_device_upgrade_rechecks_owner_and_image_in_lock(
         await session.rollback()
         asset = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
         assert asset.revision == 1 and asset.encrypted_credential
+
+
+@pytest.mark.parametrize(
+    "action", ["logout", "logout-all", "sessions", "disable", "reset-password"]
+)
+async def test_revoking_console_session_reaps_login(
+    environment, credentials, official, browser, action
+):
+    """登录任务在真实会话或账号撤销提交后释放，不必等待浏览器再次轮询。"""
+    from uuid import uuid4
+
+    actor = credentials[1]
+    await start_device(browser, official)
+    assert not official.reaped.is_set()
+    if action in {"disable", "reset-password"}:
+        admin, _ = await same_tenant_client(environment, admin=True)
+        async with environment[0].sessions.begin() as session:
+            session.add(TenantSecurityPolicy(tenant_id=actor.tenant_id))
+            identity = await session.get(Identity, actor.internal_id)
+            body = {"expected_revision": identity.revision, "reason": "测试主动回收"}
+        if action == "reset-password":
+            body["operation_id"] = str(uuid4())
+        async with admin:
+            result = await admin.post(f"/admin/platform/accounts/{actor.id}/{action}", json=body)
+        assert result.status_code == 200
+    else:
+        if action == "sessions":
+            result = await browser.request(
+                "DELETE", f"/admin/platform/auth/sessions/{actor.session_id}", json={}
+            )
+        else:
+            result = await browser.post(f"/admin/platform/auth/{action}", json={})
+        assert result.status_code == 204
+    assert official.reaped.is_set()
+    assert not environment[2].cli.logins.items

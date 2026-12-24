@@ -16,6 +16,7 @@ from agent_platform.modules.agent_cli.contracts import (
     LoginView,
 )
 from agent_platform.modules.identity.schemas import Actor
+from agent_platform.modules.identity.session_contracts import SessionRevocation
 from agent_platform.shared.contracts import DomainError
 
 
@@ -162,6 +163,22 @@ class LoginSessions:
                 task.cancel()
             await asyncio.shield(asyncio.gather(task, return_exceptions=True))
         self.items.pop(login.uid, None)
+
+    async def revoke(self, target: SessionRevocation) -> None:
+        """精确撤销当前进程中匹配的登录。只遍历受总名额限制的会话，不跨租户或操作者。"""
+        matches = [
+            item
+            for item in self.items.values()
+            if item.owner.tenant == target.tenant_id
+            and item.owner.operator == target.operator
+            and (target.session_id is None or item.owner.session == target.session_id)
+        ]
+        if matches:
+            # 立即使 require 失效，即使登出请求随后断开也要让清理继续执行。
+            for item in matches:
+                if item.task and not item.task.cancelling():
+                    item.task.cancel()
+            await asyncio.shield(asyncio.gather(*(self.dispose(item) for item in matches)))
 
     async def close(self) -> None:
         """关闭进程时等待全部登录回收。"""

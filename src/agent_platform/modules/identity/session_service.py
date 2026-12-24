@@ -38,8 +38,10 @@ from agent_platform.modules.identity.session_contracts import (
     ReauthenticateCommand,
     ReauthenticationPurpose,
     RecoverMfaCommand,
+    RevocationHandler,
     SessionAccess,
     SessionGrant,
+    SessionRevocation,
     SessionUser,
     SetPasswordCommand,
     VerifyMfaCommand,
@@ -61,7 +63,15 @@ from agent_platform.shared.request_context import request_trace_id
 class SessionService:
     """不与其他未提交写入共享调用；锁顺序为身份、会话、凭据、因子。"""
 
-    def __init__(self, session: AsyncSession, settings: Settings) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        settings: Settings,
+        *,
+        on_revoke: RevocationHandler | None = None,
+    ) -> None:
+        self._on_revoke = on_revoke
+        self._revoked: set[SessionRevocation] = set()
         self.session, self.settings = session, settings
         self.passwords = PasswordAuthenticator(settings)
         self.tokens = ConsoleTokens(settings)
@@ -96,6 +106,7 @@ class SessionService:
 
     async def commit(self) -> None:
         """提交响应丢失表示结果未知；客户端不得重放秘密签发或消费。"""
+        pending, self._revoked = self._revoked, set()
         try:
             await self.session.commit()
         except SQLAlchemyError:
@@ -103,6 +114,11 @@ class SessionService:
             raise DomainError(
                 "AUTH_RESULT_UNKNOWN", "认证提交结果未知，请重新登录核验", 503
             ) from None
+
+        # 只在数据库确认提交并释放行锁后回收进程内资源，不能在持锁期间等待外部进程。
+        if self._on_revoke:
+            for target in pending:
+                await self._on_revoke(target)
 
     async def throttle(self, account: str, source: str | None) -> None:
         """两个数据库窗口跨进程原子预留；并发满额先拒绝再散列。"""
@@ -291,6 +307,7 @@ class SessionService:
         ).all()
         for old in active[: max(0, len(active) - AuthLimits.MAX_SESSIONS + 1)]:
             old.revoked_at = now
+            self._revoked.add(SessionRevocation(identity.tenant_id, identity.id, old.uid))
         row = AuthSession(
             uid=new_id(),
             tenant_id=identity.tenant_id,
@@ -577,6 +594,7 @@ class SessionService:
             raise self.invalid()
         if credential.consumed_at:
             row.revoked_at = now
+            self._revoked.add(SessionRevocation(identity.tenant_id, identity.id, row.uid))
             self.event(identity, "auth.refresh.replay", row.uid, outcome="rejected")
             await self.commit()
             raise self.invalid()
@@ -608,6 +626,7 @@ class SessionService:
     async def revoke_all(self, identity: Identity, now: datetime) -> None:
         """调用方锁身份；epoch、会话和挑战同时失效，保留历史事实。"""
         identity.credential_epoch += 1
+        self._revoked.add(SessionRevocation(identity.tenant_id, identity.id, None))
         await self.session.execute(
             update(AuthSession)
             .where(AuthSession.identity_id == identity.id, AuthSession.revoked_at.is_(None))
@@ -630,6 +649,7 @@ class SessionService:
     def _revoke_session(self, identity: Identity, row: AuthSession, now: datetime) -> None:
         """调用者已锁定所属身份和会话；撤销及安全事件由同一短事务提交。"""
         row.revoked_at = now
+        self._revoked.add(SessionRevocation(identity.tenant_id, identity.id, row.uid))
         self.event(identity, "auth.logout", row.uid)
 
     async def logout_with_refresh(self, token: str) -> None:

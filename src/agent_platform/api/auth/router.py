@@ -24,6 +24,7 @@ from agent_platform.api.dependencies import (
     SettingsDep,
     bearer,
     get_enrollment_actor,
+    login_revocation_handler,
 )
 from agent_platform.bootstrap.console_setup import (
     ConfigureAdministrator,
@@ -63,6 +64,11 @@ from agent_platform.modules.identity.theme import SaveUserTheme, UserThemeServic
 from agent_platform.shared.contracts import DomainError
 
 router = APIRouter(prefix="/admin/platform/auth", tags=["身份"])
+
+
+def auth_service(request: Request, session: SessionDep, settings: SettingsDep) -> SessionService:
+    """登出、重放、过量会话淘汰和凭据代数变化共用提交后撤销通知。"""
+    return SessionService(session, settings, on_revoke=login_revocation_handler(request))
 
 
 def metadata(request: Request) -> LoginMetadata:
@@ -145,7 +151,7 @@ async def login(
         command = command.model_copy(update={"tenant_id": settings.bootstrap_tenant_id})
     if command.tenant_id != settings.bootstrap_tenant_id:
         raise DomainError("INVALID_CREDENTIALS", "认证信息无效或已失效", 401)
-    result = await SessionService(session, settings).login(command, metadata(request))
+    result = await auth_service(request, session, settings).login(command, metadata(request))
     response.headers["Cache-Control"] = "no-store"
     return (
         deliver(result, request, response, security, browser)
@@ -165,7 +171,7 @@ async def verify_mfa(
     """MFA挑战不可直接作为Bearer；OTP/恢复码在事务内单次消费。"""
     security = BrowserSecurity(settings)
     browser = security.verify(request, allow_cli=True)
-    result = await SessionService(session, settings).verify_mfa(command, metadata(request))
+    result = await auth_service(request, session, settings).verify_mfa(command, metadata(request))
     return deliver(result, request, response, security, browser)
 
 
@@ -179,7 +185,7 @@ async def refresh(
     token = request.cookies.get(security.refresh_cookie)
     if token is None:
         raise DomainError("UNAUTHENTICATED", "请重新登录", 401)
-    grant = await SessionService(session, settings).refresh(token, metadata(request))
+    grant = await auth_service(request, session, settings).refresh(token, metadata(request))
     return deliver(grant, request, response, security)
 
 
@@ -234,7 +240,7 @@ async def logout(
     """浏览器以当前refresh Cookie及来源/CSRF撤销该会话；无Cookie时要求有效Bearer。"""
     security = BrowserSecurity(settings)
     security.verify(request, allow_cli=True)
-    service = SessionService(session, settings)
+    service = auth_service(request, session, settings)
     refresh = request.cookies.get(security.refresh_cookie)
     if refresh is not None:
         await service.logout_with_refresh(refresh)
@@ -255,7 +261,7 @@ async def logout_all(
     """退出全部设备，同时提升凭据epoch。"""
     security = BrowserSecurity(settings)
     security.verify(request, allow_cli=True)
-    await SessionService(session, settings).logout(actor, all_sessions=True)
+    await auth_service(request, session, settings).logout(actor, all_sessions=True)
     security.clear(response)
 
 
@@ -265,7 +271,7 @@ async def activity(
 ) -> Completed:
     """按最小间隔记录本人活动，绝不提高认证等级或延长会话。"""
     BrowserSecurity(settings).verify(request, allow_cli=True)
-    await SessionService(session, settings).activity(actor)
+    await auth_service(request, session, settings).activity(actor)
     return Completed()
 
 
@@ -293,7 +299,7 @@ async def revoke_session(
     """只能撤销本人会话，无法通过公开UUID越权。"""
     security = BrowserSecurity(settings)
     security.verify(request, allow_cli=True)
-    await SessionService(session, settings).logout(actor, session_uid=session_id)
+    await auth_service(request, session, settings).logout(actor, session_uid=session_id)
     if actor.session_id == session_id:
         security.clear(response)
 
@@ -309,7 +315,7 @@ async def reauthenticate(
 ) -> Reauthenticated:
     """按当前会话的认证方式验证本人，成功后记录实际认证时间。"""
     BrowserSecurity(settings).verify(request, allow_cli=True)
-    service = SessionService(session, settings)
+    service = auth_service(request, session, settings)
     identity, row = await service.reauthenticate(actor, command)
     service.event(identity, "auth.reauthenticated", row.uid)
     await service.commit()
@@ -329,7 +335,7 @@ async def password(
     """管理员使用当前密码和已绑定因子改密，成功后所有设备重新登录。"""
     security = BrowserSecurity(settings)
     security.verify(request, allow_cli=True)
-    await SessionService(session, settings).change_password(actor, command)
+    await auth_service(request, session, settings).change_password(actor, command)
     security.clear(response)
     return Completed()
 
@@ -344,7 +350,7 @@ async def activate(
 ) -> Completed:
     """一次激活只设置密码，不获取业务登录会话。"""
     BrowserSecurity(settings).verify(request, allow_cli=True)
-    await SessionService(session, settings).set_password(command, ChallengePurpose.ACTIVATION)
+    await auth_service(request, session, settings).set_password(command, ChallengePurpose.ACTIVATION)
     response.headers["Cache-Control"] = "no-store"
     return Completed()
 
@@ -359,7 +365,7 @@ async def reset_password(
 ) -> Completed:
     """消费受限恢复凭据，不更改MFA启用事实。"""
     BrowserSecurity(settings).verify(request, allow_cli=True)
-    await SessionService(session, settings).set_password(command, ChallengePurpose.PASSWORD_RESET)
+    await auth_service(request, session, settings).set_password(command, ChallengePurpose.PASSWORD_RESET)
     response.headers["Cache-Control"] = "no-store"
     return Completed()
 
@@ -374,7 +380,7 @@ async def recover_mfa(
 ) -> Completed:
     """本人以当前密码和专用凭据恢复MFA；完成后正常重登，不签发会话。"""
     BrowserSecurity(settings).verify(request, allow_cli=True)
-    await SessionService(session, settings).recover_mfa(command, metadata(request))
+    await auth_service(request, session, settings).recover_mfa(command, metadata(request))
     response.headers.update({"Cache-Control": "no-store", "Pragma": "no-cache"})
     return Completed()
 
@@ -390,7 +396,7 @@ async def enroll(
 ) -> dict[str, str | datetime]:
     """创建短期待确认绑定，秘密只显示一次。"""
     BrowserSecurity(settings).verify(request, allow_cli=True)
-    result = await SessionService(session, settings).enroll(actor, command.password)
+    result = await auth_service(request, session, settings).enroll(actor, command.password)
     response.headers["Cache-Control"] = "no-store"
     return result
 
@@ -407,7 +413,7 @@ async def confirm(
     """本人确认后启用MFA；替换全新会话并一次返回恢复码。"""
     security = BrowserSecurity(settings)
     browser = security.verify(request, allow_cli=True)
-    result = await SessionService(session, settings).confirm(actor, command, metadata(request))
+    result = await auth_service(request, session, settings).confirm(actor, command, metadata(request))
     return deliver(result, request, response, security, browser)
 
 
@@ -423,7 +429,7 @@ async def disable(
     """验证本人当前密码及已绑定动态码或恢复码，成功后撤销旧会话并关闭验证器。"""
     security = BrowserSecurity(settings)
     browser = security.verify(request, allow_cli=True)
-    result = await SessionService(session, settings).disable(actor, command, metadata(request))
+    result = await auth_service(request, session, settings).disable(actor, command, metadata(request))
     return deliver(result, request, response, security, browser)
 
 

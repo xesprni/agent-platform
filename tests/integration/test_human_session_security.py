@@ -850,9 +850,15 @@ async def test_established_sse_rechecks_authentication(human_security, revoke_mo
         assert run is not None and run.status == RunStatus.RUNNING
 
 
-async def test_browser_logout_expired_access_revokes_current_cookie(human_security):
+async def test_browser_logout_expired_access_revokes_current_cookie(human_security, monkeypatch):
     """access过期仍凭当前Cookie安全退出，持久撤销后不能由bootstrap恢复登录。"""
+    from unittest.mock import AsyncMock
+
+    from agent_platform.modules.identity.session_contracts import SessionRevocation
     from agent_platform.modules.identity.tokens import ConsoleTokens
+
+    notify = AsyncMock()
+    monkeypatch.setattr("agent_platform.api.auth.router.login_revocation_handler", lambda _: notify)
 
     database, settings, client, identity_id, _ = human_security
     initial = (await browser_login(client)).json()
@@ -888,6 +894,9 @@ async def test_browser_logout_expired_access_revokes_current_cookie(human_securi
             select(AuthSession).where(AuthSession.identity_id == identity_id)
         )
         assert row is not None and row.revoked_at is not None
+        notify.assert_awaited_once_with(
+            SessionRevocation(settings.bootstrap_tenant_id, identity_id, row.uid)
+        )
         event = await session.scalar(
             select(AuditRecord.id).where(
                 AuditRecord.tenant_id == settings.bootstrap_tenant_id,
