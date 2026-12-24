@@ -523,14 +523,12 @@ it("在新窗口打开官方地址，复制后取消并回收登录", async () =
 
 it("轮询通过后只提交一次并打开私有草稿", async () => {
   vi.spyOn(cliApi, "begin").mockResolvedValue(waiting);
-  const poll = vi
-    .spyOn(cliApi, "poll")
-    .mockResolvedValue({
-      ...waiting,
-      phase: "ready",
-      user_code: null,
-      verification_url: null,
-    });
+  const poll = vi.spyOn(cliApi, "poll").mockResolvedValue({
+    ...waiting,
+    phase: "ready",
+    user_code: null,
+    verification_url: null,
+  });
   const finish = vi
     .spyOn(cliApi, "finish")
     .mockResolvedValue({ ...result, profile_id: "new-agent" });
@@ -585,4 +583,20 @@ it("卸载后收到发起回执也会回收，不再轮询", async () => {
   complete(waiting);
   await waitFor(() => expect(cancel).toHaveBeenCalledOnce());
   expect(poll).not.toHaveBeenCalled();
+});
+
+it("安全管理员需单独确认官方账号应急吊销", async () => {
+  identity.permissions.push("security.manage");
+  vi.mocked(cliApi.connections).mockResolvedValue({
+    items: [{ ...saved, auth_mode: "device_code" }],
+    total: 1,
+  });
+  const revoke = vi
+    .spyOn(cliApi, "revoke")
+    .mockResolvedValue({ ...saved, enabled: false });
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "应急吊销" }));
+  expect(revoke).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "确认应急吊销" }));
+  await waitFor(() => expect(revoke).toHaveBeenCalledOnce());
 });

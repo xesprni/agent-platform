@@ -237,6 +237,19 @@ export const cliApi = {
       check,
       post({ expected_revision: item.revision }, signal),
     ),
+  revoke: (item: Connection, signal: AbortSignal) =>
+    api.request(
+      endpoint(item, "enabled"),
+      connection,
+      post(
+        {
+          expected_revision: item.revision,
+          enabled: false,
+          emergency_revoke: true,
+        } satisfies Schema["CliToggle"],
+        signal,
+      ),
+    ),
   toggle: (item: Connection, signal: AbortSignal) =>
     api.request(
       endpoint(item, "enabled"),

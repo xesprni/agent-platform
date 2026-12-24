@@ -178,6 +178,8 @@ class CliService:
             raise DomainError("REVISION_CONFLICT", "连接已更改，请刷新并重新检查", 409)
         binding = CliBinding.model_validate((await self.assets.revision(asset)).config["binding"])
         self.runtime.registry.require(binding.cli)
+        if not asset.enabled and reauth:
+            self.assets.require_reactivation_owner(binding, actor)
         key = ""
         if with_key or (asset.enabled and binding.auth_mode == AuthMode.DEVICE):
             secret = await self.assets.credential(

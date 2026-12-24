@@ -2239,6 +2239,11 @@
         "additionalProperties": false,
         "description": "停用后禁止执行和升级，历史修订仍可查询。",
         "properties": {
+          "emergency_revoke": {
+            "default": false,
+            "title": "Emergency Revoke",
+            "type": "boolean"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"

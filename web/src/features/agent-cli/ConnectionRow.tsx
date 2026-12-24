@@ -23,15 +23,17 @@ interface ConnectionProps {
   preset?: Preset;
   initialHealth?: Health;
   locked: boolean;
+  canRevoke: boolean;
   onChange: (receipt?: Receipt) => Promise<void>;
 }
 
-type Confirmation = "upgrade" | "toggle";
+type Confirmation = "upgrade" | "toggle" | "revoke";
 export function ConnectionRow({
   item,
   preset,
   initialHealth,
   locked,
+  canRevoke,
   onChange,
 }: ConnectionProps) {
   const request = useCliAction();
@@ -43,9 +45,12 @@ export function ConnectionRow({
   const [confirm, setConfirm] = useState<Confirmation>();
   const [logs, setLogs] = useState<string[]>([]);
   const isUpgrade = confirm === "upgrade";
-  const toggleLabel = item.enabled ? "停用" : "启用";
+  const revoke = confirm === "revoke";
+  const toggleLabel = revoke ? "应急吊销" : item.enabled ? "停用" : "启用";
   const blocked = locked || request.pending || request.uncertain;
   function confirmationMessage() {
+    if (revoke)
+      return "将清除官方账号凭据并记录管理员应急吊销审计。仅原授权人可以重新认证。";
     if (isUpgrade)
       return `将连接从 ${item.version} 升至 ${target}。会发送一次可能计费的验证消息。已发布的 Agent 仍使用原版本。`;
     return item.enabled
@@ -95,12 +100,14 @@ export function ConnectionRow({
           },
         });
         if (!signal.aborted) await onChange(receipt);
-      } else if (confirm === "toggle") {
+      } else if (confirm === "toggle" || revoke) {
         if (!item.enabled) {
           setEditing(true);
           return;
         }
-        const saved = await cliApi.toggle(item, signal);
+        const saved = revoke
+          ? await cliApi.revoke(item, signal)
+          : await cliApi.toggle(item, signal);
         if (!signal.aborted) {
           toast.notify(`${saved.name} 已${saved.enabled ? "启用" : "停用"}`);
           await onChange();
@@ -166,6 +173,15 @@ export function ConnectionRow({
             {item.auth_mode === "device_code" ? "续登或切换" : "更换认证"}
           </Button>
         )}
+        {canRevoke && item.enabled && item.auth_mode === "device_code" && (
+          <Button
+            variant="quiet"
+            disabled={blocked}
+            onClick={() => open("revoke")}
+          >
+            应急吊销
+          </Button>
+        )}
         <Button
           variant="quiet"
           disabled={blocked || (!item.enabled && !preset)}
@@ -192,7 +208,7 @@ export function ConnectionRow({
         description={confirmationMessage()}
         confirmDisabled={locked || request.uncertain}
         cancelLabel={request.uncertain ? "关闭" : "取消"}
-        tone={confirm === "toggle" && item.enabled ? "danger" : "primary"}
+        tone={!isUpgrade && item.enabled ? "danger" : "primary"}
         confirmLabel={isUpgrade ? "确认更新" : `确认${toggleLabel}`}
         onClose={() => setConfirm(undefined)}
         onConfirm={commit}

@@ -920,3 +920,112 @@ async def test_switch_key_to_device_and_upgrade_only_approved_image(environment,
     async with database.sessions() as session:
         asset = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
         assert asset.encrypted_credential == encrypted
+
+
+async def same_tenant_client(environment, *, admin=False):
+    """使用真实同租户人工会话验证所有者与安全管理员之间的边界。"""
+    from identity_fixtures import ActorFixtureOptions, persisted_actor
+
+    database, settings, _, _, actor = environment
+    other = await persisted_actor(
+        database,
+        ActorFixtureOptions(
+            tenant_id=actor.tenant_id,
+            username="cli-security" if admin else "cli-peer",
+            is_admin=admin,
+        ),
+    )
+    token = await human_access_token(database, settings, other)
+    async with database.sessions() as session:
+        current = await IdentityService(session, settings).authenticate(token)
+    return cli_client(environment, settings, token), current
+
+
+async def saved_device(browser, official):
+    login = await start_device(browser, official)
+    await approve_device(browser, official, login)
+    receipt = await browser.post(login + "/finish")
+    assert receipt.status_code == 200
+    return receipt.json()["connection"]["id"]
+
+
+@pytest.mark.parametrize("emergency", [False, True])
+async def test_device_revoke_preserves_ownership(environment, official, browser, emergency):
+    database = environment[0]
+    uid = await saved_device(browser, official)
+    path = f"{CONNECTIONS}/{uid}"
+    off = {"expected_revision": 1, "enabled": False}
+    revoke = {**off, "emergency_revoke": True}
+    peer, _ = await same_tenant_client(environment)
+    admin, security_actor = await same_tenant_client(environment, admin=True)
+    async with database.sessions() as session:
+        first = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
+        encrypted = first.encrypted_credential
+    async with peer, admin:
+        for client, body in [(peer, off), (peer, revoke), (admin, off)]:
+            assert (await client.post(path + "/enabled", json=body)).status_code == 403
+        assert (
+            await browser.post(path + "/enabled", json={**off, "enabled": True})
+        ).status_code == 409
+        async with database.sessions() as session:
+            asset = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
+            assert asset.revision == 1 and asset.enabled and asset.encrypted_credential == encrypted
+        if emergency:
+            response = await admin.post(path + "/enabled", json=revoke)
+        else:
+            response = await browser.post(path + "/enabled", json=off)
+        assert response.status_code == 200 and response.json()["revision"] == 2
+        async with database.sessions() as session:
+            asset = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
+            assert not asset.enabled and asset.encrypted_credential is None
+            event = await session.scalar(
+                select(AuditRecord).where(
+                    AuditRecord.resource_id == uid,
+                    AuditRecord.action == "agent_asset.cli.emergency_revoke",
+                )
+            )
+            if emergency:
+                assert event is not None and event.actor_id == security_actor.internal_id
+                assert event.payload["enabled"] is False and event.payload["revision"] == 2
+            else:
+                assert event is None
+        for client in (peer, admin):
+            assert (
+                await client.post(
+                    path + "/api-key",
+                    json={"api_key": "sample-replacement", "expected_revision": 2},
+                )
+            ).status_code == 403
+            assert (
+                await client.post(LOGINS, json={"connection_id": uid, "expected_revision": 2})
+            ).status_code == 403
+        login = await start_device(
+            browser, official, {"connection_id": uid, "expected_revision": 2}
+        )
+        await approve_device(browser, official, login)
+        assert (await browser.post(login + "/finish")).json()["connection"]["revision"] == 3
+
+
+async def test_device_upgrade_rechecks_owner_and_image_in_lock(
+    environment, official, browser, credentials
+):
+    database, settings, _, _, _ = environment
+    uid = await saved_device(browser, official)
+    candidate = CliRelease(version="1.11.0", image_id="c" * 64)
+    settings.agent_cli.releases[CliId.CODEX].append(candidate)
+    settings.agent_cli.device_images.append(candidate.image_id)
+    upgrade = CliUpgrade(expected_revision=1, target_version=candidate.version)
+    peer, other = await same_tenant_client(environment, admin=True)
+    async with peer, database.sessions() as session:
+        assets = AgentAssetService(session, settings)
+        with pytest.raises(DomainError) as denied:
+            await assets.revise_cli(uid, upgrade, other)
+        assert denied.value.status_code == 403
+        await session.rollback()
+        settings.agent_cli.device_images.remove(candidate.image_id)
+        with pytest.raises(DomainError) as revoked:
+            await assets.revise_cli(uid, upgrade, credentials[1])
+        assert revoked.value.code == "CLI_LOGIN_UNAVAILABLE"
+        await session.rollback()
+        asset = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
+        assert asset.revision == 1 and asset.encrypted_credential

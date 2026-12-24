@@ -153,6 +153,8 @@ class CliBinding(StrictModel):
     protocol: Literal[1] = 1
     auth_mode: AuthMode = AuthMode.KEY
     credential_generation: int = Field(default=0, ge=0)
+    # 仅保存平台账号公开标识。停用清除密文后仍须限制谁能重新认证。
+    device_owner_uid: str | None = None
     cli: CliId
     release: CliRelease
     model_id: str = Field(pattern=CliLimits.MODEL_PATTERN)
@@ -233,6 +235,7 @@ class CliToggle(CliRevision):
     """停用后禁止执行和升级，历史修订仍可查询。"""
 
     enabled: bool
+    emergency_revoke: bool = False
 
 
 class CliHealth(StrictModel):

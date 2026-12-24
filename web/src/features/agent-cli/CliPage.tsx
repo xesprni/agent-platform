@@ -41,6 +41,7 @@ export default function CliPage() {
 }
 
 function Directory({ editable }: { editable: boolean }) {
+  const { can } = useAuth();
   const { page, pageSize, setPage, setPageSize } = useListPagination();
   const presets = useRequest(cliApi.presets);
   const saved = useRequest(
@@ -184,6 +185,7 @@ function Directory({ editable }: { editable: boolean }) {
               <ConnectionRow
                 key={`${item.id}:${item.revision}:${epoch}`}
                 item={item}
+                canRevoke={can("security.manage")}
                 preset={presets.data?.find((preset) => preset.cli === item.cli)}
                 locked={saved.loading || Boolean(saved.error)}
                 initialHealth={

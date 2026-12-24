@@ -5303,6 +5303,11 @@ export interface components {
      * @description 停用后禁止执行和升级，历史修订仍可查询。
      */
     CliToggle: {
+      /**
+       * Emergency Revoke
+       * @default false
+       */
+      emergency_revoke?: boolean;
       /** Enabled */
       enabled: boolean;
       /** Expected Revision */
