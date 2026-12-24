@@ -1,4 +1,4 @@
-/** 从 Chrome 读取实际前景、背景、控件边框与轨道颜色，按 WCAG 相对亮度计算。 */
+/** 从 Chrome 读取实际前景、背景、控件边框颜色，按 WCAG 相对亮度计算。 */
 import assert from "node:assert/strict";
 export async function contrast(page) {
   const values = await page.evaluate(() => {
@@ -58,13 +58,12 @@ export async function contrast(page) {
       hover: ratio(token("on-primary"), token("hover")),
       minText,
       control: ratio(getComputedStyle(input).borderTopColor, background(input)),
-      track: ratio(token("track"), token("wash")),
       focus: ratio(token("primary"), token("tint")),
     };
   });
   for (const [key, value] of Object.entries(values)) {
     assert(
-      value >= (["control", "track", "focus", "brand"].includes(key) ? 3 : 4.5),
+      value >= (["control", "focus", "brand"].includes(key) ? 3 : 4.5),
       key + " " + value,
     );
     values[key] = Number(value.toFixed(2));

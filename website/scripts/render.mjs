@@ -1,15 +1,6 @@
 /** 录制本机已整合平台的真实操作，登录过程不取帧。素材进入私有待审目录。 */
 import { execFile } from "node:child_process";
-import {
-  mkdir,
-  mkdtemp,
-  rm,
-  rmdir,
-  writeFile,
-  copyFile,
-  rename,
-  readFile,
-} from "node:fs/promises";
+import { mkdir, mkdtemp, rm, rmdir, rename, readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseArgs, promisify } from "node:util";
@@ -24,11 +15,13 @@ const catalog = JSON.parse(
 const frameRoot = join(root, ".frames");
 const pending = join(root, ".recordings");
 const devices = {
-  desktop: { width: 1440, height: 810 },
-  mobile: { width: 390, height: 720 },
+  desktop: { width: 1440, height: 960 },
+  mobile: { width: 390, height: 844 },
 };
 const run = promisify(execFile);
 const fps = 12;
+// 相邻相同采样共用一帧。真实服务等待过长时缩短静止停顿，保留每次实际画面变化。
+const maxHoldMs = 2500;
 /** 只允许本机测试实例，必须明确指定端型、场景和主题。 */
 export function options(args) {
   const { values } = parseArgs({
@@ -89,7 +82,7 @@ export async function withSession({ device, theme, headless = false }, task) {
       colorScheme: theme,
       isMobile: device === "mobile",
       hasTouch: device === "mobile",
-      deviceScaleFactor: 1,
+      deviceScaleFactor: 2,
       serviceWorkers: "block",
       acceptDownloads: false,
     });
@@ -154,8 +147,47 @@ async function checkPage(page, config) {
   )
     throw new Error("请检查页面主题、登录状态与前台可见性");
 }
-/** 只取真实可见帧，按采样间隔编码。交互模式由操作者登录。自动模式须预先登录，
- * guide 仅在开始取帧后驱动页面，并在后续章节调用 mark，超时或操作失败时不输出成片。
+/** 使用同一批真实 PNG 帧，按相邻采样时间编码。结尾复用原始首帧，循环边界没有像素差异。
+ * 输入仅限本会话生成的顺序文件，不接受任意路径或命令行选项。
+ */
+export async function encodeFrames({ frames, end, temp, name, signal }) {
+  if (
+    !/^[a-z]+-(desktop|mobile)-(dark|light)$/.test(name) ||
+    frames.length < 2 ||
+    frames.length > fps * 120 + 1
+  )
+    throw new Error("实录名称或帧数不合法");
+  const args = ["-loop", "0", "-lossless", "-m", "2"];
+  for (const [index, frame] of frames.entries()) {
+    const duration =
+      Math.round(frames[index + 1]?.time ?? end) - Math.round(frame.time);
+    if (
+      !Number.isSafeInteger(duration) ||
+      duration < 1 ||
+      frame.file !== "frame-" + index + ".png"
+    )
+      throw new Error("实录帧路径或采样间隔不合法");
+    args.push("-d", String(Math.min(duration, maxHoldMs)), frame.file);
+  }
+  const output = join("review", name);
+  const execution = { cwd: temp, timeout: 240000, signal };
+  args.push(
+    "-d",
+    String(Math.round(2000 / fps)),
+    frames[0].file,
+    "-o",
+    output + "-loop.webp",
+  );
+  await run("img2webp", args, execution);
+  await run(
+    "cwebp",
+    ["-quiet", "-lossless", frames[0].file, "-o", output + ".webp"],
+    execution,
+  );
+}
+
+/** 只取真实可见帧，按采样间隔无损编码。交互模式由操作者登录。自动模式须预先登录，
+ * guide 仅在开始取帧后驱动页面，并在后续步骤调用 mark，超时或操作失败时不输出文件。
  */
 export async function capture({ page, signal, temp, cancel }, config, guide) {
   const ready = await page.request.get(
@@ -188,9 +220,11 @@ export async function capture({ page, signal, temp, cancel }, config, guide) {
   const frames = [];
   const begin = performance.now();
   const deadline = begin + config.seconds * 1000;
-  const starts = [0];
+  let steps = 1;
   let finished = false;
-  const mark = () => starts.push(Math.round(performance.now() - begin) / 1000);
+  const mark = () => {
+    steps += 1;
+  };
   const actions = guide?.(mark).then(
     () => {
       finished = true;
@@ -201,19 +235,24 @@ export async function capture({ page, signal, temp, cancel }, config, guide) {
     },
   );
   const sample = async () => {
+    let previous;
     while (!finished && performance.now() < deadline) {
       signal.throwIfAborted();
       await checkPage(page, config);
-      const file = "frame-" + frames.length + ".jpg";
+      const file = "frame-" + frames.length + ".png";
       const time = performance.now();
-      await page.screenshot({
+      const pixels = await page.screenshot({
         path: join(temp, file),
-        type: "jpeg",
-        quality: 95,
+        type: "png",
         timeout: 5000,
       });
       await checkPage(page, config);
-      frames.push({ time, file });
+      if (!previous?.equals(pixels)) {
+        frames.push({ time, file });
+        previous = pixels;
+      } else {
+        await rm(join(temp, file));
+      }
       await delay(
         Math.max(0, 1000 / fps - (performance.now() - time)),
         undefined,
@@ -224,56 +263,17 @@ export async function capture({ page, signal, temp, cancel }, config, guide) {
   };
   await Promise.all([sample(), actions]);
   const end = performance.now();
-  if (
-    frames.length < 2 ||
-    (guide && starts.length !== config.scene.steps.length)
-  )
-    throw new Error("有效帧或章节不足");
-  const lines = frames.flatMap(({ time, file }, index) => [
-    "file " + file,
-    "duration " +
-      Math.max(0.001, ((frames[index + 1]?.time ?? end) - time) / 1000),
-  ]);
-  lines.push("file " + frames.at(-1).file);
-  await writeFile(join(temp, "capture.txt"), lines.join("\n") + "\n");
+  if (frames.length < 2 || (guide && steps !== config.scene.steps.length))
+    throw new Error("有效帧或操作步骤不足");
   const name = [config.scene.id, config.device, config.theme].join("-");
   const output = join(temp, "review");
   await mkdir(output, { mode: 0o700 });
-  await run(
-    "ffmpeg",
-    [
-      "-nostdin",
-      "-v",
-      "error",
-      "-f",
-      "concat",
-      "-safe",
-      "1",
-      "-i",
-      "capture.txt",
-      "-an",
-      "-c:v",
-      "libx264",
-      "-vf",
-      "fps=" + fps,
-      "-pix_fmt",
-      "yuv420p",
-      "-crf",
-      "20",
-      "-movflags",
-      "+faststart",
-      join(output, name + ".mp4"),
-    ],
-    { cwd: temp, timeout: 240000, signal },
-  );
-  await copyFile(join(temp, frames[0].file), join(output, name + ".jpg"));
-  if (guide)
-    await writeFile(join(output, "chapters.json"), JSON.stringify(starts));
+  await encodeFrames({ frames, end, temp, name, signal });
   signal.throwIfAborted();
   await mkdir(pending, { recursive: true, mode: 0o700 });
   const destination = join(pending, name + "-" + Date.now());
   await rename(output, destination);
-  console.log("待审核录屏和首帧位于", destination);
+  console.log("待审核动图和首帧位于", destination);
 }
 if (
   process.argv[1] &&

@@ -1,133 +1,112 @@
-/** 无录像时展示场景的业务含义、接入条件和待录页面。只为选中的清单项创建播放器。 */
-import {
-  useState,
-  useRef,
-  useSyncExternalStore,
-  type KeyboardEvent,
-  type ReactElement,
-} from "react";
-import {
-  BookOpen,
-  ChartColumn,
-  ClipboardList,
-  Network,
-  ShieldCheck,
-} from "lucide-react";
-import { Button } from "../../components/ui/controls";
+/** 首屏与四节实录共享可见区域选择。锚点直接链接到对应章节，名称取自可见文字。 */
+import { useRef, type ReactElement } from "react";
 import type { Theme } from "../../components/useTheme";
-import { scenes, version, mobileQuery, selectClip, type Scene } from "./scenes";
-import { Player } from "./Player";
+import { DemoImage } from "./DemoImage";
+import { scenes, type Scene } from "./scenes";
+import { useDevice, usePresentation } from "./usePresentation";
 import "./demos.css";
 
-const viewport = matchMedia(mobileQuery);
-function subscribe(listener: () => void): () => void {
-  viewport.addEventListener("change", listener);
-  return () => viewport.removeEventListener("change", listener);
-}
-function Process({
-  scene,
-  planned,
-}: {
-  scene: Scene;
-  planned: boolean;
-}): ReactElement {
-  const pages = [...new Set(scene.steps.map((step) => step.page))];
+function Steps({ scene }: { scene: Scene }): ReactElement {
   return (
-    <>
-      <div className="process">
-        <div className="scenario">
-          <span className="scenario-label">{scene.title}</span>
-          <h2>{scene.headline}</h2>
-          <p>{scene.description}</p>
-          <p className="boundary">{scene.boundary}</p>
-        </div>
-        <ol aria-label="业务流程">
-          {scene.steps.map((step, index) => (
-            <li key={step.label}>
-              <span aria-hidden="true">
-                {String(index + 1).padStart(2, "0")}
-              </span>
-              <strong>{step.label}</strong>
-              <p>{step.detail}</p>
-            </li>
-          ))}
-        </ol>
-      </div>
-      {planned && (
-        <div className="recording-plan">
-          <ClipboardList aria-hidden="true" />
-          <span>计划录制 agent-platform {version} 真实页面</span>
-          <span>{pages.join("、")}</span>
-        </div>
-      )}
-    </>
+    <div className="process">
+      <ol>
+        {scene.steps.map((step, index) => (
+          <li key={step.label}>
+            <span aria-hidden="true">0{index + 1}</span>
+            <strong>{step.label}</strong>
+            <p>{step.detail}</p>
+          </li>
+        ))}
+      </ol>
+      <p className="boundary">{scene.boundary}</p>
+    </div>
   );
 }
-const icons = [ChartColumn, Network, BookOpen, ShieldCheck];
+
+function Access(): ReactElement {
+  return (
+    <details className="access">
+      <summary>查看七款 CLI 的账号、密钥和部署要求</summary>
+      <p>
+        Codex 和 OpenCode 使用 OpenAI API Key，Claude Code 使用 Anthropic API
+        Key，Gemini CLI 使用 Gemini API Key。
+      </p>
+      <p>
+        Qwen Code 使用北京百炼标准密钥，Kimi Code 使用 Moonshot
+        中国站开放平台密钥，CodeBuddy 使用中国版独立密钥。会员凭据不能替代 API
+        Key。
+      </p>
+      <p>
+        这七款工具中，只有 Codex 和 Kimi Code
+        还支持本人官方账号设备码登录。前者须在 ChatGPT
+        账号开启设备码授权，后者限获准的编程用途和 kimi-k3
+        模型。设备码方式还需单独批准对应镜像。
+      </p>
+      <p>
+        管理员先部署核准镜像，在隔离容器内限制工具权限。升级时从批准清单选择版本，重新验证版本和模型。
+      </p>
+    </details>
+  );
+}
+
 export function Demos({ theme }: { theme: Theme }): ReactElement {
-  const progress = useRef(new Map<string, number>());
-  const [scene, setScene] = useState(scenes[0]);
-  const device = useSyncExternalStore(subscribe, () => viewport.matches)
-    ? "mobile"
-    : "desktop";
-  const clip = selectClip(scene, device, theme);
-  function navigate(
-    event: KeyboardEvent<HTMLButtonElement>,
-    index: number,
-  ): void {
-    const directions: Record<string, number> = {
-      Home: 0,
-      End: scenes.length - 1,
-      ArrowRight: (index + 1) % scenes.length,
-      ArrowLeft: (index - 1 + scenes.length) % scenes.length,
-    };
-    const next = scenes[directions[event.key]];
-    if (!next) return;
-    event.preventDefault();
-    setScene(next);
-    document.getElementById(next.id + "-tab")?.focus();
+  const container = useRef<HTMLDivElement>(null);
+  const { active, select } = usePresentation(container);
+  const device = useDevice();
+  const [main, ...features] = scenes;
+  if (!main) throw new Error("缺少工作台实录");
+  function illustration(scene: Scene): ReactElement {
+    return (
+      <DemoImage
+        scene={scene}
+        recording={scene.recordings[device][theme]}
+        active={active === scene.id}
+        select={() => select(scene.id)}
+      />
+    );
   }
   return (
-    <section className="wrap demos" id="demos" aria-label="业务场景">
-      <div className="switcher" role="tablist" aria-label="选择业务场景">
-        {scenes.map((item, index) => {
-          const Icon = icons[index];
-          return (
-            <Button
-              role="tab"
-              variant="ghost"
-              id={item.id + "-tab"}
-              key={item.id}
-              aria-selected={scene === item}
-              aria-controls="stage"
-              tabIndex={scene === item ? 0 : -1}
-              onClick={() => setScene(item)}
-              onKeyDown={(event) => navigate(event, index)}
-              aria-label={device === "mobile" ? item.short : item.title}
-            >
-              <Icon aria-hidden="true" />
-              <span>{item.title}</span>
-              <span>{item.short}</span>
-            </Button>
-          );
-        })}
-      </div>
-      <div
-        role="tabpanel"
-        aria-labelledby={scene.id + "-tab"}
-        id="stage"
-        tabIndex={0}
+    <div ref={container} className="showcase">
+      <section
+        className="wrap workspace"
+        id={main.id}
+        aria-labelledby="workspace-title"
       >
-        {clip && (
-          <Player
-            key={[scene.id, device, theme, clip.src].join("/")}
-            scene={scene}
-            progress={progress}
-            clip={clip}
-          />
-        )}
-        <Process scene={scene} planned={!clip} />
-      </div>
-    </section>
+        <h2 id="workspace-title">
+          工作台 · {main.title} <span>1.0.1 脱敏实录</span>
+        </h2>
+        {illustration(main)}
+        <p>{main.description}</p>
+        <Steps scene={main} />
+      </section>
+      <nav id="demos" aria-label="特色功能">
+        {features.map((scene) => (
+          <a key={scene.id} href={"#" + scene.id}>
+            {scene.short}
+          </a>
+        ))}
+      </nav>
+      {features.map((scene, index) => (
+        <section
+          key={scene.id}
+          className="feature"
+          id={scene.id}
+          aria-labelledby={scene.id + "-title"}
+        >
+          <div className="wrap">
+            <div className="summary">
+              <strong>
+                0{index + 1}　{scene.title}
+              </strong>
+              <h2 id={scene.id + "-title"}>{scene.headline}</h2>
+              <p>{scene.description}</p>
+            </div>
+            {illustration(scene)}
+            <Steps scene={scene} />
+            {scene.id === "connect" && <Access />}
+          </div>
+        </section>
+      ))}
+    </div>
   );
 }

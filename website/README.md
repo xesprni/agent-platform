@@ -1,10 +1,10 @@
 # 健豪企业咨询有限公司官网
 
-本目录独立构建静态官网，版本 **1.0.1** 对应 `agent-platform 1.0.1`。四个场景各有桌面、移动端的明暗两套实录。视频来自本机隔离平台的生产构建，使用示例数据，不含音轨。首页的盾牌、服务器和报表图形用于说明概念。
+独立静态站，对应 agent-platform **1.0.1**。首屏从真实工作台进入经营周报，向下依次展示多助手协作、分层知识库、工具与双库、日志与更新。五个场景各有桌面和手机的浅色、深色版本，共 20 组无损循环 WebP 和对应静帧。页面使用系统字体和本地资源，无外部脚本和统计服务。
 
-## 运行和验收
+## 构建与验收
 
-在仓库根目录执行。需要 Node.js 22.13 或以上、pnpm 10 或以上。预览与构建均不依赖业务服务。
+在仓库根目录执行。使用 Node.js 22.13 或以上、pnpm 10 或以上。静态预览不需要业务服务。每次构建重建 `dist/`，只复制公开标记和清单内文件。预览默认在 `http://127.0.0.1:4173/jianhao/`，可用 `PORT` 指定 1 至 65535 的空闲端口。也可直接打开 `website/dist/index.html`。
 
 ```sh
 pnpm --dir website install --frozen-lockfile
@@ -12,7 +12,7 @@ pnpm --dir website build
 pnpm --dir website preview
 ```
 
-打开 `http://127.0.0.1:4173/jianhao/`。可用 `PORT` 指定 1 到 65535 的空闲端口。改动后重新构建再刷新。也可以直接打开 `website/dist/index.html`。构建使用相对地址与经典脚本，兼容本地文件协议。每次构建都会清空 `dist/`，只复制静态标记和清单内素材。
+验收需要本机 Google Chrome、Python 3.10 或以上、支持动态 WebP 的 Pillow、libwebp 的 img2webp 和 cwebp。依赖审计需要访问软件包源。
 
 ```sh
 pnpm --dir website format:check
@@ -23,67 +23,34 @@ pnpm --dir website audit
 pnpm --dir website verify:media
 pnpm --dir website verify:tools
 pnpm --dir website verify
+python3 -O website/scripts/media.py
 ```
 
-- 验收需要本机安装的 Google Chrome、FFmpeg（含 libx264）、ffprobe、Python 3.9 以上和 Pillow。审计需要可访问依赖源。
-- `verify:media` 检查版本、场景、端型、主题、真实文件、构建副本和未登记资源。同时验证轨道、分辨率、时长、步骤起点、视频解码与图片帧。错误返回非零，支持 Python 优化模式。
-- `verify:tools` 用独立本地服务检查端口、请求方法、重定向、分段请求和符号链接越界，再以空白页脚本异常检查浏览器与帧目录释放。刻意构造的拒绝请求与正常页面验收分开统计。
-- `verify` 以本机 Chrome 检查生产构建的子路径和本地文件。桌面 1440×960、移动模拟 390×844 各检查浅色与深色，另测系统主题变化、存储禁用、跨标签同步、键盘、窄屏、咨询单和 WCAG 对比度。网络只允许预览服务的完整来源或当前本地构建目录。剪贴板使用测试替身。
-- 播放测试加载构建目录中的 16 条视频，检查章节定位、主题切源、减少动态、离屏暂停和按需预览。在系统临时目录的独立副本中移走并恢复真实文件，验证主播放器和弹窗分别重试。换源取消的 MP4 请求单列统计，对应媒体均须实际播放成功。另在未强制焦点的 Chrome 中切签，检查主视频及放大预览在后台暂停。
-- 本轮全页截图与 `results.json` 写在 `website/.evidence/phase3/`，文件名为 `desktop-light.png`、`desktop-dark.png`、`mobile-light.png`、`mobile-dark.png`。播放器截图另带场景前缀。可以设置 `WEBSITE_EVIDENCE_DIR` 指向独立证据目录，复验覆盖同名结果。历史证据、临时帧和待审文件均在构建目录之外，均不纳入版本控制。
+- `verify:media` 逐帧检查 VP8L 编码、尺寸、时长、画面变化、无限循环、静帧和首尾像素。清单、公开目录和发布目录必须逐一对应。使用显式异常，优化模式同样生效。
+- `verify:tools` 用独立预览验证参数、重定向、响应头、完整文件内容、方法与路径限制。另测真实帧重编码、错误首帧拒绝、异常关闭和临时目录释放。
+- `verify` 在 Chrome 中用 HTTP 子路径和本地文件各测桌面 1440×960、手机 390×844 的明暗主题。核对分节导航、实际画面变化、请求范围、减弱动态、放大预览、独立重试、键盘、主题首绘与同步、窄屏布局、对比度和咨询单。为严格比较静帧截图字节，验收进程固定使用本机 Chrome 的 sRGB 软件合成，页面本身没有此限制。复制测试使用隔离替身。故障注入单独记录。
+- 截图和网络记录默认写入系统临时目录，或用 `WEBSITE_EVIDENCE_DIR` 指定仓库外目录。文件名包含访问方式、端型、主题及场景。
 
-## 代码与业务边界
+## 展示与业务边界
 
-- `index.html` 在加载样式前同步确定主题。`src/components/useTheme.ts` 维护跟随系统、浅色、深色三种偏好，存储不可用时退回当前页面内存。`src/styles/theme.css` 定义颜色与控件对比度，`src/components/ui/` 封装交互控件。
-- `src/main.tsx` 装配品牌、场景、能力、生态和咨询区。`src/features/consultation/` 仅在本机按选择生成文本，支持下载或复制。下载地址在 5 秒后释放。复制被拒时可改用下载，未接入线上收件服务。
-- `src/features/demos/catalog.json` 同时提供前端流程与采集路径。周报为手工输入的本机模型对话，确认后仍需人工传阅。助手团队在主页邀请财务，随后打开提前发起的简报任务并恢复真实待确认运行。知识库展示已索引的本机 OpenViking 文档。系统更新使用本机签名样例 `1.0.2-demo.1`，止于摘要二次确认，不安装。私有部署时，使用外部模型仍会向服务商发送请求内容。
-- `Demos.tsx` 按场景、视口（宽度不超过 760px 为移动端）和当前解析主题选取一条记录。缺失时仅显示流程和录制计划。`Player.tsx` 提供静音视频、进度定位、放大、独立打开与下载。`usePlayback.ts` 管理媒体事件和可见性，减少动态时保留首帧并允许手动播放。进度仅按场景保存在内存中，切源后按新片长限制位置。弹窗失败独立重试，减少动态时动图也需手动播放。
+`index.html` 在加载样式前解析偏好，`src/components/useTheme.ts` 同步系统和用户选择。禁用存储时选择仅在当前页生效。咨询单由 `src/features/consultation/` 在本机生成，可复制或下载，不上传。下载地址五秒后释放。
 
-## 重新采集实录
+`src/features/demos/catalog.json` 同时提供说明、路径与素材映射。宽度不超过 760px 时使用手机版本。`usePresentation.ts` 按视口内可见高度选择一节，播放选择优先到该节离屏。只挂载当前端型、解析主题和活动场景的动图，其他区域按需显示静帧。减弱动态默认全静止，明确操作仅改变对应场景。离屏或页面隐藏时移除动图。图片按完整地址独立挂载，旧节点事件无法改变新图状态。主图和弹窗的加载、重试与切换相互独立。
 
-先在隔离的本机测试实例核对真实版本、页面路径、主题标志、授权和脱敏数据。仅允许回环地址，前端及接口使用同源代理。禁止连接生产或使用客户凭据。以下为操作示例，端口按实际环境替换。
+- 日常导航保留高频业务，策略编排、数据源和投递在“高级能力”中。周报输入脱敏示例，由本机模型生成，范围确认后仍需人工传阅。
+- 助手角色可保存并管理记忆。主页通过授权的 @伙伴 邀请财务核账，独立任务在“待我确认”中回复后继续。对外 A2A 接口限授权文本任务子集。
+- OpenViking 在租户空间内按语义或路径检索。通过 `viking://` 目录逐步读取 L0 摘要、L1 目录概览和 L2 原文。离线撤权后仍需清理远端资料。
+- 七款 CLI 的密钥与账号范围见工具接入节。仅 Codex 和 Kimi Code 有条件支持本人设备码登录。须部署获准的隔离镜像，按工具授权并受控更新。外部服务可能接收请求内容。应用库可配置 MySQL 8.0.19 起的 8.0 或 8.4、SQL Server 2022，默认在已授权空库自动建表并按版本迁移，切换引擎不搬迁数据。实录展示预设和数据库说明，不操作外部账号或切库。
+- 默认业务视图隐藏追踪号、原始错误码和技术细节。文件日志启用后可异步轮转，管理员开启调试查看脱敏记录。更新页只检查本机签名测试清单，未安装。单机 Compose 需配置更新源及宿主执行器，按签名和摘要检查后重启，失败尝试回滚镜像。数据库需单独备份。多副本滚动更新需另行配置。
+
+## 重新采集
+
+在隔离的本机 1.0.1 实例加载已核验的商务蓝生产构建。使用回环地址和同源接口代理，准备脱敏数据，核对角色、页面与主题。禁止使用客户凭据或连接生产服务。
 
 ```sh
-pnpm --dir website demos --base-url http://127.0.0.1:8000/ --scene report --device desktop --theme light --seconds 30
+pnpm --dir website demos --base-url http://127.0.0.1:4173/ --scene knowledge --device desktop --theme light --seconds 25
 ```
 
-1. 可选场景为 `report`、`team`、`knowledge`、`update`。端型为 `desktop` 或 `mobile`，主题为 `light` 或 `dark`，时长为 3 至 120 整秒。确认实际页面路径与清单一致，页面根元素的 `data-theme` 应为所选主题。
-2. 在 Chrome 内手动登录，切到目标页面和主题。确认无敏感内容后，在交互终端输入核验过的版本号 `1.0.1`，保持目标页可见并实际操作。脚本不录登录过程。人工确认版本不能替代核验部署产物。会话总计限时 10 分钟。
-3. `scripts/render.mjs` 先校验同源 `health/ready` 的版本头，再以每秒最多 12 次采样实际画面，用时间戳合成静音 MP4 和第一帧 JPG，写入 `.recordings/` 独立待审目录。桌面为 1440×810，移动模拟为 390×720，像素比均为 1。自动化复录可在 `withSession` 内登录后调用 `capture(session, config, guide)`，异步函数 `guide(mark)` 通过真实控件操作页面并在后三章开始时分别调用一次 `mark()`。同源请求只观察来源，不改写响应。脚本异常、越界或手动中断时检查终端提示，修正后重新开始。每次只清除自己的 `.frames/` 临时子目录。
-4. 逐帧复查脱敏、中文可读性、主题、真实交互和页面边界。审核通过后才可将对应文件放入 `public/demos/`，并写入相应场景的 `recordings`。文件名仅使用英数字、短横线和下划线。视频可用 MP4 或 WebM。本版用 cwebp 转码第一帧并以 img2webp 打包同一录像中约 4 秒、每秒 3 帧的片段。首帧封面必填，可选 `animation` 仅允许从同次实录导出的 GIF 或动画 WebP。尺寸使用实际像素，`starts` 为四个步骤从零开始、严格递增且小于片长的秒数。
-5. 以下字段只说明格式。发布前 16 个组合须全部登记，不跨主题或端型回退。登记后重新执行所有检查并逐一检查独立打开、下载与流程对应关系。
+示例端口须替换为本机集成服务端口。场景可选 report、team、knowledge、connect、update。先登录并到达对应步骤，核对版本后再按提示开始，在 3 至 120 秒的指定时限内完成操作。更新场景只检查测试清单。
 
-```json
-{
-  "recordings": {
-    "desktop": {
-      "light": {
-        "src": "report-desktop-light.mp4",
-        "poster": "report-desktop-light.webp",
-        "animation": "report-desktop-light-loop.webp",
-        "width": 1440,
-        "height": 810,
-        "starts": [0, 5, 12, 20]
-      }
-    }
-  }
-}
-```
-
-## 静态托管
-
-仅复制 `website/dist/` 的内容并保留相对目录结构。子路径入口须保留尾斜杠，例如把 `/jianhao` 以 308 重定向到 `/jianhao/` 并保留查询参数，确保相对资源定位正确。启用 HTTPS，正确配置脚本、样式、图标和媒体的 MIME 类型及视频范围请求。无内容哈希的资源建议每次重新验证缓存。
-
-建议配置以下响应头。CSP 中的占位值要换成构建后首个内联脚本正文的 SHA-256 Base64，包含原始空白。每次改变脚本或 HTML 格式均需重新计算。样式属性用于播放器尺寸和进度。预览服务只供本机验收，不代替托管配置。
-
-```text
-X-Content-Type-Options: nosniff
-Referrer-Policy: no-referrer
-Content-Security-Policy: default-src 'self'; script-src 'self' 'sha256-<实际摘要>'; style-src 'self' 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'
-```
-
-在仓库根目录计算首绘脚本摘要。
-
-```sh
-node -e 'const html=require("node:fs").readFileSync("website/dist/index.html","utf8"); console.log(require("node:crypto").createHash("sha256").update(html.split("<script>")[1].split("</script>")[0]).digest("base64"))'
-```
+`scripts/render.mjs` 以 2 倍像素密度采集原始 PNG。桌面 2880×1920，手机 780×1688。每秒目标采样 12 次，实际间隔随浏览器负载变化。合并相邻相同画面，单次静止停留上限 2.5 秒。使用首帧直接生成静帧，动图结尾复用同一首帧。异常时中止并删除会话临时目录。结果写入 `.recordings/` 的独立目录。人工核对真实来源、步骤、敏感信息、循环和文字清晰度后，成对替换 `public/demos/` 的同名文件。重新构建并执行全部验收。

@@ -3,33 +3,33 @@
   "scenes": [
     {
       "id": "report",
-      "title": "企业报表工作流",
-      "short": "企业报表",
-      "headline": "从销售数据到一份经营周报",
-      "description": "给经营分析助手两周净销售额，核对环比变化和建议，再确认周报的内部传阅范围。",
-      "boundary": "使用手工输入的示例数字与本机模型。对话中的确认用于交接，未接入审批系统或对外发送。",
+      "title": "经营周报",
+      "short": "经营周报",
+      "headline": "两周销售额，写成一份周报",
+      "description": "默认工作台把对话、助手团队、知识与技能、自动化任务放在日常导航里。设置策略编排、数据源和投递时，再展开“高级能力”。",
+      "boundary": "本例手工输入脱敏数据，使用本机模型。对话确认后仍由负责人传阅。",
       "steps": [
         {
-          "label": "进入工作台",
-          "detail": "从工作台发起对话",
+          "label": "开始对话",
+          "detail": "从工作台进入智能对话",
           "page": "工作台",
           "path": "./"
         },
         {
-          "label": "选择助手",
-          "detail": "创建独立的经营分析会话",
+          "label": "选定助手",
+          "detail": "新建经营周报会话",
           "page": "Agent 对话",
           "path": "agents"
         },
         {
-          "label": "生成周报",
-          "detail": "根据两周净销售额分析环比",
+          "label": "复核环比",
+          "detail": "从 10 万元到 12 万元，增长 20%",
           "page": "Agent 对话",
           "path": "agents"
         },
         {
-          "label": "确认流转",
-          "detail": "限定周报的内部传阅范围",
+          "label": "确认范围",
+          "detail": "仅供经营组内部传阅",
           "page": "Agent 对话",
           "path": "agents"
         }
@@ -37,38 +37,30 @@
       "recordings": {
         "desktop": {
           "light": {
-            "src": "report-desktop-light.mp4",
             "poster": "report-desktop-light.webp",
             "animation": "report-desktop-light-loop.webp",
-            "width": 1440,
-            "height": 810,
-            "starts": [0, 3.035, 7.307, 18.773]
+            "width": 2880,
+            "height": 1920
           },
           "dark": {
-            "src": "report-desktop-dark.mp4",
             "poster": "report-desktop-dark.webp",
             "animation": "report-desktop-dark-loop.webp",
-            "width": 1440,
-            "height": 810,
-            "starts": [0, 2.869, 7.316, 18.322]
+            "width": 2880,
+            "height": 1920
           }
         },
         "mobile": {
           "light": {
-            "src": "report-mobile-light.mp4",
             "poster": "report-mobile-light.webp",
             "animation": "report-mobile-light-loop.webp",
-            "width": 390,
-            "height": 720,
-            "starts": [0, 2.91, 7.486, 18.531]
+            "width": 780,
+            "height": 1688
           },
           "dark": {
-            "src": "report-mobile-dark.mp4",
             "poster": "report-mobile-dark.webp",
             "animation": "report-mobile-dark-loop.webp",
-            "width": 390,
-            "height": 720,
-            "starts": [0, 2.941, 7.208, 19.447]
+            "width": 780,
+            "height": 1688
           }
         }
       }
@@ -77,31 +69,31 @@
       "id": "team",
       "title": "多助手协作（A2A）",
       "short": "多助手协作",
-      "headline": "一起核对简报的数字和传阅范围",
-      "description": "总控助手邀请财务核对销售额与退款。查看协作链后，由负责人在任务卡中选择传阅范围，助手再接着答复。",
-      "boundary": "本次为同一平台内的授权伙伴协作。确认卡来自预先发起的简报任务，未向外部系统发送。",
+      "headline": "财务核对净额，你定传阅范围",
+      "description": "为总控、财务、合规、客服和研发保存角色，按需编辑或遗忘记忆。主页用 @伙伴 邀请获授权的助手协作。独立任务遇到“需您确认”的步骤，等你回复再继续。",
+      "boundary": "本例在“待我确认”中处理已有简报，未对外发送。外部系统经授权可按 A2A v0.1.0 文本子集提交、查询和取消任务。",
       "steps": [
         {
-          "label": "查看团队",
-          "detail": "浏览总控、财务与合规角色",
+          "label": "选择角色",
+          "detail": "查看总控、财务和合规助手",
           "page": "助手团队",
           "path": "bots"
         },
         {
-          "label": "主页提问",
-          "detail": "用 @ 邀请财务助手核对净额",
+          "label": "邀请财务",
+          "detail": "核对销售额与退款金额",
           "page": "助手团队",
           "path": "bots"
         },
         {
-          "label": "核对回报",
-          "detail": "查看协作链和财务答复",
+          "label": "查看回报",
+          "detail": "沿协作记录复核净额",
           "page": "助手团队",
           "path": "bots"
         },
         {
-          "label": "人工确认",
-          "detail": "在待办任务中决定传阅范围并查看答复",
+          "label": "处理待办",
+          "detail": "在“待我确认”中选择传阅范围",
           "page": "助手团队",
           "path": "bots"
         }
@@ -109,38 +101,30 @@
       "recordings": {
         "desktop": {
           "light": {
-            "src": "team-desktop-light.mp4",
             "poster": "team-desktop-light.webp",
             "animation": "team-desktop-light-loop.webp",
-            "width": 1440,
-            "height": 810,
-            "starts": [0, 6.053, 19.6, 23.361]
+            "width": 2880,
+            "height": 1920
           },
           "dark": {
-            "src": "team-desktop-dark.mp4",
             "poster": "team-desktop-dark.webp",
             "animation": "team-desktop-dark-loop.webp",
-            "width": 1440,
-            "height": 810,
-            "starts": [0, 6.011, 19.995, 23.852]
+            "width": 2880,
+            "height": 1920
           }
         },
         "mobile": {
           "light": {
-            "src": "team-mobile-light.mp4",
             "poster": "team-mobile-light.webp",
             "animation": "team-mobile-light-loop.webp",
-            "width": 390,
-            "height": 720,
-            "starts": [0, 6.031, 22.056, 25.923]
+            "width": 780,
+            "height": 1688
           },
           "dark": {
-            "src": "team-mobile-dark.mp4",
             "poster": "team-mobile-dark.webp",
             "animation": "team-mobile-dark-loop.webp",
-            "width": 390,
-            "height": 720,
-            "starts": [0, 6.057, 19.77, 23.545]
+            "width": 780,
+            "height": 1688
           }
         }
       }
@@ -148,32 +132,32 @@
     {
       "id": "knowledge",
       "title": "OpenViking 分层知识库",
-      "short": "分层知识库",
-      "headline": "从制度摘要追溯到原文条款",
-      "description": "浏览财务制度目录，逐层阅读摘要、概览与原文，再用自然语言查找上海出差的住宿标准。",
-      "boundary": "示例制度已在本机 OpenViking 建立索引。摘要与检索结果供定位参考，报销依据以有效原文为准。",
+      "short": "知识检索",
+      "headline": "上海出差，住宿能报多少？",
+      "description": "配置租户凭据并建立索引后，按语义或路径找到制度。在 viking:// 目录树里先读摘要，再查原文，核对每一条报销标准。",
+      "boundary": "示例标准仅供演示。资料按租户隔离，知识服务离线时仍可先撤销平台访问，恢复后再清理远端资料。",
       "steps": [
         {
-          "label": "定位资料",
-          "detail": "打开财务制度的目录树",
+          "label": "打开目录",
+          "detail": "在财务制度下找差旅文件",
           "page": "知识库管理",
           "path": "knowledge"
         },
         {
-          "label": "阅读摘要",
-          "detail": "选择差旅文件并查看 L0 摘要",
+          "label": "浏览摘要",
+          "detail": "先用 L0 判断内容是否相关",
           "page": "知识库管理",
           "path": "knowledge"
         },
         {
-          "label": "核对原文",
-          "detail": "从 L1 概览切换至 L2 全文",
+          "label": "核对条款",
+          "detail": "从 L1 目录概览读到 L2 原文",
           "page": "知识库管理",
           "path": "knowledge"
         },
         {
           "label": "语义检索",
-          "detail": "用住宿问题查找相关条款",
+          "detail": "查询上海住宿标准并比对结果",
           "page": "知识库管理",
           "path": "knowledge"
         }
@@ -181,71 +165,127 @@
       "recordings": {
         "desktop": {
           "light": {
-            "src": "knowledge-desktop-light.mp4",
             "poster": "knowledge-desktop-light.webp",
             "animation": "knowledge-desktop-light-loop.webp",
-            "width": 1440,
-            "height": 810,
-            "starts": [0, 3.284, 6.264, 11.587]
+            "width": 2880,
+            "height": 1920
           },
           "dark": {
-            "src": "knowledge-desktop-dark.mp4",
             "poster": "knowledge-desktop-dark.webp",
             "animation": "knowledge-desktop-dark-loop.webp",
-            "width": 1440,
-            "height": 810,
-            "starts": [0, 3.576, 6.511, 11.891]
+            "width": 2880,
+            "height": 1920
           }
         },
         "mobile": {
           "light": {
-            "src": "knowledge-mobile-light.mp4",
             "poster": "knowledge-mobile-light.webp",
             "animation": "knowledge-mobile-light-loop.webp",
-            "width": 390,
-            "height": 720,
-            "starts": [0, 3.287, 6.212, 11.554]
+            "width": 780,
+            "height": 1688
           },
           "dark": {
-            "src": "knowledge-mobile-dark.mp4",
             "poster": "knowledge-mobile-dark.webp",
             "animation": "knowledge-mobile-dark-loop.webp",
-            "width": 390,
-            "height": 720,
-            "starts": [0, 3.359, 6.316, 11.564]
+            "width": 780,
+            "height": 1688
+          }
+        }
+      }
+    },
+    {
+      "id": "connect",
+      "title": "国内外 AI CLI 与双库初始化",
+      "short": "工具与双库",
+      "headline": "沿用熟悉的工具和数据库",
+      "description": "管理员统一管理隔离容器、工具权限和版本更新。应用库按配置选用 MySQL 8.0（8.0.19 起）或 8.4、SQL Server 2022。备好空库和建表权限后，默认启动自动初始化，兼容旧库按版本迁移。",
+      "boundary": "实录展示接入预设与数据库说明，未登录外部账号或切库。切换数据库引擎不会迁移业务数据。",
+      "steps": [
+        {
+          "label": "选择入口",
+          "detail": "从接入页选择 Agent CLI",
+          "page": "Agent 与 CLI 接入",
+          "path": "connect"
+        },
+        {
+          "label": "准备环境",
+          "detail": "展开隔离镜像的部署说明",
+          "page": "Agent CLI 接入",
+          "path": "agent-cli"
+        },
+        {
+          "label": "打开设置",
+          "detail": "对照国内外预设后进入系统设置",
+          "page": "系统设置",
+          "path": "settings"
+        },
+        {
+          "label": "查看支持范围",
+          "detail": "从系统设置进入关于平台，查看双库说明",
+          "page": "关于平台",
+          "path": "about"
+        }
+      ],
+      "recordings": {
+        "desktop": {
+          "light": {
+            "poster": "connect-desktop-light.webp",
+            "animation": "connect-desktop-light-loop.webp",
+            "width": 2880,
+            "height": 1920
+          },
+          "dark": {
+            "poster": "connect-desktop-dark.webp",
+            "animation": "connect-desktop-dark-loop.webp",
+            "width": 2880,
+            "height": 1920
+          }
+        },
+        "mobile": {
+          "light": {
+            "poster": "connect-mobile-light.webp",
+            "animation": "connect-mobile-light-loop.webp",
+            "width": 780,
+            "height": 1688
+          },
+          "dark": {
+            "poster": "connect-mobile-dark.webp",
+            "animation": "connect-mobile-dark-loop.webp",
+            "width": 780,
+            "height": 1688
           }
         }
       }
     },
     {
       "id": "update",
-      "title": "安全隐私与一键持续更新",
-      "short": "安全与更新",
-      "headline": "排查问题，核对更新摘要",
-      "description": "先查看关闭调试模式时的页面，再按需查阅脱敏日志。检查可用更新，核对版本和完整镜像摘要。",
-      "boundary": "使用本机签名演示清单，目标版本仅为测试样例。演示停在确认窗口，未安装更新。部署前仍需备份并安排维护窗口。",
+      "title": "业务视图、调试与一键更新",
+      "short": "日志与更新",
+      "headline": "查清异常，再决定是否更新",
+      "description": "日常只看业务提示。管理员启用调试后，可按追踪号检索脱敏日志。检查更新时，先核对当前版本和可用版本，再安排维护时间。",
+      "boundary": "本机使用签名测试清单，仅检查更新。未启用宿主执行器，未安装新版本。",
       "steps": [
         {
-          "label": "检查边界",
-          "detail": "默认关闭调试模式，隐藏日志",
+          "label": "查看默认页",
+          "detail": "调试关闭时不展示日志内容",
           "page": "系统日志排查",
           "path": "system/logs"
         },
         {
-          "label": "排查日志",
-          "detail": "开启调试模式查看脱敏记录",
+          "label": "排查异常",
+          "detail": "开启调试后查看脱敏日志",
           "page": "系统日志排查",
           "path": "system/logs"
         },
         {
-          "label": "检查更新",
-          "detail": "核对当前版本和签名清单",
+          "label": "打开设置",
+          "detail": "找到系统更新入口",
           "page": "系统设置",
           "path": "settings"
         },
         {
-          "label": "二次确认",
-          "detail": "核对镜像摘要和重启提示",
+          "label": "检查更新",
+          "detail": "核对当前版本与可用版本",
           "page": "系统更新",
           "path": "system/updates"
         }
@@ -253,38 +293,30 @@
       "recordings": {
         "desktop": {
           "light": {
-            "src": "update-desktop-light.mp4",
             "poster": "update-desktop-light.webp",
             "animation": "update-desktop-light-loop.webp",
-            "width": 1440,
-            "height": 810,
-            "starts": [0, 1.538, 5.525, 10.554]
+            "width": 2880,
+            "height": 1920
           },
           "dark": {
-            "src": "update-desktop-dark.mp4",
             "poster": "update-desktop-dark.webp",
             "animation": "update-desktop-dark-loop.webp",
-            "width": 1440,
-            "height": 810,
-            "starts": [0, 1.537, 5.55, 10.642]
+            "width": 2880,
+            "height": 1920
           }
         },
         "mobile": {
           "light": {
-            "src": "update-mobile-light.mp4",
             "poster": "update-mobile-light.webp",
             "animation": "update-mobile-light-loop.webp",
-            "width": 390,
-            "height": 720,
-            "starts": [0, 1.543, 5.537, 11.303]
+            "width": 780,
+            "height": 1688
           },
           "dark": {
-            "src": "update-mobile-dark.mp4",
             "poster": "update-mobile-dark.webp",
             "animation": "update-mobile-dark-loop.webp",
-            "width": 390,
-            "height": 720,
-            "starts": [0, 1.563, 5.574, 11.662]
+            "width": 780,
+            "height": 1688
           }
         }
       }

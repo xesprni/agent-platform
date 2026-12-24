@@ -1,15 +1,18 @@
-/** 用本机 Chrome 验收生产页面。无媒体时检查流程与接入条件，有媒体时只允许当前组合的资源。 */
+/** 用本机 Chrome 验收生产页面。分开记录正常访问、减弱动态和独立故障注入。 */
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { resolve, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { preview } from "./preview.mjs";
-import { verifyPlayer } from "./verify-player.mjs";
+import { verifyDemos, ready, linkName } from "./verify-player.mjs";
 import { contrast } from "./contrast.mjs";
 
 process.chdir(fileURLToPath(new URL("../", import.meta.url)));
-const evidence = process.env.WEBSITE_EVIDENCE_DIR || ".evidence/phase3";
+const evidence =
+  process.env.WEBSITE_EVIDENCE_DIR ||
+  (await mkdtemp(join(tmpdir(), "jianhao-evidence-")));
 const catalog = JSON.parse(
   await readFile("src/features/demos/catalog.json", "utf8"),
 );
@@ -19,10 +22,17 @@ const views = [
 ];
 const local = pathToFileURL(resolve("dist/index.html")).href;
 const failures = [];
-const canceledMedia = [];
+const network = [];
 const resources = new Set();
 const checks = [];
 async function watch(page, address) {
+  const log = {
+    address,
+    viewport: page.viewportSize(),
+    requests: [],
+    responses: [],
+  };
+  network.push(log);
   const allowed = new URL(address);
   const matches = (raw) => {
     const candidate = new URL(raw);
@@ -39,27 +49,20 @@ async function watch(page, address) {
       failures.push(message.location().url + " " + message.text());
   });
   page.on("response", (response) => {
+    log.responses.push([response.status(), response.url()]);
     if (response.status() >= 400)
       failures.push(response.status() + " " + response.url());
   });
   page.on("requestfailed", (request) => {
     const reason = request.failure()?.errorText;
-    // 换源或卸载播放器时，Chrome 会取消剩余分段读取。单列取消的文件，要求每个文件均有真实播放证据。
     const url = request.url();
-    if (
-      matches(url) &&
-      request.resourceType() === "media" &&
-      reason === "net::ERR_ABORTED" &&
-      url.endsWith(".mp4")
-    ) {
-      canceledMedia.push(new URL(url).pathname.split("/").at(-1));
-      return;
-    }
     failures.push(url + " " + reason);
   });
   page.on("request", (request) => {
+    log.requests.push(request.url());
     if (!matches(request.url())) failures.push("超出预览来源 " + request.url());
   });
+  return log;
 }
 async function themeIs(page, mode, theme) {
   await page.waitForFunction(
@@ -91,7 +94,7 @@ async function layout(page) {
   const bounds = await page.evaluate(() => {
     const overflow = [
       ...document.querySelectorAll(
-        "a,button,h1,h2,h3,.process,.switcher,textarea,.recording-plan,.assurances,.hero,.header .wrap",
+        "a,button,h1,h2,h3,.process,#demos,textarea,.demo-image,.demo-actions,.summary,.hero,.header .wrap",
       ),
     ]
       .filter((el) => {
@@ -136,53 +139,41 @@ async function inspect(page, { viewport, mode, theme }) {
   const phone = viewport.width <= 760;
   const device = phone ? "mobile" : "desktop";
   await themeIs(page, theme, theme);
-  const tabs = page.getByRole("tab");
-  assert.equal(await tabs.count(), 4);
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    await Promise.all(Array.from(document.images, (image) => image.decode()));
-  });
-  await page.mouse.move(0, 0);
-  await page.evaluate(() => window.scrollTo(0, 0));
-  if (mode === "http")
-    await page.screenshot({
-      path: `${evidence}/${device}-${theme}.png`,
-      fullPage: true,
-    });
+  await page.evaluate(() => document.fonts.ready);
+  const sections = page.locator(".showcase section");
+  assert.deepEqual(
+    await sections.evaluateAll((nodes) => nodes.map((n) => n.id)),
+    catalog.scenes.map((s) => s.id),
+  );
+  assert.equal(await page.locator("#demos a").count(), 4);
+  assert(
+    (await page.locator("#workspace-title").innerText()).includes(
+      catalog.version,
+    ),
+  );
   const horizontal = await layout(page);
   const ratios = await contrast(page);
   checks.push({ mode, theme, viewport, horizontal, ratios });
   for (const [index, scene] of catalog.scenes.entries()) {
-    const tab = tabs.nth(index);
-    await tab.click();
-    assert.equal(await tab.getAttribute("aria-selected"), "true");
-    const panel = page.getByRole("tabpanel");
-    assert.equal(await panel.locator("li").count(), scene.steps.length);
-    assert((await panel.innerText()).includes(scene.boundary));
-    const clip = scene.recordings[device]?.[theme];
-    if (!clip) {
-      assert.equal(
-        await panel.locator("video, img, a, button, input").count(),
-        0,
-      );
-      assert((await panel.innerText()).includes(catalog.version));
-      for (const step of scene.steps)
-        assert((await panel.innerText()).includes(step.page));
-    } else {
-      await panel.getByRole("slider", { disabled: false }).waitFor();
-      assert.equal(
-        await panel.locator("video").getAttribute("src"),
-        "./demos/" + clip.src,
-      );
+    const section = sections.nth(index);
+    assert.equal(await section.locator("li").count(), scene.steps.length);
+    const copy = await section.innerText();
+    assert(copy.includes(scene.boundary));
+    for (const step of scene.steps)
+      assert(copy.includes(step.label) && copy.includes(step.detail));
+    if (index > 0) {
+      const link = await linkName(page, scene);
+      await link.press("Enter");
+      assert(page.url().endsWith("#" + scene.id));
     }
+    await ready(page, scene.recordings[device][theme], "poster");
     await layout(page);
   }
-  await page.keyboard.press("ArrowRight");
-  assert.equal(await tabs.first().getAttribute("aria-selected"), "true");
-  await page.keyboard.press("End");
-  await page.keyboard.press("ArrowLeft");
-  assert.equal(await tabs.nth(2).getAttribute("aria-selected"), "true");
-  await page.keyboard.press("Home");
+  const access = page.locator(".access summary");
+  await access.press("Enter");
+  assert((await page.locator(".access").innerText()).includes("kimi-k3"));
+  await layout(page);
+  await access.press("Enter");
 }
 async function navigation(page, phone) {
   await page.keyboard.press("Tab");
@@ -230,8 +221,8 @@ async function navigation(page, phone) {
     assert.equal(await trigger.getAttribute("aria-expanded"), "false");
     await trigger.click();
   }
-  await page.getByRole("navigation").getByText("安全与隐私").click();
-  assert(page.url().endsWith("#security"));
+  await page.getByRole("navigation").getByText("企业保障").click();
+  assert(page.url().endsWith("#capabilities"));
   await page.locator("header").getByText("联系咨询").click();
   const notes = "按月复核并交付简报";
   await page.getByRole("button", { name: "多助手协作" }).click();
@@ -265,6 +256,17 @@ async function navigation(page, phone) {
   }
   await page.getByText("回到顶部").click();
 }
+/** 首绘检查会重新打开页面。先逐节读完换色后的静帧，避免导航本身取消刚开始的懒加载。
+ * 此处保持正常路径的网络失败零容忍，实际快速切换另外验证。
+ */
+async function finishPosters(page, theme) {
+  const device = page.viewportSize().width <= 760 ? "mobile" : "desktop";
+  for (const scene of catalog.scenes) {
+    await ready(page, scene.recordings[device][theme], "poster");
+  }
+  await page.evaluate(() => window.scrollTo(0, 0));
+}
+
 async function exercise(browser, mode, address, viewport) {
   const phone = viewport.width === 390;
   const page = await browser.newPage({
@@ -274,17 +276,20 @@ async function exercise(browser, mode, address, viewport) {
     hasTouch: phone,
     reducedMotion: "reduce",
   });
-  await watch(page, address);
+  const log = await watch(page, address);
   await page.goto(address);
   await themeIs(page, "system", "light");
   await navigation(page, phone);
+  await finishPosters(page, "light");
   await page.emulateMedia({ colorScheme: "dark" });
   await themeIs(page, "system", "dark");
+  await finishPosters(page, "dark");
   for (const theme of ["light", "dark"]) {
     const opposite = theme === "light" ? "dark" : "light";
     await page.emulateMedia({ colorScheme: opposite });
     await choose(page, theme);
     await themeIs(page, theme, theme);
+    await finishPosters(page, theme);
     // 在应用代码执行前检查同步脚本已覆盖与用户选择相反的系统偏好。
     await page.route(
       new URL("app.js", address).href,
@@ -302,10 +307,18 @@ async function exercise(browser, mode, address, viewport) {
   }
   await choose(page, "system");
   await themeIs(page, "system", "light");
+  await finishPosters(page, "light");
+  assert(
+    !log.requests.some((url) => url.endsWith("-loop.webp")),
+    "减弱动态时不得自动请求动图",
+  );
   await page.close();
 }
 async function edgeCases(browser, url) {
-  const page = await browser.newPage({ colorScheme: "dark" });
+  const page = await browser.newPage({
+    colorScheme: "dark",
+    reducedMotion: "reduce",
+  });
   await watch(page, url);
   await page.addInitScript(() =>
     Object.defineProperty(window, "localStorage", {
@@ -319,13 +332,29 @@ async function edgeCases(browser, url) {
   await choose(page, "light");
   await themeIs(page, "light", "light");
   for (const width of [
-    320, 360, 375, 430, 760, 768, 820, 860, 861, 1024, 1091, 1280,
+    320, 355, 360, 375, 390, 430, 760, 761, 768, 820, 860, 861, 900, 939, 940,
+    941, 1024, 1080, 1081, 1091, 1280, 1440,
   ]) {
     await page.setViewportSize({ width, height: 900 });
-    for (const tab of await page.getByRole("tab").all()) {
-      await tab.click();
+    for (const scene of catalog.scenes) {
+      if (scene.id !== "report") await linkName(page, scene);
+      await ready(
+        page,
+        scene.recordings[width <= 760 ? "mobile" : "desktop"].light,
+        "poster",
+      );
       await layout(page);
     }
+  }
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  for (const width of [1440, 760, 761, 390, 940]) {
+    await page.setViewportSize({ width, height: 900 });
+    const scene = catalog.scenes[0];
+    await ready(
+      page,
+      scene.recordings[width <= 760 ? "mobile" : "desktop"].light,
+      "animation",
+    );
   }
   await page.close();
   const context = await browser.newContext({ colorScheme: "light" });
@@ -352,7 +381,12 @@ server.on("request", (request, response) =>
 );
 let browser;
 try {
-  browser = await chromium.launch({ channel: "chrome" });
+  // 同一静态素材经硬件缩放时，部分设备对文字边缘的取整会相差一个色阶。
+  // 固定本机 Chrome 走 sRGB 软件合成，保留逐字节相等的截图断言。
+  browser = await chromium.launch({
+    channel: "chrome",
+    args: ["--disable-gpu", "--force-color-profile=srgb"],
+  });
   for (const [mode, address] of [
     ["http", url],
     ["file", local],
@@ -362,23 +396,42 @@ try {
       console.log("通过", mode, viewport);
     }
   await edgeCases(browser, url);
-  const player = await verifyPlayer(browser, url, evidence);
-  const played = new Set(player.map((item) => item.src));
-  for (const name of new Set(canceledMedia)) assert(played.has(name), name);
+  const demos = await verifyDemos({
+    browser,
+    url,
+    local,
+    evidence,
+    layout,
+    choose,
+    themeIs,
+  });
   const summary = {
-    canceledMedia: {
-      count: canceledMedia.length,
-      files: [...new Set(canceledMedia)],
-    },
     chrome: browser.version(),
     url,
     resources: [...resources],
     failures,
     checks,
-    player,
+    network,
+    demos,
   };
-  await writeFile(evidence + "/results.json", JSON.stringify(summary, null, 2));
-  console.log(summary);
+  await writeFile(
+    join(evidence, "results.json"),
+    JSON.stringify(summary, null, 2),
+  );
+  console.log(
+    "Chrome",
+    summary.chrome,
+    "完成",
+    checks.length,
+    "组",
+    demos.length,
+    "组动图与错误恢复。异常",
+    failures,
+    "报告",
+    evidence,
+  );
+  assert.equal(checks.length, 8);
+  assert.equal(demos.length, 8);
   assert.deepEqual(failures, []);
 } finally {
   await browser?.close();

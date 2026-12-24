@@ -5,7 +5,14 @@ import { Button, Textarea } from "../../components/ui/controls";
 import { company } from "../../components/Brand";
 import "./consultation.css";
 
-const topics = ["周报自动化", "多助手协作", "私有部署", "版本升级"];
+const topics = [
+  "经营周报",
+  "多助手协作",
+  "知识检索",
+  "AI 工具接入",
+  "私有部署",
+  "版本升级",
+];
 interface Request {
   topics: string[];
   notes: string;
@@ -19,8 +26,9 @@ function formatBrief(request: Request): string {
     "沟通时请一起确认以下事项",
     "1. 从哪里取数，交付什么报表，多久执行一次？",
     "2. 哪些内容不能发往外部模型，哪些操作需要人工批准？",
-    "3. 使用哪种数据库，如何备份和演练升级？",
-    "4. 谁负责验收，如何核对异常与投递结果？",
+    "3. 要接入哪些 AI 工具和制度资料，谁负责授权？",
+    "4. 使用哪种应用库，如何备份和演练升级？",
+    "5. 谁负责验收，如何核对异常与投递结果？",
   ].join("\n");
 }
 function download(text: string): void {
@@ -57,12 +65,12 @@ export function Consultation(): ReactElement {
   return (
     <section id="contact" className="wrap contact">
       <div>
-        <h2>准备一份业务咨询单</h2>
+        <h2>整理你的业务需求</h2>
         <p>
-          选择业务需求，下载或复制沟通清单。请通过已有的业务联系渠道转交给
+          选择场景，补充希望解决的问题。复制或下载需求清单后，可通过已有渠道转交给
           {company}。
         </p>
-        <p>本站仅在本机整理内容，不会上传或代发。</p>
+        <p>咨询单只在本机生成，不上传、不代发。</p>
       </div>
       <div className="brief">
         <div role="group" aria-label="咨询主题，可多选" className="topics">
