@@ -313,11 +313,12 @@ function Remote({
   );
 }
 export function Settings({
+  active,
   team,
   bot,
   workspace,
   actions,
-}: Common & { bot: Bot; workspace: Workspace }) {
+}: Common & { active: boolean; bot: Bot; workspace: Workspace }) {
   const [draft, set] = useState<Draft>(() => {
     const {
       name,
@@ -349,6 +350,8 @@ export function Settings({
     };
   });
   const [confirm, show] = useState(false);
+  // 同一助手和修订的设置草稿跨页签保留。隐藏时不请求卡片，也不保留远端凭据输入。
+  if (!active) return null;
   const others = team.bots.filter((b) => b.uid !== bot.uid);
   const partners = draft.partners.filter((id) =>
     others.some((row) => row.uid === id),
@@ -451,7 +454,7 @@ export function Settings({
         open={confirm}
         contextKey={bot.uid + bot.revision}
         title={"归档" + bot.name + "？"}
-        description="停止新任务并保留历史运行记录。"
+        description="将取消该助手的在途任务、待确认运行和下游委派，保留历史运行记录。"
         confirmLabel="归档"
         onClose={() => show(false)}
         onConfirm={async () => {

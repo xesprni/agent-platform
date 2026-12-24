@@ -177,15 +177,14 @@ export default function BotsPage() {
               {tab === "memory" && (
                 <Memories actions={actions} bot={bot} rows={space.memories} />
               )}
-              {tab === "settings" && (
-                <Settings
-                  key={bot.uid + bot.revision}
-                  team={data.team}
-                  actions={actions}
-                  bot={bot}
-                  workspace={space}
-                />
-              )}
+              <Settings
+                active={tab === "settings"}
+                key={bot.uid + bot.revision}
+                team={data.team}
+                actions={actions}
+                bot={bot}
+                workspace={space}
+              />
             </div>
           </aside>
         </div>

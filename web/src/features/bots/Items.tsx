@@ -126,7 +126,7 @@ export function Task({ item, bot, actions }: Context & { item: Item }) {
       <div className="bot-row">
         <Button
           variant="quiet"
-          disabled={actions.pending}
+          disabled={actions.pending && !actions.loading}
           onClick={() => actions.select(bot.uid, item.chat_uid)}
         >
           打开对话

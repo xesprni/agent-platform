@@ -1,9 +1,10 @@
 /** 通过实际表单、三栏和协作卡验证请求字段。 */
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { ToastProvider } from "../../components/ui";
+import { api, ApiError } from "../../api/client";
 import BotsPage from "./BotsPage";
 import { BotApi, type Bot, type Team, type Workspace } from "./api";
 
@@ -93,6 +94,7 @@ async function renderTeam(data = team, space = workspace, truncate = false) {
 }
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
 });
 it("工作台三栏、回报卡和快捷回复绑定所见任务修订", async () => {
@@ -193,7 +195,9 @@ it("切换助手保留导航焦点，跨页打开对话保留任务草稿", asyn
     messages: [],
     turns: [],
   });
-  await user.click(screen.getByRole("button", { name: "打开对话" }));
+  const open = screen.getByRole("button", { name: "打开对话" });
+  await user.click(open);
+  expect(open).toHaveFocus();
   expect(await screen.findByText("任务 · 早期对话")).toBeVisible();
   expect(draft).toHaveValue("未提交意见");
   expect(BotApi.history).toHaveBeenLastCalledWith(
@@ -264,4 +268,163 @@ it("后台标签页不发请求，恢复可见后重读并清除读取错误", a
     expect(screen.queryByText(/短暂不可用/)).not.toBeInTheDocument(),
   );
   expect(directory).toHaveBeenCalledTimes(3);
+});
+
+it("跨任务和记忆标签保存同一助手的设置草稿", async () => {
+  vi.spyOn(BotApi, "card").mockRejectedValue(new Error("预览不可用"));
+  const user = await renderTeam();
+  const settings = screen.getByRole("tab", { name: "设置与 A2A" });
+  expect(BotApi.card).not.toHaveBeenCalled();
+  await user.click(settings);
+  await user.type(screen.getByDisplayValue("总控"), "草稿");
+  await user.click(screen.getByRole("tab", { name: "记忆" }));
+  await user.click(screen.getByRole("tab", { name: "任务项" }));
+  await user.click(settings);
+  expect(screen.getByDisplayValue("总控草稿")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: /报表\s*已启用/ }));
+  await screen.findByRole("button", { name: /报表\s*已启用/, pressed: true });
+  await user.click(settings);
+  expect(screen.getByDisplayValue("报表")).toBeVisible();
+  expect(screen.queryByDisplayValue("总控草稿")).toBeNull();
+});
+
+it.each([401, 403, 404])(
+  "读取遇到 %i 后不再自动重试，手工刷新可恢复",
+  async (status) => {
+    const user = await renderTeam();
+    const directory = vi.mocked(BotApi.team);
+    directory.mockRejectedValueOnce(
+      new ApiError(status, "BOT_NOT_AVAILABLE", "无法读取助手"),
+    );
+    await user.click(screen.getByRole("button", { name: "刷新团队" }));
+    expect(await screen.findByText(/BOT_NOT_AVAILABLE/)).toBeVisible();
+    vi.useFakeTimers();
+    await act(async () => {
+      document.dispatchEvent(new Event("visibilitychange"));
+      await vi.advanceTimersByTimeAsync(120000);
+    });
+    expect(directory).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+    await user.click(screen.getByRole("button", { name: "刷新团队" }));
+    await waitFor(() =>
+      expect(screen.queryByText(/BOT_NOT_AVAILABLE/)).toBeNull(),
+    );
+    expect(directory).toHaveBeenCalledTimes(3);
+  },
+);
+
+it("读取失败按有上限的指数退避，成功后清空错误并恢复空闲节拍", async () => {
+  await renderTeam();
+  vi.useFakeTimers();
+  const directory = vi.mocked(BotApi.team);
+  const delays = [3000, 6000, 12000, 24000, 48000, 60000, 60000];
+  for (let failure = 0; failure < delays.length; failure++)
+    directory.mockRejectedValueOnce(
+      new ApiError(503, "TASK_UNAVAILABLE", "稍后重试"),
+    );
+  await act(async () => {
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  expect(screen.getByText(/TASK_UNAVAILABLE/)).toBeVisible();
+  for (const [index, delay] of delays.entries()) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(delay - 1);
+    });
+    expect(directory).toHaveBeenCalledTimes(index + 2);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(1);
+    });
+    expect(directory).toHaveBeenCalledTimes(index + 3);
+  }
+  expect(screen.queryByText(/TASK_UNAVAILABLE/)).toBeNull();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(15000);
+  });
+  expect(directory).toHaveBeenCalledTimes(delays.length + 3);
+});
+
+it("同名 @ 伙伴必须指定编号才能派发", async () => {
+  const send = vi.spyOn(BotApi, "send").mockResolvedValue({ uid: "delivered" });
+  const user = await renderTeam({
+    ...team,
+    bots: [
+      { ...bot, partners: ["b", "c"] },
+      team.bots[1],
+      { ...team.bots[1], uid: "c" },
+    ],
+  });
+  await user.type(screen.getByLabelText("消息"), "@报表 核对");
+  expect(screen.getByText(/有多位伙伴匹配/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "发送" })).toBeDisabled();
+  await user.keyboard("{Control>}{Enter}{/Control}");
+  expect(send).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("combobox", { name: "协作伙伴" }));
+  await user.click(screen.getByRole("option", { name: "@报表 · c" }));
+  await user.click(screen.getByRole("button", { name: "发起协作" }));
+  expect(send).toHaveBeenCalledWith(
+    "a",
+    "home",
+    expect.objectContaining({ content: "核对" }),
+    { target: "c", kind: "handoff" },
+  );
+});
+
+it("按序追加 SSE 正文，去重并在终态用持久回复替换临时内容", async () => {
+  const user = await renderTeam();
+  let push: (seq: number, text: string) => void = () => {
+    throw new Error("尚未订阅");
+  };
+  const stream = new ReadableStream<Uint8Array>({
+    start(controller) {
+      push = (sequence, content) =>
+        controller.enqueue(
+          new TextEncoder().encode(
+            "data: " +
+              JSON.stringify({
+                id: "run:" + sequence,
+                sequence,
+                type: "message.delta",
+                payload: { content },
+              }) +
+              "\n\n",
+          ),
+        );
+    },
+  });
+  const transport = vi
+    .spyOn(api, "authenticatedFetch")
+    .mockResolvedValue(new Response(stream));
+  const turn = {
+    uid: "run",
+    status: "RUNNING",
+    attempt: 1,
+    thread_uid: "session",
+    agent_uid: "engine",
+    content: "进度",
+    output: "",
+    created_at: "2026-12-24T00:00:00Z",
+  };
+  const history = { chat: workspace.chats[0], messages: [], turns: [turn] };
+  vi.mocked(BotApi.history).mockResolvedValue(history);
+  await user.click(screen.getByRole("button", { name: "刷新团队" }));
+  await waitFor(() => expect(transport).toHaveBeenCalledOnce());
+  await act(async () => {
+    push(1, "第一段");
+  });
+  expect(await screen.findByText("第一段")).toBeVisible();
+  await act(async () => {
+    push(1, "重复");
+    push(2, "第二段");
+  });
+  expect(await screen.findByText("第一段第二段")).toBeVisible();
+  expect(document.querySelector(".bot-chat [role=status]")).toHaveTextContent(
+    "处理中",
+  );
+  vi.mocked(BotApi.history).mockResolvedValue({
+    ...history,
+    turns: [{ ...turn, status: "SUCCEEDED", output: "最终报告" }],
+  });
+  await user.click(screen.getByRole("button", { name: "刷新团队" }));
+  expect(await screen.findByText("最终报告")).toBeVisible();
+  expect(screen.queryByText("第一段第二段")).toBeNull();
 });

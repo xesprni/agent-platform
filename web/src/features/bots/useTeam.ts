@@ -1,7 +1,7 @@
 /** 只发布同一角色和会话的完整读取。切换、卸载和刷新均取消旧请求。 */
 import { useState, useEffect, useCallback, useRef } from "react";
 import { BotApi, type Team, type Workspace, type History } from "./api";
-import { errorMessage } from "../../api/client";
+import { ApiError, errorMessage } from "../../api/client";
 type Data = {
   team: Team;
   uid: string;
@@ -13,6 +13,9 @@ type Selection = { uid: string; chat: string };
 class Refresh {
   static readonly activeMs = 1800;
   static readonly idleMs = 15000;
+  static readonly stopCodes = new Set([401, 403, 404]);
+  // 瞬态错误先指数退避，达到上限后维持低频探测，成功即恢复正常节拍。
+  static readonly backoffMs = [3000, 6000, 12000, 24000, 48000, 60000];
   static readonly running = new Set([
     "QUEUED",
     "RUNNING",
@@ -39,8 +42,10 @@ export function useTeam() {
     const signal = controller.signal;
     let timer: number | undefined;
     let reading = false;
+    let stopped = false;
+    let failures = 0;
     async function load() {
-      if (signal.aborted || reading || document.hidden) return;
+      if (signal.aborted || stopped || reading || document.hidden) return;
       window.clearTimeout(timer);
       reading = true;
       try {
@@ -60,6 +65,7 @@ export function useTeam() {
           ? await BotApi.history(uid, chat, signal)
           : undefined;
         if (signal.aborted) return;
+        failures = 0;
         displayed.current = uid;
         failLoad("");
         // 任务始终可以按精确编号打开会话，即使它已经移出最近窗口。
@@ -84,7 +90,13 @@ export function useTeam() {
         if (!signal.aborted) {
           failLoad(errorMessage(reason));
           setLoading(false);
-          timer = window.setTimeout(() => void load(), Refresh.idleMs);
+          stopped =
+            reason instanceof ApiError && Refresh.stopCodes.has(reason.status);
+          if (!stopped) {
+            const delay = Refresh.backoffMs[failures];
+            failures = Math.min(failures + 1, Refresh.backoffMs.length - 1);
+            timer = window.setTimeout(() => void load(), delay);
+          }
         }
       } finally {
         reading = false;
@@ -143,5 +155,5 @@ export function useTeam() {
 }
 export type Actions = Pick<
   ReturnType<typeof useTeam>,
-  "pending" | "run" | "refresh" | "select"
+  "pending" | "loading" | "run" | "refresh" | "select"
 >;
