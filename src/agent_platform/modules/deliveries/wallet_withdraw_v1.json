@@ -49,8 +49,8 @@
           "REJECT": "REJECT"
         }
       },
-      "priority_level": {
-        "$path": "result.priority_level"
+      "risk_level": {
+        "$path": "result.risk_level"
       },
       "score": {
         "$path": "result.score"
@@ -93,8 +93,8 @@
           "reason": {
             "$path": "result.reason"
           },
-          "priority_level": {
-            "$path": "result.priority_level"
+          "risk_level": {
+            "$path": "result.risk_level"
           },
           "hit_codes": [
             {
@@ -114,7 +114,7 @@
       "manual_review_reason": {
         "$path": "result.decision",
         "$cases": {
-          "PASS": "决策通过，申请仍需人工审核。",
+          "PASS": "风控通过，提现仍需人工审核。",
           "REVIEW": {
             "$path": "result.reason"
           },

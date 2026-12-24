@@ -126,7 +126,7 @@ async def test_frozen_wallet_wire_and_retries(signal, level, score, status, cust
     )
     result = {
         "decision": signal,
-        "priority_level": level,
+        "risk_level": level,
         "score": score,
         "reason": "测试原因",
         "reason_code": "RULE_01",
@@ -235,7 +235,7 @@ async def test_frozen_wallet_wire_and_retries(signal, level, score, status, cust
         "third_order_id",
         "user_id",
         "riskResult",
-        "priority_level",
+        "risk_level",
         "score",
         "final_reason",
         "hit_codes",
@@ -263,14 +263,14 @@ async def test_frozen_wallet_wire_and_retries(signal, level, score, status, cust
     expected_signal = "REJECT" if signal == "REJECT" else "REVIEW"
     assert payload["riskResult"] == module["decision_signal"] == expected_signal
     assert payload["user_id"] == "9223372036854775807"
-    assert (payload["score"], payload["priority_level"], payload["hit_codes"]) == (
+    assert (payload["score"], payload["risk_level"], payload["hit_codes"]) == (
         score,
         level,
         ["RULE_01"],
     )
     assert (module["module"] == "POLICY_FALLBACK") == fallback
     if signal == "PASS":
-        assert payload["manual_review_reason"] == "决策通过，申请仍需人工审核。"
+        assert payload["manual_review_reason"] == "风控通过，提现仍需人工审核。"
     elif signal == "REVIEW":
         assert payload["manual_review_reason"] == result["reason"]
     else:

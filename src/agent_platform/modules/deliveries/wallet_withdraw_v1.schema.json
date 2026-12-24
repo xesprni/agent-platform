@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "title": "钱包项目审批结果 v1.0",
+  "title": "钱包提现风控结果 v1.0",
   "type": "object",
   "properties": {
     "schema_version": {
@@ -44,7 +44,7 @@
         "withdraw_order_id": {
           "type": "string",
           "minLength": 1,
-          "description": "原始申请订单的 orderId，钱包使用此字段关联订单。"
+          "description": "原始提现订单的 orderId，钱包使用此字段关联订单。"
         },
         "order_id": {
           "type": "string",
@@ -66,7 +66,7 @@
             "REJECT"
           ]
         },
-        "priority_level": {
+        "risk_level": {
           "type": "string",
           "enum": [
             "LOW",
@@ -124,7 +124,7 @@
                 "type": "string",
                 "minLength": 1
               },
-              "priority_level": {
+              "risk_level": {
                 "type": "string",
                 "enum": [
                   "LOW",
@@ -153,7 +153,7 @@
               "module",
               "score_delta",
               "reason",
-              "priority_level",
+              "risk_level",
               "hit_codes",
               "decision_signal"
             ],
@@ -174,7 +174,7 @@
         "third_order_id",
         "user_id",
         "riskResult",
-        "priority_level",
+        "risk_level",
         "score",
         "final_reason",
         "hit_codes",

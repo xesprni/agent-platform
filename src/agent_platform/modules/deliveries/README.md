@@ -12,7 +12,7 @@
 
 ### 历史订单 v1.0
 
-申请目标使用 `wallet_withdraw_risk_result_event`。钱包读取必填字符串 `payload.withdraw_order_id` 关联原订单；该映射把同一订单号写入 `payload.order_id`、顶层 `idempotency_key` 和 Kafka 消息键。`payload.riskResult` 与模块信号同时把 `PASS` 转为 `REVIEW`，拒绝仍为 `REJECT`，评分和命中原因来自本次执行或策略兜底。申请策略可将 `fallback.business_id_field` 设为 `withdraw_order_id`，使失败及超时的已持久化兜底结果也携带原订单号。
+该版本使用 `wallet_withdraw_risk_result_event`。钱包读取必填字符串 `payload.withdraw_order_id` 关联原订单；该映射把同一订单号写入 `payload.order_id`、顶层 `idempotency_key` 和 Kafka 消息键。`payload.riskResult` 与模块信号同时把 `PASS` 转为 `REVIEW`，拒绝仍为 `REJECT`，评分和命中原因来自本次执行或策略兜底。历史策略可将 `fallback.business_id_field` 设为 `withdraw_order_id`，使失败及超时的已持久化兜底结果也携带原订单号。
 
 已发布的 `wallet_withdraw_v1_environment` 版本使用冻结的 v1.0 资源展开其消息契约，保留历史错误码和投递键。新草稿可显式复制当前格式，再编辑和发布独立映射。兼容资源只解释这一历史版本。参见[消息映射](wallet_withdraw_v1.json)、[完整 JSON Schema](wallet_withdraw_v1.schema.json) 和 [Kafka 序列化与重试测试](../../../../tests/unit/test_wallet_withdraw_kafka.py)。
 
