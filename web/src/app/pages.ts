@@ -9,6 +9,7 @@ export const ComponentStatusPage = lazy(() =>
     }),
   ),
 );
+export const KnowledgeWorkspace = lazy(() => import("../features/knowledge/KnowledgeWorkspace"));
 export const KnowledgeDirectory = lazy(() => import("../features/knowledge/KnowledgeDirectory"));
 export const PolicyList = lazy(() =>
   import("../features/policies/PolicyList").then((module) => ({

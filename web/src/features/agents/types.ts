@@ -84,6 +84,7 @@ export const agentConfigSchema = z
         mcp_connections: z.array(mcpBindingSchema),
         doris_connections: z.array(dorisBindingSchema),
         database_connections: databaseBindingsSchema.optional(),
+        knowledge_base_ids: z.array(z.string()).optional(),
       })
       .strict(),
     workspace: z.object({ mode: z.enum(["thread_draft", "read_only"]) }),

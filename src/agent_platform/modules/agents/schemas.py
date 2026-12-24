@@ -137,6 +137,7 @@ class ScopedToolOptions(StrictModel):
     """v4 以具名绑定替代裸 MCP ID；旧协议不能吞掉本对象的新字段。"""
 
     builtin: list[str] = Field(default_factory=list, max_length=AgentToolLimits.MAX_BUILTINS)
+    knowledge_base_ids: list[str] = Field(default_factory=list, max_length=10)
     mcp_connections: list[MCPBinding] = Field(default_factory=list, max_length=10)
     doris_connections: list[DorisBinding] = Field(default_factory=list, max_length=10)
     database_connections: list[DatabaseExecutionBinding] = Field(default_factory=list, max_length=10)
@@ -239,7 +240,7 @@ class AgentConfig(StrictModel):
         """绑定必须唯一且额外中断已选择；关闭记忆时不保留跨会话读取。"""
         if self.memory.cross_thread and not self.memory.enabled:
             raise ValueError("跨会话经验需要启用会话上下文复用")
-        for values in (self.tools.builtin, [item.connection_id for item in self.tools.mcp_connections],
+        for values in (self.tools.builtin, self.tools.knowledge_base_ids, [item.connection_id for item in self.tools.mcp_connections],
                        [item.skill_id for item in self.skills], self.execution.interrupt_tools):
             if len(values) != len(set(values)):
                 raise ValueError("绑定及中断名称不得重复")

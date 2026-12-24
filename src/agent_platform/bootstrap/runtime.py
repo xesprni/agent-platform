@@ -12,6 +12,7 @@ from agent_platform.adapters.connectors.base import ConnectorRegistry
 from agent_platform.adapters.connectors.clickhouse import ClickHouseConnector
 from agent_platform.adapters.connectors.http import HTTPConnector
 from agent_platform.adapters.connectors.sql import DorisConnector, SQLConnector
+from agent_platform.adapters.knowledge.openviking import OpenViking
 from agent_platform.adapters.policy_llm.model import HttpModelTransport
 from agent_platform.adapters.pools.registry import Credential, DefaultPoolFactory, PoolRegistry
 from agent_platform.bootstrap.config import Settings
@@ -79,6 +80,7 @@ class Runtime:
         self, database: Database, settings: Settings, *, role: ProcessRole = ProcessRole.EMBEDDED
     ) -> None:
         self.database, self.settings = database, settings
+        self.openviking = OpenViking(settings)
         self.cli = CliRuntime(settings.agent_cli)
         self.notifications = AgentNotifications(settings)
         if role == ProcessRole.WORKER:
@@ -182,6 +184,7 @@ class Runtime:
 
     async def close(self) -> None:
         """等待宿主排空任务后关闭数据源池，最后输出该进程的部分观测。"""
+        await self.openviking.close()
         await self.cli.logins.close()
         await self.notifications.close()
         if self._workflow_persistence is not None:

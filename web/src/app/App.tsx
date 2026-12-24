@@ -20,6 +20,7 @@ import {
   PolicyList,
   PolicyDetail,
   KnowledgeDirectory,
+  KnowledgeWorkspace,
   PolicyCreatePage,
   ConnectionsPage,
   ConnectionCreatePage,
@@ -188,6 +189,7 @@ export function applicationRoutes() {
             path="/system/security/audits"
             element={<SecurityAuditPage />}
           />
+          <Route path="/knowledge" element={<KnowledgeWorkspace />} />
           <Route path="/knowledge-bases" element={<KnowledgeDirectory />} />
           <Route path="/knowledge-bases/:id" element={<KnowledgeDirectory />} />
           <Route path="/policies" element={<PolicyList />} />

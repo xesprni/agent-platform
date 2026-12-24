@@ -1,4 +1,4 @@
-"""客服知识库的目录、问答条目和检索契约。"""
+"""知识库目录与旧版 Workflow 问答修订的兼容契约。"""
 
 from typing import Annotated
 
@@ -74,3 +74,18 @@ class Search(StrictModel):
 
     query: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000)]
     revision: int | None = Field(default=None, ge=1)
+
+
+class Space(CreateBase):
+    """平台授权目录项，根 URI 永远由平台推导。"""
+
+    id: str
+    revision: int
+    root: str
+
+
+class Spaces(StrictModel):
+    """租户范围内的空间分页。"""
+
+    items: list[Space]
+    total: int

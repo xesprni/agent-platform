@@ -13,6 +13,7 @@ from agent_platform.bootstrap.database import aware, new_id
 from agent_platform.bootstrap.identifiers import parse_public_uid
 from agent_platform.modules.agents.assets import AgentAssetService, AssetKinds
 from agent_platform.modules.agents.config_loader import AgentConfigLoader
+from agent_platform.modules.agents.knowledge_assets import require_spaces
 from agent_platform.modules.agents.model_catalog import ModelCatalog
 from agent_platform.modules.agents.model_limits import ModelRequestLimits
 from agent_platform.modules.agents.models import AgentAsset, AgentProfile, AgentProfileRevision
@@ -275,10 +276,11 @@ class AgentProfileService:
         if not config.model.connection_id or not config.model.model_id:
             raise DomainError("AGENT_CONFIG_INCOMPLETE", "请先配置模型连接与模型标识")
         # 以稳定顺序锁定本次接受依赖，删除/修改不能在校验与接受提交之间穿插。
-        asset_ids = sorted({config.model.connection_id, *config.mcp_ids,
+        asset_ids = sorted({config.model.connection_id, *config.mcp_ids, *config.tools.knowledge_base_ids,
             *(binding.skill_id for binding in config.skills if binding.enabled)})
         await self.session.execute(select(AgentAsset.id).where(AgentAsset.tenant_id == actor.tenant_id,
             AgentAsset.uid.in_([parse_public_uid(value) for value in asset_ids])).order_by(AgentAsset.id).with_for_update())
+        await require_spaces(self.session, actor, config.tools.knowledge_base_ids)
         model = await self.assets.get(config.model.connection_id, AssetKinds.AGENT_MODELS, actor, lock=True)
         self.assets.assert_mutable(model)
         if not model.enabled:

@@ -1,6 +1,8 @@
 """类型化运行配置；密钥由部署环境注入，不写入数据库或版本快照。"""
 
-from typing import Final, Self
+import re
+from ipaddress import IPv4Address
+from typing import Final, Literal, Self
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -125,6 +127,34 @@ class Settings(MigrationOptions):
     policy_llm_max_concurrency: int = Field(default=8, ge=1, le=64)
     agent_cli: CliDeployment = Field(default_factory=CliDeployment)
     agent_mcp_timeout_max_seconds: int = Field(default=120, ge=1, le=120)
+    openviking_url: str | None = None
+    openviking_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    openviking_tenant_keys: dict[str, SecretStr] = Field(default_factory=dict, repr=False, exclude=True)
+    openviking_auth_mode: Literal["api_key", "trusted"] = "api_key"
+    openviking_timeout_seconds: float = Field(default=30, ge=1, le=120)
+    openviking_max_connections: int = Field(default=8, ge=1, le=64)
+    openviking_response_bytes: int = Field(default=2 * 1024 * 1024, ge=1024, le=8 * 1024 * 1024)
+
+    @field_validator("openviking_url")
+    @classmethod
+    def knowledge_origin(cls, value: str | None) -> str | None:
+        """只允许部署者指定独立服务源；明文传输限本机回环，不接受路径或内嵌认证。"""
+        if not value:
+            return None
+        url = urlsplit(value)
+        host = url.hostname
+        if (not host or not re.fullmatch(r"https?://(?:[a-zA-Z0-9.-]+|\[::1\])(?::[0-9]+)?/?", value)
+                or any(not label or label.startswith("-") or label.endswith("-") for label in host.split("."))
+                or url.port == 0 or (url.scheme == "http" and host not in LocalConsole.HOSTS)):
+            raise ValueError("OpenViking 仅接受 HTTPS 服务源或回环 HTTP 服务源")
+        if re.fullmatch(r"(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+)){0,3}", host):
+            address = IPv4Address(host)
+            if address.is_unspecified or address.is_multicast or address.is_link_local or address.is_reserved:
+                raise ValueError("OpenViking 不允许特殊用途目标地址")
+        if host == "metadata.google.internal" or len(host) > 253 or any(len(label) > 63 for label in host.split(".")):
+            raise ValueError("无效的 OpenViking 主机名")
+        return value.rstrip("/")
+
     grafana_mcp_url: str | None = Field(default=None)
     grafana_mcp_token: SecretStr | None = Field(default=None, repr=False, exclude=True)
     grafana_mcp_ca_file: str | None = Field(default=None)

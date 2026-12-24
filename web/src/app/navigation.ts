@@ -84,7 +84,7 @@ export const navigation: NavigationGroup[] = [
       { path: "/connections", title: "数据库连接管理", icon: Database },
       { path: "/http-apis", title: "Http API 管理", icon: Globe },
       { path: "/mcp-connections", title: "MCP 连接管理", icon: Cable },
-      { path: "/knowledge-bases", title: "知识库管理", icon: BookOpen },
+      { path: "/knowledge", title: "知识库管理", icon: BookOpen },
       { path: "/skills", title: "技能管理", icon: FileCode },
       { path: "/model-connections", title: "大模型管理", icon: Sparkles },
     ],

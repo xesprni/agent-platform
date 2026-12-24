@@ -56,6 +56,7 @@ from agent_platform.adapters.agent_runtime.context_projection import (
 )
 from agent_platform.adapters.agent_runtime.event_payloads import EventPayloadSnapshot
 from agent_platform.adapters.agent_runtime.file_limits import StateFileLimits
+from agent_platform.adapters.agent_runtime.knowledge import KnowledgeTool
 from agent_platform.adapters.agent_runtime.managed_filesystem import ManagedFilesystemMiddleware
 from agent_platform.adapters.agent_runtime.model_attempts import (
     BudgetedChatAnthropic,
@@ -443,7 +444,7 @@ class GuardedExecution(AgentMiddleware):
             await self.budget.reserve_tool()
             identifier = request.runtime.tool_call_id
             await self.conversations.append_event(self.claim, "tool.started", {"name": name, "tool_call_id": identifier,
-                "input": EventPayloadSnapshot.capture(request.tool_call["args"])})
+                "input": EventPayloadSnapshot.capture({} if name in KnowledgeTool else request.tool_call["args"])})
             try:
                 if name in RuntimeLimits.FILE_TOOLS:
                     if name not in RuntimeLimits.file_tools(self.gateway.config):
@@ -460,10 +461,14 @@ class GuardedExecution(AgentMiddleware):
                     raise
                 result = recovered
             await self.gateway.access.authorize()
-            # 完整正文保留于工具回执/SDK；事件只含脱敏有界I/O快照并明确截断。
+            # 知识工具只在 SDK 中使用结果，诊断事件与业务审计均不复制提问和正文。
+            evidence: object = result
+            if name in KnowledgeTool:
+                evidence = {}
+            elif not isinstance(result, ToolMessage):
+                evidence = result.update.get("messages", []) if isinstance(result.update, dict) else []
             await self.conversations.append_event(self.claim, "tool.completed", {"name": name, "tool_call_id": identifier,
-                "output": EventPayloadSnapshot.capture(result if isinstance(result, ToolMessage) else
-                    result.update.get("messages", []) if isinstance(result.update, dict) else []),
+                "output": EventPayloadSnapshot.capture(evidence),
                 "status": self._tool_status(result, identifier)})
             return result
 

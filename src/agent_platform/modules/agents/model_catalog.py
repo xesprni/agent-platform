@@ -39,7 +39,7 @@ class ModelCatalog:
     def require(cls, config: JsonObject, agent: AgentConfig) -> None:
         """固定版本和当前版本分别校验，不通过取最新配置放宽旧请求。"""
         if config.get("provider") == CliLimits.PROVIDER:
-            if (agent.skills or agent.tools.builtin or agent.tools.mcp_connections
+            if (agent.skills or agent.tools.knowledge_base_ids or agent.tools.builtin or agent.tools.mcp_connections
                 or agent.tools.database_connections or agent.tools.doris_connections
                 or agent.model.retry.max_retries or agent.workspace.mode != "read_only"):
                 raise DomainError("CLI_TEXT_ONLY", "CLI 仅支持纯文本，请关闭重试、工具与技能并选择只读工作区", 422)
