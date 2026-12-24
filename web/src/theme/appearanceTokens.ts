@@ -32,7 +32,8 @@ function definePalette(
 /** 浅色预设使用深色底白字，深色预设使用亮色底深字；多色预设在同一亮度范围配对。 */
 export const appearancePalettes: Readonly<Record<Palette, AppearancePalette>> =
   {
-    orange: definePalette("琥珀橙", { light: "#b54708", dark: "#ffab70" }),
+    // 沿用接口的默认标识，旧账号和恢复默认操作都采用同一套商务蓝，无需改写偏好。
+    orange: definePalette("商务蓝", { light: "#194b9d", dark: "#99beff" }),
     graphite: definePalette("石墨灰", { light: "#414751", dark: "#c4cbd5" }),
     blue: definePalette("经典蓝", { light: "#245bbb", dark: "#91bbff" }),
     green: definePalette("森林绿", { light: "#21704d", dark: "#7ad5aa" }),
@@ -65,7 +66,7 @@ export function paletteStyle(
   const preset = appearancePalettes[palette];
   const primary = preset.primary[mode];
   const companion = preset.companion[mode];
-  // 空值使默认橙复用 tokens.css 原有的浅色和深色值，也能清除上次预设的内联覆盖。
+  // 空值使默认蓝复用 tokens.css 原有的浅色和深色值，也能清除上次预设的内联覆盖。
   const dark = mode === "dark";
   const useDefault = palette === "orange";
   const edge = dark ? "white" : "black";

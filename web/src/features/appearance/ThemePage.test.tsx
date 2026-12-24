@@ -52,7 +52,7 @@ const action = (label: string) => screen.getByRole("button", { name: label });
 
 it("预览局部响应颜色、字号、布局、密度与模式，只在显式保存后全站生效", async () => {
   const user = mountPage();
-  await vi.waitFor(() => expect(radio("琥珀橙")).toBeEnabled());
+  await vi.waitFor(() => expect(radio("商务蓝")).toBeEnabled());
   await user.click(radio("极光"));
   await user.click(radio("大号"));
   await user.click(radio("浮动"));
@@ -86,7 +86,7 @@ it("预览局部响应颜色、字号、布局、密度与模式，只在显式�
   expect(document.documentElement).toHaveAttribute("data-palette", "aurora");
   expect(action("保存主题")).toBeDisabled();
   await user.click(action("恢复默认"));
-  expect(radio("琥珀橙")).toBeChecked();
+  expect(radio("商务蓝")).toBeChecked();
   expect(radio("经典")).toBeChecked();
   expect(document.documentElement).toHaveAttribute("data-palette", "aurora");
   expect(writeAccountTheme).toHaveBeenCalledTimes(1);

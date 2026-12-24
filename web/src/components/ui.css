@@ -62,7 +62,7 @@
 /* 页头返回与编辑使用紧凑视觉框，触屏的透明上下留白仍属于自身点击区域。 */
 .ui-button.ui-header-action {
   --header-action-surface: var(--surface);
-  --header-action-border: var(--border);
+  --header-action-border: var(--control-border);
   --header-action-inset: 0px;
   position: relative;
   isolation: isolate;

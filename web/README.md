@@ -27,7 +27,7 @@ pnpm build
 
 ## 模块与数据流
 
-视觉依据见根目录 `PRODUCT.md`、`DESIGN.md` 和 `docs/design/console-surface.md`。`src/app/` 装配路由与导航，`src/styles/` 分离 token、布局、表单、表格和业务分区；画布、登录及共享组件样式靠近各自模块。主动作、当前导航和焦点共享账号的主题色 token，默认使用琥珀橙。浅色模式使用暖灰外壳、近白工作区、白色内容面和深橙底白字主按钮。深色模式的主按钮使用杏橙底深棕字。独立 Panel 使用细边界和极浅阴影，目录与嵌套分区不叠加阴影。
+视觉依据见根目录 `PRODUCT.md`、`DESIGN.md` 和 `docs/design/console-surface.md`。`src/app/` 装配路由与导航，`src/styles/` 分离 token、布局、表单、表格和业务分区；画布、登录及共享组件样式靠近各自模块。主动作、当前导航和焦点共享账号的主题色 token，默认使用商务蓝。浅色模式使用蓝灰外壳、近白工作区、白色内容面和深蓝底白字主按钮。深色模式的主按钮使用清亮蓝底深蓝字。独立 Panel 使用细边界和极浅阴影，目录与嵌套分区不叠加阴影。
 
 shadcn 源组件位于 `src/components/ui/`，公共业务组件从 `src/components/ui.tsx` 兼容入口导出，具体签名与示例见 `src/components/README.md`。涉及确认的动作使用 `ConfirmationDialog`，移动导航使用 `Drawer`；禁止新增 `window.confirm/alert/prompt`。确认框必须等待真实异步请求与权威刷新，失败留窗；不要把会吞掉异常的 `useMutation.run` 直接作为确认回调。对象或修订变化时更新 `contextKey`，避免把旧确认应用到新对象。长表格、JSON 和画布局部滚动，页面本身不横向溢出。
 

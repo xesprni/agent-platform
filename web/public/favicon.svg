@@ -1,10 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
   <style>
-    .shield { fill: #b54708; }
+    .shield { fill: #194b9d; }
     .check { stroke: #fff; }
     @media (prefers-color-scheme: dark) {
-      .shield { fill: #ffab70; }
-      .check { stroke: #341b0c; }
+      .shield { fill: #99beff; }
+      .check { stroke: #101d35; }
     }
   </style>
   <path class="shield" d="M16 2c4 3 8 4 12 5v9c0 7-6 12-12 15C10 28 4 23 4 16V7c4-1 8-2 12-5Z"/>
