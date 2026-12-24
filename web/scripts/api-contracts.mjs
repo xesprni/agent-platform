@@ -365,6 +365,10 @@ const defaultTheme =
 const cliInput = schema.components.schemas.CliConnect.properties;
 const cliConstraints = {
   ids: schema.components.schemas.CliId.enum,
+  modes: schema.components.schemas.AuthMode.enum,
+  phases: schema.components.schemas.LoginPhase.enum,
+  verificationUrl: schema.components.schemas.LoginView.properties.verification_url.anyOf[0].const,
+  codePattern: schema.components.schemas.LoginView.properties.user_code.anyOf[0].pattern,
   states: schema.components.schemas.CliState.enum,
   modelPattern: cliInput.model_id.pattern,
   modelLength: cliInput.model_id.maxLength,

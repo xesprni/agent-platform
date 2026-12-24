@@ -622,3 +622,301 @@ print(json.dumps(dict(response="OK",stats=dict(tools=dict(totalCalls=int(model==
                 "--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=128m,mode=1777",
                 f"--mount=type=bind,src={PodmanProcess.GEMINI_POLICY},dst=/etc/gemini-cli,ro=true",
             } <= set(args)
+
+
+class OfficialFixture:
+    """模拟受控容器进程，只生成合成凭据。其余权限、事务、HTTP 和 Worker 使用生产路径。"""
+
+    def __init__(self):
+        self.granted = asyncio.Event()
+        self.reaped = asyncio.Event()
+        self.invocations = 0
+        self.leak = False
+
+    async def run(self, call):
+        if call.challenge:
+            try:
+                assert call.device and not call.key
+                call.challenge("DEMO-ONLY")
+                await self.granted.wait()
+                return json.dumps(
+                    {
+                        "auth_mode": "chatgpt",
+                        "last_refresh": "2026-12-01T00:00:00Z",
+                        "tokens": {
+                            "id_token": "fixture.id.token",
+                            "access_token": "fixture.access.token",
+                            "refresh_token": "synthetic-refresh",
+                        },
+                    }
+                )
+            finally:
+                self.reaped.set()
+        if not call.prompt:
+            return f"codex-cli {call.release.version}"
+        self.invocations += 1
+        if call.device:
+            assert "fixture.access.token" in call.key
+        assert "synthetic-refresh" not in repr(call)
+        return "fixture.access.token" if self.leak else "OK"
+
+
+@pytest.fixture
+async def official(environment):
+    _, settings, runtime, _, _ = environment
+    image = "b" * 64
+    settings.agent_cli = CliDeployment(
+        releases={CliId.CODEX: [CliRelease(image_id=image, version="1.10.0")]},
+        device_images=[image],
+    )
+    process = OfficialFixture()
+    runtime.cli = CliRuntime(settings.agent_cli, process=process)
+    return process
+
+
+LOGINS = ROOT + "/logins"
+CREATE_DEVICE = {"create": {key: value for key, value in CONNECT.items() if key != "api_key"}}
+
+
+async def start_device(browser, process, payload=CREATE_DEVICE):
+    result = await browser.post(LOGINS, json=payload)
+    assert result.status_code == 201 and result.headers["cache-control"] == "no-store"
+    path = LOGINS + "/" + result.json()["login_id"]
+    async with asyncio.timeout(3):
+        while True:
+            state = await browser.get(path)
+            assert state.status_code == 200 and state.headers["cache-control"] == "no-store"
+            if state.json()["phase"] == "waiting":
+                assert state.json()["user_code"] == "DEMO-ONLY"
+                return path
+            await asyncio.sleep(0.01)
+
+
+async def approve_device(browser, process, path, expected="ready"):
+    process.granted.set()
+    async with asyncio.timeout(3):
+        while True:
+            state = await browser.get(path)
+            assert state.status_code == 200
+            assert "synthetic-refresh" not in state.text and "fixture.access" not in state.text
+            if state.json()["phase"] == expected:
+                assert state.json()["user_code"] is None
+                break
+            await asyncio.sleep(0.01)
+    process.granted.clear()
+
+
+async def test_official_create_renew_rotate_replay_and_disable(
+    environment, credentials, official, browser, caplog
+):
+    database, settings, runtime, persistence, _ = environment
+    _, actor = credentials
+    path = await start_device(browser, official)
+    assert (await browser.post(path + "/finish")).status_code == 409
+    await approve_device(browser, official, path)
+    results = await asyncio.gather(*(browser.post(path + "/finish") for _ in range(2)))
+    assert sorted(response.status_code for response in results) == [200, 404]
+    saved = next(response.json() for response in results if response.status_code == 200)
+    assert saved["profile_id"] and saved["connection"]["auth_mode"] == "device_code"
+    uid = saved["connection"]["id"]
+    base = f"{CONNECTIONS}/{uid}"
+    async with database.sessions() as session:
+        row = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
+        assert row.encrypted_credential and "fixture.access" not in row.encrypted_credential
+        first = row.encrypted_credential
+        other = actor.model_copy(update={"internal_id": actor.internal_id + 1})
+        with pytest.raises(DomainError, match="本人"):
+            await AgentAssetService(session, settings).credential(uid, AssetKinds.CLI, other)
+        await AgentProfileService(session, settings).publish(saved["profile_id"], 1, actor)
+    conversations = ConversationService(database, settings)
+    thread = await conversations.create(CreateThreadCommand(profile_id=saved["profile_id"]), actor)
+
+    async def ask(key):
+        accepted = await conversations.send(
+            thread["id"], SendMessageCommand(content="验证", idempotency_key=key), actor
+        )
+        await AgentWorker(database, settings, runtime, persistence).execute(accepted["id"])
+        return await conversations.get_run(accepted["id"], actor)
+
+    run = await ask("before")
+    assert run["status"] == "SUCCEEDED"
+    path = await start_device(browser, official, {"connection_id": uid, "expected_revision": 1})
+    await approve_device(browser, official, path)
+    renewed = await browser.post(path + "/finish")
+    assert renewed.json()["connection"]["revision"] == 2 and renewed.json()["profile_id"] is None
+    assert (await browser.post(base + "/verify", json={"expected_revision": 2})).json()[
+        "state"
+    ] == "available"
+    key = await browser.post(
+        base + "/api-key", json={"expected_revision": 2, "api_key": "sample-replacement"}
+    )
+    assert key.json()["connection"]["auth_mode"] == "api_key"
+    calls = official.invocations
+    previous = await ask("after")
+    assert previous["status"] == "FAILED" and official.invocations == calls
+    async with database.sessions() as session:
+        row = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
+        revisions = (
+            await session.scalars(
+                select(AgentAssetRevision).where(AgentAssetRevision.asset_id == row.id)
+            )
+        ).all()
+        assert row.encrypted_credential != first and len(revisions) == 3
+        audit = (
+            await session.scalars(
+                select(AuditRecord).where(AuditRecord.tenant_id == actor.tenant_id)
+            )
+        ).all()
+        evidence = (
+            str([entry.payload for entry in audit])
+            + str([r.config for r in revisions])
+            + str(saved)
+            + str(run)
+            + key.text
+            + renewed.text
+            + caplog.text
+        )
+        assert all(
+            value not in evidence
+            for value in (
+                "fixture.access",
+                "synthetic-refresh",
+                "sample-replacement",
+                "DEMO-ONLY",
+                first,
+            )
+        )
+    assert (
+        await browser.post(base + "/enabled", json={"expected_revision": 3, "enabled": False})
+    ).status_code == 200
+    async with database.sessions() as session:
+        assert (
+            await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
+        ).encrypted_credential is None
+    assert (
+        await browser.post(base + "/enabled", json={"expected_revision": 4, "enabled": True})
+    ).status_code == 409
+
+
+async def test_device_cancel_binding_and_modes(environment, credentials, official, browser):
+    database, settings, runtime, _, _ = environment
+    _, actor = credentials
+    presets = (await browser.get(ROOT + "/presets")).json()
+    assert [p["cli"] for p in presets if p["device_available"]] == ["codex"]
+    assert all("device_code" not in p["auth_modes"] for p in presets if p["cli"] != "codex")
+    assert (
+        await browser.post(LOGINS, json={**CREATE_DEVICE, "callback": "https://invalid.example"})
+    ).status_code == 422
+    path = await start_device(browser, official)
+    assert (await browser.post(LOGINS, json=CREATE_DEVICE)).status_code == 409
+    async with database.sessions() as session:
+        service = CliService(session, settings, runtime.cli)
+        for update in [
+            {"internal_id": actor.internal_id + 1},
+            {"session_id": "other"},
+            {"tenant_id": "other"},
+        ]:
+            outsider = actor.model_copy(update=update)
+            for method in (service.poll, service.cancel, service.finish):
+                with pytest.raises(DomainError, match="不可用"):
+                    await method(path.split("/")[-1], outsider)
+    assert (await browser.delete(path)).status_code == 204
+    assert official.reaped.is_set()
+    assert (await browser.get(path)).status_code == 404
+    assert (await browser.get(CONNECTIONS)).json()["total"] == 0
+
+
+async def test_device_echo_rejected_and_write_permission_rechecked(
+    environment, credentials, official, browser, monkeypatch
+):
+    database, settings, runtime, _, _ = environment
+    actor = credentials[1]
+    official.leak = True
+    path = await start_device(browser, official)
+    await approve_device(browser, official, path, "failed")
+    assert (await browser.post(path + "/finish")).status_code == 409
+    await browser.delete(path)
+    official.leak = False
+    path = await start_device(browser, official)
+    await approve_device(browser, official, path)
+    monkeypatch.setattr(HumanPermissions, "STANDARD", HumanPermissions.STANDARD - {Permission.EDIT})
+    async with database.sessions() as session:
+        # 模拟请求已通过入口鉴权，但落库前业务权限被撤销。
+        with pytest.raises(DomainError) as exc:
+            await CliService(session, settings, runtime.cli).finish(path.split("/")[-1], actor)
+        assert exc.value.status_code == 403
+    assert (await browser.get(CONNECTIONS)).json()["total"] == 0
+    assert (await browser.post(path + "/finish")).status_code == 404
+
+
+async def test_stale_login_cannot_restore_disabled_secret(browser, official, environment):
+    saved = (await browser.post(CONNECTIONS, json=CONNECT)).json()
+    uid = saved["connection"]["id"]
+    path = await start_device(browser, official, {"connection_id": uid, "expected_revision": 1})
+    await approve_device(browser, official, path)
+    assert (
+        await browser.post(
+            f"{CONNECTIONS}/{uid}/enabled", json={"expected_revision": 1, "enabled": False}
+        )
+    ).status_code == 200
+    assert (await browser.post(path + "/finish")).status_code == 409
+    async with environment[0].sessions() as session:
+        row = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
+        assert not row.enabled and row.encrypted_credential is None and row.revision == 2
+
+
+async def test_disable_during_version_probe_blocks_credential_injection(
+    environment, connected, monkeypatch
+):
+    """并发停用发生在离线验版时，付费请求和旧凭据均不能离开平台。"""
+    database, settings, runtime, _, _ = environment
+    receipt, process, actor = connected
+    identifier = receipt.connection.id
+    run = process.run
+    process.calls.clear()
+
+    async def revoke(call: Invocation) -> str:
+        result = await run(call)
+        async with database.sessions() as session:
+            await CliService(session, settings, runtime.cli).toggle(
+                identifier, CliToggle(expected_revision=1, enabled=False), actor
+            )
+        return result
+
+    monkeypatch.setattr(process, "run", revoke)
+    async with database.sessions() as session:
+        health = await CliService(session, settings, runtime.cli).verify(
+            identifier, CliRevision(expected_revision=1), actor
+        )
+    assert health.state == CliState.ERROR
+    assert len(process.calls) == 1
+    assert not process.calls[0].key and not process.calls[0].prompt
+
+
+async def test_switch_key_to_device_and_upgrade_only_approved_image(environment, official, browser):
+    """换证后只在单独批准的镜像预检。更新流不携带账号材料，原密文保持不变。"""
+    database, settings, _, _, _ = environment
+    uid = (await browser.post(CONNECTIONS, json=CONNECT)).json()["connection"]["id"]
+    path = await start_device(browser, official, {"connection_id": uid, "expected_revision": 1})
+    await approve_device(browser, official, path)
+    switched = (await browser.post(path + "/finish")).json()["connection"]
+    assert switched["auth_mode"] == "device_code" and switched["revision"] == 2
+    base = f"{CONNECTIONS}/{uid}"
+    async with database.sessions() as session:
+        asset = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
+        encrypted = asset.encrypted_credential
+    next_image = CliRelease(version="1.11.0", image_id="c" * 64)
+    settings.agent_cli.releases[CliId.CODEX].append(next_image)
+    upgrade = {"expected_revision": 2, "target_version": next_image.version}
+    before = official.invocations
+    denied = progress(await browser.post(base + "/upgrade", json=upgrade))
+    assert denied[-1]["error_code"] == "CLI_UPDATE_FAILED" and official.invocations == before
+    settings.agent_cli.device_images.append(next_image.image_id)
+    result = await browser.post(base + "/upgrade", json=upgrade)
+    assert "synthetic-refresh" not in result.text and "fixture.access" not in result.text
+    updated = progress(result)[-1]["receipt"]["connection"]
+    assert updated["revision"] == 3 and updated["version"] == next_image.version
+    assert updated["auth_mode"] == "device_code" and official.invocations == before + 1
+    async with database.sessions() as session:
+        asset = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
+        assert asset.encrypted_credential == encrypted

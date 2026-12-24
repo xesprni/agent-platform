@@ -10,7 +10,7 @@ from langchain_core.messages import AIMessage, BaseMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import PrivateAttr
 
-from agent_platform.adapters.agent_cli.runtime import CliRuntime
+from agent_platform.adapters.agent_cli.runtime import CliRuntime, CredentialSource
 from agent_platform.adapters.agent_runtime.context_compaction import ContextLimits
 from agent_platform.modules.agent_cli.contracts import CliBinding
 from agent_platform.shared.contracts import DomainError
@@ -23,7 +23,7 @@ class CliEndpoint:
 
     runtime: CliRuntime
     binding: CliBinding
-    key: str = field(repr=False)
+    key: CredentialSource = field(repr=False)
     max_tokens: int
 
 

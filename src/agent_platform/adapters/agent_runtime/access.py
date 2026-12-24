@@ -5,6 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
 from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.modules.agent_cli.contracts import CliBinding
 from agent_platform.modules.agents.assets import AgentAssetService, AssetKinds
 from agent_platform.modules.agents.config_loader import AgentConfigLoader
 from agent_platform.modules.agents.model_catalog import ModelCatalog
@@ -79,6 +80,11 @@ class RuntimeAssetAccess:
                         raise DomainError("ASSET_CAPABILITY_REVOKED", "连接能力已被撤销", 403)
                 if capability is not None and (capability not in fixed_allowed or capability not in selected):
                     raise DomainError("MCP_TOOL_DENIED", "MCP 工具不在固定授权交集中", 403)
+            if asset.kind == AssetKinds.CLI:
+                previous = CliBinding.model_validate(frozen["binding"])
+                live = CliBinding.model_validate(current.config["binding"])
+                if previous.credential_generation != live.credential_generation or previous.auth_mode != live.auth_mode:
+                    raise DomainError("CLI_AUTH_CHANGED", "认证已更改，请保存并发布新修订，再显式升级会话", 409)
             if kind == "model":
                 ModelCatalog.require(current.config, config)
             return await assets.credential(asset_id, asset.kind, actor, capability=capability)

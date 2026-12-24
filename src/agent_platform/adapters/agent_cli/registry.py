@@ -6,7 +6,7 @@ from typing import Final
 
 from pydantic import TypeAdapter
 
-from agent_platform.modules.agent_cli.contracts import CliId
+from agent_platform.modules.agent_cli.contracts import AuthMode, CliId
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.schemas import JsonObject
 
@@ -66,10 +66,19 @@ class CliAdapter:
     default_model: str | None = None
     key_name: str | None = None
     model_hint: str | None = None
+    device_login: tuple[str, ...] = ()
+    login_hint: str = "当前只提供离线版本探测。"
     arguments: tuple[str, ...] = ()
     environment: tuple[str, ...] = ()
     parse: Callable[[str], str] = _text
     banners: tuple[str, ...] = ("{}",)
+
+    @property
+    def auth_modes(self) -> list[AuthMode]:
+        """协议能力与节点是否装有已批准镜像分开。"""
+        if not self.key_name or not self.arguments:
+            return []
+        return [AuthMode.KEY, AuthMode.DEVICE] if self.device_login else [AuthMode.KEY]
 
     def version_outputs(self, version: str) -> tuple[str, ...]:
         """严格匹配适配器自身输出，拒绝其他程序、附加日志和同名异版。"""
@@ -97,6 +106,7 @@ BUILTINS: Final = (
         banners=("{}", "{} (Claude Code)"),
         name="Claude Code",
         binary="claude",
+        login_hint="Claude.ai 订阅凭据不可由第三方托管，请使用自己的 Anthropic API Key。",
         default_model="sonnet",
         key_name="ANTHROPIC_API_KEY",
         arguments=(
@@ -119,6 +129,8 @@ BUILTINS: Final = (
         banners=("codex-cli {}",),
         name="Codex",
         binary="codex",
+        device_login=("login", "--device-auth", "-c", 'cli_auth_credentials_store="file"'),
+        login_hint="使用本人 ChatGPT 账号，须开启设备码登录。仅授权自己刚发起的请求，切勿转发设备码。",
         default_model="gpt-5.4",
         key_name="CODEX_API_KEY",
         arguments=(
@@ -144,6 +156,7 @@ BUILTINS: Final = (
         cli=CliId.GEMINI,
         name="Gemini CLI",
         binary="gemini",
+        login_hint="无头执行使用 Gemini API Key，不接收 Google 浏览器回调。",
         default_model="gemini-2.5-flash",
         key_name="GEMINI_API_KEY",
         environment=("GEMINI_CLI_SYSTEM_SETTINGS_PATH=/etc/gemini-cli/settings.json",),
@@ -155,6 +168,7 @@ BUILTINS: Final = (
         banners=("{}", "opencode v{}"),
         name="OpenCode",
         binary="opencode",
+        login_hint="使用 OpenAI API Key，不导入 OpenCode 本地凭据库。",
         default_model="gpt-5.4",
         key_name="OPENAI_API_KEY",
         model_hint="使用 OpenAI 提供商，只填模型 ID。",

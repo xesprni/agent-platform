@@ -1,0 +1,198 @@
+"""官方设备码协议的输入拒绝、私有文件边界和会话生命周期。只使用合成数据。"""
+
+import asyncio
+import json
+import os
+from dataclasses import replace
+
+import pytest
+
+from agent_platform.adapters.agent_cli.device_bridge import DeviceProtocol, read_login
+from agent_platform.modules.agent_cli.contracts import CliBinding, CliDeployment, CliId, CliRelease
+from agent_platform.modules.agent_cli.logins import LoginOwner, LoginSessions, LoginTarget
+from agent_platform.shared.contracts import DomainError
+
+
+def prompt(url: str = DeviceProtocol.URL, code: str = "DEMO-ONLY") -> str:
+    return (
+        "1. Open this link in your browser and sign in to your account\n"
+        f"   \x1b[34m{url}\x1b[0m\n\n"
+        "2. Enter this one-time code (expires in 15 minutes)\n"
+        f"   {code}\n"
+    )
+
+
+@pytest.mark.parametrize(
+    "url",
+    [
+        "http://auth.openai.com/codex/device",
+        "https://auth.openai.com.evil.test/codex/device",
+        "https://auth.openai.com@evil.test/codex/device",
+        "https://name@auth.openai.com/codex/device",
+        "javascript:alert(1)",
+        "https://auth.openai.com:443/codex/device",
+        DeviceProtocol.URL + "?redirect_uri=https%3A%2F%2Fevil.test",
+        DeviceProtocol.URL + "#state=a",
+        DeviceProtocol.URL + "/../other",
+        DeviceProtocol.URL + "\nhttps://evil.test",
+        DeviceProtocol.URL + "%00",
+    ],
+)
+def test_only_exact_official_url(url):
+    assert DeviceProtocol.challenge(prompt()) == "DEMO-ONLY"
+    with pytest.raises(ValueError):
+        DeviceProtocol.challenge(prompt(url))
+
+
+@pytest.mark.parametrize(
+    "code", ["ABC", "0000-0000-long", "ABCD_EFGH", "abcd-EFGH", "DEMO-ONLY authorization"]
+)
+def test_only_public_device_code(code):
+    with pytest.raises(ValueError):
+        DeviceProtocol.challenge(prompt(code=code))
+
+
+def synthetic():
+    return json.dumps(
+        {
+            "auth_mode": "chatgpt",
+            "OPENAI_API_KEY": None,
+            "last_refresh": "2026-12-01T00:00:00Z",
+            "tokens": {
+                "access_token": "sample.access.test",
+                "id_token": "sample.id.test",
+                "refresh_token": "sample-refresh",
+            },
+        }
+    ).encode()
+
+
+@pytest.mark.parametrize(
+    "malformed",
+    [
+        b"{}",
+        synthetic().replace(b"null", b'"alternate"'),
+        synthetic().replace(b'"tokens"', b'"tokens":{}, "tokens"'),
+        synthetic().replace(b'"refresh_token"', b'"cookie"'),
+        synthetic().replace(b'"chatgpt"', b'"apikey"'),
+        b"x" * (DeviceProtocol.FILE_BYTES + 1),
+    ],
+)
+def test_store_rejects_non_login_payloads(malformed):
+    with pytest.raises((ValueError, KeyError)):
+        DeviceProtocol.validate(malformed)
+
+
+@pytest.mark.parametrize(
+    "kind", ["symlink", "hardlink", "oversized", "fifo", "permissions", "directory", "valid"]
+)
+def test_only_current_regular_file(tmp_path, kind):
+    source = tmp_path / "foreign"
+    source.write_bytes(synthetic())
+    source.chmod(0o600)
+    target = tmp_path / DeviceProtocol.FILE
+    if kind == "symlink":
+        target.symlink_to(source)
+    elif kind == "hardlink":
+        target.hardlink_to(source)
+    elif kind == "directory":
+        target.mkdir()
+    elif kind == "fifo":
+        os.mkfifo(target)
+    else:
+        target.write_bytes(
+            b"x" * (DeviceProtocol.FILE_BYTES + 1) if kind == "oversized" else synthetic()
+        )
+        target.chmod(0o644 if kind == "permissions" else 0o600)
+    fd = os.open(tmp_path, os.O_DIRECTORY | os.O_RDONLY)
+    try:
+        if kind == "valid":
+            assert read_login(fd) == synthetic()
+        else:
+            with pytest.raises((ValueError, OSError)):
+                read_login(fd)
+    finally:
+        os.close(fd)
+
+
+async def test_owner_capacity_timeout_and_cancellation():
+    config = CliDeployment(tenant_login_slots=1, login_slots=2)
+    # 只缩短测试时钟，不放宽生产配置允许的 5–10 分钟。
+    sessions = LoginSessions(config.model_copy(update={"login_seconds": 0.12}))
+    owner = LoginOwner("one", 1, "session")
+    target = LoginTarget(
+        binding=CliBinding(
+            cli=CliId.CODEX,
+            model_id="sample",
+            release=CliRelease(version="1.0.0", image_id="a" * 64),
+        )
+    )
+    stopped = []
+
+    async def wait(item):
+        item.challenge("DEMO-ONLY")
+        try:
+            await asyncio.Event().wait()
+        finally:
+            stopped.append(item.uid)
+
+    first = sessions.start(owner, target, wait)
+    for outsider in [
+        replace(owner, tenant="two"),
+        replace(owner, operator=2),
+        replace(owner, session="two"),
+    ]:
+        with pytest.raises(DomainError, match="不可用"):
+            sessions.require(first.login_id, outsider)
+    with pytest.raises(DomainError, match="名额"):
+        sessions.start(replace(owner, session="next"), target, wait)
+    other = replace(owner, tenant="two")
+    second = sessions.start(other, target, wait)
+    await asyncio.sleep(0)
+    await sessions.dispose(sessions.require(second.login_id, other))
+    await asyncio.sleep(0.16)
+    assert not sessions.items and stopped == [second.login_id, first.login_id]
+
+
+async def test_device_container_receives_only_private_frame_and_approved_flags(
+    tmp_path, monkeypatch
+):
+    """真实子进程验证传输边界。合成凭据只能在私有套接字出现，命令与环境不携带它。"""
+    import sys
+
+    from agent_platform.adapters.agent_cli.process import Invocation, PodmanProcess
+    from agent_platform.adapters.agent_cli.registry import CliRegistry
+
+    executable = tmp_path / "engine"
+    executable.write_text(
+        f"""#!{sys.executable}
+import os, sys, socket
+assert sys.argv[1:3] == ["--runtime=crun", "run"]
+required = {{"--pull=never","--init","--read-only","--read-only-tmpfs=false",
+            "--memory=1g","--memory-swap=1g","--stop-timeout=0","--network=agent-cli",
+            "--log-driver=none","--entrypoint=/usr/bin/python3","a"*64}}
+assert required.issubset(sys.argv)
+assert len([arg for arg in sys.argv if arg.startswith("--tmpfs=")
+            and "noexec,size=128m" in arg]) == 2
+assert "sample-refresh" not in str(sys.argv) + str(os.environ)
+fd = next(int(arg.split("=")[1]) for arg in sys.argv if arg.startswith("--preserve-fd="))
+with socket.socket(fileno=fd) as channel:
+    size=int.from_bytes(channel.recv(4, socket.MSG_WAITALL), "big")
+    assert b"sample-refresh" in channel.recv(size, socket.MSG_WAITALL)
+    assert sys.stdin.read() == "probe"
+    channel.sendall((2).to_bytes(4,"big")+b"OK")
+"""
+    )
+    executable.chmod(0o700)
+    monkeypatch.setattr(PodmanProcess, "BINARY", str(executable))
+    monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    request = Invocation(
+        adapter=CliRegistry().require(CliId.CODEX),
+        release=CliRelease(version="0.180.0", image_id="a" * 64),
+        seconds=5,
+        model="test",
+        prompt=b"probe",
+        key=synthetic().decode(),
+        device=True,
+    )
+    assert await PodmanProcess().run(request) == "OK"

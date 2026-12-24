@@ -1369,6 +1369,15 @@
         "title": "ApplicationView",
         "type": "object"
       },
+      "AuthMode": {
+        "description": "仅标识已实现的官方交互。设备码流程不接收浏览器回调或授权码。",
+        "enum": [
+          "api_key",
+          "device_code"
+        ],
+        "title": "AuthMode",
+        "type": "string"
+      },
       "BeatActivity": {
         "description": "调度器实际使用的 tick 周期、租约时长，以及本进程最后一次确认入队的时间。",
         "properties": {
@@ -1789,7 +1798,7 @@
       },
       "CliConnect": {
         "additionalProperties": false,
-        "description": "只接受模型名称和独立凭据。版本用于确认，不能覆盖服务端选择。",
+        "description": "兼容现有 API Key 快速接入。",
         "properties": {
           "api_key": {
             "format": "password",
@@ -1823,11 +1832,11 @@
           }
         },
         "required": [
+          "api_key",
           "cli",
           "name",
           "model_id",
-          "version",
-          "api_key"
+          "version"
         ],
         "title": "CliConnect",
         "type": "object"
@@ -1836,8 +1845,15 @@
         "additionalProperties": false,
         "description": "当前租户的 CLI 模型连接，独立于已发布 Agent 固定的修订。",
         "properties": {
+          "auth_mode": {
+            "$ref": "#/components/schemas/AuthMode"
+          },
           "cli": {
             "$ref": "#/components/schemas/CliId"
+          },
+          "device_available": {
+            "title": "Device Available",
+            "type": "boolean"
           },
           "enabled": {
             "title": "Enabled",
@@ -1871,7 +1887,9 @@
           "version",
           "model_id",
           "revision",
-          "enabled"
+          "enabled",
+          "auth_mode",
+          "device_available"
         ],
         "title": "CliConnection",
         "type": "object"
@@ -1935,6 +1953,13 @@
         "additionalProperties": false,
         "description": "适配器目录及当前执行环境的非秘密信息。",
         "properties": {
+          "auth_modes": {
+            "items": {
+              "$ref": "#/components/schemas/AuthMode"
+            },
+            "title": "Auth Modes",
+            "type": "array"
+          },
           "cli": {
             "$ref": "#/components/schemas/CliId"
           },
@@ -1953,12 +1978,20 @@
             ],
             "title": "Credential"
           },
+          "device_available": {
+            "title": "Device Available",
+            "type": "boolean"
+          },
           "executable": {
             "title": "Executable",
             "type": "string"
           },
           "guidance": {
             "title": "Guidance",
+            "type": "string"
+          },
+          "login_hint": {
+            "title": "Login Hint",
             "type": "string"
           },
           "model_hint": {
@@ -2011,6 +2044,9 @@
           "model_id",
           "credential",
           "connectable",
+          "auth_modes",
+          "login_hint",
+          "device_available",
           "version"
         ],
         "title": "CliPreset",
@@ -2124,6 +2160,31 @@
         "title": "CliRevision",
         "type": "object"
       },
+      "CliRotateKey": {
+        "additionalProperties": false,
+        "description": "覆盖已有连接的凭据，验证失败保持原值。",
+        "properties": {
+          "api_key": {
+            "format": "password",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Api Key",
+            "type": "string",
+            "writeOnly": true
+          },
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "api_key",
+          "expected_revision"
+        ],
+        "title": "CliRotateKey",
+        "type": "object"
+      },
       "CliState": {
         "description": "本地发现不推断认证成功，只有实际推理回执可以证明可用。",
         "enum": [
@@ -2137,6 +2198,42 @@
         ],
         "title": "CliState",
         "type": "string"
+      },
+      "CliTarget": {
+        "additionalProperties": false,
+        "description": "只接受连接名称和模型。版本用于确认，不能覆盖服务端选择。",
+        "properties": {
+          "cli": {
+            "$ref": "#/components/schemas/CliId"
+          },
+          "model_id": {
+            "maxLength": 96,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": ".*\\S.*",
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cli",
+          "name",
+          "model_id",
+          "version"
+        ],
+        "title": "CliTarget",
+        "type": "object"
       },
       "CliToggle": {
         "additionalProperties": false,
@@ -3789,10 +3886,15 @@
           "csrf_token": {
             "title": "Csrf Token",
             "type": "string"
+          },
+          "has_refresh_cookie": {
+            "title": "Has Refresh Cookie",
+            "type": "boolean"
           }
         },
         "required": [
-          "csrf_token"
+          "csrf_token",
+          "has_refresh_cookie"
         ],
         "title": "CsrfView",
         "type": "object"
@@ -7505,6 +7607,114 @@
           "session_expires_at"
         ],
         "title": "LoginComplete",
+        "type": "object"
+      },
+      "LoginPhase": {
+        "description": "仅已验证的登录可由原会话一次性提交。",
+        "enum": [
+          "starting",
+          "waiting",
+          "verifying",
+          "ready",
+          "failed"
+        ],
+        "title": "LoginPhase",
+        "type": "string"
+      },
+      "LoginRequest": {
+        "additionalProperties": false,
+        "description": "创建和续登互斥。已有连接的名称、版本、模型只能从当前修订读取。",
+        "properties": {
+          "connection_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "create": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CliTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          }
+        },
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginView": {
+        "additionalProperties": false,
+        "description": "无秘密的短期状态。URL 只允许完成设备码验证的固定页面。",
+        "properties": {
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "login_id": {
+            "title": "Login Id",
+            "type": "string"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/LoginPhase"
+          },
+          "remaining_seconds": {
+            "title": "Remaining Seconds",
+            "type": "integer"
+          },
+          "user_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z0-9]{4}-[A-Z0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Code"
+          },
+          "verification_url": {
+            "anyOf": [
+              {
+                "const": "https://auth.openai.com/codex/device",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Verification Url"
+          }
+        },
+        "required": [
+          "login_id",
+          "phase",
+          "remaining_seconds",
+          "guidance"
+        ],
+        "title": "LoginView",
         "type": "object"
       },
       "MCPBinding": {
@@ -15592,7 +15802,7 @@
     }
   },
   "info": {
-    "description": "管理台通过 /admin/platform 管理 Agent、技能、知识库、CLI 连接、工作流、规则与运行证据。外部应用通过 /rpc-api/platform 提交决策请求并读取本应用结果。两类身份独立授权。平台支持 MySQL 与 SQL Server 自动初始化。",
+    "description": "管理台通过 /admin/platform 管理 Agent、技能、知识库、CLI 连接、工作流、规则与运行证据。Agent CLI 支持 API Key 和经批准的官方设备码登录，验版后显式更新。规则引擎支持定时扫描、Kafka 与结果投递。外部应用通过 /rpc-api/platform 提交决策请求并读取本应用结果。两类身份独立授权。平台支持 MySQL 与 SQL Server 自动初始化。",
     "summary": "企业级 Agent 编排、对话与工作流决策平台",
     "title": "Agent Platform",
     "version": "0.1.0"
@@ -16215,6 +16425,64 @@
         ]
       }
     },
+    "/admin/platform/agent-cli/connections/{asset_id}/api-key": {
+      "post": {
+        "description": "验证并替换 API Key，旧认证立即失效。",
+        "operationId": "replace_key_admin_platform_agent_cli_connections__asset_id__api_key_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CliRotateKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replace Key",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
     "/admin/platform/agent-cli/connections/{asset_id}/check": {
       "post": {
         "description": "检查批准目标和版本优先级。",
@@ -16442,6 +16710,188 @@
           }
         ],
         "summary": "Verify",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/platform/agent-cli/logins": {
+      "post": {
+        "description": "发起限时官方设备码登录，不接收回调、口令或令牌。",
+        "operationId": "begin_login_admin_platform_agent_cli_logins_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Begin Login",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/platform/agent-cli/logins/{login_id}": {
+      "delete": {
+        "description": "取消等待并销毁隔离环境。",
+        "operationId": "cancel_login_admin_platform_agent_cli_logins__login_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "login_id",
+            "required": true,
+            "schema": {
+              "title": "Login Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Login",
+        "tags": [
+          "Agent CLI"
+        ]
+      },
+      "get": {
+        "description": "仅原管理台会话可读取挑战和验证状态。",
+        "operationId": "poll_login_admin_platform_agent_cli_logins__login_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "login_id",
+            "required": true,
+            "schema": {
+              "title": "Login Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Poll Login",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/platform/agent-cli/logins/{login_id}/finish": {
+      "post": {
+        "description": "一次性消费验证结果，创建草稿或替换目标连接的当前凭据。",
+        "operationId": "finish_login_admin_platform_agent_cli_logins__login_id__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "login_id",
+            "required": true,
+            "schema": {
+              "title": "Login Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Finish Login",
         "tags": [
           "Agent CLI"
         ]

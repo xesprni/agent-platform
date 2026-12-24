@@ -3,7 +3,9 @@
 import asyncio
 import os
 import signal
+import socket
 import stat
+from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -12,6 +14,7 @@ from uuid import uuid4
 
 from anyio import CancelScope
 
+from agent_platform.adapters.agent_cli.device_bridge import DeviceProtocol
 from agent_platform.adapters.agent_cli.registry import CliAdapter
 from agent_platform.modules.agent_cli.contracts import CliId, CliLimits, CliRelease
 from agent_platform.shared.contracts import DomainError
@@ -27,6 +30,8 @@ class Invocation:
     model: str | None = None
     prompt: bytes = field(default=b"", repr=False)
     key: str = field(default="", repr=False)
+    device: bool = False
+    challenge: Callable[[str], None] | None = field(default=None, repr=False)
 
 
 class PodmanProcess:
@@ -35,6 +40,7 @@ class PodmanProcess:
     BINARY: Final = "/usr/bin/podman"
     CLEANUP_SECONDS: Final = 10
     GEMINI_POLICY: Final = Path(__file__).resolve().with_name("gemini_policy")
+    BRIDGE: Final = Path(__file__).with_name("device_bridge.py").read_text(encoding="utf-8")
     OPTIONS: Final = (
         "--rm",
         "--stop-timeout=0",
@@ -98,7 +104,9 @@ class PodmanProcess:
         options = [
             f"--name={name}",
             f"--timeout={call.seconds}",
-            f"--entrypoint={adapter.executable}",
+            "--entrypoint=/usr/bin/python3"
+            if call.device
+            else f"--entrypoint={adapter.executable}",
         ]
         if adapter.cli == CliId.GEMINI:
             # 仅挂载包内管理员配置，屏蔽镜像默认策略，也不接受外部路径。
@@ -109,7 +117,16 @@ class PodmanProcess:
                 )
             options.append(f"--mount=type=bind,src={policy},dst=/etc/gemini-cli,ro=true")
         args = ["--version"]
-        if call.model is None:
+        if call.device:
+            if not adapter.device_login or (not call.challenge and not call.key):
+                raise DomainError("CLI_AUTH", "官方登录不可用，请检查受控镜像", 422)
+            options.append("--network=agent-cli")
+            args = (
+                list(adapter.device_login)
+                if call.challenge
+                else [item.format(call.model) for item in adapter.arguments]
+            )
+        elif call.model is None:
             options.append("--network=none")
         else:
             if not adapter.key_name or not call.key:
@@ -119,22 +136,41 @@ class PodmanProcess:
             options.extend(f"--env={item}" for item in adapter.environment)
             args = [item.format(call.model) for item in adapter.arguments]
         process = None
+        channel = child = None
         try:
+            if call.device:
+                channel, child = socket.socketpair()
+                channel.setblocking(False)
+                options.append(f"--preserve-fd={child.fileno()}")
+                args = [
+                    "-I",
+                    "-B",
+                    "-c",
+                    self.BRIDGE,
+                    str(child.fileno()),
+                    adapter.executable,
+                    *args,
+                ]
             async with asyncio.timeout(call.seconds):
                 process = await asyncio.create_subprocess_exec(
                     self.BINARY,
+                    *(["--runtime=crun"] if call.device else []),
                     "run",
                     *self.OPTIONS,
                     *options,
                     call.release.image_id,
                     *args,
                     env=env,
+                    pass_fds=(child.fileno(),) if child else (),
                     cwd="/",
                     start_new_session=True,
                     stdin=asyncio.subprocess.PIPE,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                 )
+                if channel and child:
+                    child.close()
+                    return await self._device_exchange(process, channel, call)
                 return await self._exchange(process, call.prompt)
         except TimeoutError:
             raise DomainError("CLI_TIMEOUT", "CLI 调用超时，请检查网络与主机资源", 504) from None
@@ -144,6 +180,9 @@ class PodmanProcess:
             ) from None
 
         finally:
+            if channel and child:
+                channel.close()
+                child.close()
             # 调用时限和回收时限分离。断流引起的 AnyIO 取消不能打断回收。
             if process is not None:
                 with CancelScope(shield=True):
@@ -161,6 +200,54 @@ class PodmanProcess:
                                     return_exceptions=True,
                                 )
                         await process.wait()
+
+    async def _device_exchange(
+        self, process: asyncio.subprocess.Process, channel: socket.socket, call: Invocation
+    ) -> str:
+        """私有通道只接受固定码和有界帧。任何意外输出、截断或协议错误都不透传。"""
+
+        async def receive(count: int) -> bytes:
+            result = bytearray()
+            while len(result) < count:
+                block = await asyncio.get_running_loop().sock_recv(channel, count - len(result))
+                if not block:
+                    raise ValueError
+                result.extend(block)
+            return bytes(result)
+
+        exchange = asyncio.create_task(self._exchange(process, call.prompt))
+        try:
+            if call.challenge:
+                code = (await receive(9)).decode("ascii")
+                if not DeviceProtocol.CODE.fullmatch(code):
+                    raise ValueError
+                call.challenge(code)
+            else:
+                data = call.key.encode()
+                DeviceProtocol.validate(data)
+                await asyncio.get_running_loop().sock_sendall(
+                    channel, len(data).to_bytes(4, "big") + data
+                )
+            size = int.from_bytes(await receive(4), "big")
+            if (
+                not 0
+                < size
+                <= (DeviceProtocol.FILE_BYTES if call.challenge else CliLimits.OUTPUT_BYTES)
+            ):
+                raise ValueError
+            response = await receive(size)
+            if await exchange:
+                raise ValueError
+            if call.challenge:
+                DeviceProtocol.validate(response)
+            return response.decode()
+        except Exception:
+            raise DomainError(
+                "CLI_AUTH", "官方登录未完成或已过期，请重新登录并检查镜像与网络", 422
+            ) from None
+        finally:
+            exchange.cancel()
+            await asyncio.gather(exchange, return_exceptions=True)
 
     @staticmethod
     async def _discard(stream: asyncio.StreamReader) -> None:

@@ -152,6 +152,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/platform/agent-cli/connections/{asset_id}/api-key": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Replace Key
+     * @description 验证并替换 API Key，旧认证立即失效。
+     */
+    post: operations["replace_key_admin_platform_agent_cli_connections__asset_id__api_key_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/platform/agent-cli/connections/{asset_id}/check": {
     parameters: {
       query?: never;
@@ -226,6 +246,70 @@ export interface paths {
      * @description 验证指定连接，可能产生模型费用。
      */
     post: operations["verify_admin_platform_agent_cli_connections__asset_id__verify_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/agent-cli/logins": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Begin Login
+     * @description 发起限时官方设备码登录，不接收回调、口令或令牌。
+     */
+    post: operations["begin_login_admin_platform_agent_cli_logins_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/agent-cli/logins/{login_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Poll Login
+     * @description 仅原管理台会话可读取挑战和验证状态。
+     */
+    get: operations["poll_login_admin_platform_agent_cli_logins__login_id__get"];
+    put?: never;
+    post?: never;
+    /**
+     * Cancel Login
+     * @description 取消等待并销毁隔离环境。
+     */
+    delete: operations["cancel_login_admin_platform_agent_cli_logins__login_id__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/agent-cli/logins/{login_id}/finish": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Finish Login
+     * @description 一次性消费验证结果，创建草稿或替换目标连接的当前凭据。
+     */
+    post: operations["finish_login_admin_platform_agent_cli_logins__login_id__finish_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4868,6 +4952,12 @@ export interface components {
       service_identity_id: string;
     };
     /**
+     * AuthMode
+     * @description 仅标识已实现的官方交互。设备码流程不接收浏览器回调或授权码。
+     * @enum {string}
+     */
+    AuthMode: "api_key" | "device_code";
+    /**
      * BeatActivity
      * @description 调度器实际使用的 tick 周期、租约时长，以及本进程最后一次确认入队的时间。
      */
@@ -5041,7 +5131,7 @@ export interface components {
     };
     /**
      * CliConnect
-     * @description 只接受模型名称和独立凭据。版本用于确认，不能覆盖服务端选择。
+     * @description 兼容现有 API Key 快速接入。
      */
     CliConnect: {
       /**
@@ -5062,7 +5152,10 @@ export interface components {
      * @description 当前租户的 CLI 模型连接，独立于已发布 Agent 固定的修订。
      */
     CliConnection: {
+      auth_mode: components["schemas"]["AuthMode"];
       cli: components["schemas"]["CliId"];
+      /** Device Available */
+      device_available: boolean;
       /** Enabled */
       enabled: boolean;
       /** Id */
@@ -5106,15 +5199,21 @@ export interface components {
      * @description 适配器目录及当前执行环境的非秘密信息。
      */
     CliPreset: {
+      /** Auth Modes */
+      auth_modes: components["schemas"]["AuthMode"][];
       cli: components["schemas"]["CliId"];
       /** Connectable */
       connectable: boolean;
       /** Credential */
       credential: string | null;
+      /** Device Available */
+      device_available: boolean;
       /** Executable */
       executable: string;
       /** Guidance */
       guidance: string;
+      /** Login Hint */
+      login_hint: string;
       /** Model Hint */
       model_hint?: string | null;
       /** Model Id */
@@ -5161,6 +5260,19 @@ export interface components {
       expected_revision: number;
     };
     /**
+     * CliRotateKey
+     * @description 覆盖已有连接的凭据，验证失败保持原值。
+     */
+    CliRotateKey: {
+      /**
+       * Api Key
+       * Format: password
+       */
+      api_key: string;
+      /** Expected Revision */
+      expected_revision: number;
+    };
+    /**
      * CliState
      * @description 本地发现不推断认证成功，只有实际推理回执可以证明可用。
      * @enum {string}
@@ -5173,6 +5285,19 @@ export interface components {
       | "error"
       | "available"
       | "disabled";
+    /**
+     * CliTarget
+     * @description 只接受连接名称和模型。版本用于确认，不能覆盖服务端选择。
+     */
+    CliTarget: {
+      cli: components["schemas"]["CliId"];
+      /** Model Id */
+      model_id: string;
+      /** Name */
+      name: string;
+      /** Version */
+      version: string;
+    };
     /**
      * CliToggle
      * @description 停用后禁止执行和升级，历史修订仍可查询。
@@ -5956,6 +6081,8 @@ export interface components {
     CsrfView: {
       /** Csrf Token */
       csrf_token: string;
+      /** Has Refresh Cookie */
+      has_refresh_cookie: boolean;
     };
     /**
      * DatabaseExecutionBinding
@@ -7541,6 +7668,40 @@ export interface components {
        */
       token_type?: "bearer";
       user: components["schemas"]["SessionUser"];
+    };
+    /**
+     * LoginPhase
+     * @description 仅已验证的登录可由原会话一次性提交。
+     * @enum {string}
+     */
+    LoginPhase: "starting" | "waiting" | "verifying" | "ready" | "failed";
+    /**
+     * LoginRequest
+     * @description 创建和续登互斥。已有连接的名称、版本、模型只能从当前修订读取。
+     */
+    LoginRequest: {
+      /** Connection Id */
+      connection_id?: string | null;
+      create?: components["schemas"]["CliTarget"] | null;
+      /** Expected Revision */
+      expected_revision?: number | null;
+    };
+    /**
+     * LoginView
+     * @description 无秘密的短期状态。URL 只允许完成设备码验证的固定页面。
+     */
+    LoginView: {
+      /** Guidance */
+      guidance: string;
+      /** Login Id */
+      login_id: string;
+      phase: components["schemas"]["LoginPhase"];
+      /** Remaining Seconds */
+      remaining_seconds: number;
+      /** User Code */
+      user_code?: string | null;
+      /** Verification Url */
+      verification_url?: "https://auth.openai.com/codex/device" | null;
     };
     /**
      * ManualTriggerCommand
@@ -11062,6 +11223,41 @@ export interface operations {
       };
     };
   };
+  replace_key_admin_platform_agent_cli_connections__asset_id__api_key_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        asset_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CliRotateKey"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CliReceipt"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   check_admin_platform_agent_cli_connections__asset_id__check_post: {
     parameters: {
       query?: never;
@@ -11189,6 +11385,130 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["CliHealth"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  begin_login_admin_platform_agent_cli_logins_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LoginRequest"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoginView"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  poll_login_admin_platform_agent_cli_logins__login_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        login_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LoginView"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  cancel_login_admin_platform_agent_cli_logins__login_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        login_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  finish_login_admin_platform_agent_cli_logins__login_id__finish_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        login_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["CliReceipt"];
         };
       };
       /** @description Validation Error */

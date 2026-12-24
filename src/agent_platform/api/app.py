@@ -147,6 +147,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         summary="企业级 Agent 编排、对话与工作流决策平台",
         description=(
             "管理台通过 /admin/platform 管理 Agent、技能、知识库、CLI 连接、工作流、规则与运行证据。"
+            "Agent CLI 支持 API Key 和经批准的官方设备码登录，验版后显式更新。"
+            "规则引擎支持定时扫描、Kafka 与结果投递。"
             "外部应用通过 /rpc-api/platform 提交决策请求并读取本应用结果。"
             "两类身份独立授权。平台支持 MySQL 与 SQL Server 自动初始化。"
         ),

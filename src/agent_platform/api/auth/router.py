@@ -97,7 +97,13 @@ def deliver(
 @router.get("/csrf", response_model=CsrfView)
 async def csrf(request: Request, response: Response, settings: SettingsDep) -> CsrfView:
     """登录前建立绑定引导，刷新后按新Cookie重新获取。"""
-    return CsrfView(csrf_token=BrowserSecurity(settings).bootstrap(request, response))
+    security = BrowserSecurity(settings)
+    response.headers["Cache-Control"] = "no-store"
+    # 只报告浏览器是否带了续期 Cookie。存在并不代表有效，仍须走完整校验。
+    return CsrfView(
+        csrf_token=security.bootstrap(request, response),
+        has_refresh_cookie=security.refresh_cookie in request.cookies,
+    )
 
 
 @router.get("/setup")
