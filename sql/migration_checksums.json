@@ -1,10 +1,10 @@
 {
   "backfill.py": "5bce87e07d66ed8308ddedcb19fe7bd0b5aeda087ad73f69376c1d2f03138cfb",
   "initialize_agent_persistence.sql": "fdda3ab9abecb681b6caa490bef63955dcf85d6f11b9b86e65edf4349cbb4bff",
-  "schema.sql": "d3c6a1579e3e4376159095ee61a640830453f3c99df38194c84c185c04fd3a4b",
+  "schema.sql": "fbdc7d3a314b96f2f9db627284f77a91fb547c8d1f98b3613ab9b8a669d0e681",
   "schema_migration.sql": "6e721cd1967cc1b9f642914120befd549ceb2c52935f730df5d479ee1f1e553a",
   "sqlserver/initialize_agent_persistence.sql": "88ffd9991689fad3e8b04da1c099f8c2c4d59360f117a7ca6ec6aab6898a17da",
-  "sqlserver/schema.sql": "34551714386aae6f6a09deb6dd3aeaa086d8f3fa0c403061d86b14884b510177",
+  "sqlserver/schema.sql": "28027c7be9b132181a451dd5a4d6787371e229c15e00c07e4dcc29c971ca64df",
   "sqlserver/schema_migration.sql": "c76cb69a627d9708e00058c721e99abc1f21f448bdefd8f1f0e2743defebeac0",
   "sqlserver/upgrades/perf_p0.sql": "ecdf933c1212e8c1ee10bd95eddebd7c280580a4a721ffee02bb1fc3133f9da3",
   "sqlserver/upgrades/perf_p1.sql": "1f288638083014bb8c268e4a36247f71a92b1c62bd98dfe69574b94a4cd0b6d5",

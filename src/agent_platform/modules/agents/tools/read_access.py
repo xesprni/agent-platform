@@ -87,6 +87,9 @@ class ManagedReadToolAccess:
 
     async def authorize(self, session: AsyncSession, call: ReadToolCall, claim: RunClaim) -> Actor:
         """回执命中前亦需有效父fence、实时身份权限交集及Profile/线程归属。"""
+        from agent_platform.modules.bots.repository import lock_claim
+
+        await lock_claim(session, claim)
         await RunService.assert_fenced(session, claim)
         actor = await self.execution_access.authorize(session, claim)
         for permission in self.permissions(call.name):

@@ -8,15 +8,17 @@ from typing import Final
 
 from redis.asyncio import Redis, RedisCluster
 from redis.exceptions import RedisClusterException, RedisError
-from sqlalchemy import func, select
+from sqlalchemy import and_, case, func, select, union_all
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.broker import BrokerOptions
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, database_now
 from agent_platform.bootstrap.upsert import ensure_rows
 from agent_platform.modules.applications.constants import ApplicationLimits
-from agent_platform.modules.applications.models import ApplicationRateBucket
+from agent_platform.modules.applications.models import ApplicationRateBucket, RunAccessContext
 from agent_platform.modules.applications.schemas import ApplicationAccessContext
+from agent_platform.modules.runs.models import TERMINAL_STATUSES, Run
 from agent_platform.shared.contracts import DomainError
 
 
@@ -111,6 +113,48 @@ class ApplicationBudgetService:
 
     def __init__(self, database: Database, redis: RedisBudget | None = None) -> None:
         self.database, self.redis = database, redis
+
+    @staticmethod
+    async def check_capacity(
+        session: AsyncSession, access: ApplicationAccessContext, run_id: int
+    ) -> None:
+        """READ COMMITTED 下锁后新语句读取所有已提交和本事务的事实。
+
+        仅在提交前串行化最后一次计数，专用互斥行不参与令牌补充和扣减。
+        不能使用 Redis 短租约代替事务锁，进程挂起或回滚也必须保持上限。
+        """
+        key = ApplicationLimits.ADMISSION_GATE
+        await ensure_rows(session, ApplicationRateBucket.key, [{"key": key, "tokens": 0}])
+        from agent_platform.modules.bots.models import Chat
+
+        # 两个入口用同一提交门和总额度。只投影标识，不加载策略与会话正文。
+        current = (Run.id != run_id, Run.status.not_in(TERMINAL_STATUSES))
+        active = union_all(
+            select(RunAccessContext.tenant_id, RunAccessContext.application_id)
+            .join(Run, Run.id == RunAccessContext.run_id)
+            .where(*current, RunAccessContext.deadline > func.utc_timestamp(6)),
+            select(Chat.tenant_id, Chat.application_id)
+            .join(Run, Run.id == Chat.last_run_id)
+            .where(
+                *current,
+                Chat.application_id.is_not(None),
+                Run.kind == "AGENT",
+                Run.deadline > func.utc_timestamp(6),
+            ),
+        ).subquery()
+        tenant = active.c.tenant_id == access.actor.tenant_id
+        application = and_(tenant, active.c.application_id == access.application_id)
+        counts = (await session.execute(
+            select(
+                func.count(),
+                func.count(case((tenant, 1))),
+                func.count(case((application, 1))),
+            ).select_from(active)
+        )).one()
+        if (counts[0] >= ApplicationLimits.GLOBAL_CONCURRENT
+                or counts[1] >= ApplicationLimits.TENANT_CONCURRENT
+                or counts[2] >= access.budgets.max_concurrent):
+            raise DomainError("APPLICATION_CONCURRENCY_LIMIT", "受理中运行已达到共享并发上限", 429)
 
     @classmethod
     def _shard(cls, charge: BucketCharge, index: int) -> BucketCharge:

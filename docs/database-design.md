@@ -1,25 +1,25 @@
 # Agent Platform 全新上线表结构设计
 
-更新日期：2026-12-21。本文面向全新部署，覆盖整个项目当前的物理表、逻辑关系、事务边界、状态机、幂等与索引设计，供后端开发、DBA 和运维使用。配套首次部署步骤见[上线文档](deployment-guide.md)。
+更新日期：2026-12-24。本文面向全新部署，覆盖整个项目当前的物理表、逻辑关系、事务边界、状态机、幂等与索引设计，供后端开发、DBA 和运维使用。配套首次部署步骤见[上线文档](deployment-guide.md)。
 
 ## 1. 结构基线与所有权
 
 | 范围 | 数量/版本 | 权威来源 |
 | --- | --- | --- |
-| 项目业务及结果表 | 67 张、756 列 | 统一 SQLAlchemy `Base.metadata`，由 `bootstrap.models.load_models()` 注册 |
+| 项目业务及结果表 | 76 张、864 列 | 统一 SQLAlchemy `Base.metadata`，由 `bootstrap.models.load_models()` 注册 |
 | SDK 状态表 | 4 张 | 锁定 `langgraph-checkpoint-mysql==3.0.0` 的 Checkpointer/Store setup |
 
-合计 67 张项目定义的数据表、756 列，另说明 4 张 SDK 状态表。SDK 自用的内部初始化记录不在业务字典中展开。所有项目表、结果表和 SDK 状态共用一个应用数据库；项目不维护历史迁移链或两张项目结构版本表。
+合计 76 张项目定义的数据表、864 列，另说明 4 张 SDK 状态表。SDK 自用的内部初始化记录不在业务字典中展开。所有项目表、结果表和 SDK 状态共用一个应用数据库；启动迁移的连续回执存于 `schema_migration`，详见[双库部署](../sql/README.md)。
 
-字段字典依据当前 ORM 和生成的 MySQL 建表脚本核对。67 张项目表均使用单列主键，其中 61 个为自增主键、3 个为共享父键、3 个为字符串业务主键。ORM 定义了 38 个独立公开 UUID 和 110 个逻辑引用。67 张表及其 756 列均有中文数据库注释。完整首次建表脚本位于 [sql/](../sql/README.md)。
+字段字典依据当前 ORM 和生成的 MySQL 建表脚本核对。76 张项目表均使用单列主键，其中 70 个为自增主键、3 个为共享父键、3 个为字符串业务主键。ORM 定义了 47 个独立公开 UUID 和 130 个逻辑引用。76 张表及其 864 列均有中文数据库注释。完整首次建表脚本位于 [sql/](../sql/README.md)。
 
 ### 1.1 通用物理约定
 
-- 61 张项目表使用 `BIGINT UNSIGNED AUTO_INCREMENT` 内部主键。`agent_model_request_usage`、`access_role_permission`、`identity_role`、`role_delegation`、`application_policy_grant` 的原业务组合键分别保留为唯一约束，用于防止重复记账或授权。`agent_run.run_id`、`run_access_context.run_id` 与 `workflow_trigger_run.run_id` 共享父 `run.id`。`tenant_security_policy`、`auth_throttle`、`application_rate_bucket` 分别以租户名或有限预算键作为字符串主键。自增值不保证连续，也不作为业务数量或跨库身份。
-- 38 张需要公开身份的表另有唯一 `uid BINARY(16)`，ORM 读写规范 UUID 字符串。API 的 `id/run_id/policy_id`、事件、配置快照、Celery 和 SDK 上下文使用公开标识；同库关联和连接使用数字键。版本/内部账本通过父资源公开标识＋版本或序号定位，不额外制造 UUID。
+- 70 张项目表使用 `BIGINT UNSIGNED AUTO_INCREMENT` 内部主键。`agent_model_request_usage`、`access_role_permission`、`identity_role`、`role_delegation`、`application_policy_grant` 的原业务组合键分别保留为唯一约束，用于防止重复记账或授权。`agent_run.run_id`、`run_access_context.run_id` 与 `workflow_trigger_run.run_id` 共享父 `run.id`。`tenant_security_policy`、`auth_throttle`、`application_rate_bucket` 分别以租户名或有限预算键作为字符串主键。自增值不保证连续，也不作为业务数量或跨库身份。
+- 47 张需要公开身份的表另有唯一 `uid BINARY(16)`，ORM 读写规范 UUID 字符串。API 的 `id/run_id/policy_id`、事件、配置快照、Celery 和 SDK 上下文使用公开标识；同库关联和连接使用数字键。版本/内部账本通过父资源公开标识＋版本或序号定位，不额外制造 UUID。
 - 平台时间通常为 `DATETIME(6)`，应用保存 UTC 无时区值；租约、deadline 采用数据库 UTC 时钟。`broker_timestamp` 是 Kafka 毫秒时间戳，不能按秒解释。SDK Store 的时间列为 `TIMESTAMP`，与平台类型不同。
 - 类型/状态以字符串列保存，由枚举、输入 schema 和应用状态转换校验；目前未声明数据库原生 ENUM/CHECK 状态约束。
-- ORM 在列的 `info["reference"]` 中记录 110 个内部数字键引用。项目表的 DDL 不创建物理外键，MySQL 不会自动校验父行存在性或阻止删除被引用的行。应用写入及清理流程负责引用完整性、租户、所有者和分支元组校验。来源、占用等生命周期指针也由所属服务维护。
+- ORM 在列的 `info["reference"]` 中记录 130 个内部数字键引用。项目表的 DDL 不创建物理外键，MySQL 不会自动校验父行存在性或阻止删除被引用的行。应用写入及清理流程负责引用完整性、租户、所有者和分支元组校验。来源、占用等生命周期指针也由所属服务维护。
 - 并非每张表都有 `tenant_id`；如审核、Agent 子记录、尝试表等需经已授权父对象限定。不能仅凭子记录 ID 公开查询，也不能伪称数据库具有行级租户策略。
 - MySQL 平台业务读写使用 SQLAlchemy 2.x ORM + AsyncSession；平台空库由统一建表入口初始化。外部 SQL 工具和 SDK 内部实现处于各自适配边界，不得借此绕过平台 ORM。
 - JSON 保存受管理配置、固定快照、证据及回执；摘要通常为 64 位十六进制内容摘要，不能替代正文。版本不可变性主要由应用服务保证，没有数据库触发器自动阻止 UPDATE。
@@ -33,6 +33,7 @@
 | 身份与审计（3） | `identity`、`api_key`、`audit_record` |
 | 服务权限、历史角色与安全策略（6） | `access_role`、`access_role_permission`、`identity_role`、`role_delegation`、`tenant_security_policy`、`access_operation` |
 | 人工会话与因子（7） | `auth_session`、`refresh_credential`、`identity_challenge`、`mfa_factor`、`factor_recovery_code`、`mfa_enrollment`、`auth_throttle` |
+| [助手与 A2A](a2a-bots.md)（9） | `bot_profile`、`bot_memory`、`bot_chat`、`bot_turn`、`bot_item`、`bot_item_event`、`bot_chain`、`bot_a2a_message`、`external_a2a_agent` |
 | 外部应用与执行授权（5） | `application`、`application_credential`、`application_policy_grant`、`run_access_context`、`application_rate_bucket` |
 | 数据连接（4） | `data_connection`、`connection_revision`、`doris_grant`、`database_execution_receipt` |
 | 策略治理（5） | `policy`、`policy_change`、`policy_review`、`policy_version`、`publication` |
@@ -288,7 +289,7 @@ Redis 支持 string/hash/list/set/zset/stream，自定义 key/字段名/值可�
 
 JSON 正文没有普遍建立字段索引；当前也没有业务表分区、自动冷热分层或消息证据自动归档。索引和容量优化须依据真实查询计划与运行规模，不能为所有 JSON 路径盲加索引。
 
-当前建表 SQL 共有 231 个二级索引，其中 97 个唯一索引来自唯一约束，134 个普通索引由 ORM 显式声明。第 8 节逐表列出索引名称及列序。原结构优化阶段的微测量基于当时的表集合，使用同一组公开UUID、每表2000条合成记录、批次250、并发1；未将本轮18张新增表视为已完成相同微测量，既有本机波动也不能作为生产容量承诺。
+当前建表 SQL 共有 277 个二级索引，其中 111 个唯一索引来自唯一约束，166 个普通索引由 ORM 显式声明。第 8 节逐表列出索引名称及列序。原结构优化阶段的微测量基于当时的表集合，使用同一组公开UUID、每表2000条合成记录、批次250、并发1；未将本轮18张新增表视为已完成相同微测量，既有本机波动也不能作为生产容量承诺。
 
 ## 7. 安全、保留与新库初始化
 
@@ -2804,7 +2805,7 @@ Kafka outbox 结果输出
 
 ## 11. 首次建表与结构核验
 
-当前交付只有 `sql/schema.sql` 与 manifest，全部结构从统一 ORM 生成，无项目结构版本表、版本INSERT或业务种子。DDL 按表名稳定排序，普通索引紧随所属表交付；不含mysqldump版本包装或显式引擎/字符集/排序声明。表COMMENT和列COMMENT由当前ORM维护。
+最新 MySQL 和 SQL Server 结构分别见 `sql/schema.sql` 和 `sql/sqlserver/schema.sql`。完整结构由统一 ORM 生成，历史升级按[启动迁移说明](../sql/README.md)执行。业务配置历史独立于结构升级回执。
 
 历史备份的38表DDL和164条原DML另行拆分，保留旧版本事实。其数据恢复保留原语句字节及顺序，仅用必要普通SET固定UTC/原SQL_MODE并临时处理先子后父关系，结束恢复会话原值；本轮未执行真实历史数据。
 
@@ -2812,7 +2813,7 @@ Kafka outbox 结果输出
 
 初始化完成后核对：
 
-- 67 张项目表（含 `risk_policy_result`）和所需 SDK 状态表在同一库建立，无项目迁移版本表。
+- 76 张项目表（含 `risk_policy_result`）和所需 SDK 状态表在同一库建立，并检查 v1 至 v8 的连续回执。
 - 主键、唯一约束、索引、类型、可空性和默认值与本文及 ORM 模型一致。
 - 应用、结果写入与 SDK 指向同一数据库，运行账号具备所需业务权限。
 - 管理员可正常登录，规则可产生运行与证据，Agent 能读写 checkpoint/Store。
@@ -2867,3 +2868,197 @@ Workflow 的 outputs 存储 destination_id 和协议类型；接受正式运行�
 | `created_at` | `DATETIME(6)` | 否 | 创建时间；UTC |
 
 唯一约束：(destination_id, version)；专属连接索引：(tenant_id, connection_id) 和 (connection_id)。destination_id → delivery_destination.id，connection_id → data_connection.id；不创建物理外键。config 只含公开协议参数和操作请求号，认证正文由专属连接加密保存。
+
+### 8.14 助手协作与 A2A
+
+以下字段按 MySQL 方言列出。SQL Server 使用相同逻辑引用，允许空值的唯一索引仅覆盖非空行。状态转换与锁顺序见[助手协作](a2a-bots.md)。模型位于 [bots/models.py](../src/agent_platform/modules/bots/models.py)。
+
+#### `bot_profile` 角色配置
+
+| 字段 | MySQL 类型 | 可空 | 主键 | 自增 | 应用默认 | 数据库默认 | 含义 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `owner_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 拥有者 → `identity.id` |
+| `profile_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 已发布智能体 → `agent_profile.id` |
+| `agent_revision` | `INTEGER` | 否 | — | — | — | — | 固定发布修订 |
+| `revision` | `INTEGER` | 否 | — | — | `1` | — | 配置修订 |
+| `name` | `VARCHAR(80)` | 否 | — | — | — | — | 名称 |
+| `description` | `TEXT` | 否 | — | — | — | — | 职责 |
+| `soul_prompt` | `TEXT` | 否 | — | — | — | — | 角色指令 |
+| `avatar` | `VARCHAR(12)` | 否 | — | — | — | — | 头像 |
+| `color` | `VARCHAR(20)` | 否 | — | — | — | — | 标识颜色 |
+| `enabled` | `BOOL` | 否 | — | — | — | — | 启用 |
+| `archived` | `BOOL` | 否 | — | — | `False` | — | 已归档 |
+| `partners` | `JSON` | 否 | — | — | — | — | 允许协作的角色编号 |
+| `external` | `BOOL` | 否 | — | — | — | — | 开放接入 |
+| `applications` | `JSON` | 否 | — | — | — | — | 允许接入的应用编号 |
+| `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
+| `uid` | `BINARY(16)` | 否 | — | — | `new_id()` | — | 公开编号 |
+| `tenant_id` | `VARCHAR(64)` | 否 | — | — | — | — | 可信租户 |
+| `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
+
+- 索引 `ix_bot_owner (owner_id, tenant_id, archived)`
+- 索引 `ix_bot_profile_profile_id (profile_id)`
+- 唯一约束 `uq_bot_profile_uid (uid)`
+
+#### `bot_memory` 角色记忆
+
+| 字段 | MySQL 类型 | 可空 | 主键 | 自增 | 应用默认 | 数据库默认 | 含义 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `topic` | `VARCHAR(60)` | 否 | — | — | — | — | 主题 |
+| `content` | `TEXT` | 否 | — | — | — | — | 事实 |
+| `source` | `VARCHAR(120)` | 否 | — | — | — | — | 来源 |
+| `active` | `BOOL` | 否 | — | — | — | — | 有效 |
+| `revision` | `INTEGER` | 否 | — | — | `1` | — | 编辑修订 |
+| `bot_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 所属角色 → `bot_profile.id` |
+| `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
+| `uid` | `BINARY(16)` | 否 | — | — | `new_id()` | — | 公开编号 |
+| `tenant_id` | `VARCHAR(64)` | 否 | — | — | — | — | 可信租户 |
+| `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
+
+- 索引 `ix_bot_memory_bot_id (bot_id)`
+- 唯一约束 `uq_bot_memory_uid (uid)`
+
+#### `bot_chat` 角色会话
+
+| 字段 | MySQL 类型 | 可空 | 主键 | 自增 | 应用默认 | 数据库默认 | 含义 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `scope_key` | `VARCHAR(64)` | 否 | — | — | — | — | 主页键或会话作用域摘要 |
+| `title` | `VARCHAR(120)` | 否 | — | — | — | — | 标题 |
+| `application_id` | `BIGINT UNSIGNED` | 是 | — | — | — | — | 外部应用 → `application.id` |
+| `session_key` | `VARCHAR(120)` | 是 | — | — | — | — | 协议会话标识 |
+| `input_digest` | `VARCHAR(64)` | 是 | — | — | — | — | 外部任务原始请求摘要 |
+| `thread_id` | `BIGINT UNSIGNED` | 是 | — | — | — | — | 当前引擎会话 → `agent_thread.id` |
+| `last_run_id` | `BIGINT UNSIGNED` | 是 | — | — | — | — | 最近运行 → `run.id` |
+| `bot_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 所属角色 → `bot_profile.id` |
+| `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
+| `uid` | `BINARY(16)` | 否 | — | — | `new_id()` | — | 公开编号 |
+| `tenant_id` | `VARCHAR(64)` | 否 | — | — | — | — | 可信租户 |
+| `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
+
+- 索引 `ix_bot_chat_application_id (application_id)`
+- 索引 `ix_bot_chat_last_run_id (last_run_id)`
+- 索引 `ix_bot_chat_thread_id (thread_id)`
+- 唯一约束 `uq_bot_chat_bot_id (bot_id, scope_key)`
+- 唯一约束 `uq_bot_chat_uid (uid)`
+
+#### `bot_turn` 角色运行关联
+
+| 字段 | MySQL 类型 | 可空 | 主键 | 自增 | 应用默认 | 数据库默认 | 含义 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `chat_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 会话 → `bot_chat.id` |
+| `run_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 运行 → `run.id` |
+| `chain_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 调用链 → `bot_chain.id` |
+| `path` | `JSON` | 否 | — | — | — | — | 有向角色路径 |
+| `request_key` | `VARCHAR(64)` | 否 | — | — | — | — | 本轮请求摘要 |
+| `input_digest` | `VARCHAR(64)` | 否 | — | — | — | — | 内容摘要 |
+| `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
+| `uid` | `BINARY(16)` | 否 | — | — | `new_id()` | — | 公开编号 |
+| `tenant_id` | `VARCHAR(64)` | 否 | — | — | — | — | 可信租户 |
+| `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
+
+- 索引 `ix_bot_turn_chain_id (chain_id)`
+- 索引 `ix_bot_turn_chat_id_id (chat_id, id)`
+- 唯一约束 `uq_bot_turn_chat_id (chat_id, request_key)`
+- 唯一约束 `uq_bot_turn_run_id (run_id)`
+- 唯一约束 `uq_bot_turn_uid (uid)`
+
+#### `bot_item` 任务项
+
+| 字段 | MySQL 类型 | 可空 | 主键 | 自增 | 应用默认 | 数据库默认 | 含义 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `chat_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 所属会话 → `bot_chat.id` |
+| `title` | `VARCHAR(120)` | 否 | — | — | — | — | 任务 |
+| `done_means` | `TEXT` | 否 | — | — | — | — | 完成标准 |
+| `state` | `VARCHAR(20)` | 否 | — | — | — | — | 当前状态 |
+| `revision` | `INTEGER` | 否 | — | — | `1` | — | 状态修订 |
+| `question` | `TEXT` | 否 | — | — | `''` | — | 待确认问题 |
+| `context` | `TEXT` | 否 | — | — | `''` | — | 决策背景 |
+| `choices` | `JSON` | 否 | — | — | `list()` | — | 快捷答案 |
+| `run_id` | `BIGINT UNSIGNED` | 是 | — | — | — | — | 绑定的当前运行 → `run.id` |
+| `attempt` | `INTEGER` | 是 | — | — | — | — | 等待中的运行批次 |
+| `bot_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 所属角色 → `bot_profile.id` |
+| `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
+| `uid` | `BINARY(16)` | 否 | — | — | `new_id()` | — | 公开编号 |
+| `tenant_id` | `VARCHAR(64)` | 否 | — | — | — | — | 可信租户 |
+| `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
+
+- 索引 `ix_bot_item_chat_id (chat_id)`
+- 索引 `ix_bot_item_run_id (run_id)`
+- 索引 `ix_bot_item_state (bot_id, state)`
+- 索引 `ix_bot_item_state_id (state, id)`
+- 唯一约束 `uq_bot_item_uid (uid)`
+
+#### `bot_item_event` 任务时间线
+
+| 字段 | MySQL 类型 | 可空 | 主键 | 自增 | 应用默认 | 数据库默认 | 含义 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `item_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 任务 → `bot_item.id` |
+| `actor_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 执行身份 → `identity.id` |
+| `state` | `VARCHAR(20)` | 否 | — | — | — | — | 事件状态 |
+| `note` | `TEXT` | 否 | — | — | — | — | 备注或决策 |
+| `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
+| `uid` | `BINARY(16)` | 否 | — | — | `new_id()` | — | 公开编号 |
+| `tenant_id` | `VARCHAR(64)` | 否 | — | — | — | — | 可信租户 |
+| `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
+
+- 索引 `ix_bot_item_event_actor_id (actor_id)`
+- 索引 `ix_bot_item_event_item_id (item_id)`
+- 唯一约束 `uq_bot_item_event_uid (uid)`
+
+#### `bot_chain` 协作链
+
+| 字段 | MySQL 类型 | 可空 | 主键 | 自增 | 应用默认 | 数据库默认 | 含义 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `used` | `INTEGER` | 否 | — | — | `0` | — | 已分配消息数 |
+| `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
+| `uid` | `BINARY(16)` | 否 | — | — | `new_id()` | — | 公开编号 |
+| `tenant_id` | `VARCHAR(64)` | 否 | — | — | — | — | 可信租户 |
+| `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
+
+- 唯一约束 `uq_bot_chain_uid (uid)`
+
+#### `bot_a2a_message` 协作消息
+
+| 字段 | MySQL 类型 | 可空 | 主键 | 自增 | 应用默认 | 数据库默认 | 含义 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `source_chat_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 发起会话 → `bot_chat.id` |
+| `target_chat_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 目标会话 → `bot_chat.id` |
+| `chain_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 调用链 → `bot_chain.id` |
+| `parent_id` | `BIGINT UNSIGNED` | 是 | — | — | — | — | 被答复的原消息 → `bot_a2a_message.id` |
+| `request_key` | `VARCHAR(64)` | 否 | — | — | — | — | 消息幂等摘要 |
+| `path` | `JSON` | 否 | — | — | — | — | 调用路径 |
+| `hop_depth` | `INTEGER` | 否 | — | — | — | — | 调用深度 |
+| `kind` | `VARCHAR(20)` | 否 | — | — | — | — | 通信类型 |
+| `content` | `TEXT` | 否 | — | — | — | — | 协作正文 |
+| `failures` | `INTEGER` | 否 | — | — | `0` | — | 回报连续失败次数 |
+| `retry_at` | `DATETIME(6)` | 是 | — | — | — | — | 回报下次尝试时间 UTC |
+| `pending` | `BOOL` | 否 | — | — | — | — | 等待回报 |
+| `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
+| `uid` | `BINARY(16)` | 否 | — | — | `new_id()` | — | 公开编号 |
+| `tenant_id` | `VARCHAR(64)` | 否 | — | — | — | — | 可信租户 |
+| `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
+
+- 索引 `ix_bot_a2a_message_chain_id (chain_id)`
+- 索引 `ix_bot_a2a_message_target_chat_id (target_chat_id)`
+- 索引 `ix_bot_pending (pending, id)`
+- 唯一约束 `uq_bot_a2a_message_parent_id (parent_id)`
+- 唯一约束 `uq_bot_a2a_message_source_chat_id (source_chat_id, request_key)`
+- 唯一约束 `uq_bot_a2a_message_uid (uid)`
+
+#### `external_a2a_agent` 远端角色
+
+| 字段 | MySQL 类型 | 可空 | 主键 | 自增 | 应用默认 | 数据库默认 | 含义 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `name` | `VARCHAR(80)` | 否 | — | — | — | — | 远端名称 |
+| `card_url` | `TEXT` | 否 | — | — | — | — | 卡片地址 |
+| `endpoint` | `TEXT` | 否 | — | — | — | — | 固定同源端点 |
+| `encrypted_token` | `TEXT` | 否 | — | — | — | — | 加密凭据 |
+| `enabled` | `BOOL` | 否 | — | — | `True` | — | 可调用 |
+| `bot_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 所属角色 → `bot_profile.id` |
+| `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
+| `uid` | `BINARY(16)` | 否 | — | — | `new_id()` | — | 公开编号 |
+| `tenant_id` | `VARCHAR(64)` | 否 | — | — | — | — | 可信租户 |
+| `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
+
+- 索引 `ix_external_a2a_agent_bot_id (bot_id)`
+- 唯一约束 `uq_external_a2a_agent_uid (uid)`

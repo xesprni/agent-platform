@@ -136,6 +136,11 @@ def test_simplified_management_only_exposes_direct_openapi_credentials() -> None
         "/rpc-api/platform/evaluations",
         "/rpc-api/platform/evaluations/{run_id}",
         "/rpc-api/platform/workflow-triggers/{uid}/invoke",
+        "/rpc-api/platform/a2a/bots/{bot_uid}",
+        "/rpc-api/platform/a2a/bots/{bot_uid}/agent.json",
+        "/rpc-api/platform/a2a/bots/{bot_uid}/tasks",
+        "/rpc-api/platform/a2a/bots/{bot_uid}/tasks/{task_id}",
+        "/rpc-api/platform/a2a/bots/{bot_uid}/tasks/{task_id}/cancel",
     }
     assert not any(path.startswith(("/v1/roles", "/v1/permissions", "/open/v1")) for path in paths)
     assert "/oauth/token" not in paths

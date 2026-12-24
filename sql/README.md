@@ -38,7 +38,7 @@ docker compose -f deploy/compose.sqlserver.yml ps -a
 
 1. 读取表清单和 schema_migration 连续回执。每条记录含版本、名称、引擎、SHA-256 校验和与数据库 UTC 执行时间。最新库只读跳过，不取迁移锁。需要全面核对列和索引时执行下文的 check。
 2. 未完成时独占物理连接并取会话锁。MySQL 使用按库隔离的 GET_LOCK，SQL Server 使用数据库范围的 sp_getapplock。锁内重读版本，跨事务保留会话，检查 RELEASE_LOCK 或 sp_releaseapplock 结果。异常时回滚未提交部分，销毁异常连接。争锁超时或权限不足会阻止服务启动。
-3. 全新空库按 ORM 一次创建最新的 67 张业务表及索引、版本表和 SDK 组件，成功后在一个事务记入全部回执，无需扫描历史数据。历史库按目录补齐缺失项目，逐条检测下表的增量。只替换已知两列旧版 ix_run_tenant_created。同名异构索引、未知表、视图和不兼容结构均会阻止启动。
+3. 全新空库按 ORM 一次创建最新的 76 张业务表及索引、版本表和 SDK 组件，成功后在一个事务记入全部回执，无需扫描历史数据。历史库按目录补齐缺失项目，逐条检测下表的增量。只替换已知两列旧版 ix_run_tenant_created。同名异构索引、未知表、视图和不兼容结构均会阻止启动。
 4. 存量库以主键游标分批重算派生列，每批 500 行，仅更新结果不同的行，保留原文。profile_id 与 destination_id 只接受 JSON 字符串，损坏的绑定保留拒绝标记，schema_version 限定在有符号 32 位整数范围内。MySQL DDL 隐式提交，步骤中断后重新启动会探测已完成部分，回填可重跑。SDK 步骤继续检查其自有迁移记录。MySQL SDK 内部 DDL 和版本记录不一致时保留现场，先由 DBA 核验恢复，禁止伪造版本或直接删表。
 5. 校验和冲突或数据库版本超前时检查镜像和数据库是否匹配，不更新历史回执。数据库及 SDK 需整体备份和恢复。长时间迁移可先用 DBA 运行一次显式初始化，业务进程设置 `AGENT_PLATFORM_DATABASE_AUTO_MIGRATE=false`，启动只读校验。该开关不禁止管理员明确调用的初始化入口。
 
@@ -68,6 +68,7 @@ uv run python -m agent_platform.bootstrap.schema preflight --url-env AGENT_PLATF
 | 历史投影 | bootstrap/backfill.py | 同一实现 |
 | Agent 状态 | initialize_agent_persistence.sql 对应锁版官方 setup | sqlserver/initialize_agent_persistence.sql |
 | v7 投影修正和状态索引 | revisions/v7/backfill.py.txt | 同一投影及 revisions/v7/state.sql |
+| v8 [助手协作](../docs/a2a-bots.md) 的九张表和索引 | revisions/v8/mysql.sql | revisions/v8/sqlserver.sql |
 
 最新安装文件和 migration_checksums.json 由 tools.schema_export 导出。revisions/v1-v6 固定原始 SQL、投影源码及旧清单，由 revisions/checksums.json 逐文件保护。导出及 --check 均校验冻结清单的固定摘要，禁止覆盖历史脚本。新修订须新增版本目录、步骤和回执摘要，再显式更新清单及程序中的清单摘要，保留历史字节及回执算法。最新全量 SQL 的变化不改变 v1 摘要。不要将全量脚本和历史增量串联导入。历史 SQL 通过受信任的 ORM 生成步骤逐项核对后再补做。原 v5 回执只代表当时的投影，v7 追平错误类型或越界值。没有旧回执的库按顺序升级，单次启动内合并重复的投影重算。
 

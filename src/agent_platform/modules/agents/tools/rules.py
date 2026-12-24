@@ -277,6 +277,9 @@ class RuleToolGateway:
         if isinstance(parsed, _AcceptedSimulationInput):
             return await self._simulate(call, claim)
         async with self.database.sessions.begin() as session:
+            from agent_platform.modules.bots.repository import lock_claim
+
+            await lock_claim(session, claim)
             await RunService.fenced(session, claim)
             actor = await self._authorize(session, call, claim)
             receipt = await self._receipt(session, call, claim)
@@ -687,6 +690,9 @@ class RuleToolGateway:
             raise InputRejectedError("INVALID_TOOL_ARGUMENTS", "模拟参数类型错误")
         list_scope = call.config.permissions.list_scope
         async with self.database.sessions.begin() as session:
+            from agent_platform.modules.bots.repository import lock_claim
+
+            await lock_claim(session, claim)
             await RunService.fenced(session, claim)
             actor = await self._authorize(session, call, claim)
             rules = RuleService(session, self.settings, autocommit=False, metrics=self.metrics)
@@ -768,6 +774,9 @@ class RuleToolGateway:
         ).execute(simulation_id, actor)
         result = JSON_OBJECT_ADAPTER.validate_python({**output, "receipt_status": "COMPLETED"})
         async with self.database.sessions.begin() as session:
+            from agent_platform.modules.bots.repository import lock_claim
+
+            await lock_claim(session, claim)
             await RunService.fenced(session, claim)
             await self._revalidate(session, call, claim)
             await self.simulation_access.revalidate(

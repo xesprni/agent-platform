@@ -35,12 +35,21 @@
         "audit_record",
         "auth_session",
         "auth_throttle",
+        "bot_a2a_message",
+        "bot_chain",
+        "bot_chat",
+        "bot_item",
+        "bot_item_event",
+        "bot_memory",
+        "bot_profile",
+        "bot_turn",
         "connection_revision",
         "data_connection",
         "database_execution_receipt",
         "delivery_destination",
         "delivery_destination_version",
         "doris_grant",
+        "external_a2a_agent",
         "factor_recovery_code",
         "history_analysis_report",
         "identity",
@@ -81,8 +90,8 @@
         "workflow_trigger",
         "workflow_trigger_run"
       ],
-      "bytes": 77872,
-      "sha256": "d3c6a1579e3e4376159095ee61a640830453f3c99df38194c84c185c04fd3a4b"
+      "bytes": 86426,
+      "sha256": "fbdc7d3a314b96f2f9db627284f77a91fb547c8d1f98b3613ab9b8a669d0e681"
     }
   ]
 }

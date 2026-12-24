@@ -32,8 +32,10 @@ export interface NavigationGroup {
   items: NavigationItem[];
 }
 
-/** 在此登记 /bots 及其权限即可加入日常导航，未集成时不暴露空路由。 */
-export const botNavigation: NavigationItem[] = [];
+/** 助手团队与智能对话共用日常工作区入口。 */
+export const botNavigation: NavigationItem[] = [
+  { path: "/bots", title: "助手团队", icon: Users },
+];
 export const primary: NavigationGroup = {
   title: "工作空间",
   items: [

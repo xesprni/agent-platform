@@ -32,6 +32,9 @@ class RuntimeAssetAccess:
     async def authorize(self) -> Actor:
         """调用前后复验 Profile 与 Skill 访问，返回实时权限与接受时权限的交集。"""
         async with self.database.sessions.begin() as session:
+            from agent_platform.modules.bots.repository import lock_claim
+
+            await lock_claim(session, self.claim)
             await RunService.assert_fenced(session, self.claim)
             actor = await AgentProfileAccess.require_run(session, self.claim, database=self.database)
             await self._require_skills(session, actor)
@@ -51,6 +54,9 @@ class RuntimeAssetAccess:
     async def credential(self, asset_id: str, kind: str, *, capability: str | None = None) -> JsonObject:
         """身份现权限与接受请求时权限取交集，撤权不等待 token 过期。"""
         async with self.database.sessions.begin() as session:
+            from agent_platform.modules.bots.repository import lock_claim
+
+            await lock_claim(session, self.claim)
             await RunService.assert_fenced(session, self.claim)
             actor = await AgentProfileAccess.require_run(session, self.claim, database=self.database)
             await self._require_skills(session, actor)

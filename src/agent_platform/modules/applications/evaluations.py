@@ -4,7 +4,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import timedelta
 
-from sqlalchemy import ColumnElement, and_, case, false, func, or_, select
+from sqlalchemy import ColumnElement, and_, false, func, or_, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -12,15 +12,14 @@ from sqlalchemy.orm import load_only
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, database_now
 from agent_platform.bootstrap.identifiers import parse_public_uid
-from agent_platform.bootstrap.upsert import ensure_rows
 from agent_platform.modules.applications.acceptance import EvaluationAcceptanceGate
 from agent_platform.modules.applications.access import ApplicationAccessService
-from agent_platform.modules.applications.constants import ApplicationLimits, ApplicationScope
+from agent_platform.modules.applications.budgets import ApplicationBudgetService
+from agent_platform.modules.applications.constants import ApplicationScope
 from agent_platform.modules.applications.models import (
     Application,
     ApplicationCredential,
     ApplicationPolicyGrant,
-    ApplicationRateBucket,
     RunAccessContext,
 )
 from agent_platform.modules.applications.projection import (
@@ -191,42 +190,11 @@ class ApplicationEvaluationService:
                 await gate.record(session, run, is_new=repeated is None)
             await session.flush()
             if repeated is None:
-                await self._check_capacity(session, current, run.id)
+                await ApplicationBudgetService.check_capacity(session, current, run.id)
             result = summary(run, policy.uid)
         if repeated is None:
             self.database.wake_run(run.kind, run.uid)
         return result
-
-    @staticmethod
-    async def _check_capacity(
-        session: AsyncSession, access: ApplicationAccessContext, run_id: int
-    ) -> None:
-        """READ COMMITTED 下锁后新语句读取所有已提交和本事务的事实。
-
-        仅在提交前串行化最后一次计数，专用互斥行不参与令牌补充和扣减。
-        不能使用 Redis 短租约代替事务锁，进程挂起或回滚也必须保持上限。
-        """
-        key = ApplicationLimits.ADMISSION_GATE
-        await ensure_rows(session, ApplicationRateBucket.key, [{"key": key, "tokens": 0}])
-        tenant = RunAccessContext.tenant_id == access.actor.tenant_id
-        application = and_(tenant, RunAccessContext.application_id == access.application_id)
-        counts = (await session.execute(
-            select(
-                func.count(),
-                func.count(case((tenant, 1))),
-                func.count(case((application, 1))),
-            ).select_from(RunAccessContext)
-            .join(Run, Run.id == RunAccessContext.run_id)
-            .where(
-                RunAccessContext.deadline > func.utc_timestamp(6),
-                RunAccessContext.run_id != run_id,
-                Run.status.not_in(TERMINAL_STATUSES),
-            )
-        )).one()
-        if (counts[0] >= ApplicationLimits.GLOBAL_CONCURRENT
-                or counts[1] >= ApplicationLimits.TENANT_CONCURRENT
-                or counts[2] >= access.budgets.max_concurrent):
-            raise DomainError("APPLICATION_CONCURRENCY_LIMIT", "受理中运行已达到共享并发上限", 429)
 
     async def page(
         self, query: EvaluationQuery, access: ApplicationAccessContext

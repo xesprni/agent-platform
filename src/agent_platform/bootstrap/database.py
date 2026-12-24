@@ -86,6 +86,7 @@ class Database:
         """在报告就绪或开始接收任务前验证应用库。显式初始化命令可覆盖自动开关。"""
         from agent_platform.bootstrap.migrations import SchemaMigrator
 
+        self.settings.validate_credentials()
         await SchemaMigrator(
             self.engine,
             self.settings.database_migration_lock_seconds,

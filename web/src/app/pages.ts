@@ -283,3 +283,4 @@ export const LogsPage = lazy(() => import("../features/maintenance/LogsPage"));
 export const UpdatesPage = lazy(
   () => import("../features/maintenance/UpdatesPage"),
 );
+export const BotsPage = lazy(() => import("../features/bots/BotsPage"));

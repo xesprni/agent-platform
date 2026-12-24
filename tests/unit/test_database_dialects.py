@@ -141,6 +141,6 @@ def test_packaged_upgrade_plan_and_orm_are_identical() -> None:
     for path, content in generated.items():
         assert root.joinpath(path).read_bytes() == content
     for sqlserver, dialect in ((True, mssql.dialect()), (False, mysql.dialect())):
-        assert [item.version for item in revisions(sqlserver)] == list(range(1, 8))
+        assert [item.version for item in revisions(sqlserver)] == list(range(1, 9))
         for plan in UPGRADES:
             assert all(step.sql for step in upgrade_steps(plan, dialect))
