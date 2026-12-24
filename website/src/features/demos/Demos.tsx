@@ -1,141 +1,74 @@
-/** 可交互演示与原始循环动图分开控制，避免动图在后台或减弱动态模式下自动播放。 */
-import { useRef, useState, type KeyboardEvent, type ReactElement } from "react";
+/** 无录像时展示场景的业务含义、接入条件和待录页面。只为选中的清单项创建播放器。 */
 import {
-  Pause,
-  Play,
-  RotateCcw,
-  X,
-  ExternalLink,
-  Images,
-  Download,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type ReactElement,
+} from "react";
+import {
+  BookOpen,
+  ChartColumn,
+  ClipboardList,
+  Network,
+  ShieldCheck,
 } from "lucide-react";
-import { Button, Slider } from "../../components/ui/controls";
-import { Frame } from "./Frame";
-import { Agent } from "./Agent";
-import { scenes, type Scene, phase } from "./scenes";
-import { usePlayback } from "./usePlayback";
+import { Button } from "../../components/ui/controls";
+import type { Theme } from "../../components/useTheme";
+import { scenes, version, mobileQuery, selectClip, type Scene } from "./scenes";
+import { Player } from "./Player";
 import "./demos.css";
 
-interface SceneProps {
-  scene: Scene;
+const viewport = matchMedia(mobileQuery);
+function subscribe(listener: () => void): () => void {
+  viewport.addEventListener("change", listener);
+  return () => viewport.removeEventListener("change", listener);
 }
-function Original({
+function Process({
   scene,
-  pause,
-}: SceneProps & { pause: () => void }): ReactElement {
-  const ref = useRef<HTMLDialogElement>(null);
-  const [src, setSrc] = useState("");
-  const [failed, setFailed] = useState(false);
-  function open(): void {
-    pause();
-    setFailed(false);
-    const mobile = matchMedia("(max-width: 830px)").matches;
-    setSrc(`./demos/${scene.id}${mobile ? "-mobile" : ""}.webp`);
-    ref.current?.showModal();
-  }
+  planned,
+}: {
+  scene: Scene;
+  planned: boolean;
+}): ReactElement {
+  const pages = [...new Set(scene.steps.map((step) => step.page))];
   return (
     <>
-      <Button
-        variant="ghost"
-        className="view-webp"
-        onClick={open}
-        aria-haspopup="dialog"
-      >
-        <Images size={17} />
-        查看动图
-      </Button>
-      <dialog
-        ref={ref}
-        onClose={() => setSrc("")}
-        aria-labelledby="original-title"
-      >
-        <div className="dialog-line">
-          <strong id="original-title">{scene.short} · 循环动图</strong>
-          <Button
-            variant="ghost"
-            aria-label="关闭动图"
-            onClick={() => ref.current?.close()}
-          >
-            <X />
-          </Button>
+      <div className="process">
+        <div className="scenario">
+          <span className="scenario-label">{scene.title}</span>
+          <h2>{scene.headline}</h2>
+          <p>{scene.description}</p>
+          <p className="boundary">{scene.boundary}</p>
         </div>
-        {src && (
-          <img
-            src={src}
-            alt={scene.steps.join("，")}
-            onError={() => setFailed(true)}
-          />
-        )}
-        {failed && <p role="alert">动图未加载，请检查 demos 目录中的文件。</p>}
-        <div className="dialog-line">
-          <a href={src || undefined} target="_blank" rel="noopener">
-            单独打开 <ExternalLink />
-          </a>
-          <a href={src || undefined} download>
-            下载 WebP <Download />
-          </a>
+        <ol aria-label="业务流程">
+          {scene.steps.map((step, index) => (
+            <li key={step.label}>
+              <span aria-hidden="true">
+                {String(index + 1).padStart(2, "0")}
+              </span>
+              <strong>{step.label}</strong>
+              <p>{step.detail}</p>
+            </li>
+          ))}
+        </ol>
+      </div>
+      {planned && (
+        <div className="recording-plan">
+          <ClipboardList aria-hidden="true" />
+          <span>计划录制 agent-platform {version} 真实页面</span>
+          <span>{pages.join("、")}</span>
         </div>
-      </dialog>
+      )}
     </>
   );
 }
-function Player({ scene }: SceneProps): ReactElement {
-  const { stage, time, playing, pause, toggle, seek, replay } =
-    usePlayback(scene);
-  const current = phase({ scene, time });
-  return (
-    <div role="tabpanel" aria-labelledby={scene.id + "-tab"} id="stage">
-      <div className="player" ref={stage}>
-        <div className="screen">
-          <div aria-hidden="true">
-            <Frame scene={scene} time={time} />
-          </div>
-          <div className="controls">
-            <Button
-              variant="ghost"
-              onClick={toggle}
-              aria-label={playing ? "暂停演示" : "播放演示"}
-            >
-              {playing ? (
-                <Pause fill="currentColor" />
-              ) : (
-                <Play fill="currentColor" />
-              )}
-            </Button>
-            <Button variant="ghost" onClick={replay} aria-label="重新播放">
-              <RotateCcw />
-            </Button>
-            <Slider
-              min={0}
-              max={scene.duration}
-              value={time}
-              step={0.1}
-              aria-label="播放进度"
-              aria-valuetext={scene.steps[current]}
-              onChange={(event) => seek(event.currentTarget.valueAsNumber)}
-              style={{
-                backgroundSize: `${(time / scene.duration) * 100}% 3px, 100% 3px`,
-              }}
-            />
-            <span className="timecode">
-              00:{String(Math.floor(time)).padStart(2, "0")} / 00:
-              {scene.duration}
-            </span>
-            <Original scene={scene} pause={pause} />
-          </div>
-        </div>
-      </div>
-      <div className="summary">
-        <h2>{scene.outcome}</h2>
-        <p>{scene.condition}</p>
-        <p className="sr-only">{scene.steps.join("，")}</p>
-      </div>
-    </div>
-  );
-}
-
-export function Demos(): ReactElement {
+const icons = [ChartColumn, Network, BookOpen, ShieldCheck];
+export function Demos({ theme }: { theme: Theme }): ReactElement {
   const [scene, setScene] = useState(scenes[0]);
+  const device = useSyncExternalStore(subscribe, () => viewport.matches)
+    ? "mobile"
+    : "desktop";
+  const clip = selectClip(scene, device, theme);
   function navigate(
     event: KeyboardEvent<HTMLButtonElement>,
     index: number,
@@ -153,32 +86,45 @@ export function Demos(): ReactElement {
     document.getElementById(next.id + "-tab")?.focus();
   }
   return (
-    <section id="demos" aria-label="应用场景演示">
-      <div className="buddies" aria-hidden="true">
-        <Agent role="lead" time={0} />
-        <Agent role="finance" time={0} />
+    <section className="wrap demos" id="demos" aria-label="业务场景">
+      <div className="switcher" role="tablist" aria-label="选择业务场景">
+        {scenes.map((item, index) => {
+          const Icon = icons[index];
+          return (
+            <Button
+              role="tab"
+              variant="ghost"
+              id={item.id + "-tab"}
+              key={item.id}
+              aria-selected={scene === item}
+              aria-controls="stage"
+              tabIndex={scene === item ? 0 : -1}
+              onClick={() => setScene(item)}
+              onKeyDown={(event) => navigate(event, index)}
+              aria-label={item.title}
+            >
+              <Icon aria-hidden="true" />
+              <span>{item.title}</span>
+              <span>{item.short}</span>
+            </Button>
+          );
+        })}
       </div>
-      <div className="switcher" role="tablist" aria-label="选择演示场景">
-        {scenes.map((item, index) => (
-          <Button
-            role="tab"
-            variant="ghost"
-            id={item.id + "-tab"}
-            key={item.id}
-            aria-selected={scene === item}
-            aria-controls="stage"
-            tabIndex={scene === item ? 0 : -1}
-            onClick={() => setScene(item)}
-            onKeyDown={(event) => navigate(event, index)}
-            aria-label={item.title + " · " + item.short}
-          >
-            <item.icon />
-            <span>{item.title}</span>
-            <span>{item.short}</span>
-          </Button>
-        ))}
+      <div
+        role="tabpanel"
+        aria-labelledby={scene.id + "-tab"}
+        id="stage"
+        tabIndex={0}
+      >
+        {clip && (
+          <Player
+            key={[scene.id, device, theme, clip.src].join("/")}
+            scene={scene}
+            clip={clip}
+          />
+        )}
+        <Process scene={scene} planned={!clip} />
       </div>
-      <Player key={scene.id} scene={scene} />
     </section>
   );
 }

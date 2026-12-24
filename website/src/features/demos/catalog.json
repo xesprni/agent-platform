@@ -1,0 +1,145 @@
+{
+  "version": "1.0.1",
+  "scenes": [
+    {
+      "id": "report",
+      "title": "企业报表工作流",
+      "short": "企业报表",
+      "headline": "周一开会前，核对经营周报",
+      "description": "把各门店的订单按同一口径汇总。财务先看出哪些数字偏离预期，再决定哪些原因需要写进周报。",
+      "boundary": "需要配置数据源、报表模板和通知渠道。发送前的人工确认需接入企业审批流程。",
+      "steps": [
+        {
+          "label": "定时取数",
+          "detail": "按门店归集上周订单与退款记录",
+          "page": "定时任务",
+          "path": "schedules"
+        },
+        {
+          "label": "汇总分析",
+          "detail": "按固定规则计算净销售额，标记异常",
+          "page": "工作流列表",
+          "path": "policies"
+        },
+        {
+          "label": "复核依据",
+          "detail": "核对异常记录，确认周报内容和接收人",
+          "page": "运行与追踪",
+          "path": "runs"
+        },
+        {
+          "label": "核对送达",
+          "detail": "检查管理层通知渠道的投递回执",
+          "page": "投递记录",
+          "path": "deliveries"
+        }
+      ],
+      "recordings": {}
+    },
+    {
+      "id": "team",
+      "title": "多助手协作（A2A）",
+      "short": "多助手协作",
+      "headline": "跨部门复核，交付月度简报",
+      "description": "让财务和合规分别核对收入与披露范围。起草简报时保留数字来源和修改意见，减少来回传递文件。",
+      "boundary": "现有入口为 Agent 管理和对话。A2A 跨系统分派与交接属于规划流程，需在整合后核验。",
+      "steps": [
+        {
+          "label": "确定职责",
+          "detail": "给每个助手分配工作范围与工具权限",
+          "page": "Agent 管理",
+          "path": "agents/manage"
+        },
+        {
+          "label": "拆分任务",
+          "detail": "说明报告期间、数据口径和使用范围",
+          "page": "Agent 对话",
+          "path": "agents"
+        },
+        {
+          "label": "交叉核对",
+          "detail": "分别检查收入口径和需要脱敏的字段",
+          "page": "Agent 对话",
+          "path": "agents"
+        },
+        {
+          "label": "汇总简报",
+          "detail": "由负责人检查分歧，确认最终版本",
+          "page": "运行与追踪",
+          "path": "runs"
+        }
+      ],
+      "recordings": {}
+    },
+    {
+      "id": "knowledge",
+      "title": "OpenViking 分层知识库",
+      "short": "分层知识库",
+      "headline": "从制度摘要追溯到原文条款",
+      "description": "员工咨询报销标准时，先按业务范围定位有效制度，再查看适用条件和例外条款，避免只凭摘要作答。",
+      "boundary": "现有入口为知识库管理。OpenViking 的分层检索、来源展示与权限联动需在整合后核验。",
+      "steps": [
+        {
+          "label": "整理资料",
+          "detail": "区分差旅制度、报销流程和历史版本",
+          "page": "知识库管理",
+          "path": "knowledge-bases"
+        },
+        {
+          "label": "限定范围",
+          "detail": "为助手指定可查阅的制度资料",
+          "page": "Agent 管理",
+          "path": "agents/manage"
+        },
+        {
+          "label": "逐层查找",
+          "detail": "从目录和摘要定位到原文中的例外条款",
+          "page": "Agent 对话",
+          "path": "agents"
+        },
+        {
+          "label": "核实来源",
+          "detail": "比对原文、适用部门和生效日期",
+          "page": "知识库管理",
+          "path": "knowledge-bases"
+        }
+      ],
+      "recordings": {}
+    },
+    {
+      "id": "update",
+      "title": "安全隐私与一键持续更新",
+      "short": "安全与更新",
+      "headline": "先核对授权，再切换运行版本",
+      "description": "在自有服务器上确认谁可以使用模型、哪些请求会离开内网，再检查已批准的 CLI 版本，安排升级窗口。",
+      "boundary": "CLI 可一键检查版本，更新需确认。平台签名升级和异常自动回滚属于规划，不能替代生产备份与恢复演练。",
+      "steps": [
+        {
+          "label": "检查权限",
+          "detail": "核对账号权限与多因素验证策略",
+          "page": "安全策略",
+          "path": "system/security"
+        },
+        {
+          "label": "确认边界",
+          "detail": "核对获准镜像、认证方式和模型出口",
+          "page": "Agent CLI 接入",
+          "path": "agent-cli"
+        },
+        {
+          "label": "检查更新",
+          "detail": "对照批准清单，确认后验证版本和模型",
+          "page": "Agent CLI 接入",
+          "path": "agent-cli"
+        },
+        {
+          "label": "追踪变更",
+          "detail": "检查更新记录，复核新修订是否生效",
+          "page": "安全审计",
+          "path": "system/security/audits"
+        }
+      ],
+      "recordings": {}
+    }
+  ]
+}

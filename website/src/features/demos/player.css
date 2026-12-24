@@ -1,0 +1,140 @@
+/* 窗框只裁剪媒体画面，控制区和键盘焦点在独立的正常文档流中。 */
+.player {
+  margin: 24px auto;
+  width: min(94%, 1000px);
+  background: var(--wash);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.media-row,
+.media-row a,
+.controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.media-row,
+.controls {
+  min-height: 56px;
+  padding-inline: 12px;
+  font-size: 14px;
+}
+.media-row svg {
+  width: 18px;
+  height: 18px;
+}
+.media-row span {
+  margin-left: auto;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+.screen {
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.screen [role="alert"] {
+  text-align: center;
+  padding: 8px;
+}
+.screen [role="alert"] .button {
+  margin-top: 8px;
+}
+.player video,
+.player img:not([hidden]) {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+}
+.controls {
+  padding: 0;
+  gap: 0;
+}
+.controls .media-row:first-child {
+  flex: 1;
+}
+.media-row .button,
+.media-row a {
+  min-height: 44px;
+  min-width: 44px;
+  justify-content: center;
+  padding: 0 6px;
+  color: var(--primary);
+}
+.controls input {
+  appearance: none;
+  height: 44px;
+  min-width: 44px;
+  flex: 1;
+  margin: 0 6px;
+  cursor: pointer;
+  background:
+    linear-gradient(var(--primary) 0 0) left center no-repeat,
+    linear-gradient(var(--track) 0 0) center no-repeat;
+}
+.controls input::-webkit-slider-thumb {
+  appearance: none;
+  width: 14px;
+  height: 14px;
+  background: var(--primary);
+  border-radius: 50%;
+}
+.controls input::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  background: var(--primary);
+  border-radius: 50%;
+}
+.player dialog {
+  padding: 0;
+  max-height: 92dvh;
+  overflow: auto;
+  max-width: 92vw;
+  width: min(1100px, 92vw);
+  background: var(--panel);
+  color: var(--text);
+  border-radius: 14px;
+  border: 1px solid var(--border);
+}
+.player dialog::backdrop {
+  background: var(--overlay);
+}
+.player dialog .media-row {
+  justify-content: space-between;
+}
+.player dialog video,
+.player dialog img:not([hidden]) {
+  max-height: 72dvh;
+}
+@media (max-width: 860px) {
+  .controls {
+    display: block;
+  }
+  .controls .media-row {
+    padding: 0 8px;
+    gap: 2px;
+    justify-content: space-around;
+    min-height: 50px;
+    flex-wrap: wrap;
+  }
+  .controls .media-row span {
+    font-size: 12px;
+  }
+  .controls .button,
+  .controls a {
+    font-size: 13px;
+  }
+  .player .media-row strong {
+    font-size: 13px;
+  }
+}
+@media (max-width: 760px) {
+  .player,
+  .player dialog {
+    max-width: 470px;
+  }
+}

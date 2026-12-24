@@ -151,7 +151,7 @@ export function Capabilities(): ReactElement {
               保留现有数据库和业务流程，按任务选择模型。切换模型时重新验证并发布配置，已有会话按需升级。
             </p>
             <a href="#demos">
-              回看场景演示 <ArrowUpRight />
+              查看业务场景 <ArrowUpRight />
             </a>
           </div>
           <dl>

@@ -1,43 +1,13 @@
-/* 营销页以独立包复用管理台的语义配色、系统字体与控件节奏。 */
+@import "./theme.css";
 :root {
-  color-scheme: light dark;
-  --paper: #fff;
-  --text: #171923;
-  --muted: #5c6675;
-  --border: #e3e6ec;
-  --control-border: #b9c0cc;
-  --wash: #f7f8fa;
-  --primary: #b54708;
-  --hover: #9a3906;
-  --on-primary: white;
-  --tint: #fff5eb;
-  --warm: #ea5b18;
-  --rim: #ffffffb3;
-  --glow: #ffcc8d63;
   font-family:
-    -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei",
-    "Segoe UI", sans-serif;
+    -apple-system, BlinkMacSystemFont, "PingFang SC", "Segoe UI",
+    "Microsoft YaHei", "Noto Sans CJK SC", "Source Han Sans SC",
+    "Hiragino Sans GB", sans-serif;
   color: var(--text);
   background: var(--paper);
   -webkit-font-smoothing: antialiased;
   scroll-padding-top: 24px;
-}
-@media (prefers-color-scheme: dark) {
-  :root {
-    --paper: #1b1b1e;
-    --text: #f2f2f4;
-    --muted: #b6b6c1;
-    --border: #393940;
-    --control-border: #676773;
-    --wash: #242428;
-    --primary: #ffab70;
-    --hover: #ffc396;
-    --on-primary: #2e1508;
-    --tint: #3d2415;
-    --warm: #ff995e;
-    --rim: #ffffff0f;
-    --glow: #bb4d172e;
-  }
 }
 * {
   box-sizing: border-box;
@@ -94,7 +64,7 @@ h3 {
   min-height: 40px;
   cursor: pointer;
   font-size: 14px;
-  font-weight: 550;
+  font-weight: 600;
   padding-inline: 16px;
   transition:
     background 140ms,
@@ -147,14 +117,11 @@ footer .wrap {
   align-items: center;
   gap: 34px;
 }
-.header .wrap {
-  height: 70px;
-}
 .brand {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-weight: 650;
+  font-weight: 600;
   font-size: 18px;
   letter-spacing: -0.4px;
   white-space: nowrap;
@@ -170,87 +137,143 @@ footer {
   color: var(--muted);
   font-size: 15px;
 }
-.header .menu,
-.phone {
+
+.header [hidden],
+.header .menu {
   display: none;
 }
-.hero {
+::selection {
+  color: var(--on-primary);
+  background: var(--primary);
+}
+textarea {
+  caret-color: var(--primary);
+}
+.skip:focus {
+  position: fixed;
+  top: 12px;
+  left: 18px;
+  clip-path: none;
+  background: var(--paper);
+  padding: 12px 18px;
+  z-index: 10;
+  width: auto;
+  height: auto;
+  color: var(--primary);
+}
+#main-content:focus {
+  outline: none;
+}
+.header .wrap {
+  gap: 20px;
+  height: 76px;
+}
+.brand,
+.header nav a {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+}
+.theme-switch {
   position: relative;
-  padding-top: 50px;
-  isolation: isolate;
 }
-.hero::before {
-  content: "";
+.theme-switch > .button {
+  min-height: 44px;
+  min-width: 44px;
+  color: var(--muted);
+  padding: 0 10px;
+}
+.theme-switch > .button span {
+  min-width: 4em;
+}
+.theme-switch > .button svg:last-child {
+  width: 14px;
+}
+#theme-choices {
   position: absolute;
-  inset: 0;
-  z-index: -2;
-  background: radial-gradient(
-    ellipse 65% 50% at 50% 50%,
-    var(--glow) 40%,
-    transparent 95%
-  );
+  top: calc(100% + 8px);
+  right: 0;
+  width: 164px;
+  padding: 6px;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--panel);
+  box-shadow: var(--shadow);
 }
-.flow {
+#theme-choices .button {
+  display: flex;
+  justify-content: flex-start;
   width: 100%;
-  height: 760px;
-  position: absolute;
-  top: 120px;
-  z-index: -1;
-  opacity: 0.52;
-  mask-image: linear-gradient(
-    transparent 2%,
-    black 30%,
-    black 55%,
-    transparent 96%
-  );
+  height: 44px;
+  padding-inline: 10px;
+  font-weight: 500;
 }
-.intro {
-  text-align: center;
-  margin: 0 auto 24px;
-  width: 94%;
+#theme-choices [aria-pressed="true"] {
+  color: var(--primary);
+  background: var(--tint);
+}
+#theme-choices svg + svg {
+  margin-left: auto;
+}
+.hero {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  padding: 40px 0 38px;
+  gap: 20px;
+}
+.eyebrow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--primary);
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  font-size: 15px;
+}
+.eyebrow::before {
+  content: "";
+  width: 28px;
+  border-top: 2px solid;
 }
 .intro h1 {
-  font-size: clamp(46px, 4.5vw, 66px);
-  font-weight: 650;
-  line-height: 1.28;
-  letter-spacing: -0.036em;
+  font-size: clamp(42px, 4.3vw, 62px);
+  line-height: 1.23;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  margin: 21px 0;
 }
-.intro h1 > span {
-  display: inline-block;
-}
-.intro i,
-.intro em {
-  font-style: normal;
-}
-.intro em {
-  color: var(--warm);
+.intro span {
+  display: block;
+  color: var(--primary);
 }
 .intro p {
   font-size: 18px;
-  line-height: 1.7;
-  margin: 13px 0 10px;
+  line-height: 1.8;
 }
 .assurances {
   display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 26px;
+  flex-wrap: wrap;
+  column-gap: 24px;
+  margin-top: 20px;
 }
 .assurances a {
-  display: flex;
-  gap: 6px;
+  display: inline-flex;
   align-items: center;
-  min-height: 30px;
-  font-size: 14px;
+  gap: 7px;
+  min-height: 44px;
   color: var(--muted);
+  font-size: 14px;
 }
-.assurances a:hover {
-  color: var(--primary);
-}
+.assurances a:hover,
 .assurances svg {
   color: var(--primary);
-  width: 16px;
-  height: 16px;
+}
+.platform-art {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .capability-section {
   padding: 100px 38px 104px;
@@ -286,7 +309,7 @@ footer {
 .diagram {
   width: 108px;
   height: 90px;
-  color: var(--warm);
+  color: var(--primary);
 }
 .capabilities h3 {
   margin: -8px 0 14px;
@@ -336,7 +359,7 @@ footer {
   align-items: center;
   gap: 10px;
   align-self: start;
-  font-weight: 550;
+  font-weight: 600;
 }
 .ecosystem dt svg {
   width: 20px;
@@ -346,7 +369,7 @@ footer {
   line-height: 1.6;
 }
 .ecosystem dd strong {
-  font-weight: 540;
+  font-weight: 600;
 }
 .ecosystem dd p {
   font-size: 14px;
@@ -376,9 +399,6 @@ footer small {
   margin-right: auto;
 }
 @media (max-width: 1000px) {
-  .header nav {
-    gap: 20px;
-  }
   .header .wrap,
   footer .wrap {
     gap: 16px;
@@ -402,44 +422,77 @@ footer small {
     grid-template-columns: 37% 58%;
   }
 }
+
+@media (max-width: 1090px) {
+  .theme-switch > .button span,
+  .theme-switch > .button svg:last-child {
+    display: none;
+  }
+  .header .wrap {
+    gap: 8px;
+  }
+  .header nav {
+    gap: 16px;
+  }
+  .assurances {
+    column-gap: 14px;
+  }
+  .intro p {
+    font-size: 16px;
+  }
+}
 @media (max-width: 860px) {
   .header .wrap {
     height: 64px;
-    gap: 8px;
+    gap: 4px;
   }
   .header .menu {
     display: flex;
-    order: 3;
     padding: 0;
     width: 44px;
+    flex-shrink: 0;
   }
-  .header .default {
+  .theme-switch {
     margin-left: auto;
   }
-  .header nav {
-    position: absolute;
+  .header .desktop-links {
     display: none;
+  }
+  #links:not([hidden]) {
+    display: grid;
+    position: absolute;
+    top: 100%;
     left: 0;
     right: 0;
-    top: 100%;
+    gap: 0;
     background: var(--paper);
     border-block: 1px solid var(--border);
     padding: 8px 5%;
-    box-shadow: 0 15px 24px #15151b0c;
+    box-shadow: var(--shadow);
+  }
+  #links a {
+    padding: 12px 0;
+  }
+  .hero {
+    grid-template-columns: 55% 45%;
     gap: 0;
   }
-  .header nav.open {
-    display: grid;
+  .intro h1 {
+    font-size: 4.85vw;
   }
-  .header nav a {
-    padding: 13px 0;
+  .intro p {
+    font-size: 15px;
+  }
+  .assurances {
+    column-gap: 10px;
+  }
+  .assurances a {
+    gap: 4px;
+    font-size: 13px;
   }
   footer .wrap {
     flex-wrap: wrap;
     gap: 10px 18px;
-  }
-  .intro p {
-    font-size: 16px;
   }
   .ecosystem .wrap,
   .contact {
@@ -447,20 +500,14 @@ footer small {
     gap: 30px;
   }
 }
-@media (max-width: 760px), (pointer: coarse) {
+@media (max-width: 860px), (pointer: coarse) {
   .button {
-    min-height: 44px;
-  }
-  .assurances a {
     min-height: 44px;
   }
 }
 @media (max-width: 760px) {
-  .hero {
-    padding-top: 24px;
-  }
   .wrap {
-    width: 89%;
+    width: 90%;
   }
   .header .wrap {
     width: 94%;
@@ -486,42 +533,41 @@ footer small {
     width: 23px;
     height: 23px;
   }
-  .flow {
-    height: 420px;
-    top: 140px;
-    opacity: 0.38;
+  .hero {
+    padding: 36px 0 14px;
+    display: flex;
+    flex-direction: column;
+    text-align: center;
   }
-  .intro {
-    margin-bottom: 10px;
+  .eyebrow {
+    font-size: 14px;
+    justify-content: center;
+  }
+  .eyebrow::after {
+    content: "";
+    width: 28px;
+    border-top: 2px solid;
   }
   .intro h1 {
-    font-size: clamp(33px, 9.85vw, 49px);
-    line-height: 1.23;
-    letter-spacing: -0.032em;
-  }
-  .intro h1 > span {
-    display: block;
-  }
-  .intro h1 i {
-    display: none;
+    font-size: clamp(34px, 9.7vw, 49px);
+    margin: 14px 0;
+    line-height: 1.27;
   }
   .intro p {
-    font-size: clamp(13px, 3.78vw, 17px);
-    margin: 10px 0 0;
-  }
-  .phone {
-    display: block;
+    font-size: clamp(13px, 3.75vw, 17px);
   }
   .assurances {
-    gap: clamp(7px, 3vw, 14px);
-  }
-  .assurances a {
-    font-size: 13px;
-    gap: 3px;
+    justify-content: center;
+    gap: 0 clamp(7px, 3vw, 16px);
+    margin-top: 9px;
   }
   .assurances svg {
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
+  }
+  .platform-art {
+    width: min(85%, 360px);
+    margin-top: -6px;
   }
   .capability-section {
     padding-block: 74px 58px;
@@ -569,7 +615,10 @@ footer small {
     width: 100%;
   }
 }
-@media (max-width: 362px) {
+@media (max-width: 384px) {
+  .header .default {
+    padding-inline: 5px;
+  }
   .brand {
     font-size: 13px;
   }
@@ -591,5 +640,21 @@ footer small {
   }
   .button:active {
     transform: none;
+  }
+}
+@media (max-width: 355px) {
+  .brand {
+    font-size: 12px;
+    gap: 3px;
+  }
+  .brand img {
+    width: 24px;
+    height: 24px;
+  }
+  .header .wrap {
+    gap: 0;
+  }
+  .header .default {
+    font-size: 12px;
   }
 }

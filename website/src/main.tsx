@@ -1,8 +1,10 @@
-/** 官网单页入口。所有演示使用合成数据，咨询无需联网。 */
+/** 官网单页，默认仅展示流程说明。真实录像按已核验清单挂载。 */
 import { createRoot } from "react-dom/client";
 import type { ReactElement } from "react";
 import "./styles/site.css";
-import { Brand, company, Header, Flow } from "./components/Brand";
+import { Brand, company, Header } from "./components/Brand";
+import { PlatformArt } from "./components/PlatformArt";
+import { useTheme } from "./components/useTheme";
 import { Demos } from "./features/demos/Demos";
 import { Capabilities } from "./components/Capabilities";
 import { Consultation } from "./features/consultation/Consultation";
@@ -13,25 +15,25 @@ import {
   RefreshCw,
   ArrowUp,
 } from "lucide-react";
-
 function Site(): ReactElement {
+  const { theme, ...preference } = useTheme();
   return (
     <div id="home">
-      <Header />
-      <main>
-        <div className="hero">
-          <Flow />
+      <a className="sr-only skip" href="#main-content">
+        跳至正文
+      </a>
+      <Header {...preference} />
+      <main id="main-content" tabIndex={-1}>
+        <div className="hero wrap">
           <div className="intro">
+            <div className="eyebrow">中小企业智能协作平台</div>
             <h1>
-              让 AI 分工协作<i>，</i>
-              <span>
-                关键一步<em>你来定</em>
-              </span>
+              把重复工作交给 AI<span>把关键决策留给人</span>
             </h1>
             <p>
-              为中小企业打造的多 Agent 协作平台。
-              <br className="phone" />
-              自动对账、识别异常、生成周报，确认后再发送。
+              让多个助手分工处理对账、查资料和写周报。
+              <br />
+              由负责人核对依据，再决定是否发送。
             </p>
             <div className="assurances">
               <a href="#security">
@@ -52,8 +54,9 @@ function Site(): ReactElement {
               </a>
             </div>
           </div>
-          <Demos />
+          <PlatformArt />
         </div>
+        <Demos theme={theme} />
         <Capabilities />
         <Consultation />
       </main>

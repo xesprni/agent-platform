@@ -31,7 +31,7 @@ function download(text: string): void {
   link.href = url;
   link.download = "健豪业务咨询单.txt";
   link.click();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  window.setTimeout(() => URL.revokeObjectURL(url), 5000);
 }
 export function Consultation(): ReactElement {
   const [selected, setSelected] = useState<string[]>([]);
@@ -57,9 +57,9 @@ export function Consultation(): ReactElement {
   return (
     <section id="contact" className="wrap contact">
       <div>
-        <h2>从一件重复的工作开始</h2>
+        <h2>准备一份业务咨询单</h2>
         <p>
-          选出你想交给助手的任务，生成一份带核对清单的咨询单。通过已有的业务联系渠道，转交给
+          选择业务需求，下载或复制沟通清单。请通过已有的业务联系渠道转交给
           {company}。
         </p>
         <p>本站仅在本机整理内容，不会上传或代发。</p>

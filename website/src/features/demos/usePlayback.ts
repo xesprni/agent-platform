@@ -1,63 +1,116 @@
-/** 用户暂停、系统动态偏好和离开视口分别处理，重新出现时不补播后台时间。 */
+/** 解码和连续绘制交给浏览器。显示时间只按整秒更新，操作进度条时以用户定位为准。 */
 import { useEffect, useRef, useState, type RefObject } from "react";
-import type { Scene } from "./scenes";
 
-interface Playback {
-  stage: RefObject<HTMLDivElement | null>;
-  time: number;
+export interface Playback {
+  video: RefObject<HTMLVideoElement | null>;
   playing: boolean;
-  toggle: () => void;
+  ready: boolean;
+  failed: boolean;
+  duration: number;
+  seconds: number;
+  play: () => void;
   pause: () => void;
-  replay: () => void;
   seek: (time: number) => void;
+  fail: () => void;
 }
-const motion = "(prefers-reduced-motion: reduce)";
-export function usePlayback(scene: Scene): Playback {
-  const stage = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  const [playing, setPlaying] = useState(() => !matchMedia(motion).matches);
-  const [time, setTime] = useState(() => (playing ? 0 : scene.duration - 1));
+
+export function usePlayback(): Playback {
+  const video = useRef<HTMLVideoElement>(null);
+  const [playing, setPlaying] = useState(false);
+  const [duration, setDuration] = useState(0);
+  const [seconds, setSeconds] = useState(0);
+  const [failed, setFailed] = useState(false);
+  const fail = (): void => setFailed(true);
   useEffect(() => {
-    const preference = matchMedia(motion);
-    const changed = (): void => {
-      if (preference.matches) setPlaying(false);
+    const media = video.current;
+    if (!media || failed) return;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    let visible = false;
+    let auto = !motion.matches;
+    let last = 0;
+    const sync = (): void => {
+      const current = Math.floor(media.currentTime);
+      if (last !== current) {
+        last = current;
+        setSeconds(current);
+      }
     };
-    preference.addEventListener("change", changed);
-    const observer = new IntersectionObserver(([entry]) =>
-      setVisible(entry.isIntersecting),
-    );
-    if (stage.current) observer.observe(stage.current);
+    const pause = (): void => media.pause();
+    const stop = (): void => setPlaying(false);
+    const start = (): void => {
+      if (!visible || document.hidden) pause();
+      else setPlaying(true);
+    };
+    const visibility = (): void => {
+      if (document.hidden) pause();
+    };
+    const preference = (): void => {
+      if (motion.matches) {
+        auto = false;
+        pause();
+      }
+    };
+    const initialize = (): void => {
+      if (!Number.isFinite(media.duration) || media.duration <= 0) {
+        fail();
+        return;
+      }
+      setDuration(media.duration);
+      if (visible && auto && !document.hidden) {
+        auto = false;
+        // 浏览器可能拒绝自动播放，保留显式播放入口。
+        void media.play().catch(() => undefined);
+      }
+    };
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (!visible) pause();
+      else if (media.readyState >= HTMLMediaElement.HAVE_METADATA) initialize();
+    });
+    observer.observe(media);
+    media.addEventListener("loadedmetadata", initialize);
+    media.addEventListener("timeupdate", sync);
+    media.addEventListener("play", start);
+    media.addEventListener("pause", stop);
+    document.addEventListener("visibilitychange", visibility);
+    motion.addEventListener("change", preference);
+    if (media.readyState >= HTMLMediaElement.HAVE_METADATA) initialize();
+    if (media.error) fail();
     return () => {
-      preference.removeEventListener("change", changed);
       observer.disconnect();
+      document.removeEventListener("visibilitychange", visibility);
+      motion.removeEventListener("change", preference);
+      media.removeEventListener("loadedmetadata", initialize);
+      media.removeEventListener("timeupdate", sync);
+      media.removeEventListener("play", start);
+      media.removeEventListener("pause", stop);
+      media.pause();
+      media.removeAttribute("src");
+      media.load();
     };
-  }, []);
-  useEffect(() => {
-    if (!visible || !playing) return;
-    let last = performance.now();
-    let frame: number;
-    const animate = (now: number): void => {
-      const seconds = Math.min(Math.max(now - last, 0), 100) / 1000;
-      last = now;
-      setTime((value) => (value + seconds) % scene.duration);
-      frame = requestAnimationFrame(animate);
-    };
-    frame = requestAnimationFrame(animate);
-    return () => cancelAnimationFrame(frame);
-  }, [visible, playing, scene.duration]);
+  }, [failed]);
   return {
-    stage,
-    time,
+    video,
     playing,
-    toggle: () => setPlaying((value) => !value),
-    pause: () => setPlaying(false),
-    replay: () => {
-      setTime(0);
-      setPlaying(true);
+    failed,
+    ready: duration > 0,
+    duration,
+    seconds,
+    fail,
+    play: () => {
+      void video.current?.play().catch((error) => {
+        if (error.name !== "AbortError") fail();
+      });
     },
-    seek: (value) => {
-      setTime(value);
-      setPlaying(false);
+    pause: () => video.current?.pause(),
+    seek: (time: number) => {
+      const media = video.current;
+      if (!media) return;
+      media.pause();
+      // 读回 currentTime 时浏览器可能仍在异步定位，先按用户目标更新时间。
+      const target = Math.min(time, media.duration);
+      media.currentTime = target;
+      setSeconds(Math.floor(target));
     },
   };
 }
