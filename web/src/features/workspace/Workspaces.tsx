@@ -166,14 +166,14 @@ function Overview() {
       </section>
       <div className="business-lists">
         <Panel title="最近对话" actions={<Link to="/agents">全部对话</Link>}>
-          <Loading {...recent} retry={recent.reload} />
+          <Loading loading={recent.loading} error="" />
           {recent.data?.items.map((item) => (
             <Link
               className="business-row"
               key={item.id}
               to={`/agents/${encodeURIComponent(item.profile_id)}?view=conversation&thread=${encodeURIComponent(item.id)}`}
             >
-              <MessagesSquare size={16} />
+              <MessagesSquare size={16} aria-hidden="true" />
               <strong>{item.title || "未命名对话"}</strong>
               <span>{item.profile_name}</span>
             </Link>
@@ -190,14 +190,14 @@ function Overview() {
           title="自动化任务"
           actions={<Link to="/schedules">管理任务</Link>}
         >
-          <Loading {...tasks} retry={tasks.reload} />
+          <Loading loading={tasks.loading} error="" />
           {tasks.data?.items.map((item) => (
             <Link
               className="business-row"
               key={item.id}
               to={`/schedules/${encodeURIComponent(item.id)}`}
             >
-              <CalendarClock size={16} />
+              <CalendarClock size={16} aria-hidden="true" />
               <strong>{item.name}</strong>
               <span>{item.enabled ? "已启用" : "已暂停"}</span>
             </Link>
@@ -206,7 +206,10 @@ function Overview() {
             <EmptyState
               title="暂时没有任务"
               description="为重复工作安排执行时间。"
-              action={<Link to="/schedules/new">创建任务</Link>}
+              action={
+                can("edit") &&
+                can("execute") && <Link to="/schedules/new">创建任务</Link>
+              }
             />
           )}
         </Panel>

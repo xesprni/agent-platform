@@ -10159,6 +10159,7 @@
             "items": {
               "type": "string"
             },
+            "maxItems": 16,
             "title": "Events",
             "type": "array"
           },
@@ -10636,6 +10637,11 @@
             "title": "Database Backward Compatible",
             "type": "boolean"
           },
+          "expires_at": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "title": "Expires At",
+            "type": "string"
+          },
           "image": {
             "maxLength": 350,
             "title": "Image",
@@ -10651,6 +10657,11 @@
             "title": "Published",
             "type": "string"
           },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
           "security_required": {
             "title": "Security Required",
             "type": "boolean"
@@ -10662,6 +10673,8 @@
           }
         },
         "required": [
+          "schema_version",
+          "expires_at",
           "version",
           "minimum_version",
           "image",
@@ -23785,6 +23798,14 @@
         ],
         "responses": {
           "200": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
             "description": "Successful Response"
           },
           "422": {
@@ -32634,31 +32655,6 @@
       }
     },
     "/admin/platform/system/updates/check": {
-      "get": {
-        "description": "用户显式请求才检查更新。",
-        "operationId": "check_update_admin_platform_system_updates_check_get",
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/UpdateCheck"
-                }
-              }
-            },
-            "description": "Successful Response"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Check Update",
-        "tags": [
-          "系统维护"
-        ]
-      },
       "post": {
         "description": "用户显式请求才检查更新。",
         "operationId": "check_update_admin_platform_system_updates_check_post",

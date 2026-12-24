@@ -12,6 +12,7 @@ from agent_platform.modules.updates.contracts import Release, ReleaseLimits, Sig
 
 def sign(release: Release, key: Ed25519PrivateKey) -> SignedRelease:
     """对规范化正文签名，返回与两端读取契约一致的对象。"""
+    release.require_fresh()
     return SignedRelease(
         release=release, signature=base64.b64encode(key.sign(release.canonical())).decode()
     )

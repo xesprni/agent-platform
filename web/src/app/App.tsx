@@ -327,7 +327,7 @@ export function applicationRoutes() {
             element={
               <div className="empty">
                 <h1>页面不存在</h1>
-                <NavLink to="/policies">返回Workflow</NavLink>
+                <NavLink to="/">返回工作台</NavLink>
               </div>
             }
           />

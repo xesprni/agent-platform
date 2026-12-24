@@ -33,7 +33,7 @@ interface NavigationGroup {
 }
 
 /** 在此登记 /bots 及其权限即可加入日常导航，未集成时不暴露空路由。 */
-const botNavigation: NavigationItem[] = [];
+export const botNavigation: NavigationItem[] = [];
 export const primary: NavigationGroup = {
   title: "工作空间",
   items: [
@@ -131,7 +131,7 @@ export const navigation = [primary, ...advanced];
 const sections: Record<string, string[]> = {
   "/connect": ["/agents/manage", "/agent-cli", "/model-connections"],
   "/knowledge": ["/knowledge-bases", "/skills"],
-  "/settings": ["/system/updates", "/system/logs", "/about"],
+  "/settings": ["/system/updates", "/about"],
 };
 
 /** 历史报告归属运行证据，Kafka 消息日志和详情归属触发器。 */
@@ -170,6 +170,7 @@ export function navigationMatches(path: string, pathname: string): boolean {
 
 /** 使用段边界匹配，详情路由仍显示所属模块名称。 */
 export function navigationTitle(pathname: string): string {
+  if (pathname === "/system/logs") return "系统日志排查";
   if (pathname === "/about") return "关于平台";
   return (
     navigation

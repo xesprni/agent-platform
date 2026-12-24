@@ -259,9 +259,9 @@ it("默认工作台、未知路由及全部资源路由保留同一个身份上�
   expect(
     screen.getByRole("heading", { name: "页面不存在" }),
   ).toBeInTheDocument();
-  await user.click(screen.getByRole("link", { name: "返回Workflow" }));
+  await user.click(screen.getByRole("link", { name: "返回工作台" }));
   expect(
-    await screen.findByRole("heading", { name: "策略列表内容" }),
+    await screen.findByRole("heading", { name: "工作台" }),
   ).toBeInTheDocument();
   expect(
     requests.filter((request) => request.path === "/auth/refresh"),

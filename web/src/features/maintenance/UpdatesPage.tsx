@@ -75,7 +75,7 @@ function UpdatePanel() {
                 {
                   label: "更新执行器",
                   value: progress?.manual_recovery
-                    ? "回退验证失败，需管理员手动恢复"
+                    ? "自动安装已锁定，需管理员手动核验"
                     : progress
                       ? "已连接"
                       : status.executor_configured
@@ -114,7 +114,11 @@ function UpdatePanel() {
             <p className="update-notes">{checked.release.changelog}</p>
             <ConfirmationDialog
               open={confirm}
-              contextKey={checked.release.image}
+              contextKey={JSON.stringify([
+                checked.release.image,
+                checked.release.version,
+                checked.progress?.generation,
+              ])}
               title={`确认更新至 ${checked.release.version}？`}
               description="安装会重启应用，可能暂时中断服务。请先完成数据库备份并暂停任务。自动恢复只切换镜像，无法撤销数据库变更。"
               confirmLabel="确认安装"

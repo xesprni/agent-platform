@@ -1,4 +1,4 @@
-import { DebugOnly } from "../../components/DebugMode";
+import { DebugOnly, useDebugMode } from "../../components/DebugMode";
 /** 按服务端分页展示不可变版本；未知记录保留原文，不推断发布时间或审核结果。 */
 import { usePagination } from "../../hooks/usePagination";
 import { useCallback } from "react";
@@ -28,6 +28,7 @@ export function PolicyVersionHistory({
   policyId,
   activeVersion,
 }: PolicyVersionHistoryProps) {
+  const { enabled } = useDebugMode();
   const { page, setPage, pageSize, setPageSize } = usePagination();
   const query = useRequest(
     useCallback(
@@ -66,7 +67,7 @@ export function PolicyVersionHistory({
                 if (!parsed.success)
                   return (
                     <tr key={`unknown-${index}`}>
-                      <td colSpan={4}>
+                      <td colSpan={enabled ? 4 : 3}>
                         <JsonDetails title="未识别的版本记录" value={item} />
                       </td>
                     </tr>
@@ -86,7 +87,6 @@ export function PolicyVersionHistory({
                       </time>
                     </td>
                     <DebugOnly>
-                      {" "}
                       <td>
                         <Tooltip content={version.content_digest}>
                           <code tabIndex={0}>

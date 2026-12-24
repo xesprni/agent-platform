@@ -4223,11 +4223,7 @@ export interface paths {
       path?: never;
       cookie?: never;
     };
-    /**
-     * Check Update
-     * @description 用户显式请求才检查更新。
-     */
-    get: operations["check_update_admin_platform_system_updates_check_get"];
+    get?: never;
     put?: never;
     /**
      * Check Update
@@ -9028,12 +9024,19 @@ export interface components {
        * @constant
        */
       database_backward_compatible: true;
+      /** Expires At */
+      expires_at: string;
       /** Image */
       image: string;
       /** Minimum Version */
       minimum_version: string;
       /** Published */
       published: string;
+      /**
+       * Schema Version
+       * @constant
+       */
+      schema_version: 1;
       /** Security Required */
       security_required: boolean;
       /** Version */
@@ -15471,7 +15474,9 @@ export interface operations {
         headers: {
           [name: string]: unknown;
         };
-        content?: never;
+        content: {
+          "application/x-ndjson": string;
+        };
       };
       /** @description Validation Error */
       422: {
@@ -19730,26 +19735,6 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  check_update_admin_platform_system_updates_check_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["UpdateCheck"];
         };
       };
     };

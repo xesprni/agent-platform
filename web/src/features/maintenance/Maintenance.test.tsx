@@ -9,10 +9,14 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { DebugModeProvider } from "../../components/DebugMode";
+import {
+  DebugModeProvider,
+  publicText,
+  DiagnosticText,
+} from "../../components/DebugMode";
 import { JsonView, Feedback, ToastProvider } from "../../components/ui";
 import { Layout } from "../../app/Layout";
-import { ApiError, errorMessage } from "../../api/client";
+import { ApiError, errorMessage, responseError } from "../../api/client";
 import { TestStorage } from "../../test-support/storage";
 import LogsPage from "./LogsPage";
 import UpdatesPage from "./UpdatesPage";
@@ -52,6 +56,10 @@ function workspace(path: string) {
                       value={{
                         trace_id: "json-trace",
                         digest: "hidden",
+                        request_id: "hidden-request",
+                        correlation_id: "hidden-correlation",
+                        stack_trace: "hidden-stack",
+                        traceback: "hidden-backtrace",
                         result: "实际结果",
                       }}
                     />
@@ -119,6 +127,13 @@ it("日志页默认拒绝直达读取，开启后可按追踪号检索、分页�
   expect(fetcher).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "调试模式" }));
   await screen.findByText("最新日志");
+  const navigation = within(screen.getByRole("navigation", { name: "主导航" }));
+  const current = navigation.getByRole("link", { name: "系统日志排查" });
+  expect(current).toHaveClass("active");
+  expect(current).toHaveAttribute("aria-current", "page");
+  expect(
+    navigation.getByRole("link", { name: "系统设置" }),
+  ).not.toHaveAttribute("aria-current");
   await user.type(screen.getByLabelText("追踪号 trace_id"), "trace-7");
   await user.type(screen.getByLabelText("关键词"), "订单");
   await user.click(screen.getByText("查询最新"));
@@ -127,6 +142,13 @@ it("日志页默认拒绝直达读取，开启后可按追踪号检索、分页�
   expect(fetcher.mock.calls.at(-1)?.[0]).toContain("trace_id=trace-7");
   await user.click(screen.getByRole("button", { name: "复制内容" }));
   expect(await navigator.clipboard.readText()).toBe("更早记录");
+  await user.click(screen.getByRole("button", { name: "重置筛选" }));
+  expect(await screen.findByText("最新日志")).toBeVisible();
+  expect(screen.getByLabelText("关键词")).toHaveValue("");
+  expect(screen.getByLabelText("追踪号 trace_id")).toHaveValue("");
+  expect(fetcher.mock.calls.at(-1)?.[0]).toMatch(
+    /search\?file=api.log&limit=100$/,
+  );
   await user.click(screen.getByRole("button", { name: "调试模式已开启" }));
   expect(screen.queryByText("更早记录")).toBeNull();
 });
@@ -171,6 +193,8 @@ it("系统更新二次确认绑定同一版本、摘要和代号，刷新只读�
           published: "2026-12-24",
           minimum_version: "1.0.1",
           security_required: true,
+          schema_version: 1,
+          expires_at: "2099-01-01T00:00:00Z",
           database_backward_compatible: true,
           changelog: "新增团队协作",
         },
@@ -210,7 +234,7 @@ it("系统更新二次确认绑定同一版本、摘要和代号，刷新只读�
 
 it.each([
   ["rolled_back", "已恢复原版本", false],
-  ["failed", "回退验证失败，需管理员手动恢复", true],
+  ["failed", "自动安装已锁定，需管理员手动核验", true],
 ])(
   "打开页面可恢复 %s 状态且不会自动调用发布站",
   async (phase, label, manual) => {
@@ -303,3 +327,103 @@ it("普通模式只显示运行建议，打开调试能复制追踪号、读取�
   ])
     expect(document.body).not.toHaveTextContent(value);
 });
+
+it("普通模式剥离技术错误，不误删正常术语，非 JSON 错误给出完整建议", () => {
+  const message = "请联系管理员";
+  for (const code of [
+    "FORBIDDEN",
+    "UNAUTHENTICATED",
+    "CANCELLED",
+    "HTTP 503",
+  ]) {
+    expect(publicText(message + "（" + code + "）")).toBe(message);
+  }
+  for (const term of ["API", "CLI", "AI", "SQL", "URL"]) {
+    const text = "工具（" + term + "）";
+    expect(publicText(text)).toBe(text);
+  }
+  const error = errorMessage(responseError(502, null));
+  const view = render(<DiagnosticText value={error} />);
+  expect(view.container.textContent).toBe(
+    "操作未完成，请核对当前状态或联系管理员。",
+  );
+  view.rerender(
+    <DebugModeProvider initial>
+      <DiagnosticText value={error} />
+    </DebugModeProvider>,
+  );
+  expect(view.container.textContent).toBe(error);
+});
+
+it.each([409, 403, 422, 503])(
+  "安装返回 %i 时仅结果未知进入轮询，拒绝提示保留到再次检查",
+  async (code) => {
+    const generation = crypto.randomUUID();
+    const status = {
+      current: "1.0.1",
+      server_configured: true,
+      executor_configured: true,
+      progress: { generation, phase: "idle" },
+    };
+    const user = userEvent.setup();
+    let reads = 0;
+    const fetcher = vi.fn(async (path: string, init: RequestInit) => {
+      if (path.endsWith("/status")) {
+        reads++;
+        return Response.json({
+          ...status,
+          progress: {
+            ...status.progress,
+            generation: reads > 1 ? crypto.randomUUID() : generation,
+          },
+        });
+      }
+      if (path.endsWith("/check")) {
+        expect(init.method).toBe("POST");
+        return Response.json({
+          ...status,
+          available: true,
+          release: {
+            version: "1.0.2",
+            minimum_version: "1.0.1",
+            schema_version: 1,
+            expires_at: "2099-01-01T00:00:00Z",
+            changelog: "修复问题",
+            security_required: false,
+            database_backward_compatible: true,
+            published: "2026-12-24",
+            image: "registry.test/demo@sha256:" + "a".repeat(64),
+          },
+        });
+      }
+      return Response.json(
+        { error: { code: "FORBIDDEN", message: "请核对更新状态" } },
+        { status: code },
+      );
+    });
+    vi.stubGlobal("fetch", fetcher);
+    render(<UpdatesPage />);
+    await user.click(await screen.findByText("检查更新"));
+    await user.click(await screen.findByText("一键更新"));
+    const timer = vi.spyOn(window, "setTimeout");
+    await user.click(screen.getByText("确认安装"));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "请核对更新状态",
+    );
+    expect(timer.mock.calls.some(([, delay]) => delay === 2000)).toBe(
+      code === 503,
+    );
+    expect(reads).toBe(1);
+    if (code === 503) {
+      expect(screen.queryByText("一键更新")).toBeNull();
+      expect(screen.getByText(/正在重新连接/)).toBeVisible();
+    } else {
+      expect(screen.getByText("一键更新")).toBeDisabled();
+      await user.click(screen.getByText("刷新状态"));
+      expect(reads).toBe(2);
+      expect(screen.getByRole("alert")).toHaveTextContent("请核对更新状态");
+      await user.click(screen.getByText("检查更新"));
+      await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+    }
+  },
+);

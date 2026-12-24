@@ -39,6 +39,8 @@ const check = status.extend({
     published: z.string(),
     changelog: z.string(),
     security_required: z.boolean(),
+    schema_version: z.literal(1),
+    expires_at: z.string(),
     database_backward_compatible: z.literal(true),
   }),
 }) satisfies z.ZodType<Schema["UpdateCheck"]>;

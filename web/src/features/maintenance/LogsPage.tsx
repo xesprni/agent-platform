@@ -23,13 +23,19 @@ import "./maintenance.css";
 export default function LogsPage() {
   const { can } = useAuth();
   const { enabled } = useDebugMode();
-  if (!can("security.audit.read"))
-    return <p role="status">仅安全管理员可以访问日志。</p>;
-  if (!enabled)
+  if (!can("security.audit.read") || !enabled)
     return (
-      <p role="status">
-        请先在<Link to="/settings">系统设置</Link>开启调试模式。
-      </p>
+      <WorkspaceFrame header={<PageHeader title="系统日志排查" />}>
+        <p role="status">
+          {!can("security.audit.read") ? (
+            "仅安全管理员可以访问日志。"
+          ) : (
+            <>
+              请先在<Link to="/settings">系统设置</Link>开启调试模式。
+            </>
+          )}
+        </p>
+      </WorkspaceFrame>
     );
   return <LogDirectory />;
 }
@@ -75,11 +81,12 @@ function LogDirectory() {
     </WorkspaceFrame>
   );
 }
+const defaultLimit = "100";
 function LogSearch({ file }: { file: string }) {
   const [level, setLevel] = useState("");
   const [keyword, setKeyword] = useState("");
   const [trace, setTrace] = useState("");
-  const [limit, setLimit] = useState("100");
+  const [limit, setLimit] = useState(defaultLimit);
   const [params, search] = useState(() => new URLSearchParams({ file, limit }));
   const results = useRequest(
     useCallback(
@@ -142,6 +149,17 @@ function LogSearch({ file }: { file: string }) {
             查询最新
           </Button>
           <Button
+            onClick={() => {
+              setLevel("");
+              setKeyword("");
+              setTrace("");
+              setLimit(defaultLimit);
+              search(new URLSearchParams({ file, limit: defaultLimit }));
+            }}
+          >
+            重置筛选
+          </Button>
+          <Button
             loading={mutation.pending}
             onClick={() =>
               void mutation.run(async () => {
@@ -171,6 +189,7 @@ function LogSearch({ file }: { file: string }) {
         ))}
       {before != null && (
         <Button
+          disabled={results.loading}
           onClick={() => {
             const next = new URLSearchParams(params);
             next.set("before", String(before));

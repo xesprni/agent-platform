@@ -428,6 +428,10 @@
   color: var(--accent-foreground);
   border-color: var(--accent-border);
 }
+.topbar .debug-toggle[aria-pressed="true"]:hover {
+  background: var(--accent-hover);
+  color: var(--primary-foreground);
+}
 .debug-trace {
   display: inline-flex;
   align-items: center;
@@ -441,6 +445,14 @@
   }
 }
 @media (max-width: 700px) {
+  .topbar:has(.debug-toggle[aria-pressed="true"]) .brand > svg {
+    display: block;
+  }
+  .topbar:has(.debug-toggle[aria-pressed="true"]) .brand {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    justify-content: center;
+  }
   .topbar .debug-toggle[aria-pressed="false"] span,
   .topbar:has(.debug-toggle[aria-pressed="true"]) .brand span {
     display: none;

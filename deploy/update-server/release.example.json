@@ -1,4 +1,6 @@
 {
+  "schema_version": 1,
+  "expires_at": "2027-12-24T00:00:00Z",
   "version": "1.0.1",
   "minimum_version": "1.0.0",
   "image": "registry.example.com/team/platform@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",

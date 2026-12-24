@@ -4,11 +4,12 @@
 命中行再按序列化字节截断。下载锁定已打开的描述符和初始大小，不跟随追加。
 """
 
+import asyncio
 import json
 import os
 import re
 import stat
-from collections.abc import Iterator
+from collections.abc import AsyncIterator
 from contextlib import closing
 from enum import StrEnum
 from pathlib import Path
@@ -59,12 +60,25 @@ class LogPage(BaseModel):
     before: int | None
 
 
+def open_directory(path: Path) -> int:
+    """通过目录描述符检查属主与权限，由调用方关闭。"""
+    parent = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        info = os.fstat(parent)
+        if info.st_uid != os.geteuid() or info.st_mode & 0o022:
+            raise PermissionError
+        return parent
+    except BaseException:
+        os.close(parent)
+        raise
+
+
 def open_regular(path: Path, *, append: bool = False) -> BinaryIO:
     """目录和文件均拒绝软链，打开后核对类型、属主、权限和硬链接数。
 
     O_NONBLOCK 避免检查类型前被 FIFO 挂起。部署方须保护父目录不可被替换。
     """
-    parent = os.open(path.parent, os.O_DIRECTORY | os.O_NOFOLLOW)
+    parent = open_directory(path.parent)
     try:
         flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND if append else os.O_RDONLY
         fd = os.open(path.name, flags | os.O_NONBLOCK | os.O_NOFOLLOW, 0o600, dir_fd=parent)
@@ -96,7 +110,7 @@ class LogReader:
         names = []
         directory = None
         try:
-            directory = os.open(self.directory, os.O_DIRECTORY | os.O_NOFOLLOW)
+            directory = open_directory(self.directory)
             with os.scandir(directory) as entries:
                 for entry in entries:
                     if LogLimits.FILE.fullmatch(entry.name):
@@ -137,7 +151,7 @@ class LogReader:
         cursor = start + len(raw)
         if start:
             index = raw.find(b"\n")
-            if index < 0:
+            if index < 0 or index == len(raw) - 1:
                 return LogPage(lines=[], before=start)
             raw = raw[index + 1 :]
         for part in reversed(raw.splitlines(keepends=True)):
@@ -163,10 +177,15 @@ class LogReader:
         return LogPage(lines=lines, before=cursor or None)
 
 
-def chunks(stream: BinaryIO) -> Iterator[bytes]:
-    """下载只读快照长度，客户端中途断开亦由响应生命周期关闭文件。"""
-    with stream:
+async def chunks(stream: BinaryIO) -> AsyncIterator[bytes]:
+    """按首次打开的长度读取，正常读完、取消或异步生成器关闭时释放描述符。"""
+    try:
         remaining = os.fstat(stream.fileno()).st_size
-        while remaining and (part := stream.read(min(remaining, LogLimits.CHUNK))):
+        while remaining:
+            part = await asyncio.to_thread(stream.read, min(remaining, LogLimits.CHUNK))
+            if not part:
+                return
             remaining -= len(part)
             yield part
+    finally:
+        stream.close()

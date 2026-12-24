@@ -1,16 +1,19 @@
 """类型化运行配置；密钥由部署环境注入，不写入数据库或版本快照。"""
 
+import json
+from ipaddress import ip_address
 from pathlib import Path
-from typing import Final, Literal, Self
+from typing import Annotated, Final, Literal, Self
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 from agent_platform.bootstrap.engine import ODBC_DRIVER, DatabaseEngine, application_url
 from agent_platform.modules.agent_cli.contracts import CliDeployment
 from agent_platform.modules.agents.grafana_mcp import GrafanaMCP
 from agent_platform.modules.identity.constants import SecurityDefaults
+from agent_platform.modules.updates.contracts import validate_public_key, validate_token
 from agent_platform.shared.branding import DeploymentEnvironment
 
 
@@ -53,11 +56,53 @@ class Settings(MigrationOptions):
     log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
     update_server_url: str = ""
     update_signing_public_key: str = ""
-    update_allowed_image_prefixes: tuple[str, ...] = ()
-    update_test_private_ips: tuple[str, ...] = ()
+    update_allowed_image_prefixes: Annotated[tuple[str, ...], NoDecode] = ()
+    update_test_private_ips: Annotated[tuple[str, ...], NoDecode] = ()
     update_executor_socket: Path | None = None
     update_executor_token: SecretStr | None = Field(default=None, repr=False, min_length=32)
     update_timeout_seconds: float = Field(default=10, gt=0, le=30)
+
+    @field_validator("update_allowed_image_prefixes", "update_test_private_ips", mode="before")
+    @classmethod
+    def update_lists(cls, value: object) -> object:
+        """环境源先保留原文，避免在归一化空配置前触发 JSON 解析。"""
+        if isinstance(value, str):
+            return json.loads(value) if value.strip() else ()
+        return value
+
+    @field_validator("update_server_url", "update_signing_public_key", mode="before")
+    @classmethod
+    def clean_update_string(cls, value: object) -> object:
+        return value.strip() if isinstance(value, str) else value
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def clean_level(cls, value: object) -> object:
+        return (value.strip().upper() or "INFO") if isinstance(value, str) else value
+
+    @field_validator("log_dir", mode="before")
+    @classmethod
+    def clean_log_dir(cls, value: object) -> object:
+        return (value.strip() or Path("var/logs")) if isinstance(value, str) else value
+
+    @field_validator("update_executor_token", "update_executor_socket", mode="before")
+    @classmethod
+    def empty_executor(cls, value: object) -> object:
+        return None if isinstance(value, str) and not value.strip() else value
+
+    @model_validator(mode="after")
+    def maintenance_settings(self) -> Self:
+        """私网例外只允许隔离 TEST 部署，硬阻断仍由出站策略执行。"""
+        if self.update_test_private_ips and self.environment != DeploymentEnvironment.TEST:
+            raise ValueError("仅测试环境可以配置更新测试地址")
+        self.update_test_private_ips = tuple(
+            str(ip_address(item.strip())) for item in self.update_test_private_ips
+        )
+        if self.update_signing_public_key:
+            validate_public_key(self.update_signing_public_key)
+        if self.update_executor_token:
+            validate_token(self.update_executor_token.get_secret_value())
+        return self
 
     database_engine: DatabaseEngine = DatabaseEngine.MYSQL
     database_driver: str | None = None

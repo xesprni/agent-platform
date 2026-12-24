@@ -1,9 +1,13 @@
 """受限 Unix 套接字服务。安装相同版本的 agent-platform 后在项目根目录运行。"""
 
+import argparse
+import asyncio
 import hmac
 import os
+import re
 import socket
 import stat
+import time
 
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
@@ -15,10 +19,11 @@ from agent_platform.modules.updates.contracts import (
     Progress,
     ReleaseLimits,
     authenticate_body,
+    bearer,
 )
 from agent_platform.shared.contracts import DomainError
 
-from .compose import Compose, HostSettings
+from .compose import Compose, HostSettings, trusted_path
 from .engine import Engine
 
 
@@ -32,7 +37,7 @@ def create_executor(engine: Engine) -> FastAPI:
 
     def authorize(request: Request) -> None:
         supplied = request.headers.get("authorization", "").encode()
-        if not hmac.compare_digest(supplied, f"Bearer {token}".encode()):
+        if not hmac.compare_digest(supplied, f"Bearer {bearer(token)}".encode()):
             raise HTTPException(403)
 
     @app.get("/status")
@@ -44,12 +49,18 @@ def create_executor(engine: Engine) -> FastAPI:
     async def apply(request: Request) -> Progress:
         authorize(request)
         body = await request.body()
-        if not hmac.compare_digest(
-            request.headers.get("x-signature", "").encode(), authenticate_body(token, body).encode()
+        stamp = request.headers.get("x-timestamp", "")
+        if (
+            not re.fullmatch("[0-9]{10}", stamp)
+            or abs(int(time.time()) - int(stamp)) > ReleaseLimits.CLOCK_SKEW
+            or not hmac.compare_digest(
+                request.headers.get("x-signature", "").encode(),
+                authenticate_body(token, body, stamp).encode(),
+            )
         ):
             raise HTTPException(403)
         try:
-            return engine.accept(Instruction.model_validate_json(body))
+            return await asyncio.to_thread(engine.accept, Instruction.model_validate_json(body))
         except DomainError as error:
             raise HTTPException(error.status_code) from None
         except ValidationError:
@@ -60,10 +71,17 @@ def create_executor(engine: Engine) -> FastAPI:
 
 def main() -> None:
     """先获取项目锁再绑定私有目录中的套接字，目录由部署者设置所属组。"""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--initialize", action="store_true", help="首次从批准的运行镜像建立宿主基线后退出"
+    )
+    initialize = parser.parse_args().initialize
     settings = HostSettings()
+    if initialize:
+        Engine(settings, Compose(settings), initialize=True).close()
+        return
     path = settings.executor_socket
-    if not path.is_absolute() or path.parent.is_symlink() or path.parent.stat().st_mode & 0o022:
-        raise ValueError("请使用仅宿主服务可写的绝对套接字目录")
+    trusted_path(path.parent, directory=True, socket_parent=True)
     engine = Engine(settings, Compose(settings))
     try:
         if path.exists() and stat.S_ISSOCK(path.lstat().st_mode):

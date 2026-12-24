@@ -16,7 +16,7 @@ from agent_platform.adapters.valkey_cluster import ValkeyBrokerTransport
 from agent_platform.bootstrap.broker import BrokerOptions, TaskQueue
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
-from agent_platform.bootstrap.file_logging import configure_logging
+from agent_platform.bootstrap.file_logging import configure_logging, stop_logging
 from agent_platform.bootstrap.valkey import ValkeyClusterConfig
 from agent_platform.entrypoints.worker.beat import BeatDefaults, DistributedBeatScheduler
 from agent_platform.entrypoints.worker.consumer_health import register_consumer_health
@@ -157,6 +157,7 @@ def worker_process_init(**kwargs: object) -> None:
     # 使用 SDK 导出的初始化函数，Linux fork 重复调用亦保持同一应用注册表。
     from celery.app.trace import setup_worker_optimizations
 
+    configure_logging(settings, LogRole.WORKER)
     setup_worker_optimizations(current_app._get_current_object())
     _process = ProcessWorker()
 
@@ -169,6 +170,7 @@ def worker_process_shutdown(**kwargs: object) -> None:
         _process.loop.run(_process.close())
         _process.loop.close()
         _process = None
+    stop_logging()
 
 
 async def _execute(run_id: str, kind: str) -> None:

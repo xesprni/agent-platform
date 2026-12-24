@@ -1,6 +1,8 @@
 """管理员检查与提交。无后台检查或自动执行，清单与执行器使用隔离的客户端。"""
 
 import asyncio
+import time
+from collections import OrderedDict
 from ipaddress import ip_address
 from urllib.parse import urlsplit
 
@@ -17,6 +19,7 @@ from agent_platform.modules.updates.contracts import (
     ReleaseLimits,
     SignedRelease,
     authenticate_body,
+    bearer,
 )
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.network import pin_resolved_url, validate_resolved_target
@@ -49,7 +52,14 @@ class UpdateService:
             and settings.update_allowed_image_prefixes
         )
         limits = httpx.Limits(max_connections=4, max_keepalive_connections=0)
-        self.http = httpx.AsyncClient(trust_env=False, limits=limits)
+        self.http = httpx.AsyncClient(
+            trust_env=False,
+            limits=limits,
+            timeout=settings.update_timeout_seconds,
+            follow_redirects=False,
+        )
+        self.status_audits: OrderedDict[tuple[str, int], float] = OrderedDict()
+        self.audit_lock = asyncio.Lock()
         self.executor = None
         self.token = ""
         path = settings.update_executor_socket
@@ -59,7 +69,9 @@ class UpdateService:
                 transport=httpx.AsyncHTTPTransport(uds=str(path), limits=limits, trust_env=False),
                 base_url="http://updater",
                 trust_env=False,
-                headers={"Authorization": f"Bearer {self.token}"},
+                timeout=settings.update_timeout_seconds,
+                follow_redirects=False,
+                headers={"Authorization": f"Bearer {bearer(self.token)}"},
             )
 
     async def close(self) -> None:
@@ -104,12 +116,26 @@ class UpdateService:
             for address in addresses
         ):
             raise DomainError("SSRF_BLOCKED", "更新服务必须使用公开网络地址", 422)
-        pinned, host = pin_resolved_url(url, addresses)
+        # 仅连接故障切换地址。所有候选先整体校验，每次拨号共享总截止时间。
+        for index, address in enumerate(addresses):
+            try:
+                return await self._read_address(
+                    url, address, self.settings.update_timeout_seconds / len(addresses)
+                )
+            except (httpx.ConnectError, httpx.ConnectTimeout):
+                if index + 1 == len(addresses):
+                    raise
+        raise ValueError("没有可用地址")
+
+    async def _read_address(self, url: str, address: str, connect_seconds: float) -> bytes:
+        parsed = urlsplit(url)
+        pinned, host = pin_resolved_url(url, (address,))
         body = bytearray()
         async with self.http.stream(
             "GET",
             pinned,
             headers={"Host": host, "Accept-Encoding": "identity"},
+            timeout=httpx.Timeout(self.settings.update_timeout_seconds, connect=connect_seconds),
             extensions={"sni_hostname": parsed.hostname},
         ) as response:
             response.raise_for_status()
@@ -148,8 +174,15 @@ class UpdateService:
             available=available,
         )
 
+    def require_executor(self) -> httpx.AsyncClient:
+        """在审计和出站访问前拒绝尚未配置执行器的安装。"""
+        if not self.executor:
+            raise DomainError("UPDATE_EXECUTOR_DISABLED", "请先配置本机更新执行器", 409)
+        return self.executor
+
     async def prepare(self, command: ApplyUpdate) -> Instruction:
         """再次获取并验签，确认与点击时一致，不信任浏览器提供的镜像。"""
+        self.require_executor()
         signed, available = await self._manifest()
         if (
             not available
@@ -161,16 +194,17 @@ class UpdateService:
 
     async def submit(self, instruction: Instruction) -> Progress:
         """只发送一次，网络故障时由用户查询结果，禁止重发。"""
-        if not self.executor:
-            raise DomainError("UPDATE_EXECUTOR_DISABLED", "请先配置本机更新执行器", 409)
+        executor = self.require_executor()
+        timestamp = str(int(time.time()))
         body = instruction.model_dump_json().encode()
         try:
             async with asyncio.timeout(self.settings.update_timeout_seconds):
-                response = await self.executor.post(
+                response = await executor.post(
                     "/apply",
                     content=body,
                     headers={
-                        "X-Signature": authenticate_body(self.token, body),
+                        "X-Timestamp": timestamp,
+                        "X-Signature": authenticate_body(self.token, body, timestamp),
                         "Content-Type": "application/json",
                     },
                 )
@@ -178,7 +212,15 @@ class UpdateService:
                     raise DomainError(
                         "UPDATE_CONFLICT", "系统正在更新或检查结果已过期，请刷新进度", 409
                     )
-                return Progress.model_validate_json(response.raise_for_status().content)
+                if response.is_client_error:
+                    raise DomainError(
+                        "UPDATE_REJECTED",
+                        "执行器拒绝了安装，请检查授权与版本配置",
+                        response.status_code,
+                    )
+                if response.status_code != 202:
+                    raise ValueError
+                return Progress.model_validate_json(response.content)
         except (httpx.HTTPError, TimeoutError, OSError, ValueError):
             raise DomainError(
                 "UPDATE_RESULT_UNKNOWN", "未收到更新回执，请查看进度，勿重复提交", 503

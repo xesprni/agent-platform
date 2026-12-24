@@ -7,7 +7,7 @@ import base64
 import hmac
 import json
 import re
-from datetime import date
+from datetime import UTC, date, datetime
 from enum import StrEnum
 from typing import Final, Literal
 from uuid import UUID
@@ -24,6 +24,9 @@ class ReleaseLimits:
 
     BYTES: Final = 64 << 10
     COMMAND_BYTES: Final = BYTES * 2
+    EVENTS: Final = 16
+    CLOCK_SKEW: Final = 30
+    DOMAIN: Final = b"agent-platform/release/v1\0"
     VERSION = re.compile(
         r"(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)"
         r"(?:-([0-9A-Za-z-]+(?:\.[0-9A-Za-z-]+)*))?"
@@ -67,6 +70,8 @@ class Release(BaseModel):
     """签名覆盖所有字段。日期使用 ISO 8601 日历日期。"""
 
     model_config = ConfigDict(extra="forbid", frozen=True, strict=True)
+    schema_version: Literal[1]
+    expires_at: str = Field(pattern=r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
     version: str = Field(max_length=64)
     minimum_version: str = Field(max_length=64)
     image: str = Field(max_length=350)
@@ -74,6 +79,24 @@ class Release(BaseModel):
     changelog: str = Field(min_length=1, max_length=12000)
     security_required: bool
     database_backward_compatible: Literal[True]
+
+    @field_validator("schema_version", mode="before")
+    @classmethod
+    def require_schema(cls, value: object) -> object:
+        if type(value) is not int:
+            raise ValueError("清单协议版本必须为整数")
+        return value
+
+    @field_validator("expires_at")
+    @classmethod
+    def valid_expiry(cls, value: str) -> str:
+        datetime.fromisoformat(value)
+        return value
+
+    def require_fresh(self) -> None:
+        """签名有效仍须检查失效时间，拒绝长期重放的旧清单。"""
+        if datetime.fromisoformat(self.expires_at) <= datetime.now(UTC):
+            raise DomainError("UPDATE_EXPIRED", "更新清单已过期，请联系发布方", 409)
 
     @field_validator("database_backward_compatible", mode="before")
     @classmethod
@@ -97,9 +120,12 @@ class Release(BaseModel):
 
     def canonical(self) -> bytes:
         """规范化 UTF-8 JSON，不允许未知字段、隐式默认值或空白差异。"""
-        return json.dumps(
-            self.model_dump(), ensure_ascii=False, sort_keys=True, separators=(",", ":")
-        ).encode()
+        return (
+            ReleaseLimits.DOMAIN
+            + json.dumps(
+                self.model_dump(), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+            ).encode()
+        )
 
 
 class SignedRelease(BaseModel):
@@ -118,6 +144,7 @@ class SignedRelease(BaseModel):
             raise DomainError(
                 "UPDATE_SIGNATURE_INVALID", "更新清单签名无效，请核对发布公钥", 422
             ) from None
+        self.release.require_fresh()
         approve_image(self.release.image, prefixes)
         installed = precedence(current)
         target = precedence(self.release.version)
@@ -152,7 +179,7 @@ class Progress(BaseModel):
     generation: UUID
     phase: Phase
     target: str | None = None
-    events: tuple[str, ...] = ()
+    events: tuple[str, ...] = Field(default=(), max_length=ReleaseLimits.EVENTS)
     manual_recovery: bool = False
 
 
@@ -174,6 +201,26 @@ class Instruction(BaseModel):
     generation: UUID
 
 
-def authenticate_body(token: str, body: bytes) -> str:
-    """路径与请求体一起认证。持久化的代号作为一次性防重放条件。"""
-    return hmac.digest(token.encode(), b"POST /apply\n" + body, "sha256").hex()
+def validate_public_key(value: str) -> str:
+    """配置只接受标准 Base64 编码的 32 字节 Ed25519 原始公钥。"""
+    raw = base64.b64decode(value, validate=True)
+    if len(raw) != 32 or base64.b64encode(raw).decode() != value:
+        raise ValueError("发布公钥格式无效")
+    return value
+
+
+def validate_token(value: str) -> None:
+    """口令不得包含控制符、非 ASCII 字符或空白。"""
+    if not value.isascii() or not value.isprintable() or any(c.isspace() for c in value):
+        raise ValueError("执行器口令应为无空白的可打印 ASCII")
+
+
+def bearer(token: str) -> str:
+    """认证值和签名密钥使用不同派生域，认证头不携带根口令。"""
+    return hmac.digest(token.encode(), b"agent-platform/updater/bearer/v1", "sha256").hex()
+
+
+def authenticate_body(token: str, body: bytes, timestamp: str) -> str:
+    """同时认证方法、路径、秒级时间戳与正文，代号用于窗口内的单次消费。"""
+    key = hmac.digest(token.encode(), b"agent-platform/updater/signature/v1", "sha256")
+    return hmac.digest(key, b"POST /apply\n" + timestamp.encode() + b"\n" + body, "sha256").hex()

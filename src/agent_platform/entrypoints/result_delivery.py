@@ -53,4 +53,5 @@ async def serve() -> None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.WARNING)
     asyncio.run(serve())

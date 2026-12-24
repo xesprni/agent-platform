@@ -13,6 +13,7 @@ COPY sql/ sql/
 RUN uv sync --locked --no-dev --no-editable --no-cache
 
 FROM ${PYTHON_IMAGE} AS runtime
+LABEL org.opencontainers.image.version="1.0.1"
 WORKDIR /app
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1 \

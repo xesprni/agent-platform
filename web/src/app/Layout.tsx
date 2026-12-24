@@ -1,5 +1,5 @@
 /** 共享应用壳层。桌面支持经典与浮动两种导航模式，窄屏使用站内抽屉。 */
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useEffect, useId, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   LogOut,
@@ -33,6 +33,8 @@ function WorkspaceNavigation({ onNavigate }: NavigationProps) {
   const { pathname } = useLocation();
   const auth = useAuth();
   const { enabled } = useDebugMode();
+  const advancedId = useId();
+  const viewingLogs = navigationMatches("/system/logs", pathname);
   const visibleNavigation = advanced
     .map((group) => ({
       ...group,
@@ -70,9 +72,14 @@ function WorkspaceNavigation({ onNavigate }: NavigationProps) {
             </Link>
           ))}
         {enabled && auth.can("security.audit.read") && (
-          <Link to="/system/logs" onClick={onNavigate}>
-            <ScrollText size={16} />
-            系统日志排查
+          <Link
+            to="/system/logs"
+            onClick={onNavigate}
+            className={viewingLogs ? "active" : undefined}
+            aria-current={viewingLogs ? "page" : undefined}
+          >
+            <ScrollText size={16} aria-hidden="true" />
+            <span>系统日志排查</span>
           </Link>
         )}
       </div>
@@ -80,33 +87,38 @@ function WorkspaceNavigation({ onNavigate }: NavigationProps) {
         variant="quiet"
         className="advanced-toggle"
         aria-expanded={expanded}
+        aria-controls={advancedId}
         onClick={() => setExpanded(!expanded)}
       >
         高级能力
         <ChevronDown size={16} aria-hidden="true" />
       </Button>
-      {expanded &&
-        visibleNavigation.map((group) => (
-          <div className="navigation-group" key={group.title}>
-            <p className="navigation-group-title">{group.title}</p>
-            {group.items.map((item) => (
-              <Link
-                key={item.path}
-                to={item.path}
-                onClick={onNavigate}
-                className={
-                  navigationMatches(item.path, pathname) ? "active" : undefined
-                }
-                aria-current={
-                  navigationMatches(item.path, pathname) ? "page" : undefined
-                }
-              >
-                <item.icon size={16} aria-hidden="true" />
-                <span>{item.title}</span>
-              </Link>
-            ))}
-          </div>
-        ))}
+      <div id={advancedId} hidden={!expanded}>
+        {expanded &&
+          visibleNavigation.map((group) => (
+            <div className="navigation-group" key={group.title}>
+              <p className="navigation-group-title">{group.title}</p>
+              {group.items.map((item) => (
+                <Link
+                  key={item.path}
+                  to={item.path}
+                  onClick={onNavigate}
+                  className={
+                    navigationMatches(item.path, pathname)
+                      ? "active"
+                      : undefined
+                  }
+                  aria-current={
+                    navigationMatches(item.path, pathname) ? "page" : undefined
+                  }
+                >
+                  <item.icon size={16} aria-hidden="true" />
+                  <span>{item.title}</span>
+                </Link>
+              ))}
+            </div>
+          ))}
+      </div>
     </nav>
   );
 }
@@ -179,7 +191,7 @@ export function Layout() {
               variant="quiet"
               onClick={() => setOpenAtPath(location.pathname)}
             >
-              <Menu size={20} />
+              <Menu size={20} aria-hidden="true" />
             </IconButton>
           </span>
           <NavLink
@@ -199,7 +211,7 @@ export function Layout() {
             aria-pressed={debug.enabled}
             onClick={() => debug.setEnabled(!debug.enabled)}
           >
-            <Bug size={16} />
+            <Bug size={16} aria-hidden="true" />
             <span>{debug.enabled ? "调试模式已开启" : "调试模式"}</span>
           </Button>
           <ThemeMenu />

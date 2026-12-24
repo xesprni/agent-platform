@@ -7,6 +7,7 @@ import logging
 import multiprocessing
 import os
 import stat
+import time
 from pathlib import Path
 from threading import Event
 from uuid import uuid4
@@ -29,13 +30,14 @@ from agent_platform.modules.updates.contracts import (
     ReleaseLimits,
     approve_image,
     authenticate_body,
+    bearer,
     precedence,
 )
 from agent_platform.modules.updates.service import UpdateService
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.request_context import write_event
 from deploy.updater.__main__ import create_executor
-from deploy.updater.compose import HostSettings
+from deploy.updater.compose import HostSettings, Installed
 from deploy.updater.engine import Engine
 from tools.release_manifest import sign
 
@@ -46,6 +48,8 @@ KEY = Ed25519PrivateKey.generate()
 PUBLIC = base64.b64encode(KEY.public_key().public_bytes_raw()).decode()
 TOKEN = os.urandom(32).hex()
 RELEASE = Release(
+    schema_version=1,
+    expires_at="2099-01-01T00:00:00Z",
     version="1.0.2",
     minimum_version="1.0.1",
     published="2026-12-24",
@@ -78,6 +82,7 @@ def writer(directory: Path) -> None:
             "http.request.completed",
             {"trace_id": str(uuid4()), "status": 200, "cookie": "unsafe"},
         )
+    logger.handlers[0].close()
 
 
 def test_multiprocess_rotation_and_cursor(tmp_path):
@@ -121,6 +126,7 @@ def test_redaction_and_unsafe_files(tmp_path):
             extra={"oauth": {"token": "hidden"}},
         )
     logger.warning({"cookie": "hidden", "access_token": "hidden", "credentials": ["hidden"]})
+    logger.handlers[0].close()
     reader = LogReader(tmp_path)
     content = (tmp_path / "api.log").read_text()
     assert "hidden" not in content and "异常" in content
@@ -234,16 +240,17 @@ class FakeCompose:
         self.switched = []
         self.checked = []
         self.gate = Event()
+        self.running = Installed(PREVIOUS, __version__)
 
-    def snapshot(self, version: str) -> str:
-        assert version == __version__
-        return PREVIOUS
+    def snapshot(self) -> Installed:
+        return self.running
 
-    def pull(self, image: str) -> None:
+    def pull(self, image: Installed) -> None:
         assert self.gate.wait(5)
 
-    def switch(self, image: str) -> None:
-        self.switched.append(image)
+    def switch(self, image: Installed) -> None:
+        self.running = image
+        self.switched.append(image.image)
 
     def verify(self, version: str) -> None:
         self.checked.append(version)
@@ -264,7 +271,7 @@ def host(path: Path) -> HostSettings:
 @pytest.mark.parametrize("fail", [False, True])
 async def test_executor_auth_cas_and_recovery(tmp_path, fail):
     docker = FakeCompose(fail)
-    engine = Engine(host(tmp_path), docker)
+    engine = Engine(host(tmp_path), docker, initialize=True)
     with pytest.raises(BlockingIOError):
         Engine(host(tmp_path), docker)
     command = Instruction(
@@ -277,7 +284,18 @@ async def test_executor_auth_cas_and_recovery(tmp_path, fail):
         assert (await client.get("/status")).status_code == 403
         client.headers["Authorization"] = f"Bearer {TOKEN}"
         assert (await client.post("/apply", content=body)).status_code == 403
-        client.headers["X-Signature"] = authenticate_body(TOKEN, body)
+        assert (await client.get("/status")).status_code == 403
+        client.headers["Authorization"] = f"Bearer {bearer(TOKEN)}"
+        assert (await client.get("/status")).status_code == 200
+        for delta in (-60, 60):
+            stamp = str(int(time.time()) + delta)
+            client.headers["X-Timestamp"] = stamp
+            client.headers["X-Signature"] = authenticate_body(TOKEN, body, stamp)
+            assert (await client.post("/apply", content=body)).status_code == 403
+        stamp = str(int(time.time()))
+        client.headers["X-Timestamp"] = stamp
+        assert (await client.post("/apply", content=body)).status_code == 403
+        client.headers["X-Signature"] = authenticate_body(TOKEN, body, stamp)
         assert (await client.post("/apply", content=body + b" ")).status_code == 403
         replies = await asyncio.gather(*(client.post("/apply", content=body) for _ in range(2)))
         assert sorted(r.status_code for r in replies) == [202, 409]
@@ -293,6 +311,14 @@ async def test_executor_auth_cas_and_recovery(tmp_path, fail):
     journal = tmp_path / ".platform-update.json"
     assert TOKEN not in journal.read_text() and "secret" not in journal.read_text()
     state = json.loads(journal.read_text())
+    assert state["highest_installed_version"] == (__version__ if fail else RELEASE.version)
+    # 构造切换后、安装成功落盘前崩溃的独立快照。
+    state.update(
+        installed_version=__version__,
+        installed_image=PREVIOUS,
+        highest_installed_version=__version__,
+        consecutive_failures=0,
+    )
     state["progress"]["phase"] = "verifying"
     journal.write_text(json.dumps(state))
     resumed = Engine(host(tmp_path), docker)
@@ -322,6 +348,10 @@ async def test_access_and_security_audit(tmp_path):
         assert (await client.get("diagnostics/logs")).status_code == 403
         assert (await client.get("system/updates/status")).status_code == 403
         actor = actor.model_copy(update={"permissions": HumanPermissions.ADMIN, "is_admin": True})
+        assert (await client.get("diagnostics/logs")).status_code == 403
+        assert (await client.get("system/updates/status")).status_code == 403
+        assert (await client.post("system/updates/check")).status_code == 403
+        actor = actor.model_copy(update={"tenant_id": "default"})
         assert (await client.get("diagnostics/logs")).status_code == 200
         assert session.add.call_args.args[0].category == "security"
         session.commit.assert_awaited_once()
@@ -358,7 +388,7 @@ def test_failed_recovery_blocks_replay(tmp_path):
 
     deployment = Broken()
     deployment.gate.set()
-    engine = Engine(host(tmp_path), deployment)
+    engine = Engine(host(tmp_path), deployment, initialize=True)
     command = Instruction(
         manifest=sign(RELEASE, KEY), current=__version__, generation=engine.progress.generation
     )

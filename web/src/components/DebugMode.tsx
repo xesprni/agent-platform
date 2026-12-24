@@ -1,10 +1,19 @@
 /** 调试偏好只控制显示。状态切换不重建业务组件或授予服务端权限。 */
-import { createContext, useContext, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  type ReactNode,
+} from "react";
 import { Copy, Check } from "lucide-react";
 import { IconButton } from "./Button";
 
 class DebugPreference {
   static readonly key = "agent-platform.debug-mode";
+  static readonly owner = "agent-platform.debug-owner";
   static read() {
     try {
       return localStorage.getItem(this.key) === "true";
@@ -16,9 +25,11 @@ class DebugPreference {
 const DebugContext = createContext<{
   enabled: boolean;
   setEnabled: (value: boolean) => void;
+  bindAccount: (value: string | null) => void;
 }>({
   enabled: false,
   setEnabled: () => {},
+  bindAccount: () => {},
 });
 export function DebugModeProvider({
   children,
@@ -28,16 +39,59 @@ export function DebugModeProvider({
   initial?: boolean;
 }) {
   const [enabled, change] = useState(() => initial ?? DebugPreference.read());
+  const account = useRef<string | null>(null);
+  // 身份更新和调试偏好同批生效，刷新同一账号时继续使用已有偏好。
+  const bindAccount = useCallback((owner: string | null) => {
+    const previous = account.current;
+    account.current = owner;
+    try {
+      if (
+        owner === null ||
+        (previous !== null && previous !== owner) ||
+        (localStorage.getItem(DebugPreference.key) === "true" &&
+          localStorage.getItem(DebugPreference.owner) !== owner)
+      ) {
+        change(false);
+        localStorage.removeItem(DebugPreference.key);
+        localStorage.removeItem(DebugPreference.owner);
+      }
+    } catch {
+      if (owner === null || previous !== owner) change(false);
+    }
+  }, []);
+  useEffect(() => {
+    function sync(event: StorageEvent) {
+      if (
+        event.key !== null &&
+        event.key !== DebugPreference.key &&
+        event.key !== DebugPreference.owner
+      )
+        return;
+      try {
+        const matching =
+          !account.current ||
+          account.current === localStorage.getItem(DebugPreference.owner);
+        change(matching && event.key !== null && DebugPreference.read());
+      } catch {
+        change(false);
+      }
+    }
+    window.addEventListener("storage", sync);
+    return () => window.removeEventListener("storage", sync);
+  }, []);
   const setEnabled = (value: boolean) => {
     change(value);
     try {
+      if (value && account.current)
+        localStorage.setItem(DebugPreference.owner, account.current);
       localStorage.setItem(DebugPreference.key, String(value));
+      if (!value) localStorage.removeItem(DebugPreference.owner);
     } catch {
       /* 隐私窗口仅保留本次会话状态。 */
     }
   };
   return (
-    <DebugContext.Provider value={{ enabled, setEnabled }}>
+    <DebugContext.Provider value={{ enabled, setEnabled, bindAccount }}>
       {children}
     </DebugContext.Provider>
   );
@@ -65,6 +119,10 @@ export function shortReference(value: string) {
 /** 只清理展示文本。协议字段、路由、业务草稿与 API 错误对象保持原值。 */
 export function publicText(text: string) {
   return text
+    .replace(
+      /[（(](?:HTTP[ _]\d{3}|(?!(?:API|CLI|AI|SQL|URL|HTTP|JSON|HTTPS|MCP|UI|ID|SDK|IP)[）)])[A-Z]{2,})[）)]/g,
+      "",
+    )
     .replace(/（(?:[A-Z][A-Z0-9_]* · [^）]+|[A-Z0-9]+_[A-Z0-9_]+)）/g, "")
     .replace(/(?:trace[_ ]?id|追踪号|关联标识)\s*[:：=]\s*[^\s，。；）]+/gi, "")
     .replace(

@@ -1,6 +1,10 @@
 /** 使用执行器代号约束确认。重启断连时仅轮询状态，不重试提交。 */
 import { useState, useEffect, useRef, useCallback } from "react";
-import { errorMessage } from "../../api/client";
+import {
+  errorMessage,
+  ApiError,
+  ResponseContractError,
+} from "../../api/client";
 import {
   maintenance,
   inProgress,
@@ -29,6 +33,7 @@ export function useUpdates() {
     if (check) {
       setChecked(undefined);
       setSubmitError("");
+      submittedGeneration.current = undefined;
       polls.current = 0;
     }
     try {
@@ -42,7 +47,10 @@ export function useUpdates() {
       if (release) setChecked(release);
       if (result.progress) {
         setWatch(inProgress(result.progress));
-        if (result.progress.generation !== submittedGeneration.current)
+        if (
+          submittedGeneration.current &&
+          result.progress.generation !== submittedGeneration.current
+        )
           setSubmitError("");
       }
     } catch (cause) {
@@ -83,7 +91,6 @@ export function useUpdates() {
     active.current = request;
     setPending(true);
     try {
-      submittedGeneration.current = checked.progress.generation;
       const progress = await maintenance.apply(
         {
           generation: checked.progress.generation,
@@ -95,16 +102,27 @@ export function useUpdates() {
       if (!request.signal.aborted) {
         setStatus({ ...checked, progress });
         setError("");
-      }
-    } catch (cause) {
-      if (!request.signal.aborted) setSubmitError(errorMessage(cause));
-    } finally {
-      if (!request.signal.aborted) {
         setChecked(undefined);
         polls.current = 0;
-        setPending(false);
+        setWatch(inProgress(progress));
+      }
+    } catch (cause) {
+      if (request.signal.aborted) return;
+      // 确定拒绝保留原确认内容与提示，只有可能已提交的请求才通过状态核验。
+      setSubmitError(errorMessage(cause));
+      const unknown =
+        (cause instanceof ApiError && cause.status >= 500) ||
+        cause instanceof TypeError ||
+        cause instanceof ResponseContractError ||
+        (cause instanceof DOMException && cause.name === "TimeoutError");
+      if (unknown) {
+        submittedGeneration.current = checked.progress.generation;
+        setChecked(undefined);
+        polls.current = 0;
         setWatch(true);
       }
+    } finally {
+      if (!request.signal.aborted) setPending(false);
     }
   };
   return {

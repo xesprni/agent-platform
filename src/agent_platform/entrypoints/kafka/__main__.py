@@ -1,6 +1,7 @@
 """旧 Kafka 结果输出进程；触发器输入使用独立 kafka_triggers 入口。"""
 
 import asyncio
+import logging
 
 from agent_platform.adapters.kafka.config import KafkaSettings
 from agent_platform.bootstrap.config import Settings
@@ -24,4 +25,5 @@ async def main() -> None:
 
 
 if __name__ == "__main__":
+    logging.basicConfig(level=logging.WARNING)
     asyncio.run(main())
