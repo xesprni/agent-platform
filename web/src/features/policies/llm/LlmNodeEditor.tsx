@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../../components/DebugMode";
 /** LLM 卡片装配：一个策略草稿拥有节点配置和资产快照，本地状态只保存未应用选择。 */
 import { useState, type ReactNode } from "react";
 import { z } from "zod";
@@ -231,7 +232,12 @@ export function LlmNodeEditor({
               { label: "固定连接", value: model.asset_id },
               {
                 label: "修订",
-                value: `r${model.revision} · ${model.digest.slice(0, 12)}`,
+                value: (
+                  <>
+                    r{model.revision}
+                    <DebugOnly> · {model.digest.slice(0, 12)}</DebugOnly>
+                  </>
+                ),
               },
             ]}
           />

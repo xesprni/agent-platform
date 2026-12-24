@@ -1,6 +1,7 @@
 /** 摘要只消费已校验字段，未知记录可展开原文，零毫秒不能误判为缺失。 */
 import { afterEach, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { NodeTrace } from "./NodeTrace";
 import { RunSummary } from "./RunSummary";
 afterEach(cleanup);

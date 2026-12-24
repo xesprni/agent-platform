@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** MCP 目录是登记白名单；工具 Schema 由实际运行握手发现，表单不访问远端。 */
 import { usePagination } from "../../hooks/usePagination";
 import { useCallback, useState } from "react";
@@ -227,7 +228,7 @@ export function MCPBindings({ config, onChange }: AgentConfigFieldsProps) {
               )
             }
           >
-            移除 MCP 连接 {id}
+            移除 MCP 连接 <Reference value={id} />
           </Button>
         </section>
       ))}

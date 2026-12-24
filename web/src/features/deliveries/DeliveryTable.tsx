@@ -1,3 +1,4 @@
+import { DiagnosticText } from "../../components/DebugMode";
 /** 列表展示受权限保护的有界消息预览，完整载荷与固定目标由详情单独读取。 */
 import { Link } from "react-router-dom";
 import { DataTable, EllipsisText, RowActions } from "../../components/ui";
@@ -76,7 +77,7 @@ export function DeliveryTable({
               <DeliveryStatus value={item.status} />
               {item.error_code && (
                 <small className="delivery-secondary">
-                  <EllipsisText text={item.error_code} />
+                  <DiagnosticText value={item.error_code} />
                 </small>
               )}
             </td>

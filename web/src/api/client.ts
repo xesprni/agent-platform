@@ -210,9 +210,10 @@ export class ApiClient {
   }
 }
 export const api = new ApiClient();
-export function errorMessage(error: unknown): string {
+export function errorMessage(error: unknown, guidance?: string): string {
   if (error instanceof ApiError)
-    return `${error.message}（${error.code}${error.traceId ? ` · ${error.traceId}` : ""}）`;
+    return `${guidance ?? error.message}（${error.code}${error.traceId ? ` · ${error.traceId}` : ""}）`;
+  if (guidance) return guidance;
   if (error instanceof z.ZodError)
     return "服务端响应与接口契约不一致，请检查版本或联系管理员。";
   if (error instanceof DOMException && error.name === "TimeoutError")

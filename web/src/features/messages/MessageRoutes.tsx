@@ -1,3 +1,4 @@
+import { DiagnosticText } from "../../components/DebugMode";
 /** 策略分支分别阅读与恢复；打开一个分支才加载其尝试和操作记录。 */
 import { OverlayPresence } from "../../components/overlay/OverlayPresence";
 import { useCallback, useState } from "react";
@@ -123,7 +124,10 @@ export function MessageRoutes({
                       </span>
                     )}
                     {route.error_code && (
-                      <small>错误：{route.error_code}</small>
+                      <small>
+                        错误：
+                        <DiagnosticText value={route.error_code} />
+                      </small>
                     )}
                   </div>
                 </td>
@@ -131,7 +135,7 @@ export function MessageRoutes({
                   <MessageStatus value={route.status} />
                   {route.error_code && (
                     <small className="message-cell-secondary">
-                      {route.error_code}
+                      <DiagnosticText value={route.error_code} />
                     </small>
                   )}
                   {route.run_status && (

@@ -13,6 +13,12 @@ import { Suspense, type ReactNode } from "react";
 import { Skeleton } from "../components/feedback";
 import {
   AboutPage,
+  Dashboard,
+  ConnectPage,
+  KnowledgePage,
+  SettingsPage,
+  UpdatesPage,
+  LogsPage,
   CliPage,
   WorkflowTriggersPage,
   WorkflowTriggerCreatePage,
@@ -65,6 +71,7 @@ import {
   ApplicationCreatePage,
   ApplicationDetailPage,
 } from "./pages";
+import { DebugModeProvider } from "../components/DebugMode";
 import { Layout } from "./Layout";
 import { AuthProvider, useAuth } from "../features/auth/AuthProvider";
 import { ConsoleEntry } from "../features/auth/ConsoleEntry";
@@ -135,9 +142,11 @@ export function applicationRoutes() {
   return createRoutesFromElements(
     <Route
       element={
-        <AuthProvider>
-          <ThemedRoutes />
-        </AuthProvider>
+        <DebugModeProvider>
+          <AuthProvider>
+            <ThemedRoutes />
+          </AuthProvider>
+        </DebugModeProvider>
       }
     >
       <Route
@@ -167,7 +176,12 @@ export function applicationRoutes() {
       <Route element={<AuthenticatedRoutes />}>
         <Route path="/setup" element={<Navigate to="/" replace />} />
         <Route element={<Layout />}>
-          <Route path="/" element={<Navigate to="/policies" replace />} />
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/connect" element={<ConnectPage />} />
+          <Route path="/knowledge" element={<KnowledgePage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/system/logs" element={<LogsPage />} />
+          <Route path="/system/updates" element={<UpdatesPage />} />
           <Route path="/settings/security" element={<PersonalSecurityPage />} />
           <Route path="/settings/theme" element={<ThemePage />} />
           <Route path="/system/components" element={<ComponentStatusPage />} />
@@ -273,10 +287,7 @@ export function applicationRoutes() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/agent-cli" element={<CliPage />} />
           <Route path="/agents" element={<ChatListPage />} />
-          <Route
-            path="/agents/manage"
-            element={<AgentsPage />}
-          />
+          <Route path="/agents/manage" element={<AgentsPage />} />
           <Route path="/agents/:id" element={<ChatConversationPage />} />
           <Route path="/agents/:id/edit" element={<AgentEditPage />} />
           <Route path="/schedules" element={<SchedulesPage />} />

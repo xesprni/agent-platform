@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../components/DebugMode";
 import { usePagination } from "../../hooks/usePagination";
 import { RefreshCw } from "lucide-react";
 /** 发布/回滚审计按策略资源读取，操作者和原因来自服务端持久事实。 */
@@ -99,10 +100,13 @@ function PolicyActivityList({ policyId }: { policyId: string }) {
                     </time>
                   </div>
                   <dl>
-                    <div>
-                      <dt>操作者</dt>
-                      <dd>{item.actor_id}</dd>
-                    </div>
+                    <DebugOnly>
+                      {" "}
+                      <div>
+                        <dt>操作者</dt>
+                        <dd>{item.actor_id}</dd>
+                      </div>
+                    </DebugOnly>
                     {typeof item.payload.version === "number" && (
                       <div>
                         <dt>发布版本</dt>
@@ -123,14 +127,16 @@ function PolicyActivityList({ policyId }: { policyId: string }) {
                         </dd>
                       </div>
                     )}
-                    {typeof item.payload.digest === "string" && (
-                      <div>
-                        <dt>内容摘要</dt>
-                        <dd>
-                          <code>{item.payload.digest}</code>
-                        </dd>
-                      </div>
-                    )}
+                    <DebugOnly>
+                      {typeof item.payload.digest === "string" && (
+                        <div>
+                          <dt>内容摘要</dt>
+                          <dd>
+                            <code>{item.payload.digest}</code>
+                          </dd>
+                        </div>
+                      )}
+                    </DebugOnly>
                   </dl>
                   {typeof item.payload.reason === "string" && (
                     <p className="review-reason">

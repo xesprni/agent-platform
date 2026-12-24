@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** 固定资源的辅助阅读与启停确认；不触碰编辑页尚未保存的草稿。 */
 import {
   Button,
@@ -53,8 +54,7 @@ export function ResourceOperations({
                   id: "test",
                   icon: <FlaskConical size={16} />,
                   group: "inspect",
-                  label:
-                    kind === "mcp-connections" ? "发现与测试" : "测试连接",
+                  label: kind === "mcp-connections" ? "发现与测试" : "测试连接",
                   disabled: !editable || Boolean(asset.deleted_at),
                   onSelect: () => setView("test"),
                 },
@@ -92,13 +92,7 @@ export function ResourceOperations({
   );
 }
 
-function ResourceTest({
-  kind,
-  asset,
-}: {
-  kind: ResourceKind;
-  asset: Asset;
-}) {
+function ResourceTest({ kind, asset }: { kind: ResourceKind; asset: Asset }) {
   const mutation = useMutation();
   const [result, setResult] = useState<unknown>();
   const active = useRef(false);
@@ -113,7 +107,8 @@ function ResourceTest({
   return (
     <>
       <p className="muted">
-        固定对象 {asset.id} · r{asset.revision}，仅测试已保存配置。
+        固定对象 <Reference value={asset.id} /> · r{asset.revision}
+        ，仅测试已保存配置。
       </p>
       <Button
         disabled={mutation.pending}

@@ -1,3 +1,4 @@
+import { useDebugMode, shortReference } from "./DebugMode";
 /** 受控单选组件；自绘列表支持迁移现有 option，并保持模态焦点边界。 */
 import {
   Children,
@@ -177,10 +178,13 @@ export function Select({
     width: 0,
     maxHeight: SelectLayout.maxHeight,
   });
-  const available = useMemo(
-    () => options ?? childOptions(children),
-    [options, children],
-  );
+  const { enabled: debug } = useDebugMode();
+  const available = useMemo(() => {
+    const choices = options ?? childOptions(children);
+    return debug
+      ? choices
+      : choices.map((item) => ({ ...item, label: shortReference(item.label) }));
+  }, [options, children, debug]);
   const selected = useMemo(
     () => available.find((item) => String(item.value) === String(value)),
     [available, value],
@@ -468,7 +472,12 @@ export function Select({
         <span
           className={`ui-select__value${selected || value !== "" ? "" : " ui-select__placeholder"}`}
         >
-          {selected?.label ?? (value !== "" ? String(value) : placeholder)}
+          {selected?.label ??
+            (value !== ""
+              ? debug
+                ? String(value)
+                : shortReference(String(value))
+              : placeholder)}
         </span>
         <ChevronDown size={14} aria-hidden="true" />
       </button>

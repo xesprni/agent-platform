@@ -1,13 +1,11 @@
 /** 证明用户看到明确分母/未知与固定引用，不把前端替身当真实回放验收。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  act,
+import { act,
   cleanup,
   fireEvent,
-  render,
   screen,
-  waitFor,
-} from "@testing-library/react";
+  waitFor } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { MemoryRouter } from "react-router-dom";
 import { AnalysisReportView } from "./AnalysisReportView";
 import { AgentRunReports } from "./AgentRunReports";

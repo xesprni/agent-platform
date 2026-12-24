@@ -8,16 +8,19 @@ import {
   PanelLeftOpen,
   Pin,
   Boxes,
-  Info,
+  ChevronDown,
+  Bug,
+  ScrollText,
   UserRound,
 } from "lucide-react";
 import { ErrorBoundary } from "../components/ErrorBoundary";
 import { Drawer } from "../components/overlay/Drawer";
-import { IconButton } from "../components/Button";
+import { Button, IconButton } from "../components/Button";
 import { Feedback, Skeleton } from "../components/feedback";
 import { useAuth } from "../features/auth/AuthProvider";
 import { ProductBrand } from "./branding";
-import { navigation, navigationMatches } from "./navigation";
+import { useDebugMode } from "../components/DebugMode";
+import { primary, advanced, navigationMatches } from "./navigation";
 import { useFloatingSidebar } from "./useFloatingSidebar";
 import { ThemeMenu } from "../theme/ThemeMenu";
 import { useTheme } from "../theme/ThemeProvider";
@@ -29,7 +32,8 @@ interface NavigationProps {
 function WorkspaceNavigation({ onNavigate }: NavigationProps) {
   const { pathname } = useLocation();
   const auth = useAuth();
-  const visibleNavigation = navigation
+  const { enabled } = useDebugMode();
+  const visibleNavigation = advanced
     .map((group) => ({
       ...group,
       items: group.items.filter(
@@ -37,12 +41,19 @@ function WorkspaceNavigation({ onNavigate }: NavigationProps) {
       ),
     }))
     .filter((group) => group.items.length);
+  const insideAdvanced = visibleNavigation.some((group) =>
+    group.items.some((item) => navigationMatches(item.path, pathname)),
+  );
+  const [expanded, setExpanded] = useState(insideAdvanced);
+  useEffect(() => {
+    if (insideAdvanced) setExpanded(true);
+  }, [insideAdvanced]);
   return (
     <nav className="workspace-navigation" aria-label="主导航">
-      {visibleNavigation.map((group) => (
-        <div className="navigation-group" key={group.title}>
-          <p className="navigation-group-title">{group.title}</p>
-          {group.items.map((item) => (
+      <div className="navigation-group navigation-primary">
+        {primary.items
+          .filter((item) => !item.permission || auth.can(item.permission))
+          .map((item) => (
             <Link
               key={item.path}
               to={item.path}
@@ -54,18 +65,48 @@ function WorkspaceNavigation({ onNavigate }: NavigationProps) {
                 navigationMatches(item.path, pathname) ? "page" : undefined
               }
             >
-              <item.icon size={16} aria-hidden="true" />
+              <item.icon size={17} aria-hidden="true" />
               <span>{item.title}</span>
             </Link>
           ))}
-        </div>
-      ))}
-      <footer className="navigation-footer">
-        <NavLink to="/about" onClick={onNavigate}>
-          <Info size={16} aria-hidden="true" />
-          <span>关于 {ProductBrand.NAME}</span>
-        </NavLink>
-      </footer>
+        {enabled && auth.can("security.audit.read") && (
+          <Link to="/system/logs" onClick={onNavigate}>
+            <ScrollText size={16} />
+            系统日志排查
+          </Link>
+        )}
+      </div>
+      <Button
+        variant="quiet"
+        className="advanced-toggle"
+        aria-expanded={expanded}
+        onClick={() => setExpanded(!expanded)}
+      >
+        高级能力
+        <ChevronDown size={16} aria-hidden="true" />
+      </Button>
+      {expanded &&
+        visibleNavigation.map((group) => (
+          <div className="navigation-group" key={group.title}>
+            <p className="navigation-group-title">{group.title}</p>
+            {group.items.map((item) => (
+              <Link
+                key={item.path}
+                to={item.path}
+                onClick={onNavigate}
+                className={
+                  navigationMatches(item.path, pathname) ? "active" : undefined
+                }
+                aria-current={
+                  navigationMatches(item.path, pathname) ? "page" : undefined
+                }
+              >
+                <item.icon size={16} aria-hidden="true" />
+                <span>{item.title}</span>
+              </Link>
+            ))}
+          </div>
+        ))}
     </nav>
   );
 }
@@ -74,6 +115,7 @@ export function Layout() {
   const auth = useAuth();
   const location = useLocation();
   const theme = useTheme();
+  const debug = useDebugMode();
   const layout = theme.preferences.layout;
   const sidebarHidden = layout === "wide";
   const sidebarFloating = layout === "floating";
@@ -86,8 +128,7 @@ export function Layout() {
       layout: next,
     });
   };
-  const toggleSidebar = () =>
-    saveLayout(sidebarHidden ? "standard" : "wide");
+  const toggleSidebar = () => saveLayout(sidebarHidden ? "standard" : "wide");
   const [openAtPath, setOpenAtPath] = useState<string | null>(null);
   const closeNavigation = () => setOpenAtPath(null);
   // 浏览器前进/后退也使旧抽屉失效，返回原路由时不能重新弹出。
@@ -142,15 +183,25 @@ export function Layout() {
             </IconButton>
           </span>
           <NavLink
-            to="/policies"
+            to="/"
             className="brand"
-            aria-label={`${ProductBrand.NAME} Workflow`}
+            aria-label={`${ProductBrand.NAME} 工作台`}
           >
             <Boxes size={28} aria-hidden="true" />
             <span>{ProductBrand.NAME}</span>
           </NavLink>
         </div>
         <div className="topbar-account">
+          <Button
+            variant="quiet"
+            className="debug-toggle"
+            aria-label={debug.enabled ? "调试模式已开启" : "调试模式"}
+            aria-pressed={debug.enabled}
+            onClick={() => debug.setEnabled(!debug.enabled)}
+          >
+            <Bug size={16} />
+            <span>{debug.enabled ? "调试模式已开启" : "调试模式"}</span>
+          </Button>
           <ThemeMenu />
           <Link
             className="ui-button ui-button--quiet"

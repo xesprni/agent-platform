@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** 回放会话固定来源与幂等键；关闭只丢弃本地参数，不撤销已接受的回放。 */
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -154,7 +155,9 @@ export function RunReplay({
       {receipt && (
         <>
           <p role="status">
-            回放已提交：{receipt.run_id}。重试只会读取此运行。
+            回放已提交：
+            <Reference value={receipt.run_id} />
+            。重试只会读取此运行。
           </p>
           <JsonDetails title="查看回放回执" value={receipt} />
         </>

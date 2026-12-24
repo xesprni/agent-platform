@@ -168,7 +168,7 @@ export function useDeviceLogin(
       if (unknown) setUncertain(true);
       setError(
         unknown
-          ? "保存结果未知，请关闭并重新检测连接修订。"
+          ? errorMessage(cause, "保存结果未知，请关闭并重新检测连接修订。")
           : errorMessage(cause),
       );
       setView(undefined);

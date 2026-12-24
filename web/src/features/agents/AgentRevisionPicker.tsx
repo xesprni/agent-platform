@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../components/DebugMode";
 /** 使用真实分页版本，选中旧修订后翻页仍保留其摘要，不猜当前版本。 */
 import { usePagination } from "../../hooks/usePagination";
 import { useCallback } from "react";
@@ -81,9 +82,11 @@ export function AgentRevisionPicker({
         </Select>
       </Field>
       {value && (
-        <Disclosure title="查看已选修订摘要">
-          <code className="agent-management-digest">{value.digest}</code>
-        </Disclosure>
+        <DebugOnly>
+          <Disclosure title="查看已选修订摘要">
+            <code className="agent-management-digest">{value.digest}</code>
+          </Disclosure>
+        </DebugOnly>
       )}
       {query.data && (
         <Pagination

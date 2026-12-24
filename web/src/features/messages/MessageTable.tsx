@@ -1,3 +1,4 @@
+import { Reference, DiagnosticText } from "../../components/DebugMode";
 /** 消息与执行分列，重复业务请求不会在前端合并成一条消息。 */
 import { Link } from "react-router-dom";
 import { DataTable, RowActions } from "../../components/ui";
@@ -39,7 +40,9 @@ export function MessageTable({
               >
                 {item.topic} · {item.partition}:{item.offset}
               </Link>
-              <small className="message-cell-secondary">{item.source_id}</small>
+              <small className="message-cell-secondary">
+                <Reference value={item.source_id} />
+              </small>
               <MessageMobileSummary message={item} />
             </td>
             <td className="message-directory-policy">
@@ -59,7 +62,7 @@ export function MessageTable({
                     source,
                   )}
                 >
-                  {item.policy_name ?? item.policy_id}
+                  <Reference value={item.policy_name ?? item.policy_id} />
                 </Link>
               ) : (
                 "未归类"
@@ -80,7 +83,7 @@ export function MessageTable({
               )}
               {item.error_code && (
                 <small className="message-cell-secondary">
-                  {item.error_code}
+                  <DiagnosticText value={item.error_code} />
                 </small>
               )}
             </td>
@@ -135,7 +138,12 @@ function MessageMobileSummary({ message }: { message: KafkaMessage }) {
           拒绝 {message.rejected_routes}
         </small>
       )}
-      {message.error_code && <small>错误：{message.error_code}</small>}
+      {message.error_code && (
+        <small>
+          错误：
+          <DiagnosticText value={message.error_code} />
+        </small>
+      )}
       <small>接收：{messageTime(message.created_at)}</small>
     </div>
   );

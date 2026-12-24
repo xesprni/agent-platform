@@ -1,14 +1,12 @@
 /** 消息页面验证服务端筛选、原文权限和已提交动作的只读恢复。 */
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  act,
+import { act,
   cleanup,
   fireEvent,
-  render,
   screen,
-  waitFor,
-} from "@testing-library/react";
+  waitFor } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { chooseSelect } from "../../test-support/select";
 import { MessagesPage } from "./MessagesPage";

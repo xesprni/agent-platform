@@ -5,15 +5,13 @@ import {
 } from "../../test-support/codeEditor";
 /** 资源真实目录和任务的合成请求交互；不把替身作为供应商、MCP 或 MySQL 验收。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  act,
+import { act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
-  within,
-} from "@testing-library/react";
+  within } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { StrictMode } from "react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";

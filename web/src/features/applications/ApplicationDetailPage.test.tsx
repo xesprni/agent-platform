@@ -1,6 +1,7 @@
 /** 一次性应用secret跨权威重读仍可保存，关闭后不再显示；使用合成HTTP响应。 */
 import { afterEach, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { applicationBudgetDefaults } from "../../api/generated/applicationDefaults";

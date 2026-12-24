@@ -1,3 +1,4 @@
+import { Reference } from "../DebugMode";
 /** 短表单的受保护容器；业务字段、校验、请求和成功后的刷新由调用方负责。 */
 import { useId, type ReactNode } from "react";
 import { X } from "lucide-react";
@@ -60,10 +61,16 @@ function FormDialogSession({
     >
       <header className="form-dialog-heading">
         <div>
-          <h2 id={`${id}-title`}>{title}</h2>
+          <h2 id={`${id}-title`}>
+            <Reference value={title} />
+          </h2>
           {description && (
             <div id={`${id}-description`} className="dialog-description">
-              {description}
+              {typeof description === "string" ? (
+                <Reference value={description} />
+              ) : (
+                description
+              )}
             </div>
           )}
         </div>

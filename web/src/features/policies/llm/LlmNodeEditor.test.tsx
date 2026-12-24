@@ -1,13 +1,11 @@
 /** 通过真实控件验证固定版本、能力提示、工具资格和未应用 JSON 的保护。 */
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  cleanup,
+import { cleanup,
   fireEvent,
-  render,
   screen,
-  within,
-} from "@testing-library/react";
+  within } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { chooseSelect } from "../../../test-support/select";
 import { bundleSchema, type PolicyBundle } from "../../../api/contracts";

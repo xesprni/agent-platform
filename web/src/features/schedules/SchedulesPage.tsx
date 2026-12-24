@@ -81,7 +81,7 @@ function SchedulesSession() {
         header={
           <PageHeader
             title="定时任务"
-            description="按时间触发绑定的 Workflow，由流程统一编排工具、策略、Skill、Agent 与 MCP。"
+            description="选择一个工作流，设置执行时间，系统会按计划自动运行。"
             actions={
               <>
                 {can("edit") && can("execute") && (

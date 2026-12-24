@@ -2,7 +2,8 @@ import { chooseSelect } from "../../../test-support/select";
 /** 可观察表单行为和纯更新契约；浏览器与真实源证据另外验收。 */
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import {
   FeatureContractEditor,
   newFeatureDefinition,

@@ -1,6 +1,7 @@
 /** 历史图只依赖固定运行接口，缺失 trace 不推断成功，节点选择展示对应证据。 */
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { RunGraph } from "./RunGraph";
 import { layoutRunGraph } from "./graphLayout";
 import type { PolicyBundle } from "../../api/contracts";

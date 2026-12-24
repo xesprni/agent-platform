@@ -1,3 +1,4 @@
+import { DiagnosticText } from "./DebugMode";
 /** 为单一表单控件提供标签与辅助说明；复合字段由业务组件提供 fieldset。 */
 import {
   Children,
@@ -51,7 +52,7 @@ export function Field({ label, children, hint, help, error }: FieldProps) {
       {hint && <small id={`${generatedId}-hint`}>{hint}</small>}
       {error && (
         <small id={`${generatedId}-error`} className="field-error">
-          {error}
+          <DiagnosticText value={error} />
         </small>
       )}
     </div>

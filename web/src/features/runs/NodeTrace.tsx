@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../components/DebugMode";
 /** 节点证据先校验结构再投影；未知字段和引擎原始 trace 始终可展开。 */
 import { Link } from "react-router-dom";
 import { useState } from "react";
@@ -82,7 +83,9 @@ function WorkflowNodeLog({
             <th>节点</th>
             <th>状态</th>
             <th>耗时</th>
-            <th>错误码</th>
+            <DebugOnly>
+              <th>错误码</th>
+            </DebugOnly>
           </tr>
         </thead>
         <tbody>
@@ -101,7 +104,9 @@ function WorkflowNodeLog({
               <td>
                 {node?.elapsed_ms === undefined ? "—" : `${node.elapsed_ms} ms`}
               </td>
-              <td>{node?.error_code || "—"}</td>
+              <DebugOnly>
+                <td>{node?.error_code || "—"}</td>
+              </DebugOnly>
             </tr>
           ))}
         </tbody>

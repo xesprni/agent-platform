@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../components/DebugMode";
 /** 按服务端分页展示不可变版本；未知记录保留原文，不推断发布时间或审核结果。 */
 import { usePagination } from "../../hooks/usePagination";
 import { useCallback } from "react";
@@ -53,7 +54,9 @@ export function PolicyVersionHistory({
               <tr>
                 <th>版本</th>
                 <th>发布时间</th>
-                <th>内容摘要</th>
+                <DebugOnly>
+                  <th>内容摘要</th>
+                </DebugOnly>
                 <th>版本记录</th>
               </tr>
             </thead>
@@ -82,13 +85,16 @@ export function PolicyVersionHistory({
                         {version.created_at.replace("T", " ")}
                       </time>
                     </td>
-                    <td>
-                      <Tooltip content={version.content_digest}>
-                        <code tabIndex={0}>
-                          {version.content_digest.slice(0, 12)}
-                        </code>
-                      </Tooltip>
-                    </td>
+                    <DebugOnly>
+                      {" "}
+                      <td>
+                        <Tooltip content={version.content_digest}>
+                          <code tabIndex={0}>
+                            {version.content_digest.slice(0, 12)}
+                          </code>
+                        </Tooltip>
+                      </td>
+                    </DebugOnly>
                     <td>
                       <JsonDetails
                         title={`版本 ${version.version} 原始记录`}

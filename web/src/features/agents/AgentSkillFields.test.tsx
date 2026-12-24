@@ -1,6 +1,7 @@
 import { chooseSelect, findSelectOption } from "../../test-support/select";
 /** 最新协议资源选择/排序保持固定版本；预览无写入，比较正文不执行HTML。 */
 import { useState } from "react";
+import { renderWithDiagnostics } from "../../test-support/diagnostics";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -154,7 +155,7 @@ it("选择资源固定版本、禁止重复/停用，排序和启停保持旧协
 });
 it("固定正文、双修订比较与显式更换使用各自选择，不暗改绑定", async () => {
   const user = userEvent.setup();
-  render(
+  renderWithDiagnostics(
     <MemoryRouter>
       <Harness />
     </MemoryRouter>,

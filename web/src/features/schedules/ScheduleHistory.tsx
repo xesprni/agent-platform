@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 import { usePagination } from "../../hooks/usePagination";
 import { RefreshCw } from "lucide-react";
 /** 分页读取触发历史；报告权限独立判断，计划后来改目标也可查历史分析报告。 */
@@ -79,7 +80,7 @@ export function ScheduleHistory({ scheduleId, name, onClose }: HistoryProps) {
                 {query.data.items.map((trigger) => (
                   <tr key={trigger.id}>
                     <td>
-                      {trigger.id}
+                      <Reference value={trigger.id} />
                       <small>r{trigger.revision}</small>
                     </td>
                     <td>

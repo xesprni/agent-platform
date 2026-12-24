@@ -1,3 +1,5 @@
+import { version } from "../../../package.json";
+import { DebugOnly } from "../../components/DebugMode";
 /** 只展示产品能力与本次构建信息。真实运行状态单独鉴权，避免把支持范围误报成健康状态。 */
 import { Boxes, GitBranch, Library, Terminal } from "lucide-react";
 import { ProductBrand } from "../../app/branding";
@@ -57,6 +59,8 @@ export default function AboutPage() {
         </section>
         <Panel title="系统信息">
           <dl>
+            <dt>应用版本</dt>
+            <dd>{version}</dd>
             <dt>执行架构</dt>
             <dd>
               React 管理台通过 FastAPI 访问应用服务。Celery Worker 从 Redis
@@ -67,8 +71,10 @@ export default function AboutPage() {
               MySQL 8 或 SQL Server 2022。默认启动时自动初始化表结构和 Agent
               状态存储，已有库在迁移锁内升级。
             </dd>
-            <dt>管理台构建</dt>
-            <dd>{build ? <code>{build}</code> : "当前构建未提供指纹"}</dd>
+            <DebugOnly>
+              <dt>管理台构建</dt>
+              <dd>{build ? <code>{build}</code> : "当前构建未提供指纹"}</dd>
+            </DebugOnly>
           </dl>
         </Panel>
       </div>

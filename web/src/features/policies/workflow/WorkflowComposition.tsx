@@ -1,3 +1,4 @@
+import { Reference, DebugOnly } from "../../../components/DebugMode";
 /** 流程级入口、执行资源与投递引用统一展示；触发器独立管理，投递沿用同一草稿。 */
 import { useCallback, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
@@ -273,7 +274,9 @@ export function WorkflowComposition({
                   >
                     查看固定修订 r{ref.revision}
                   </Link>
-                  <span>{ref.base_id}</span>
+                  <span>
+                    <Reference value={ref.base_id} />
+                  </span>
                 </li>
               ))}
             </ul>
@@ -289,7 +292,8 @@ export function WorkflowComposition({
               <li key={alias}>
                 <strong>{alias}</strong>
                 <span>
-                  r{binding.revision} · {binding.digest.slice(0, 12)}
+                  r{binding.revision}
+                  <DebugOnly> · {binding.digest.slice(0, 12)}</DebugOnly>
                 </span>
               </li>
             ))}

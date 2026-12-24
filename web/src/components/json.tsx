@@ -1,3 +1,4 @@
+import { useDebugMode, publicText } from "./DebugMode";
 /** 原始证据折叠展示和显式应用 JSON 编辑；不改变数据内容。 */
 import { memo, useMemo, useEffect, useId, useRef, useState } from "react";
 import { jsonObject, type JsonObject } from "../api/contracts";
@@ -105,14 +106,45 @@ export const JsonView = memo(function JsonView({
 }) {
   const toast = useToast();
   const [copyError, setCopyError] = useState(false);
+  const { enabled } = useDebugMode();
   const [raw, setRaw] = useState(false);
   const { text, displayValue } = useMemo(() => {
-    const serialized = JSON.stringify(value, null, 2);
+    const serialized = JSON.stringify(
+      value,
+      enabled
+        ? undefined
+        : (key: string, field: unknown) => {
+            if (
+              /(^|_)(trace_id|error_code|digest|uuid|hash|raw|metadata)$/i.test(
+                key,
+              )
+            )
+              return undefined;
+            if (
+              key === "code" &&
+              typeof field === "string" &&
+              /^[A-Z_0-9]+$/.test(field)
+            )
+              return undefined;
+            return typeof field === "string" ? publicText(field) : field;
+          },
+      2,
+    );
     // 树和原文复用一次序列化，兼容 Date/toJSON，避免复制与视图切换再次解析。
     const displayValue: unknown =
       serialized === undefined ? undefined : JSON.parse(serialized);
     return { text: serialized ?? "暂无数据", displayValue };
-  }, [value]);
+  }, [value, enabled]);
+  if (!enabled)
+    return (
+      <div className="code-block">
+        <JsonTree
+          value={displayValue}
+          text={text}
+          initialExpandedKeys={initialExpandedKeys}
+        />
+      </div>
+    );
   return (
     <div className="code-block">
       <div className="code-block__toolbar">
@@ -160,10 +192,14 @@ export const JsonView = memo(function JsonView({
 export function JsonDetails({
   value,
   title = "查看原始数据",
+  business = false,
 }: {
   value: unknown;
   title?: string;
+  /** 业务输出即使在普通模式也保留结构视图，原始证据仅限调试。 */
+  business?: boolean;
 }) {
+  if (!useDebugMode().enabled && !business) return null;
   return (
     <div className="json-details">
       <Disclosure title={title} keepMounted={false}>

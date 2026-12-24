@@ -39,7 +39,7 @@
   --secondary: #eceff3;
   --secondary-foreground: #333b48;
   --muted-background: #f7f8fa;
-  --muted-foreground: #5c6675;
+  --muted-foreground: #515d70;
   --surface-hover: #eef0f4;
   --accent-background: #fff5eb;
   --accent-foreground: #9a3906;
@@ -135,7 +135,7 @@
   --shadow-button-primary:
     0 1px 2px rgb(15 23 42 / 14%), inset 0 1px 0 rgb(255 255 255 / 18%);
   --shadow-panel:
-    0 1px 2px rgb(15 23 42 / 4%), 0 6px 16px -6px rgb(15 23 42 / 6%);
+    0 1px 2px rgb(15 23 42 / 4%), 0 8px 20px -9px rgb(15 23 42 / 10%);
   --shadow-workspace:
     0 1px 3px rgb(15 23 42 / 4%), 0 8px 24px -10px rgb(15 23 42 / 7%);
   --popup-shadow:
@@ -158,7 +158,7 @@
   --secondary: #2b2b31;
   --secondary-foreground: #e6e6eb;
   --muted-background: #27272c;
-  --muted-foreground: #a8a8b3;
+  --muted-foreground: #b6b6c1;
   --surface-hover: #2c2c33;
   --accent-background: #3d2415;
   --accent-foreground: #ffc396;
