@@ -65,6 +65,7 @@ class CliLimits:
     PROBE: Final = "Reply with exactly OK. No tools."
     OUTPUT_BYTES: Final = 256 * 1024
     INPUT_BYTES: Final = 512 * 1024
+    MAX_ENCRYPTED_BYTES: Final = 65535  # MySQL TEXT 按字节限制最终密文。
 
 
 type VersionKey = tuple[int, int, int, bool, tuple[tuple[int, int | str], ...]]

@@ -28,7 +28,8 @@ class DeviceProtocol:
     HOME: Final = "/home/agent/.codex"
     FILE: Final = "auth.json"
     JWT: Final = re.compile(r"[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
-    TOKEN: Final = re.compile(r"[!-~]{8,16384}")
+    # 排除需要 JSON 二次转义的双引号和反斜杠。
+    TOKEN: Final = re.compile(r"[!#-\[\]-~]{8,16384}")
 
     @classmethod
     def challenge(cls, prompt: str) -> str:
@@ -86,12 +87,14 @@ class DeviceProtocol:
             not isinstance(source, dict)
             or set(source) != {"issuer", "client_id"}
             or source["issuer"] != "https://auth.openai.com"
+            or not isinstance(source["client_id"], str)
             or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", source["client_id"])
         ):
             raise ValueError
         for field in ("account_id", "login_owner_id"):
-            if tokens.get(field) is not None and not re.fullmatch(
-                r"[a-zA-Z0-9_-]{1,128}", tokens[field]
+            value = tokens.get(field)
+            if value is not None and (
+                not isinstance(value, str) or not re.fullmatch(r"[a-zA-Z0-9_-]{1,128}", value)
             ):
                 raise ValueError
         for field in ("access_token", "id_token", "refresh_token"):

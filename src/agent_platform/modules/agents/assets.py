@@ -251,7 +251,7 @@ class AgentAssetService:
                 "device_owner_uid": actor.id if command.mode == AuthMode.DEVICE else None,
             })
             envelope = command.envelope(actor.tenant_id, asset.uid, actor.internal_id)
-            asset.encrypted_credential = self.cipher.encrypt(canonical_json(envelope).encode()).decode()
+            asset.encrypted_credential = self._encrypt_credential(AssetKinds.CLI, dict(envelope))
             asset.enabled = True
         elif isinstance(command, CliToggle):
             if command.enabled and not asset.encrypted_credential:
@@ -316,10 +316,17 @@ class AgentAssetService:
         else:
             await self.session.flush()
 
+    def _encrypt_credential(self, kind: str, credential: JsonObject) -> str:
+        """按实际 Fernet 密文大小校验，覆盖封装转义和加密膨胀，避免数据库截断或报错。"""
+        encrypted = self.cipher.encrypt(canonical_json(credential).encode())
+        if kind == AssetKinds.CLI and len(encrypted) > CliLimits.MAX_ENCRYPTED_BYTES:
+            raise DomainError("CLI_CREDENTIAL_LIMIT", "认证文件加密后超出存储上限", 422)
+        return encrypted.decode()
+
     async def _create(self, kind: str, name: str, description: str, config: JsonObject,
                       credential: JsonObject | None, actor: Actor, *, asset_uid: str | None = None) -> JsonObject:
         asset = AgentAsset(uid=asset_uid or new_id(), tenant_id=actor.tenant_id, kind=kind, name=name, description=description,
-            revision=1, enabled=True, encrypted_credential=self.cipher.encrypt(canonical_json(credential).encode()).decode() if credential else None)
+            revision=1, enabled=True, encrypted_credential=self._encrypt_credential(kind, credential) if credential else None)
         self.session.add(asset)
         await self.session.flush()
         self.session.add(AgentAssetRevision(asset_id=asset.id, revision=1, config=config, digest=digest(config)))

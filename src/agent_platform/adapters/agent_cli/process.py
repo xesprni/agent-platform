@@ -183,23 +183,43 @@ class PodmanProcess:
             if channel and child:
                 channel.close()
                 child.close()
-            # 调用时限和回收时限分离。断流引起的 AnyIO 取消不能打断回收。
             if process is not None:
-                with CancelScope(shield=True):
-                    try:
-                        if process.returncode is None:
-                            self._kill_group(process)
-                            await self._cleanup(name)
-                    finally:
-                        # 回收失败后其他进程可能仍持有管道，不能无限等待 EOF。
-                        streams = (process.stdout, process.stderr)
-                        with suppress(TimeoutError):
-                            async with asyncio.timeout(self.CLEANUP_SECONDS):
-                                await asyncio.gather(
-                                    *(self._discard(stream) for stream in streams if stream),
-                                    return_exceptions=True,
-                                )
-                        await process.wait()
+                await self._finish_process(process, name)
+
+    async def _finish_process(self, process: asyncio.subprocess.Process, name: str) -> None:
+        """断流和重复 Task.cancel 都不得打断独立清理任务。完成回收后再传播取消。"""
+        cancelled = False
+        with CancelScope(shield=True):
+            cleanup_task = asyncio.create_task(self._reap(process, name))
+            while not cleanup_task.done():
+                try:
+                    await asyncio.shield(cleanup_task)
+                except asyncio.CancelledError:
+                    cancelled = True
+            cleanup_task.result()
+        if cancelled:
+            raise asyncio.CancelledError
+
+    async def _reap(self, process: asyncio.subprocess.Process, name: str) -> None:
+        """主进程退出、管道排空与强制删除并行。异常写端可能持有管道，不能无限等待。"""
+        running = process.returncode is None
+        if running:
+            self._kill_group(process)
+
+        async def drain() -> None:
+            streams = (process.stdout, process.stderr)
+            with suppress(TimeoutError):
+                async with asyncio.timeout(self.CLEANUP_SECONDS):
+                    await asyncio.gather(
+                        process.wait(),
+                        *(self._discard(stream) for stream in streams if stream),
+                        return_exceptions=True,
+                    )
+
+        if running:
+            await asyncio.gather(drain(), self._cleanup(name))
+        else:
+            await drain()
 
     async def _device_exchange(
         self, process: asyncio.subprocess.Process, channel: socket.socket, call: Invocation
@@ -211,12 +231,13 @@ class PodmanProcess:
             while len(result) < count:
                 block = await asyncio.get_running_loop().sock_recv(channel, count - len(result))
                 if not block:
+                    # 进程可能在发送首帧前就已退出，优先采用受控的进程错误。
+                    await exchange
                     raise ValueError
                 result.extend(block)
             return bytes(result)
 
-        exchange = asyncio.create_task(self._exchange(process, call.prompt))
-        try:
+        async def transfer() -> str:
             if call.challenge:
                 code = (await receive(9)).decode("ascii")
                 if not DeviceProtocol.CODE.fullmatch(code):
@@ -236,18 +257,25 @@ class PodmanProcess:
             ):
                 raise ValueError
             response = await receive(size)
-            if await exchange:
-                raise ValueError
             if call.challenge:
                 DeviceProtocol.validate(response)
             return response.decode()
+
+        exchange = asyncio.create_task(self._exchange(process, call.prompt))
+        private = asyncio.create_task(transfer())
+        try:
+            stdout, result = await asyncio.gather(exchange, private)
+            if stdout:
+                raise ValueError
+            return result
+        except DomainError:
+            raise
         except Exception:
-            raise DomainError(
-                "CLI_AUTH", "官方登录未完成或已过期，请重新登录并检查镜像与网络", 422
-            ) from None
+            raise DomainError("CLI_FAILED", "官方登录通信异常，请检查隔离环境和网络", 502) from None
         finally:
-            exchange.cancel()
-            await asyncio.gather(exchange, return_exceptions=True)
+            for task in (exchange, private):
+                task.cancel()
+            await asyncio.gather(exchange, private, return_exceptions=True)
 
     @staticmethod
     async def _discard(stream: asyncio.StreamReader) -> None:
@@ -283,7 +311,10 @@ class PodmanProcess:
         finally:
             if cleanup is not None and cleanup.returncode is None:
                 self._kill_group(cleanup)
-                await cleanup.wait()
+                # rm 自身超时也要收割子进程，另设有界的 kill 后等待期。
+                with suppress(TimeoutError):
+                    async with asyncio.timeout(self.CLEANUP_SECONDS):
+                        await cleanup.wait()
 
     @staticmethod
     async def _write(stream: asyncio.StreamWriter, prompt: bytes) -> None:

@@ -702,3 +702,67 @@ async def test_connect_checks_current_permissions_after_verify(monkeypatch, miss
     assert process.run.await_count == 2
     operator.assert_awaited_once_with(actor)
     create.assert_not_called()
+
+
+@pytest.mark.parametrize("cancel_source", ["task", "timeout"])
+async def test_podman_cleanup_survives_outer_cancellation(fake_podman, monkeypatch, cancel_source):
+    """真实替身进程已启动 rm 后再次取消，断言两次 wait 均已完成才交还调用方。"""
+    spawn = asyncio.create_subprocess_exec
+    cleaning = asyncio.Event()
+    release = asyncio.Event()
+    started = asyncio.Event()
+    finished = set()
+
+    async def observe(*args, **kwargs):
+        process = await spawn(*args, **kwargs)
+        original = process.wait
+
+        async def wait():
+            if args[1] == "rm":
+                cleaning.set()
+                await release.wait()
+            result = await original()
+            finished.add(args[1])
+            return result
+
+        process.wait = wait
+        return process
+
+    async def blocked(self, process, prompt):
+        started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", observe)
+    monkeypatch.setattr(PodmanProcess, "_exchange", blocked)
+    invocation = Invocation(
+        adapter=CliRegistry().require(CliId.CODEX),
+        release=RELEASE,
+        model="test",
+        key="temporary-key",
+        prompt=b"timeout",
+        seconds=5,
+    )
+    outer = asyncio.timeout(None)
+
+    async def invoke():
+        async with outer:
+            await PodmanProcess().run(invocation)
+
+    async with asyncio.timeout(4):
+        task = asyncio.create_task(invoke())
+        await started.wait()
+        task.cancel()
+        await cleaning.wait()
+        if cancel_source == "task":
+            task.cancel()
+            await asyncio.sleep(0)
+            task.cancel()
+        else:
+            outer.reschedule(asyncio.get_running_loop().time())
+        await asyncio.sleep(0.03)
+        assert not task.done() and "rm" not in finished
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert finished == {"run", "rm"}
+    assert "rm" in fake_podman.with_suffix(".rm").read_text()

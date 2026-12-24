@@ -1,6 +1,7 @@
 """CLI 探测、连接校验和 Worker 调用共用相同的注册表、镜像授权与并发边界。"""
 
 import asyncio
+import math
 import time
 from collections.abc import Awaitable, Callable, Iterator
 from contextlib import contextmanager
@@ -198,7 +199,7 @@ class CliRuntime:
             Invocation(
                 adapter=adapter,
                 release=binding.release,
-                seconds=self.deployment.login_seconds,
+                seconds=max(1, math.ceil(item.deadline - asyncio.get_running_loop().time())),
                 device=True,
                 challenge=item.challenge,
             ),
@@ -211,12 +212,18 @@ class CliRuntime:
         item.phase = LoginPhase.VERIFYING
         # 必须再收到原管理台会话的有效轮询。避免失联或已被撤权的登录继续触发计费验证。
         await item.authorized.wait()
-        if (await self.verify(binding, raw)).state != CliState.AVAILABLE:
+        if await self._complete(binding, raw, CliLimits.PROBE, slots=self._login_slots) != "OK":
             raise ValueError
         return raw
 
     async def complete(self, binding: CliBinding, key: CredentialSource, prompt: str) -> str:
         """固定快照在实际 Worker 上重新验版。无论失败原因都不自动切换或重放。"""
+        return await self._complete(binding, key, prompt, slots=self.slots)
+
+    async def _complete(
+        self, binding: CliBinding, key: CredentialSource, prompt: str, *, slots: asyncio.Semaphore
+    ) -> str:
+        """首次验证使用登录池。验版和模型调用依次归还配额，单名额也不重复获取。"""
         adapter = self.registry.require(binding.cli)
         device = binding.auth_mode == AuthMode.DEVICE
         if device and not self.device_available(binding.cli, binding.release):
@@ -224,7 +231,7 @@ class CliRuntime:
         body = prompt.encode()
         if len(body) > CliLimits.INPUT_BYTES:
             raise DomainError("CLI_INPUT_LIMIT", "CLI 输入超限，请缩短对话", 409)
-        await self.inspect(adapter, binding.release)
+        await self._inspect(adapter, binding.release, slots)
         # 已保存的凭据延迟到离线验版结束后再取，避免把验版期间撤销的密钥带入容器。
         if callable(key):
             key = await key()
@@ -240,7 +247,7 @@ class CliRuntime:
                 model=binding.model_id,
                 prompt=body,
             ),
-            self.slots,
+            slots,
         )
         if device:
             try:

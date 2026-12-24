@@ -209,3 +209,128 @@ def test_login_session_reference_redacted_from_access_and_audit() -> None:
     config = Path("deploy/nginx/default.conf.template").read_text()
     assert '~*/agent-cli/logins/ "[redacted-path]"' in config
     assert config.index("admin/platform|rpc-api/platform") < config.index("admin|rpc-api|api")
+
+
+@pytest.mark.parametrize("field", ["account_id", "login_owner_id", "client_id"])
+def test_malformed_device_identifiers_are_rejected_before_regex(field):
+    obj = json.loads(synthetic())
+    if field == "client_id":
+        obj["tokens"]["oauth_provenance"] = {"issuer": "https://auth.openai.com", field: 7}
+    else:
+        obj["tokens"][field] = []
+    with pytest.raises(ValueError):
+        DeviceProtocol.validate(json.dumps(obj).encode())
+
+
+@pytest.mark.parametrize("symbol", ['"', "\\"])
+def test_escaped_token_near_file_limit_is_rejected(symbol):
+    obj = json.loads(synthetic())
+    obj["tokens"]["refresh_token"] = symbol * 12000
+    raw = json.dumps(obj).encode().ljust(DeviceProtocol.FILE_BYTES)
+    with pytest.raises(ValueError):
+        DeviceProtocol.validate(raw)
+
+
+def test_ciphertext_budget_accounts_for_outer_json_escaping():
+    from cryptography.fernet import Fernet
+
+    from agent_platform.bootstrap.config import Settings
+    from agent_platform.modules.agents.assets import AgentAssetService, AssetKinds
+
+    service = AgentAssetService(
+        None,
+        Settings(
+            _env_file=None, secret_key="x" * 40, credential_key=Fernet.generate_key().decode()
+        ),
+    )
+    raw = synthetic().ljust(DeviceProtocol.FILE_BYTES, b"\t")
+    DeviceProtocol.validate(raw)
+    with pytest.raises(DomainError) as failure:
+        service._encrypt_credential(
+            AssetKinds.CLI,
+            {
+                "device_code": raw.decode(),
+                "tenant": "a" * 64,
+                "asset": "b" * 36,
+                "generation": 2,
+                "owner": 1,
+            },
+        )
+    assert failure.value.code == "CLI_CREDENTIAL_LIMIT"
+
+
+@pytest.mark.parametrize("failure", ["missing", "unknown"])
+async def test_device_exchange_distinguishes_engine_and_protocol_failure(monkeypatch, failure):
+    import socket
+
+    from agent_platform.adapters.agent_cli.process import Invocation, PodmanProcess
+    from agent_platform.adapters.agent_cli.registry import CliRegistry
+
+    async def exchange(process, prompt):
+        if failure == "missing":
+            raise DomainError("CLI_MISSING", "镜像不存在", 409)
+        return ""
+
+    adapter = PodmanProcess()
+    monkeypatch.setattr(adapter, "_exchange", exchange)
+    call = Invocation(
+        adapter=CliRegistry().require(CliId.CODEX),
+        release=CliRelease(version="1.0.0", image_id="a" * 64),
+        seconds=1,
+        device=True,
+        challenge=lambda _: None,
+    )
+    left, right = socket.socketpair()
+    with left, right:
+        left.setblocking(False)
+        if failure == "unknown":
+            right.sendall(b"malformed")
+        right.shutdown(socket.SHUT_WR)
+        with pytest.raises(DomainError) as error:
+            await adapter._device_exchange(None, left, call)
+    assert (error.value.code, error.value.status_code) == (
+        ("CLI_MISSING", 409) if failure == "missing" else ("CLI_FAILED", 502)
+    )
+    assert "malformed" not in str(error.value)
+
+
+async def test_login_uses_remaining_time_and_independent_validation_slots():
+    from unittest.mock import Mock
+
+    from agent_platform.adapters.agent_cli.runtime import CliRuntime
+    from agent_platform.modules.agent_cli.contracts import AuthMode
+    from agent_platform.modules.agent_cli.logins import Login
+
+    release = CliRelease(version="1.0.0", image_id="a" * 64)
+    config = CliDeployment(
+        releases={CliId.CODEX: [release]},
+        device_images=[release.image_id],
+        login_slots=1,
+        concurrency=1,
+    )
+    item = Login(
+        owner=LoginOwner("test", 1, "a"),
+        target=LoginTarget(
+            binding=CliBinding(
+                cli=CliId.CODEX, model_id="demo", release=release, auth_mode=AuthMode.DEVICE
+            )
+        ),
+        deadline=asyncio.get_running_loop().time() + 2.7,
+    )
+    calls = []
+
+    async def run(call):
+        calls.append(call)
+        if call.challenge:
+            call.challenge("DEMO-ONLY")
+            item.authorized.set()
+            return synthetic().decode()
+        if call.prompt:
+            return "OK"
+        return "codex-cli 1.0.0"
+
+    runtime = CliRuntime(config, process=Mock(run=run))
+    async with runtime.slots, asyncio.timeout(2):
+        assert await runtime.login(item) == synthetic().decode()
+    assert len(calls) == 4 and calls[1].seconds == 3
+    assert calls[-1].prompt and not runtime._login_slots.locked()
