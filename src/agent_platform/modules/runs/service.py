@@ -3,6 +3,7 @@
 import asyncio
 import json
 import secrets
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
@@ -1265,11 +1266,11 @@ class RunService:
                 raise DomainError("NOT_FOUND", "运行不存在", 404)
             return row
 
-    async def cancel(self, run_id: str, actor: Actor) -> Run:
+    async def cancel(self, run_id: str, actor: Actor, *, transaction: AsyncSession | None = None) -> Run:
         """先阻止后续有效提交，再由 Worker 尽力停止 I/O；不宣称源端立即停止。"""
         actor.require(Permission.EXECUTE)
         receipt = RunMetricReceipt()
-        async with self.database.sessions.begin() as session:
+        async with (nullcontext(transaction) if transaction is not None else self.database.sessions.begin()) as session:
             row = await session.scalar(
                 select(Run)
                 .where(
@@ -1284,13 +1285,14 @@ class RunService:
                 receipt = await self._terminal(
                     session, row, RunStatus.CANCELLED, await database_now(session)
                 )
-        receipt.emit(self.metrics)
+        if transaction is None:
+            receipt.emit(self.metrics)
         return row
 
-    async def pause(self, claim: RunClaim, payload: dict[str, Any]) -> None:
-        """有效 Agent attempt 因人工中断进入等待，令牌立即失效，不依赖 SSE 事件。"""
+    async def pause(self, claim: RunClaim, payload: dict[str, Any], *, transaction: AsyncSession | None = None) -> None:
+        """若传入事务则与任务卡一起提交。有效 Agent attempt 因人工中断进入等待，令牌立即失效，不依赖 SSE 事件。"""
         check_size(payload, self.settings.payload_max_bytes)
-        async with self.database.sessions.begin() as session:
+        async with (nullcontext(transaction) if transaction is not None else self.database.sessions.begin()) as session:
             row = await self.fenced(session, claim)
             if row.kind != "AGENT":
                 raise DomainError("INVALID_STATE", "只有 Agent 可以等待人工确认", 409)

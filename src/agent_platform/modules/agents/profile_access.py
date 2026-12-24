@@ -71,10 +71,15 @@ class AgentProfileAccess:
         Worker、模型和工具边界重新核验。database 由运行时入口注入，普通管理
         读取仍可只使用当前会话。
         """
+        authorized_application = False
         if database is not None:
             from agent_platform.modules.applications.execution import ApplicationExecutionGuard
 
-            await ApplicationExecutionGuard(database).check(claim.context)
+            # 持有 Run 排他锁时不能用第二个连接读取同一行。授权同事务复核，
+            # 避免 SQL Server 在未启用快照隔离时自阻塞。
+            authorized_application = await ApplicationExecutionGuard(database).check_in_session(
+                session, claim.context, sending_result=False
+            )
         identity = await session.scalar(select(Identity).where(
             Identity.uid == parse_public_uid(claim.context.actor_id), Identity.tenant_id == claim.context.tenant_id,
             Identity.enabled.is_(True)))
@@ -95,7 +100,7 @@ class AgentProfileAccess:
             # 人工账号或内部服务即使持有旧 workflow:parent 快照，也必须
             # 继续经过实时 READ 撤权校验。
             "workflow_runtime_read": (
-                workflow_child is not None
+                (workflow_child is not None or (authorized_application and "bot_context" in claim.bundle))
                 and identity.kind == "service"
                 and identity.service_purpose == "application"
             ),
@@ -108,5 +113,9 @@ class AgentProfileAccess:
             AgentThread.tenant_id == actor.tenant_id, AgentThread.actor_id == actor.internal_id))
         if associated is None:
             raise DomainError("AGENT_NOT_FOUND", "Agent 不存在", 404)
+        if "bot_context" in claim.bundle and not authorized_application:
+            from agent_platform.modules.bots.access import require_personal_turn
+
+            await require_personal_turn(session, claim, actor, associated)
         await cls.require(session, profile_id, actor, execution=True, lock=True)
         return actor

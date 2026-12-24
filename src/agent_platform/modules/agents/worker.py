@@ -189,7 +189,16 @@ class AgentWorker:
         factory = AgentToolFactory(self.database, self.settings, self.runtime, claim)
         async with contextlib.AsyncExitStack() as clients:
             clients.push_async_callback(factory.sessions.close)
-            tools = await factory.build()
+            from agent_platform.modules.bots.tools import Fixed, Limits, build_tools
+
+            fixed = Fixed.model_validate(claim.bundle[Limits.SNAPSHOT]) if Limits.SNAPSHOT in claim.bundle else None
+            tools = [] if fixed and fixed.external else await factory.build()
+            if fixed:
+                # 角色会话只共享人工维护的事实，禁止底层 Profile 跨线程记忆混入。
+                config.memory.cross_thread = False
+                config.prompt.system_prompt += fixed.prompt
+                if claim.bundle["model"].get("provider") != CliLimits.PROVIDER:
+                    tools.extend(build_tools(self.database, claim, fixed))
             model_pins: dict[str, tuple[str, ...]] = {}
             client = await clients.enter_async_context(httpx.AsyncClient(
                 transport=PinnedHTTPTransport(model_pins), follow_redirects=False, trust_env=False
@@ -201,7 +210,7 @@ class AgentWorker:
                              if model_config.get("provider") == "anthropic" else None)
             gateway = ModelGateway(RuntimeAssetAccess(self.database, self.settings, claim), claim, config, client, self.model_override, native_client, model_pins, cli=self.runtime.cli)
             middleware = GuardedExecution(gateway=gateway, budget=budget, conversations=self.conversations, claim=claim,
-                allowed_tools=frozenset() if model_config.get("provider") == CliLimits.PROVIDER else
+                allowed_tools=frozenset() if model_config.get("provider") == CliLimits.PROVIDER or (fixed and fixed.external) else
                 frozenset(tool.name for tool in tools) | RuntimeLimits.file_tools(config),
                 concurrency=config.execution.max_concurrency, metrics=self.runtime.metrics, steering=self.steering,
                 compaction_journal=PersistentCompactionJournal(self.database, claim))
@@ -251,7 +260,10 @@ class AgentWorker:
                     payload = interrupt_payload(interruptions)
                     await self.conversations.append_event(claim, "approval.required", payload)
                     await self._clear_resume(claim)
-                    await self.runs.pause(claim, payload)
+                    from agent_platform.modules.bots.items import pause_question
+
+                    if not fixed or not await pause_question(self.database, claim, payload):
+                        await self.runs.pause(claim, payload)
                     return
                 await self._clear_resume(claim)
                 result, content = self._output(state, config)
@@ -286,6 +298,8 @@ class AgentWorker:
         interruptions = [item for task in snapshot.tasks for item in task.interrupts]
         if resume and decision_matches(resume, sdk_config["configurable"]["thread_id"], interruptions):
             # 同一中断在提交前崩溃可重放同一已批准决策；工具回执继续约束副作用幂等。
+            if isinstance(resume.get("bot_answer"), str):
+                return Command(resume={item.id: resume["bot_answer"] for item in interruptions})
             decisions = {item.id: {"decisions": [{"type": str(resume["decision"])}
                          for _ in item.value.get("action_requests", [])]} for item in interruptions}
             return Command(resume=decisions)

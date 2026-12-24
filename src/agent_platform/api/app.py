@@ -12,7 +12,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.exceptions import HTTPException
 
 from agent_platform.adapters.openrouter_catalog import OpenRouterCatalog
-from agent_platform.api import metrics
+from agent_platform.api import bots, metrics
 from agent_platform.api.accounts import router as accounts
 from agent_platform.api.agents import cli, conversations, profiles, purge, resources
 from agent_platform.api.applications import router as applications
@@ -35,6 +35,7 @@ from agent_platform.api.middleware.request_logging import RequestLoggingMiddlewa
 from agent_platform.api.model_connections import providers as model_providers
 from agent_platform.api.model_connections import public_catalog
 from agent_platform.api.model_connections import router as model_connections
+from agent_platform.api.open import a2a
 from agent_platform.api.open import router as open_api
 from agent_platform.api.open.dependencies import OpenApiError, open_error
 from agent_platform.api.policies import llm as policy_llm
@@ -258,6 +259,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         security.router,
         applications.router,
         open_api.router,
+        bots.router,
+        a2a.router,
         workflow_triggers.router,
         workflow_inbound.router,
         policies.router,

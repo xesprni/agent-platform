@@ -131,7 +131,9 @@ class ApplicationExecutionGuard:
                 )
             )
             if identity is not None and identity.service_purpose == "application":
-                raise DomainError("APPLICATION_ACCESS_REVOKED", "应用运行缺少固定授权", 403)
+                from agent_platform.modules.bots.access import application_run
+
+                return await application_run(session, context, identity)
             return False
         fixed, application, run, operation_count = association
         identity = await session.scalar(

@@ -61,6 +61,7 @@ class Settings(MigrationOptions):
     database_url: str = Field(default="mysql+asyncmy://platform:platform@127.0.0.1:3306/platform", repr=False)
     environment: DeploymentEnvironment = DeploymentEnvironment.TEST
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
+    bot_remote_timeout_seconds: float = Field(default=10, gt=0, le=60)
     agent_notify_timeout_seconds: float = Field(default=0.2, gt=0, le=2)
     agent_notify_connections: int = Field(default=64, ge=1, le=512)
     agent_poll_min_seconds: float = Field(default=0.3, ge=0.1, le=1)

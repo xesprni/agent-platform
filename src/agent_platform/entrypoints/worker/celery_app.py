@@ -255,6 +255,13 @@ async def _control_tick() -> dict[str, int]:
         concurrency=options.dispatch_concurrency, max_batches=options.dispatch_max_batches,
     ).dispatch()
     released = await ConversationService(database, worker.settings).reconcile_terminal()
+    from agent_platform.modules.bots.collaboration import Collaboration
+
+    try:
+        await Collaboration(database).reconcile()
+    except Exception:
+        # 扫描本身失败也不能跳过原有内存与会话回收，下一轮再读取持久待办。
+        logger.warning("助手协作回报扫描未完成，将按持久记录重试")
     memory = await _cleanup_memory(worker)
     from agent_platform.modules.agents.purge_worker import AgentThreadPurgeWorker
 
