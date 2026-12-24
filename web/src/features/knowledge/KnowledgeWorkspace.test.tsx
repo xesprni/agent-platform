@@ -1,4 +1,6 @@
 /** 管理端契约回归。接口替身只返回无凭据的实际管理端投影。 */
+import { MemoryRouter } from "react-router-dom";
+import { DebugModeProvider } from "../../components/DebugMode";
 import { ApiError } from "../../api/client";
 import { navigationMatches } from "../../app/navigation";
 import { validateDocument } from "./documentValidation";
@@ -60,7 +62,7 @@ it("未配置时给出接入引导并禁止请求内容", async () => {
     status: "unconfigured",
     message: "请配置服务地址和租户密钥",
   });
-  render(<KnowledgeWorkspace />);
+  render(<KnowledgeWorkspace />, { wrapper: MemoryRouter });
   expect(await screen.findByText("连接 OpenViking")).toBeVisible();
   expect(button("新建知识库")).toBeDisabled();
   expect(spaceApi.browse).not.toHaveBeenCalled();
@@ -70,7 +72,7 @@ it("未配置时给出接入引导并禁止请求内容", async () => {
 it("目录树按需切换摘要概览与全文，确认删除前不修改资源", async () => {
   const user = userEvent.setup();
   const remove = vi.spyOn(spaceApi, "deleteEntry").mockResolvedValue(null);
-  render(<KnowledgeWorkspace />);
+  render(<KnowledgeWorkspace />, { wrapper: MemoryRouter });
   await user.click(await screen.findByRole("button", { name: "指南.md" }));
   expect(spaceApi.browse).toHaveBeenCalledWith(
     space.id,
@@ -106,7 +108,7 @@ it("键盘提交检索，展示匹配度、片段及授权路径", async () => {
       overview: "",
     },
   ]);
-  render(<KnowledgeWorkspace />);
+  render(<KnowledgeWorkspace />, { wrapper: MemoryRouter });
   await user.type(await screen.findByLabelText("测试问题"), "如何查单{Enter}");
   expect(await screen.findByText("匹配度 82.0%")).toBeVisible();
   expect(search).toHaveBeenCalledWith(
@@ -124,7 +126,7 @@ it("新建知识库后可新建本地文档，尚未完成的索引不显示成�
   const upload = vi
     .spyOn(spaceApi, "upload")
     .mockResolvedValue({ uri, state: "pending" });
-  render(<KnowledgeWorkspace />);
+  render(<KnowledgeWorkspace />, { wrapper: MemoryRouter });
   await screen.findByText("知识服务已连接");
   await user.click(button("新建知识库"));
   await user.type(modal().getByLabelText("知识库名称"), "客服{Enter}");
@@ -150,7 +152,7 @@ it("上传文本在本地解码，提交纯文本与库内目标", async () => {
   Object.defineProperty(file, "arrayBuffer", {
     value: async () => new TextEncoder().encode("客服").buffer,
   });
-  render(<KnowledgeWorkspace />);
+  render(<KnowledgeWorkspace />, { wrapper: MemoryRouter });
   await user.click(await screen.findByRole("button", { name: "上传" }));
   await user.upload(modal().getByLabelText("选择文件"), file);
   await user.click(modal().getByRole("button", { name: "上传文档" }));
@@ -185,7 +187,7 @@ it("缺少上游时允许撤权，失败后显示待清理且禁止重新启用"
     vi.mocked(spaceApi.spaces).mockResolvedValue({ items: [], total: 0 });
     return { ...revoked, cleanup_state: "cleaned" };
   });
-  render(<KnowledgeWorkspace />);
+  render(<KnowledgeWorkspace />, { wrapper: MemoryRouter });
   await user.click(await screen.findByRole("button", { name: "删除库" }));
   expect(
     screen.getByRole("alertdialog").querySelector(".danger-icon"),
@@ -209,7 +211,7 @@ it("并发冲突关闭旧弹窗并等待权威目录，不保留旧预览", asyn
     });
     throw new ApiError(409, "REVISION_CONFLICT", "版本冲突");
   });
-  render(<KnowledgeWorkspace />);
+  render(<KnowledgeWorkspace />, { wrapper: MemoryRouter });
   await screen.findByText("内容 L0");
   await user.click(button("停用"));
   await user.click(button("确认更改"));
@@ -225,7 +227,7 @@ it("索引失败保留编辑草稿，本地拒绝覆盖上次请求错误", asyn
   const upload = vi
     .spyOn(spaceApi, "upload")
     .mockResolvedValue({ uri, state: "failed" });
-  render(<KnowledgeWorkspace />);
+  render(<KnowledgeWorkspace />, { wrapper: MemoryRouter });
   await user.click(await screen.findByRole("button", { name: "新建文档" }));
   const form = modal();
   await user.type(form.getByLabelText("文件名"), "指南.md");
@@ -244,7 +246,7 @@ it("索引失败保留编辑草稿，本地拒绝覆盖上次请求错误", asyn
 it("预览面板与页签关联，子目录删除仅发一次根目录请求", async () => {
   const user = userEvent.setup();
   vi.spyOn(spaceApi, "deleteEntry").mockResolvedValue(null);
-  render(<KnowledgeWorkspace />);
+  render(<KnowledgeWorkspace />, { wrapper: MemoryRouter });
   await user.click(
     await screen.findByRole("button", { name: "进入目录 流程" }),
   );
@@ -290,5 +292,36 @@ it("本地校验拒绝危险名称、嵌入资源和过长文件名", () => {
   expect(navigationMatches("/knowledge", "/knowledge-bases/id")).toBe(true);
   expect(navigationMatches("/knowledge", "/knowledge-bases-foreign")).toBe(
     false,
+  );
+});
+
+it.each([false, true])("知识目录与健康探测服从调试模式 %s", async (enabled) => {
+  const failure = new ApiError(
+    503,
+    "KNOWLEDGE_UNAVAILABLE",
+    "知识服务不可用",
+    "trace-qa",
+  );
+  vi.mocked(spaceApi.spaces).mockRejectedValue(failure);
+  vi.mocked(spaceApi.health).mockRejectedValue(failure);
+  render(
+    <MemoryRouter>
+      <DebugModeProvider initial={enabled}>
+        <KnowledgeWorkspace />
+      </DebugModeProvider>
+    </MemoryRouter>,
+  );
+  expect(await screen.findAllByText(/知识服务不可用/)).toHaveLength(2);
+  expect(document.body.textContent?.includes("KNOWLEDGE_UNAVAILABLE")).toBe(
+    enabled,
+  );
+  expect(document.body.textContent?.includes("trace-qa")).toBe(enabled);
+  expect(screen.getByRole("link", { name: "旧版问答" })).toHaveAttribute(
+    "href",
+    "/knowledge-bases",
+  );
+  expect(screen.getByRole("link", { name: "技能管理" })).toHaveAttribute(
+    "href",
+    "/skills",
   );
 });

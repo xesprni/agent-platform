@@ -8,6 +8,7 @@ import {
   MarkdownPreview,
   Tabs,
 } from "../../components/ui";
+import { DiagnosticText } from "../../components/DebugMode";
 import { useRequest } from "../../hooks/useRequest";
 import { spaceApi, labelOf, type Space, type Layer } from "./spaceApi";
 
@@ -68,7 +69,11 @@ export function ResourcePreview({ space, uri, writable, onDelete }: Props) {
         aria-label={"文档预览 " + layer}
       >
         {preview.loading && <Loading loading />}
-        {preview.error && <p role="alert">{preview.error}</p>}
+        {preview.error && (
+          <p role="alert">
+            <DiagnosticText value={preview.error} />
+          </p>
+        )}
         {item?.state === "directory" && (
           <p className="ov-hint">
             目录没有全文。请选择下方的文件，或阅读目录概览。

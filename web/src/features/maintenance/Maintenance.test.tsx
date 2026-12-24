@@ -79,7 +79,7 @@ function workspace(path: string) {
     </MemoryRouter>,
   );
 }
-it("默认六个常用入口，展开专业工具，切换后现有提示和证据立即更新并持久化", async () => {
+it("默认七个常用入口，展开专业工具，切换后现有提示和证据立即更新并持久化", async () => {
   vi.stubGlobal("localStorage", new TestStorage());
   const user = userEvent.setup();
   const mounted = workspace("/");
@@ -88,6 +88,7 @@ it("默认六个常用入口，展开专业工具，切换后现有提示和证�
     "工作台",
     "智能对话",
     "Agent 与 CLI 接入",
+    "助手团队",
     "知识与技能",
     "自动化任务",
     "系统设置",

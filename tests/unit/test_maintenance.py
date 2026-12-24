@@ -131,7 +131,9 @@ def test_redaction_and_unsafe_files(tmp_path):
     content = (tmp_path / "api.log").read_text()
     assert "hidden" not in content and "异常" in content
     (tmp_path / "worker.log").symlink_to(tmp_path / "api.log")
-    (tmp_path / "beat.log").touch(mode=0o644)
+    # touch 的 mode 会被进程 umask 裁剪，明确制造不安全权限才能验证拒绝路径。
+    (tmp_path / "beat.log").touch()
+    (tmp_path / "beat.log").chmod(0o644)
     os.mkfifo(tmp_path / "kafka.log")
     for name in (
         "../api.log",

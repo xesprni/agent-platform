@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
+import { DebugModeProvider } from "../../components/DebugMode";
 import { ToastProvider } from "../../components/ui";
 import { api, ApiError } from "../../api/client";
 import BotsPage from "./BotsPage";
@@ -297,7 +298,8 @@ it.each([401, 403, 404])(
       new ApiError(status, "BOT_NOT_AVAILABLE", "无法读取助手"),
     );
     await user.click(screen.getByRole("button", { name: "刷新团队" }));
-    expect(await screen.findByText(/BOT_NOT_AVAILABLE/)).toBeVisible();
+    expect(await screen.findByText(/无法读取助手/)).toBeVisible();
+    expect(screen.queryByText(/BOT_NOT_AVAILABLE/)).toBeNull();
     vi.useFakeTimers();
     await act(async () => {
       document.dispatchEvent(new Event("visibilitychange"));
@@ -307,7 +309,7 @@ it.each([401, 403, 404])(
     vi.useRealTimers();
     await user.click(screen.getByRole("button", { name: "刷新团队" }));
     await waitFor(() =>
-      expect(screen.queryByText(/BOT_NOT_AVAILABLE/)).toBeNull(),
+      expect(screen.queryByText(/无法读取助手/)).toBeNull(),
     );
     expect(directory).toHaveBeenCalledTimes(3);
   },
@@ -325,7 +327,8 @@ it("读取失败按有上限的指数退避，成功后清空错误并恢复空�
   await act(async () => {
     document.dispatchEvent(new Event("visibilitychange"));
   });
-  expect(screen.getByText(/TASK_UNAVAILABLE/)).toBeVisible();
+  expect(screen.getByText(/稍后重试/)).toBeVisible();
+  expect(screen.queryByText(/TASK_UNAVAILABLE/)).toBeNull();
   for (const [index, delay] of delays.entries()) {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(delay - 1);
@@ -336,7 +339,7 @@ it("读取失败按有上限的指数退避，成功后清空错误并恢复空�
     });
     expect(directory).toHaveBeenCalledTimes(index + 3);
   }
-  expect(screen.queryByText(/TASK_UNAVAILABLE/)).toBeNull();
+  expect(screen.queryByText(/稍后重试/)).toBeNull();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(15000);
   });
@@ -427,4 +430,22 @@ it("按序追加 SSE 正文，去重并在终态用持久回复替换临时内�
   await user.click(screen.getByRole("button", { name: "刷新团队" }));
   expect(await screen.findByText("最终报告")).toBeVisible();
   expect(screen.queryByText("第一段第二段")).toBeNull();
+});
+
+it.each([false, true])("助手团队仅在调试模式显示技术详情 %s", async (enabled) => {
+  vi.spyOn(BotApi, "team").mockRejectedValue(
+    new ApiError(403, "BOT_NOT_AVAILABLE", "无法读取助手", "trace-bot-qa"),
+  );
+  render(
+    <MemoryRouter>
+      <DebugModeProvider initial={enabled}>
+        <ToastProvider>
+          <BotsPage />
+        </ToastProvider>
+      </DebugModeProvider>
+    </MemoryRouter>,
+  );
+  expect(await screen.findByText(/无法读取助手/)).toBeVisible();
+  expect(document.body.textContent?.includes("BOT_NOT_AVAILABLE")).toBe(enabled);
+  expect(document.body.textContent?.includes("trace-bot-qa")).toBe(enabled);
 });

@@ -8,7 +8,9 @@ import {
   Loading,
   PageHeader,
 } from "../../components/ui";
+import { Link } from "react-router-dom";
 import { ApiError } from "../../api/client";
+import { DiagnosticText } from "../../components/DebugMode";
 import { reloadConfirmedState, useRequest } from "../../hooks/useRequest";
 import { useAuth } from "../auth/AuthProvider";
 import { SpaceBrowser } from "./SpaceBrowser";
@@ -112,10 +114,20 @@ function Workspace({ writable }: { writable: boolean }) {
         title="知识库管理"
         actions={
           <>
+            <Link className="ui-button" to="/knowledge-bases">
+              旧版问答
+            </Link>
+            <Link className="ui-button" to="/skills">
+              技能管理
+            </Link>
             <span role="status" className="ov-status" data-ready={ready}>
-              {health.loading
-                ? "正在连接…"
-                : health.data?.message || health.error}
+              {health.loading ? (
+                "正在连接…"
+              ) : (
+                <DiagnosticText
+                  value={health.error || health.data?.message || "暂未连接"}
+                />
+              )}
             </span>
             <IconButton label="重新检查连接" onClick={refresh} variant="quiet">
               <RefreshCw size={16} aria-hidden="true" />
@@ -146,7 +158,11 @@ function Workspace({ writable }: { writable: boolean }) {
         </section>
       )}
       {notice && <p role="alert">{notice}</p>}
-      {catalog.error && <p role="alert">{catalog.error}</p>}
+      {catalog.error && (
+        <p role="alert">
+          <DiagnosticText value={catalog.error} />
+        </p>
+      )}
       <div className="ov-grid">
         <section className="ov-spaces" aria-label="知识库列表">
           <header className="ov-toolbar">

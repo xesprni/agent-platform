@@ -251,10 +251,6 @@ class Settings(MigrationOptions):
                 or any(not label or label.startswith("-") or label.endswith("-") for label in host.split("."))
                 or url.port == 0 or (url.scheme == "http" and host not in LocalConsole.HOSTS)):
             raise ValueError("OpenViking 仅接受 HTTPS 服务源或回环 HTTP 服务源")
-        if host in {"metadata", "metadata.google.internal", "metadata.google", "instance-data",
-                    "instance-data.ec2.internal", "metadata.azure.internal", "metadata.aws.internal",
-                    "metadata.tencentyun.com", "metadata.aliyun.com", "100.100.100.200"}:
-            raise ValueError("OpenViking 不允许元数据主机")
         if len(host) > 253 or any(len(label) > 63 for label in host.split(".")):
             raise ValueError("无效的 OpenViking 主机名")
         if host not in LocalConsole.HOSTS:

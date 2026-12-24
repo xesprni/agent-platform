@@ -258,6 +258,8 @@ async def test_offline_revoke_missing_retry_and_timeout_audit(core, store, monke
             await service.retry_cleanup(
                 actor.model_copy(update={"permissions": frozenset({Permission.READ})}), space.id
             )
+        # 真实请求在拒绝后结束事务。先释放上面写入检查取得的行锁，再从工具的独立会话复验撤权。
+        await session.rollback()
         with pytest.raises(DomainError) as revoked:
             await tools.execute(KnowledgeTool.BROWSE, {"base_id": space.id})
         assert revoked.value.code == "KNOWLEDGE_SCOPE"

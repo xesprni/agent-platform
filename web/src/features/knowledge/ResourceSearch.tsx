@@ -2,6 +2,7 @@
 import { useCallback, useState } from "react";
 import { Search } from "lucide-react";
 import { Button, Input, Loading, Select } from "../../components/ui";
+import { DiagnosticText } from "../../components/DebugMode";
 import { useRequest } from "../../hooks/useRequest";
 import { spaceApi, type Space, type SearchMode } from "./spaceApi";
 
@@ -69,7 +70,7 @@ export function ResourceSearch({ space, choose }: Props) {
         {question &&
           (results.loading
             ? "正在检索"
-            : results.error ||
+            : !results.error &&
               "检索完成，共 " + (results.data?.length ?? 0) + " 条结果")}
       </span>
       {question && (
@@ -80,7 +81,11 @@ export function ResourceSearch({ space, choose }: Props) {
               收起结果
             </Button>
           </header>
-          {results.error && <p role="alert">{results.error}</p>}
+          {results.error && (
+            <p role="alert">
+              <DiagnosticText value={results.error} />
+            </p>
+          )}
           {results.loading && <Loading loading />}
           {!results.loading && results.data?.length === 0 && (
             <p className="ov-hint">未找到匹配内容。新文档可能仍在索引中。</p>

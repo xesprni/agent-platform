@@ -11,6 +11,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Button, IconButton, Loading } from "../../components/ui";
+import { DiagnosticText } from "../../components/DebugMode";
 import { useRequest } from "../../hooks/useRequest";
 import { spaceApi, SpaceLimits, labelOf, type Space } from "./spaceApi";
 import { ResourcePreview } from "./ResourcePreview";
@@ -128,7 +129,11 @@ export function SpaceBrowser({ space, writable }: Props) {
           </Button>
         </nav>
         {directory.loading && <Loading loading />}
-        {directory.error && <p role="alert">{directory.error}</p>}
+        {directory.error && (
+          <p role="alert">
+            <DiagnosticText value={directory.error} />
+          </p>
+        )}
         {directory.data?.items.length === 0 && (
           <p className="ov-hint">
             当前目录为空。新建或上传文档后，可在此查看索引内容。
