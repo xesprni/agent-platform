@@ -3,7 +3,7 @@
 from collections import defaultdict
 
 from sqlalchemy import case, func, or_, select
-from sqlalchemy.orm import aliased
+from sqlalchemy.orm import aliased, load_only
 
 from agent_platform.bootstrap.database import Database, new_id
 from agent_platform.bootstrap.identifiers import parse_public_uid
@@ -286,6 +286,7 @@ class Fleet:
             )
             remotes = await session.scalars(
                 select(Remote)
+                .options(load_only(Remote.uid, Remote.name))
                 .where(
                     Remote.bot_id == bot.id,
                     Remote.tenant_id == self.tenant,
@@ -349,6 +350,11 @@ class Fleet:
             chat = await repo.chat(await repo.bot(uid), chat_uid, lock=False)
             rows = await session.execute(
                 select(Run, AgentThread.uid)
+                .options(
+                    load_only(
+                        Run.uid, Run.status, Run.inputs, Run.result, Run.attempt, Run.created_at
+                    )
+                )
                 .join(Turn, Turn.run_id == Run.id)
                 .join(AgentRun, AgentRun.run_id == Run.id)
                 .join(AgentThread, AgentThread.id == AgentRun.thread_id)

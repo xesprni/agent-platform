@@ -8,6 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import aliased
 
 from agent_platform.bootstrap.database import Database, new_id
+from agent_platform.bootstrap.sqlserver import LockHints
 from agent_platform.modules.identity.authorization import AuthorizationReader
 from agent_platform.modules.identity.models import Identity
 from agent_platform.modules.identity.schemas import Actor
@@ -157,19 +158,14 @@ class Collaboration:
                 Repository(audit, actor).audit("dispatch.rejected", command.bot, error.code)
             raise
 
-    async def deliver(self, message_id: int) -> None:
+    async def _deliver(self, message_id: int, owner_id: int) -> None:
         """回报只允许目标会话的最终结果，等待嵌套委派和原会话空闲后唤醒一次。"""
         async with self.db.sessions.begin() as session:
+            # 候选只提供定位键。先按拥有者串行化再读取消息，避免反向联表取锁。
             identity = await session.scalar(
                 select(Identity)
-                .join(Bot, Bot.owner_id == Identity.id)
-                .join(Chat, Chat.bot_id == Bot.id)
-                .join(Message, Message.source_chat_id == Chat.id)
-                .where(
-                    Message.id == message_id,
-                    Identity.enabled.is_(True),
-                    Identity.tenant_id == Message.tenant_id,
-                )
+                .where(Identity.id == owner_id, Identity.enabled.is_(True))
+                .with_for_update()
             )
             if not identity:
                 return
@@ -294,38 +290,43 @@ class Collaboration:
         sender, receiver = aliased(Bot), aliased(Bot)
         previous = aliased(Run)
         nested = aliased(Message)
-        async with self.db.sessions() as session:
-            ids = list(
-                await session.scalars(
-                    select(Message.id)
-                    .join(child, child.id == Message.target_chat_id)
-                    .join(Run, Run.id == child.last_run_id)
-                    .join(parent, parent.id == Message.source_chat_id)
-                    .join(sender, sender.id == parent.bot_id)
-                    .join(receiver, receiver.id == child.bot_id)
-                    .join(Identity, Identity.id == sender.owner_id)
-                    .outerjoin(previous, previous.id == parent.last_run_id)
-                    .where(
-                        Message.pending.is_(True),
-                        sender.archived.is_(False),
-                        receiver.archived.is_(False),
-                        Identity.enabled.is_(True),
-                        ~select(nested.id)
-                        .where(nested.source_chat_id == child.id, nested.pending.is_(True))
-                        .exists(),
-                        ~select(Item.id)
-                        .where(Item.chat_id.in_([child.id, parent.id]), Item.state == State.NEEDS)
-                        .exists(),
-                        Run.status.in_(TERMINAL_STATUSES),
-                        (previous.id.is_(None) | previous.status.in_(TERMINAL_STATUSES)),
-                    )
-                    .order_by(Message.id)
-                    .limit(Limits.HISTORY)
-                )
+        # SQL Server 的普通 READ COMMITTED 联表扫描会按执行计划持有不同表的共享锁，
+        # 与另一进程已开始的投递形成环路。仅此候选阶段允许跳过已锁行，后续定时补查。
+        query = (
+            select(Message.id, Identity.id)
+            .join(child, child.id == Message.target_chat_id)
+            .join(Run, Run.id == child.last_run_id)
+            .join(parent, parent.id == Message.source_chat_id)
+            .join(sender, sender.id == parent.bot_id)
+            .join(receiver, receiver.id == child.bot_id)
+            .join(Identity, Identity.id == sender.owner_id)
+            .outerjoin(previous, previous.id == parent.last_run_id)
+            .where(
+                Message.pending.is_(True),
+                sender.archived.is_(False),
+                receiver.archived.is_(False),
+                Identity.enabled.is_(True),
+                ~select(nested.id)
+                .with_hint(nested, LockHints.SKIP_READ, "mssql")
+                .where(nested.source_chat_id == child.id, nested.pending.is_(True))
+                .exists(),
+                ~select(Item.id)
+                .with_hint(Item, LockHints.SKIP_READ, "mssql")
+                .where(Item.chat_id.in_([child.id, parent.id]), Item.state == State.NEEDS)
+                .exists(),
+                Run.status.in_(TERMINAL_STATUSES),
+                (previous.id.is_(None) | previous.status.in_(TERMINAL_STATUSES)),
             )
-        for identifier in ids:
+            .order_by(Message.id)
+            .limit(Limits.HISTORY)
+        )
+        for source in (Message, child, Run, parent, sender, receiver, Identity, previous):
+            query = query.with_hint(source, LockHints.SKIP_READ, "mssql")
+        async with self.db.sessions() as session:
+            candidates = (await session.execute(query)).all()
+        for identifier, owner in candidates:
             try:
-                await self.deliver(identifier)
+                await self._deliver(identifier, owner)
             except (DomainError, SQLAlchemyError) as error:
                 logger.warning(
                     "协作回报待重试，编号 %s，异常类型 %s", identifier, type(error).__name__

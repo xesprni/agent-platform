@@ -257,7 +257,8 @@ async def test_delegation(env):
         side = (await fleet.workspace(b)).chats[1]
         child = (await fleet.history(b, side.uid)).turns[0]
         await worker.execute(child.uid)
-        await asyncio.gather(Collaboration(db).reconcile(), Collaboration(db).reconcile())
+        # 候选扫描与另一事务的正式投递允许交叠，不能反向争锁或重复回报。
+        await asyncio.gather(*(Collaboration(db).reconcile() for _ in range(4)))
         history = await fleet.history(a, "home")
         assert len(history.messages) == (index + 1) * 2
         assert (
