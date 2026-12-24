@@ -1,7 +1,9 @@
 /** 管理台真实组件与协议解析，网络响应使用合成回执，不发起供应商调用。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import {
+  act,
   cleanup,
+  renderHook,
   render,
   screen,
   within,
@@ -12,6 +14,8 @@ import { MemoryRouter } from "react-router-dom";
 import { ToastProvider } from "../../components/ui";
 import { ApiError, ResponseContractError } from "../../api/client";
 import CliPage from "./CliPage";
+import { DeviceSteps } from "./DeviceSteps";
+import { useDeviceLogin } from "./useDeviceLogin";
 import { cliApi, type Connection, type Preset, type Receipt } from "./api";
 
 const identity = vi.hoisted(() => ({
@@ -83,6 +87,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -446,6 +451,9 @@ it("接入表单按预设显示提示，提交与字段关联的表单，结果�
   expect(submit.form).toBe(input.closest("form"));
   await user.click(submit);
   expect(await screen.findByText(/提交结果未知/)).toBeInTheDocument();
+  expect(input).toBeDisabled();
+  expect(screen.getByLabelText("连接与 Agent 名称")).toBeDisabled();
+  expect(screen.getByLabelText("模型 ID")).toBeDisabled();
   expect(screen.getByRole("button", { name: "验证并保存" })).toBeDisabled();
   await user.click(screen.getByRole("button", { name: "关闭" }));
   expect(connect).toHaveBeenCalledTimes(1);
@@ -599,4 +607,226 @@ it("安全管理员需单独确认官方账号应急吊销", async () => {
   expect(revoke).not.toHaveBeenCalled();
   await user.click(screen.getByRole("button", { name: "确认应急吊销" }));
   await waitFor(() => expect(revoke).toHaveBeenCalledOnce());
+});
+
+const ready = {
+  ...waiting,
+  phase: "ready",
+  user_code: null,
+  verification_url: null,
+} as const;
+const loginCommand = { connection_id: saved.id, expected_revision: 1 };
+
+function delayedCancel() {
+  let release = () => {};
+  const cancelled = new Promise<null>((resolve) => {
+    release = () => resolve(null);
+  });
+  const cancel = vi.spyOn(cliApi, "cancel").mockReturnValue(cancelled);
+  return { cancel, release };
+}
+
+it.each(["failed", "expired"])(
+  "%s 必须等旧名额释放后才能重新登录",
+  async (phase) => {
+    const begin = vi
+      .spyOn(cliApi, "begin")
+      .mockResolvedValueOnce(
+        phase === "failed"
+          ? { ...ready, phase, guidance: "登录验证失败" }
+          : { ...waiting, remaining_seconds: 0 },
+      )
+      .mockResolvedValue(waiting);
+    const { cancel, release } = delayedCancel();
+    const user = await openDevice();
+    await waitFor(() => expect(cancel).toHaveBeenCalledWith(waiting.login_id));
+    const pending = screen.getByRole("button", { name: "等待验证…" });
+    expect(pending).toBeDisabled();
+    await user.click(pending);
+    expect(begin).toHaveBeenCalledOnce();
+    release();
+    await user.click(await screen.findByRole("button", { name: "重新登录" }));
+    expect(begin).toHaveBeenCalledTimes(2);
+    expect(await screen.findByText(waiting.user_code)).toBeVisible();
+  },
+);
+
+it("主动取消等到清理完成才关闭，重复点击只发送一次", async () => {
+  vi.spyOn(cliApi, "begin").mockResolvedValue(waiting);
+  const { cancel, release } = delayedCancel();
+  const user = await openDevice();
+  const button = await screen.findByRole("button", { name: "取消登录" });
+  await user.click(button);
+  await user.click(button);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(screen.getByRole("dialog")).toBeInTheDocument();
+  release();
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+it("切换认证方式清除旧错误，创建失败不自动重发", async () => {
+  const begin = vi
+    .spyOn(cliApi, "begin")
+    .mockRejectedValue(new ApiError(503, "UNAVAILABLE", "暂不可用"));
+  const user = await openDevice();
+  expect(await screen.findByText(/暂不可用/)).toBeVisible();
+  for (const name of ["API Key", "官方账号 · 设备码"]) {
+    await user.click(screen.getByLabelText("认证方式"));
+    await user.click(await screen.findByRole("option", { name }));
+    expect(screen.queryByText(/暂不可用/)).toBeNull();
+  }
+  expect(screen.getByRole("button", { name: "发起登录" })).toBeEnabled();
+  expect(begin).toHaveBeenCalledOnce();
+});
+
+it("保存结果未知时锁定所有可见字段，不重发也不删除可能已消费的登录", async () => {
+  vi.spyOn(cliApi, "begin").mockResolvedValue(ready);
+  const finish = vi
+    .spyOn(cliApi, "finish")
+    .mockRejectedValue(new TypeError("fetch failed"));
+  const cancel = vi.spyOn(cliApi, "cancel");
+  await openDevice();
+  expect(await screen.findByText(/保存结果未知/)).toBeVisible();
+  for (const field of ["认证方式", "连接与 Agent 名称", "模型 ID"]) {
+    expect(screen.getByLabelText(field)).toBeDisabled();
+  }
+  expect(finish).toHaveBeenCalledOnce();
+  expect(cancel).not.toHaveBeenCalled();
+});
+
+async function polling(remaining_seconds = 480) {
+  vi.useFakeTimers();
+  vi.spyOn(cliApi, "begin").mockResolvedValue({
+    ...waiting,
+    remaining_seconds,
+  });
+  const poll = vi.spyOn(cliApi, "poll");
+  const saved = vi.fn();
+  const hook = renderHook((callback) => useDeviceLogin(callback), {
+    initialProps: saved,
+  });
+  await act(async () => {
+    void hook.result.current.start(loginCommand);
+  });
+  return { hook, poll, saved };
+}
+
+it.each([403, 404, 409])(
+  "轮询 %i 立即退出，回收结束前不接受新提交",
+  async (status) => {
+    const { cancel, release } = delayedCancel();
+    const { hook, poll } = await polling();
+    poll.mockRejectedValue(
+      new ApiError(status, "CLI_LOGIN_GONE", "登录不可用"),
+    );
+    await act(() => vi.advanceTimersByTimeAsync(5000));
+    expect(poll).toHaveBeenCalledOnce();
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(hook.result.current.busy).toBe(true);
+    expect(hook.result.current.error).toContain("CLI_LOGIN_GONE");
+    await act(async () => {
+      release();
+    });
+    expect(hook.result.current.busy).toBe(false);
+  },
+);
+
+it("只读轮询遇到断网与 5xx 退避两次，恢复后使用最新回调保存一次", async () => {
+  const { hook, poll, saved } = await polling();
+  const latest = vi.fn();
+  hook.rerender(latest);
+  const finish = vi.spyOn(cliApi, "finish").mockResolvedValue(result);
+  poll
+    .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+    .mockRejectedValueOnce(new ApiError(503, "NETWORK", "网络瞬断"))
+    .mockResolvedValue(ready);
+  await act(() => vi.advanceTimersByTimeAsync(1599));
+  expect(poll).toHaveBeenCalledOnce();
+  await act(() => vi.advanceTimersByTimeAsync(800));
+  expect(poll).toHaveBeenCalledTimes(2);
+  await act(() => vi.advanceTimersByTimeAsync(1));
+  expect(poll).toHaveBeenCalledTimes(3);
+  expect(finish).toHaveBeenCalledOnce();
+  expect(saved).not.toHaveBeenCalled();
+  expect(latest).toHaveBeenCalledWith(result);
+});
+
+it.each([
+  [480, 3],
+  [2, 2],
+  [1, 0],
+])("轮询剩余 %i 秒时同时限制退避次数与总时间", async (seconds, count) => {
+  const cancel = vi.spyOn(cliApi, "cancel").mockResolvedValue(null);
+  const { hook, poll } = await polling(seconds);
+  poll.mockRejectedValue(new ApiError(502, "TEMPORARY", "上游暂不可用"));
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(poll).toHaveBeenCalledTimes(count);
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(hook.result.current.busy).toBe(false);
+  expect(hook.result.current.error).toContain(
+    seconds < 3 ? "超时" : "TEMPORARY",
+  );
+});
+
+it("轮询回执标识不符时报契约错误，只回收原始登录", async () => {
+  const cancel = vi.spyOn(cliApi, "cancel").mockResolvedValue(null);
+  const { hook, poll } = await polling();
+  poll.mockResolvedValue({ ...ready, login_id: "b".repeat(32) });
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(poll).toHaveBeenCalledOnce();
+  expect(cancel).toHaveBeenCalledWith(waiting.login_id);
+  expect(hook.result.current.error).toEqual(
+    new ResponseContractError().message,
+  );
+});
+
+it("卸载后迟到的轮询成功不能提交或修改页面", async () => {
+  const cancel = vi.spyOn(cliApi, "cancel").mockResolvedValue(null);
+  const finish = vi.spyOn(cliApi, "finish");
+  const { hook, poll, saved } = await polling();
+  let reply = () => {};
+  poll.mockReturnValue(
+    new Promise((resolve) => {
+      reply = () => resolve(ready);
+    }),
+  );
+  await act(() => vi.advanceTimersByTimeAsync(1200));
+  hook.unmount();
+  await act(async () => {
+    reply();
+  });
+  expect(cancel).toHaveBeenCalledOnce();
+  expect(finish).not.toHaveBeenCalled();
+  expect(saved).not.toHaveBeenCalled();
+});
+
+it("阶段单独播报，倒计时静默，复制反馈只跟随当前登录和设备码", async () => {
+  const user = userEvent.setup();
+  const { rerender } = render(<DeviceSteps view={waiting} />);
+  const guidance = screen.getByText(waiting.guidance);
+  expect(guidance).toHaveAttribute("role", "status");
+  const counter = screen.getByText(/剩余 480 秒/);
+  expect(counter).toHaveAttribute("aria-live", "off");
+  expect(counter.closest('[role="status"]')).toBeNull();
+  expect(counter.previousElementSibling).toBe(guidance);
+  await user.click(screen.getByRole("button", { name: "复制设备码" }));
+  rerender(<DeviceSteps view={{ ...waiting, remaining_seconds: 479 }} />);
+  expect(await screen.findByText("设备码已复制")).toHaveAttribute(
+    "role",
+    "status",
+  );
+  const next = { ...waiting, login_id: "b".repeat(32) };
+  rerender(<DeviceSteps view={next} />);
+  expect(screen.queryByText("设备码已复制")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "复制设备码" }));
+  expect(await screen.findByText("设备码已复制")).toBeVisible();
+  rerender(<DeviceSteps view={{ ...next, user_code: "NEXT-CODE" }} />);
+  expect(screen.queryByText("设备码已复制")).toBeNull();
+  // 模拟绕过网络契约的运行时对象，视图仍不能展示未经批准的地址。
+  const invalid = Object.assign({}, waiting, {
+    verification_url: "https://example.invalid/",
+  });
+  rerender(<DeviceSteps view={invalid} />);
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByText(waiting.user_code)).toBeNull();
 });

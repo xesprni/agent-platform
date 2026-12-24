@@ -1,20 +1,32 @@
 /** 链接和用户码经过 API 白名单校验，禁止接收或回显完整终端输出。 */
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cliConstraints } from "../../api/generated/cliConstraints";
 import { Copy, ExternalLink } from "lucide-react";
 import { Button } from "../../components/ui";
 import type { Login } from "./api";
 
 export function DeviceSteps({ view }: { view?: Login }) {
   const [message, setMessage] = useState("");
+  const code = view?.user_code;
+  const generation = useRef<AbortSignal>();
+  useEffect(() => {
+    // 同一设备码也可能出现在后续登录中，迟到的剪贴板回执只属于原挑战。
+    const controller = new AbortController();
+    generation.current = controller.signal;
+    setMessage("");
+    return () => controller.abort();
+  }, [view?.login_id, code]);
+
   async function copy(code: string) {
+    const current = generation.current;
     try {
       await navigator.clipboard.writeText(code);
-      setMessage("设备码已复制");
+      if (current && !current.aborted) setMessage("设备码已复制");
     } catch {
-      setMessage("无法访问剪贴板，请手动选择设备码复制。");
+      if (current && !current.aborted)
+        setMessage("无法访问剪贴板，请手动选择设备码复制。");
     }
   }
-  const code = view?.user_code;
   return (
     <section aria-label="官方登录步骤" className="cli-steps">
       <ol>
@@ -25,11 +37,12 @@ export function DeviceSteps({ view }: { view?: Login }) {
         </li>
       </ol>
       {view && (
-        <p role="status">
-          {view.guidance} · 剩余 {view.remaining_seconds} 秒
+        <p>
+          <span role="status">{view.guidance}</span>
+          <span aria-live="off"> · 剩余 {view.remaining_seconds} 秒</span>
         </p>
       )}
-      {view?.verification_url && code && (
+      {view?.verification_url === cliConstraints.verificationUrl && code && (
         <>
           <a
             className="ui-button ui-button--secondary"

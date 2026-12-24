@@ -48,6 +48,8 @@ export function ConnectDialog({
   const [model, setModel] = useState(item?.model_id ?? preset.model_id ?? "");
   const [key, setKey] = useState("");
   const request = useCliAction();
+  const locked =
+    request.pending || login.busy || request.uncertain || login.uncertain;
   const nameError = name.trim() ? "" : "请输入名称";
   const modelError = modelId.test(model) ? "" : "请填写不含路径或参数的模型 ID";
   const keyError =
@@ -117,7 +119,7 @@ export function ConnectDialog({
           ? "验证可能计费。保存后原凭据立即失效，引用此连接的 Agent 需重新保存、发布并升级会话。"
           : "先发送一条固定消息验证模型，可能产生费用。通过后加密保存租户连接，并创建仅自己可见的 Agent 草稿。"
       }
-      onClose={onClose}
+      onClose={() => login.close(onClose)}
       pending={request.pending || login.view?.phase === "ready"}
       cancelLabel={cancelLabel()}
       dirty={Boolean(key) && !request.uncertain}
@@ -145,15 +147,11 @@ export function ConnectDialog({
           <Field label="认证方式" hint={preset.login_hint}>
             <Select
               value={mode}
-              disabled={
-                login.busy ||
-                request.pending ||
-                request.uncertain ||
-                login.uncertain
-              }
+              disabled={locked}
               onChange={({ target }) => {
                 setKey("");
                 request.clearError();
+                login.clearError();
                 setMode(
                   target.value === "device_code" ? "device_code" : "api_key",
                 );
@@ -177,7 +175,7 @@ export function ConnectDialog({
               <Input
                 maxLength={cliConstraints.nameLength}
                 value={name}
-                disabled={request.pending || login.busy}
+                disabled={locked}
                 onChange={(event) => setName(event.target.value)}
               />
             </Field>
@@ -192,7 +190,7 @@ export function ConnectDialog({
               <Input
                 maxLength={cliConstraints.modelLength}
                 value={model}
-                disabled={request.pending || login.busy}
+                disabled={locked}
                 onChange={(event) => setModel(event.target.value)}
               />
             </Field>
@@ -211,7 +209,7 @@ export function ConnectDialog({
               autoComplete="new-password"
               maxLength={cliConstraints.keyLength}
               value={key}
-              disabled={request.pending || login.busy}
+              disabled={locked}
               onChange={(event) => setKey(event.target.value)}
             />
           </Field>

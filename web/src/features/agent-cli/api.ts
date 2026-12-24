@@ -24,6 +24,7 @@ class CliLimits {
   static readonly logins = "/agent-cli/logins";
   static readonly root = "/agent-cli/connections";
   static readonly timeoutMs = 150000;
+  static readonly cancelTimeoutMs = 8000;
   static readonly streamBytes = 32768;
 }
 
@@ -196,7 +197,10 @@ export const cliApi = {
   poll: (id: string, signal: AbortSignal) =>
     api.request(loginPath(id), loginView, { signal }),
   cancel: (id: string) =>
-    api.request(loginPath(id), z.null(), { method: "DELETE" }),
+    api.request(loginPath(id), z.null(), {
+      method: "DELETE",
+      timeoutMs: CliLimits.cancelTimeoutMs,
+    }),
   finish: (id: string, signal: AbortSignal) =>
     api.request(`${loginPath(id)}/finish`, receipt, { method: "POST", signal }),
   rotate: (item: Connection, api_key: string, signal: AbortSignal) =>
