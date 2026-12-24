@@ -5,6 +5,7 @@
 | 启动管理台、配置密钥、检查构建 | [仓库快速启动](../README.md) · [环境示例](../env.example) |
 | 了解运行角色、持久化与故障恢复 | [部署指南](deployment-guide.md) · [双引擎自动初始化](../sql/README.md) · [数据模型](database-design.md) |
 | 接入模型与官方账号 | [Agent CLI 接入、隔离和更新](agent-cli.md) |
+| 使用角色、任务确认、伙伴协作与外部接入 | [助手团队与 A2A](a2a-bots.md) |
 | 从示例开始编排 | [项目审批](../examples/project-approval/README.md) · [Agent 维护策略](agent-policy-maintenance.md) · [业务 ID 接口](policy-business-id-api.md) |
 | 开发和评审 | [项目架构](project-architecture.md) · [初期方案](platform-overview.md) · [前端设计](../DESIGN.md) · [管理台开发](../web/README.md) |
 
