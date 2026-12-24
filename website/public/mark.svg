@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40">
+  <style>
+    :root { --top: #476fb2; --front: #3168bd; --side: #537fc6 }
+    @media (prefers-color-scheme: dark) {
+      :root { --top: #aac8ff; --front: #78a8f6; --side: #89b8ff }
+    }
+  </style>
+  <path fill="var(--top)" d="M2 13 20 3l18 10-8 4.6-10-5.5-10 5.5z"/>
+  <path fill="var(--front)" d="m2 19 8-4.5V24l6 3.5V17l8-4.5V32l-8 4.5L2 28z"/>
+  <path fill="var(--side)" d="m28 20 10-5.5v13L28 33z"/>
+</svg>

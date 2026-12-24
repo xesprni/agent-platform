@@ -1,0 +1,77 @@
+/* 首绘脚本与显式选择共用实际配色。禁用脚本时仍按浏览器偏好配色。 */
+:root {
+  color-scheme: light;
+  --paper: #fff;
+  --panel: #fff;
+  --wash: #f5f7fb;
+  --text: #121e32;
+  --muted: #485975;
+  --border: #dbe1eb;
+  --control-border: #718099;
+  --primary: #194b9d;
+  --hover: #103875;
+  --on-primary: #fff;
+  --tint: #eaf1fd;
+  --track: #78849b;
+  --overlay: #0c1629b8;
+  --shadow: 0 14px 36px -16px #10264a21, 0 2px 6px #10264a06;
+  --ice: #e4ecfb;
+  --edge: #b9cdec;
+  --art-line: #97b3db;
+  --shine: #fff;
+  --sky: #659af0;
+  --ocean: #1449a2;
+  --navy: #123673;
+  --dark-paper: #0f1115;
+  --dark-panel: #161920;
+  --dark-wash: #1e222b;
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: var(--dark-paper);
+  --panel: var(--dark-panel);
+  --wash: var(--dark-wash);
+  --text: #edf2fb;
+  --muted: #b4bfd2;
+  --border: #323c4c;
+  --control-border: #8192ae;
+  --primary: #99beff;
+  --hover: #bad3ff;
+  --on-primary: #101d35;
+  --tint: #213454;
+  --track: #8291ad;
+  --shadow: 0 18px 44px -15px #0006;
+  --ice: #283e61;
+  --edge: #192844;
+  --art-line: #526d98;
+  --sky: #598de0;
+  --ocean: #18459a;
+  --navy: #0e2652;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --paper: var(--dark-paper);
+    --panel: var(--dark-panel);
+    --wash: var(--dark-wash);
+    --text: #edf2fb;
+    --muted: #b4bfd2;
+    --border: #323c4c;
+    --control-border: #8192ae;
+    --primary: #99beff;
+    --hover: #bad3ff;
+    --on-primary: #101d35;
+    --tint: #213454;
+    --track: #8291ad;
+    --shadow: 0 18px 44px -15px #0006;
+    --ice: #283e61;
+    --edge: #192844;
+    --art-line: #526d98;
+    --sky: #598de0;
+    --ocean: #18459a;
+    --navy: #0e2652;
+  }
+}
