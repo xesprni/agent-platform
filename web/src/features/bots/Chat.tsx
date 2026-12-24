@@ -46,7 +46,7 @@ export function ChainCard({
     <article className="bot-chain">
       <div className="bot-row">
         <strong>{m.source}</strong>
-        <ArrowRight size={14} />
+        <ArrowRight aria-hidden="true" size={14} />
         <span>
           {m.kind === "reply"
             ? "已回报"
@@ -83,6 +83,12 @@ export function Chat({
   create,
 }: Props) {
   const [text, type] = useState("");
+  useEffect(() => {
+    type("");
+    choose("");
+    change("handoff");
+    reset(crypto.randomUUID());
+  }, [bot.uid, chat]);
   const [target, choose] = useState("");
   const [kind, change] = useState<Partner["kind"]>("handoff");
   const [key, reset] = useState(() => crypto.randomUUID());
@@ -116,6 +122,7 @@ export function Chat({
   const recipient = mention?.uid || target;
   const content = mention ? text.slice(mention.name.length + 2) : text;
   const canSend =
+    !bot.restricted &&
     bot.enabled &&
     !busy &&
     !needs &&
@@ -148,14 +155,30 @@ export function Chat({
             value: c.uid,
           }))}
         />
-        <Button onClick={create} icon={<MessageSquarePlus size={15} />}>
+        <Button
+          disabled={actions.pending || bot.restricted}
+          onClick={create}
+          icon={<MessageSquarePlus aria-hidden="true" size={15} />}
+        >
           任务对话
         </Button>
       </div>
-      <div ref={feed} className="bot-feed" aria-live="polite">
+      <span className="sr-only" role="status" aria-live="polite">
+        {needs ? "待我确认" : current ? progress[current.status] : ""}
+      </span>
+      {workspace.chats_truncated && (
+        <small>仅列出最近 100 个对话，其他对话可从任务打开</small>
+      )}
+      <div ref={feed} className="bot-feed">
+        {history.turns_truncated && <small>仅显示最近 40 轮对话</small>}
+        {history.messages_truncated && <small>仅显示最近 40 条协作消息</small>}
         {!history.turns.length && !history.messages.length && (
           <div className="bot-welcome">
-            <span className="bot-face" data-color={bot.color}>
+            <span
+              aria-hidden="true"
+              className="bot-face"
+              data-color={bot.color}
+            >
               {bot.avatar}
             </span>
             <h2>{bot.name}</h2>
@@ -173,9 +196,9 @@ export function Chat({
             ) : (
               <p>{progress[turn.status] ?? turn.status}</p>
             )}
-            {turn.status === "WAITING_APPROVAL" && !needs && (
+            {turn.agent_uid && turn.status === "WAITING_APPROVAL" && !needs && (
               <Link
-                to={"/agents/" + bot.agent_uid + "?thread=" + turn.thread_uid}
+                to={"/agents/" + turn.agent_uid + "?thread=" + turn.thread_uid}
               >
                 查看待批准的操作
               </Link>
@@ -192,7 +215,7 @@ export function Chat({
         <Textarea
           aria-label="消息"
           rows={3}
-          disabled={!bot.enabled || needs || actions.pending}
+          disabled={bot.restricted || !bot.enabled || needs || actions.pending}
           placeholder={
             needs
               ? "请先回复任务卡中的问题"
@@ -245,8 +268,9 @@ export function Chat({
               <option value="question">提问</option>
             </Select>
           )}
-          {busy && current ? (
+          {(busy || current?.status === "WAITING_APPROVAL") && current ? (
             <Button
+              loading={actions.pending}
               onClick={() => void actions.run(() => BotApi.cancel(current.uid))}
             >
               停止运行
@@ -255,7 +279,11 @@ export function Chat({
             <Button
               variant="primary"
               icon={
-                recipient ? <CornerDownLeft size={15} /> : <Send size={15} />
+                recipient ? (
+                  <CornerDownLeft aria-hidden="true" size={15} />
+                ) : (
+                  <Send aria-hidden="true" size={15} />
+                )
               }
               loading={actions.pending}
               disabled={!canSend}

@@ -4,7 +4,7 @@
   grid-template-columns: minmax(160px, 18%) minmax(0, 1fr) minmax(310px, 30%);
   flex: 1;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--radius-overlay);
   background: var(--surface);
   overflow: hidden;
 }
@@ -43,7 +43,7 @@
 }
 .bot-list small {
   display: block;
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 .bot-list b,
 .bot-record[data-needs="true"] small {
@@ -52,10 +52,10 @@
 .bot-face {
   display: inline-grid;
   place-items: center;
-  min-width: 32px;
-  height: 32px;
-  padding-inline: 6px;
-  border-radius: 10px;
+  min-width: var(--control-height);
+  height: var(--control-height);
+  padding-inline: calc(var(--space-3) / 2);
+  border-radius: var(--radius-navigation);
   color: var(--primary-foreground);
   background: var(--primary);
   overflow: hidden;
@@ -97,7 +97,7 @@
 }
 .bot-grid h3,
 .bot-stack h3 {
-  font-size: 14px;
+  font-size: var(--font-body);
   margin: 0;
 }
 .bot-grid p {
@@ -135,7 +135,7 @@
   margin-top: 12%;
 }
 .bot-welcome h2 {
-  font-size: 18px;
+  font-size: var(--font-heading);
   margin-block: var(--space-3);
 }
 .bot-turn,
@@ -145,13 +145,13 @@
 .bot-user {
   align-self: flex-end;
   background: var(--accent-background);
-  border-radius: 12px;
+  border-radius: var(--radius-surface);
   padding: var(--space-3);
   max-width: 90%;
 }
 .bot-chain,
 .bot-record[data-needs="true"] {
-  border-radius: 12px;
+  border-radius: var(--radius-surface);
   background: var(--surface-subtle);
   padding: var(--space-3);
 }
@@ -213,6 +213,24 @@
     margin: 0;
   }
   .bot-grid button {
+    min-height: 44px;
+  }
+}
+
+.bot-record .bot-row button {
+  max-width: 100%;
+  height: auto;
+  min-height: var(--control-height);
+  white-space: normal;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.bot-record .bot-row button > span {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px) {
+  .bot-record .bot-row button {
     min-height: 44px;
   }
 }

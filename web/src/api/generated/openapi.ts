@@ -7616,10 +7616,21 @@ export interface components {
      * @description 会话内按时间顺序展示运行和协作。
      */
     History: {
+      chat: components["schemas"]["ChatView"];
       /** Messages */
       messages: components["schemas"]["MessageView"][];
+      /**
+       * Messages Truncated
+       * @default false
+       */
+      messages_truncated?: boolean;
       /** Turns */
       turns: components["schemas"]["TurnView"][];
+      /**
+       * Turns Truncated
+       * @default false
+       */
+      turns_truncated?: boolean;
     };
     /**
      * HistoryReportDocument
@@ -7841,6 +7852,11 @@ export interface components {
       done_means: string;
       /** Events */
       events: string[];
+      /**
+       * Events Truncated
+       * @default false
+       */
+      events_truncated?: boolean;
       /** Question */
       question: string;
       /** Revision */
@@ -9307,6 +9323,11 @@ export interface components {
       needs: number;
       /** Partners */
       partners?: string[];
+      /**
+       * Restricted
+       * @default false
+       */
+      restricted?: boolean;
       /**
        * Revision
        * @default 0
@@ -10940,10 +10961,25 @@ export interface components {
       admin: boolean;
       /** Agents */
       agents: components["schemas"]["AgentChoice"][];
+      /**
+       * Agents Truncated
+       * @default false
+       */
+      agents_truncated?: boolean;
       /** Applications */
       applications: components["schemas"]["Named"][];
+      /**
+       * Applications Truncated
+       * @default false
+       */
+      applications_truncated?: boolean;
       /** Bots */
       bots: components["schemas"]["ProfileView"][];
+      /**
+       * Bots Truncated
+       * @default false
+       */
+      bots_truncated?: boolean;
     };
     /**
      * TemporalParameter
@@ -11082,6 +11118,8 @@ export interface components {
      * @description 运行真实状态与消息。
      */
     TurnView: {
+      /** Agent Uid */
+      agent_uid: string;
       /** Attempt */
       attempt: number;
       /** Content */
@@ -11671,12 +11709,32 @@ export interface components {
     Workspace: {
       /** Chats */
       chats: components["schemas"]["ChatView"][];
+      /**
+       * Chats Truncated
+       * @default false
+       */
+      chats_truncated?: boolean;
       /** Items */
       items: components["schemas"]["ItemView"][];
+      /**
+       * Items Truncated
+       * @default false
+       */
+      items_truncated?: boolean;
       /** Memories */
       memories: components["schemas"]["MemoryView"][];
+      /**
+       * Memories Truncated
+       * @default false
+       */
+      memories_truncated?: boolean;
       /** Remotes */
       remotes: components["schemas"]["Named"][];
+      /**
+       * Remotes Truncated
+       * @default false
+       */
+      remotes_truncated?: boolean;
     };
     /**
      * WorkspaceOptions

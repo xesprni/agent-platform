@@ -25,10 +25,12 @@ export function useTeam() {
     uid: "",
     chat: "home",
   });
+  const displayed = useRef("");
   const [version, setVersion] = useState(0);
   const refresh = useCallback(() => setVersion((current) => current + 1), []);
   const [data, setData] = useState<Data>();
   const [error, setError] = useState("");
+  const [loadError, failLoad] = useState("");
   const [pending, setPending] = useState(false);
   const saving = useRef(false);
   const [loading, setLoading] = useState(true);
@@ -36,23 +38,38 @@ export function useTeam() {
     const controller = new AbortController();
     const signal = controller.signal;
     let timer: number | undefined;
+    let reading = false;
     async function load() {
+      if (signal.aborted || reading || document.hidden) return;
+      window.clearTimeout(timer);
+      reading = true;
       try {
         const team = await BotApi.team(signal);
         const uid =
-          team.bots.find((row) => row.uid === selection.uid)?.uid ??
+          team.bots.find(
+            (row) => row.uid === (selection.uid || displayed.current),
+          )?.uid ??
           team.bots[0]?.uid ??
           "";
         const workspace = uid ? await BotApi.workspace(uid, signal) : undefined;
         const chat =
-          workspace?.chats.find((c) => c.uid === selection.chat)?.uid ??
-          workspace?.chats.find((c) => c.home)?.uid ??
-          "home";
+          uid === selection.uid && selection.chat !== "home"
+            ? selection.chat
+            : (workspace?.chats.find((c) => c.home)?.uid ?? "home");
         const history = uid
           ? await BotApi.history(uid, chat, signal)
           : undefined;
         if (signal.aborted) return;
-        setData({ uid, chat, team, workspace, history });
+        displayed.current = uid;
+        failLoad("");
+        // 任务始终可以按精确编号打开会话，即使它已经移出最近窗口。
+        const visible =
+          workspace &&
+          history &&
+          !workspace.chats.some((c) => c.uid === history.chat.uid)
+            ? { ...workspace, chats: [...workspace.chats, history.chat] }
+            : workspace;
+        setData({ uid, chat, team, workspace: visible, history });
         setLoading(false);
         const active =
           Refresh.running.has(history?.turns.at(-1)?.status ?? "") ||
@@ -65,13 +82,22 @@ export function useTeam() {
         );
       } catch (reason) {
         if (!signal.aborted) {
-          setError(errorMessage(reason));
+          failLoad(errorMessage(reason));
           setLoading(false);
+          timer = window.setTimeout(() => void load(), Refresh.idleMs);
         }
+      } finally {
+        reading = false;
       }
     }
+    function visibility() {
+      if (document.hidden) window.clearTimeout(timer);
+      else void load();
+    }
+    document.addEventListener("visibilitychange", visibility);
     void load();
     return () => {
+      document.removeEventListener("visibilitychange", visibility);
       controller.abort();
       window.clearTimeout(timer);
     };
@@ -80,7 +106,7 @@ export function useTeam() {
     setSelection({ uid, chat });
     setLoading(true);
     setError("");
-    setData(undefined);
+    failLoad("");
   };
   async function run(action: () => Promise<unknown>) {
     if (saving.current) return false;
@@ -106,9 +132,9 @@ export function useTeam() {
     select,
     refresh,
     run,
-    error,
+    error: error || loadError,
     loading,
-    pending,
+    pending: pending || loading,
     retry: () => {
       setError("");
       refresh();

@@ -14,6 +14,7 @@ const bot: Bot = {
   soul_prompt: "先确认",
   enabled: true,
   needs: 1,
+  restricted: false,
   partners: ["b"],
   agent_uid: "published",
   agent_revision: 2,
@@ -59,10 +60,13 @@ const workspace: Workspace = {
   remotes: [],
 };
 
-async function renderTeam() {
-  vi.spyOn(BotApi, "team").mockResolvedValue(team);
-  vi.spyOn(BotApi, "workspace").mockResolvedValue(workspace);
+async function renderTeam(data = team, space = workspace, truncate = false) {
+  vi.spyOn(BotApi, "team").mockResolvedValue(data);
+  vi.spyOn(BotApi, "workspace").mockResolvedValue(space);
   vi.spyOn(BotApi, "history").mockResolvedValue({
+    chat: space.chats[0],
+    turns_truncated: truncate,
+    messages_truncated: truncate,
     turns: [],
     messages: [
       {
@@ -174,4 +178,90 @@ it("直接提及伙伴并查看安全卡片", async () => {
   await user.click(screen.getByRole("tab", { name: "设置与 A2A" }));
   await waitFor(() => expect(screen.getByText("Agent Card")).toBeVisible());
   expect(await screen.findByText(/example.test/)).toBeVisible();
+});
+
+it("切换助手保留导航焦点，跨页打开对话保留任务草稿", async () => {
+  const user = await renderTeam();
+  const nav = screen.getByRole("button", { name: /报表\s*已启用/ });
+  await user.click(nav);
+  await waitFor(() => expect(nav).toHaveAttribute("aria-pressed", "true"));
+  expect(nav).toHaveFocus();
+  const draft = screen.getByLabelText("回复确认问题");
+  await user.type(draft, "未提交意见");
+  vi.mocked(BotApi.history).mockResolvedValue({
+    chat: { uid: "side", title: "早期对话", home: false, thread_uid: null },
+    messages: [],
+    turns: [],
+  });
+  await user.click(screen.getByRole("button", { name: "打开对话" }));
+  expect(await screen.findByText("任务 · 早期对话")).toBeVisible();
+  expect(draft).toHaveValue("未提交意见");
+  expect(BotApi.history).toHaveBeenLastCalledWith(
+    "b",
+    "side",
+    expect.any(AbortSignal),
+  );
+});
+
+it("展示 100 和 40 条截断提示，长选项可访问，逐字输出不进入播报区", async () => {
+  const long = "Y".repeat(120);
+  await renderTeam(
+    { ...team, bots_truncated: true },
+    {
+      ...workspace,
+      chats_truncated: true,
+      items_truncated: true,
+      items: [{ ...workspace.items[0], choices: [long] }],
+    },
+    true,
+  );
+  expect(screen.getAllByText(/100/)).toHaveLength(3);
+  expect(screen.getAllByText(/40/)).toHaveLength(2);
+  expect(screen.getByRole("button", { name: long })).toBeVisible();
+  expect(document.querySelector(".bot-feed")).not.toHaveAttribute("aria-live");
+  expect(document.querySelector(".bot-chat [role=status]")).toHaveAttribute(
+    "aria-live",
+    "polite",
+  );
+  expect(screen.getByRole("tabpanel", { name: "任务项" })).toBeVisible();
+  expect(screen.getByRole("complementary", { name: "助手详情" })).toBeVisible();
+});
+
+it("允许清理已归档的伙伴，关闭开放接口时同步移除应用", async () => {
+  const save = vi.spyOn(BotApi, "save").mockResolvedValue({ uid: "a" });
+  vi.spyOn(BotApi, "card").mockRejectedValue(new Error("不可见"));
+  const user = await renderTeam({
+    ...team,
+    bots: [{ ...bot, external: true, applications: ["disabled"] }],
+  });
+  await user.click(screen.getByRole("tab", { name: "设置与 A2A" }));
+  await user.click(screen.getByRole("switch", { name: "对外开放 A2A" }));
+  await user.click(screen.getByRole("button", { name: "移除未列出的授权" }));
+  await user.click(screen.getByRole("button", { name: "保存设置" }));
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      partners: [],
+      external: false,
+      applications: [],
+    }),
+    "a",
+  );
+});
+
+it("后台标签页不发请求，恢复可见后重读并清除读取错误", async () => {
+  const user = await renderTeam();
+  const directory = vi.mocked(BotApi.team);
+  const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+  document.dispatchEvent(new Event("visibilitychange"));
+  await user.click(screen.getByRole("button", { name: "刷新团队" }));
+  expect(directory).toHaveBeenCalledTimes(1);
+  directory.mockRejectedValueOnce(new Error("短暂不可用"));
+  hidden.mockReturnValue(false);
+  document.dispatchEvent(new Event("visibilitychange"));
+  expect(await screen.findByText(/短暂不可用/)).toBeVisible();
+  document.dispatchEvent(new Event("visibilitychange"));
+  await waitFor(() =>
+    expect(screen.queryByText(/短暂不可用/)).not.toBeInTheDocument(),
+  );
+  expect(directory).toHaveBeenCalledTimes(3);
 });

@@ -18,6 +18,7 @@ const profile = agent.extend({
   agent_uid: z.string(),
   agent_revision: z.number(),
   needs: z.number(),
+  restricted: z.boolean(),
   avatar: z.string(),
   color: z.enum(["info", "warning", "primary", "success"]),
   enabled: z.boolean(),
@@ -29,11 +30,18 @@ const profile = agent.extend({
 });
 const team = z.object({
   bots: z.array(profile),
+  bots_truncated: z.boolean().optional(),
+  agents_truncated: z.boolean().optional(),
+  applications_truncated: z.boolean().optional(),
   agents: z.array(agent),
   applications: z.array(named),
   admin: z.boolean(),
 }) satisfies z.ZodType<Schemas["Team"]>;
 const workspace = z.object({
+  chats_truncated: z.boolean().optional(),
+  items_truncated: z.boolean().optional(),
+  memories_truncated: z.boolean().optional(),
+  remotes_truncated: z.boolean().optional(),
   chats: z.array(
     id.extend({
       home: z.boolean(),
@@ -68,18 +76,27 @@ const workspace = z.object({
       question: z.string(),
       choices: z.array(z.string()),
       events: z.array(z.string()),
+      events_truncated: z.boolean().optional(),
       revision: z.number(),
     }),
   ),
   remotes: z.array(named),
 }) satisfies z.ZodType<Schemas["Workspace"]>;
 const history = z.object({
+  chat: id.extend({
+    home: z.boolean(),
+    title: z.string(),
+    thread_uid: z.string().nullable(),
+  }),
+  turns_truncated: z.boolean().optional(),
+  messages_truncated: z.boolean().optional(),
   turns: z.array(
     id.extend({
       content: z.string(),
       status: z.string(),
       output: z.string(),
       thread_uid: z.string(),
+      agent_uid: z.string(),
       attempt: z.number(),
       created_at: z.string(),
     }),
@@ -167,15 +184,6 @@ export class BotApi {
   static cancel = (uid: string) =>
     api.request("/agent-runs/" + uid + "/cancel", z.object({}), {
       method: "POST",
-    });
-  static resume = (
-    uid: string,
-    attempt: number,
-    decision: "approve" | "reject",
-  ) =>
-    api.request("/agent-runs/" + uid + "/resume", z.object({}), {
-      method: "POST",
-      body: { expected_attempt: attempt, decision },
     });
   static register = (uid: string, body: Schemas["Register"]) =>
     api.request("/bots/" + uid + "/remotes", id, { method: "POST", body });

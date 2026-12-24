@@ -146,6 +146,7 @@ function ProfileFields({ team, draft, set }: FormProps) {
           }))}
         />
       </Field>
+      {team.agents_truncated && <small>仅显示最新 100 个已发布版本</small>}
       {!team.agents.length && (
         <Link to="/agents/manage">先创建并发布 Agent</Link>
       )}
@@ -173,6 +174,10 @@ export function Create({
     <FormDialog
       open
       title="新建助手"
+      dirty={
+        index !== 0 ||
+        JSON.stringify(draft) !== JSON.stringify(template(team, 0))
+      }
       onClose={close}
       pending={actions.pending}
       footer={
@@ -265,10 +270,12 @@ function Remote({
   return (
     <Disclosure title="远端助手">
       <div className="bot-stack">
+        {workspace.remotes_truncated && <small>仅显示最新 100 个远端</small>}
         {workspace.remotes.map((r) => (
           <div key={r.uid}>
             {r.name}{" "}
             <Button
+              disabled={actions.pending}
               onClick={() =>
                 void actions.run(() => BotApi.disable(bot.uid, r.uid))
               }
@@ -289,6 +296,7 @@ function Remote({
           />
         </Field>
         <Button
+          loading={actions.pending}
           disabled={!url || !token}
           onClick={() =>
             void actions.run(async () => {
@@ -342,6 +350,15 @@ export function Settings({
   });
   const [confirm, show] = useState(false);
   const others = team.bots.filter((b) => b.uid !== bot.uid);
+  const partners = draft.partners.filter((id) =>
+    others.some((row) => row.uid === id),
+  );
+  const applications = draft.applications.filter((id) =>
+    team.applications.some((row) => row.uid === id),
+  );
+  const missing =
+    partners.length !== draft.partners.length ||
+    (team.admin && applications.length !== draft.applications.length);
   return (
     <div className="bot-stack">
       <Toggle
@@ -350,6 +367,23 @@ export function Settings({
         onCheckedChange={(enabled) => set({ ...draft, enabled })}
       />
       <ProfileFields team={team} draft={draft} set={set} />
+      {missing && (
+        <div>
+          <p>部分伙伴或应用已失效或不在当前列表。请核对后决定是否移除。</p>
+          <Button
+            disabled={actions.pending}
+            onClick={() =>
+              set({
+                ...draft,
+                partners,
+                applications: team.admin ? applications : draft.applications,
+              })
+            }
+          >
+            移除未列出的授权
+          </Button>
+        </div>
+      )}
       <h3>允许协作的伙伴</h3>
       {others.length ? (
         accessList(others, draft.partners, (partners) =>
@@ -363,11 +397,20 @@ export function Settings({
           <Toggle
             label="对外开放 A2A"
             checked={draft.external}
-            onCheckedChange={(external) => set({ ...draft, external })}
+            onCheckedChange={(external) =>
+              set({
+                ...draft,
+                external,
+                applications: external ? draft.applications : [],
+              })
+            }
           />
           {draft.external && (
             <>
               <small>仅开放给选中的应用。请使用租户共享的 Agent。</small>
+              {team.applications_truncated && (
+                <small>仅显示最新 100 个应用</small>
+              )}
               {team.applications.length ? (
                 accessList(
                   team.applications,
@@ -385,7 +428,9 @@ export function Settings({
         variant="primary"
         loading={actions.pending}
         disabled={
-          !valid(draft) || (draft.external && !draft.applications.length)
+          !valid(draft) ||
+          (bot.restricted && draft.agent_uid === bot.agent_uid) ||
+          (draft.external && !draft.applications.length)
         }
         onClick={() => void actions.run(() => BotApi.save(draft, bot.uid))}
       >
@@ -395,7 +440,11 @@ export function Settings({
       {team.admin && (
         <Remote bot={bot} workspace={workspace} actions={actions} />
       )}
-      <Button variant="quiet" onClick={() => show(true)}>
+      <Button
+        variant="quiet"
+        disabled={actions.pending}
+        onClick={() => show(true)}
+      >
         归档助手
       </Button>
       <ConfirmationDialog

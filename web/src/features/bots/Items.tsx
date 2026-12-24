@@ -34,6 +34,7 @@ export function NewChat({
     <FormDialog
       open
       title="新建任务对话"
+      dirty={Boolean(title || standard)}
       pending={actions.pending}
       onClose={close}
       footer={
@@ -96,7 +97,7 @@ export function Task({ item, bot, actions }: Context & { item: Item }) {
             {item.choices.map((choice, i) => (
               <Button
                 key={i}
-                disabled={actions.pending}
+                disabled={actions.pending || bot.restricted}
                 onClick={() => change("in_progress", choice)}
               >
                 {choice}
@@ -115,7 +116,7 @@ export function Task({ item, bot, actions }: Context & { item: Item }) {
           />
           <Button
             variant="primary"
-            disabled={!note.trim() || actions.pending}
+            disabled={!note.trim() || actions.pending || bot.restricted}
             onClick={() => change(needs ? "in_progress" : item.state, note)}
           >
             {needs ? "回复" : "记录"}
@@ -125,6 +126,7 @@ export function Task({ item, bot, actions }: Context & { item: Item }) {
       <div className="bot-row">
         <Button
           variant="quiet"
+          disabled={actions.pending}
           onClick={() => actions.select(bot.uid, item.chat_uid)}
         >
           打开对话
@@ -143,7 +145,11 @@ export function Task({ item, bot, actions }: Context & { item: Item }) {
           </Button>
         )}
         {!finished && (
-          <Button variant="quiet" onClick={() => ask(true)}>
+          <Button
+            variant="quiet"
+            disabled={actions.pending}
+            onClick={() => ask(true)}
+          >
             取消任务
           </Button>
         )}
@@ -161,6 +167,7 @@ export function Task({ item, bot, actions }: Context & { item: Item }) {
         }}
       />
       <Disclosure title="进展记录">
+        {item.events_truncated && <small>仅显示最近 20 条进展</small>}
         {item.events.map((note, i) => (
           <p key={i}>{statesFromNote(note)}</p>
         ))}
@@ -180,14 +187,24 @@ const blank: Note = {
   revision: 0,
 };
 export function Memories({ bot, actions, rows }: Context & { rows: Memory[] }) {
-  const [edit, setEdit] = useState<{ draft: Note; id?: string }>();
+  const [edit, setEdit] = useState<{
+    draft: Note;
+    id?: string;
+    dirty?: boolean;
+  }>();
   const [remove, setRemove] = useState<Memory>();
   function patch(value: Partial<Note>) {
-    if (edit) setEdit({ ...edit, draft: { ...edit.draft, ...value } });
+    if (edit)
+      setEdit({ ...edit, dirty: true, draft: { ...edit.draft, ...value } });
   }
   return (
     <>
-      <Button onClick={() => setEdit({ draft: blank })}>新增记忆</Button>
+      <Button
+        disabled={actions.pending}
+        onClick={() => setEdit({ draft: blank })}
+      >
+        新增记忆
+      </Button>
       {!rows.length && (
         <small>记录长期有效的事实和偏好。请勿填写密钥或令牌。</small>
       )}
@@ -204,6 +221,7 @@ export function Memories({ bot, actions, rows }: Context & { rows: Memory[] }) {
           <div className="bot-row">
             <Button
               variant="quiet"
+              disabled={actions.pending}
               onClick={() =>
                 setEdit({
                   id: m.uid,
@@ -219,7 +237,11 @@ export function Memories({ bot, actions, rows }: Context & { rows: Memory[] }) {
             >
               编辑
             </Button>
-            <Button variant="quiet" onClick={() => setRemove(m)}>
+            <Button
+              variant="quiet"
+              disabled={actions.pending}
+              onClick={() => setRemove(m)}
+            >
               遗忘
             </Button>
           </div>
@@ -228,6 +250,7 @@ export function Memories({ bot, actions, rows }: Context & { rows: Memory[] }) {
       {edit && (
         <FormDialog
           open
+          dirty={edit.dirty}
           title={edit.id ? "编辑记忆" : "新增记忆"}
           onClose={() => setEdit(undefined)}
           pending={actions.pending}
