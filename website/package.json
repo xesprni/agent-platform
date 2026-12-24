@@ -1,0 +1,30 @@
+{
+  "name": "jianhao-website",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "node scripts/build.mjs",
+    "demos": "node scripts/render.mjs",
+    "preview": "node scripts/preview.mjs",
+    "verify": "node scripts/verify.mjs",
+    "lint": "oxlint --deny-warnings src scripts",
+    "format:check": "prettier --check index.html package.json tsconfig.json src 'scripts/*.{mjs,tsx}' README.md",
+    "verify:media": "python3 scripts/media.py"
+  },
+  "dependencies": {
+    "lucide-react": "1.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.28.2",
+    "oxlint": "1.99.0",
+    "playwright-core": "1.66.1",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
+  }
+}
