@@ -7,12 +7,13 @@
 import json
 import os
 import re
+import shutil
 import socket
 import stat
 import subprocess
 import sys
 from datetime import datetime
-from typing import Final, Literal
+from typing import IO, Final, Literal
 
 
 class DeviceProtocol:
@@ -107,10 +108,85 @@ class DeviceProtocol:
         return tokens["access_token"], tokens["id_token"], tokens["refresh_token"]
 
 
-def read_login(directory: int) -> bytes:
+class KimiProtocol:
+    """仅接受 Kimi 大陆版官方登录产生的单一文件。用户码以外的查询参数均拒绝。"""
+
+    URL: Final[Literal["https://www.kimi.com/code/authorize_device"]] = (
+        "https://www.kimi.com/code/authorize_device"
+    )
+    HOME: Final = "/home/agent/.kimi-code"
+    FILE: Final = "kimi-code.json"
+    MODEL: Final = "kimi-k3"
+    CONFIG: Final = "/etc/agent-kimi/device.toml"
+    WAIT: Final = "Waiting for authorization to complete…"
+
+    @classmethod
+    def challenge(cls, prompt: str) -> str:
+        """只在隔离侧检查完整地址和终端码一致，宿主收到的只有九字节用户码。"""
+        lines = prompt.split("\n")
+        if len(lines) != 6:
+            raise ValueError
+        code = lines[2].split(": ")[-1]
+        if (
+            not DeviceProtocol.CODE.fullmatch(code)
+            or lines[0]
+            or lines[5]
+            or lines[1] != f"Opening browser for Kimi device login: {cls.URL}?user_code={code}"
+            or lines[2]
+            != f"If the browser did not open, paste the URL above and enter code: {code}"
+            or not re.fullmatch(r"Code expires in [1-9][0-9]{0,4}s\.", lines[3])
+            or lines[4] != cls.WAIT
+        ):
+            raise ValueError
+        return code
+
+    @classmethod
+    def validate(cls, raw: bytes) -> tuple[str, ...]:
+        """拒绝撤销标记、额外提供方、非 bearer、非正整数秒及不可打印的令牌。"""
+        if not 0 < len(raw) <= DeviceProtocol.FILE_BYTES:
+            raise ValueError
+        obj = json.loads(raw.decode(), object_pairs_hook=DeviceProtocol.unique)
+        if not isinstance(obj, dict) or set(obj) != {
+            "access_token",
+            "refresh_token",
+            "expires_at",
+            "expires_in",
+            "scope",
+            "token_type",
+        }:
+            raise ValueError
+        for name in ("access_token", "refresh_token"):
+            if not isinstance(obj[name], str) or not DeviceProtocol.TOKEN.fullmatch(obj[name]):
+                raise ValueError
+        for name in ("expires_at", "expires_in"):
+            if type(obj[name]) is not int or not 0 < obj[name] <= 2**53 - 1:
+                raise ValueError
+        if (
+            obj["token_type"] not in ("Bearer", "bearer")
+            or not isinstance(obj["scope"], str)
+            or not re.fullmatch(r"[a-zA-Z0-9 .:_/-]{0,512}", obj["scope"])
+        ):
+            raise ValueError
+        return obj["access_token"], obj["refresh_token"]
+
+
+# 桥脚本运行于 Python 3.11，不能依赖平台包或使用 3.12 的 type 语句。
+ProtocolClass = type[DeviceProtocol] | type[KimiProtocol]
+
+
+def device_for(cli: str) -> ProtocolClass:
+    """宿主与镜像使用同一协议分派，未知入口不得沿用其他厂商的文件。"""
+    if cli == "kimi":
+        return KimiProtocol
+    if cli == "codex":
+        return DeviceProtocol
+    raise ValueError
+
+
+def read_login(directory: int, protocol: ProtocolClass = DeviceProtocol) -> bytes:
     """从事先独占创建的目录读取固定单文件，拒绝链接、FIFO、超限和读取中被替换。"""
     flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
-    with os.fdopen(os.open(DeviceProtocol.FILE, flags, dir_fd=directory), "rb") as source:
+    with os.fdopen(os.open(protocol.FILE, flags, dir_fd=directory), "rb") as source:
         info = os.fstat(source.fileno())
         if (
             not stat.S_ISREG(info.st_mode)
@@ -121,7 +197,7 @@ def read_login(directory: int) -> bytes:
         ):
             raise ValueError
         raw = source.read(DeviceProtocol.FILE_BYTES + 1)
-        after = os.stat(DeviceProtocol.FILE, dir_fd=directory, follow_symlinks=False)
+        after = os.stat(protocol.FILE, dir_fd=directory, follow_symlinks=False)
         if (info.st_ino, info.st_dev, info.st_ctime_ns, info.st_size) != (
             after.st_ino,
             after.st_dev,
@@ -129,16 +205,66 @@ def read_login(directory: int) -> bytes:
             len(raw),
         ):
             raise ValueError
-    DeviceProtocol.validate(raw)
+    protocol.validate(raw)
     return raw
 
 
+def _read_prompt(stream: IO[bytes], protocol: ProtocolClass) -> str:
+    """按行有界读取，避免等待整个授权流程结束才展示挑战。"""
+    prompt = b""
+    while len(prompt) < 8192:
+        line = stream.readline(1024)
+        if not line:
+            raise ValueError
+        prompt += line
+        if protocol is KimiProtocol:
+            if line == (KimiProtocol.WAIT + "\n").encode():
+                break
+        elif b"2. Enter this one-time code" in line:
+            prompt += stream.readline(128)
+            break
+    return protocol.challenge(prompt.decode())
+
+
+def _prepare(protocol: ProtocolClass, login: bool, env: dict[str, str]) -> int:
+    """私有目录创建后立即固定描述符。只恢复受控配置，禁止容器自行打开授权链接。"""
+    os.mkdir(protocol.HOME, 0o700)
+    root = os.open(protocol.HOME, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    if protocol is DeviceProtocol:
+        env["CODEX_HOME"] = protocol.HOME
+        return root
+    if shutil.which("xdg-open", path=env["PATH"]):
+        raise ValueError
+    env["KIMI_CODE_HOME"] = protocol.HOME
+    with os.fdopen(
+        os.open(
+            "config.toml", os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600, dir_fd=root
+        ),
+        "wb",
+    ) as config:
+        if login:
+            config.write(b"telemetry = false\n")
+        else:
+            with open(KimiProtocol.CONFIG, "rb") as approved:
+                config.write(approved.read())
+    os.mkdir("credentials", 0o700, dir_fd=root)
+    directory = os.open("credentials", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
+    os.close(root)
+    return directory
+
+
 def run(channel: socket.socket, command: list[str]) -> None:
-    """CLI 的 stderr 直接丢弃，stdout 仅在容器内解析。登录成功后才读取文件。"""
+    """密钥与回复仅过匿名套接字。Kimi 登录提示在 stderr，其余诊断全部丢弃。"""
     os.umask(0o077)
-    os.mkdir(DeviceProtocol.HOME, 0o700)
-    directory = os.open(DeviceProtocol.HOME, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    protocol = device_for(command[0].removeprefix("/usr/local/bin/"))
     login = command[1] == "login"
+    env = {
+        "HOME": "/home/agent",
+        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "NO_COLOR": "1",
+        "RUST_LOG": "off",
+    }
+    directory = _prepare(protocol, login, env)
     secrets: tuple[str, ...] = ()
     if not login:
         length = int.from_bytes(channel.recv(4, socket.MSG_WAITALL), "big")
@@ -147,49 +273,39 @@ def run(channel: socket.socket, command: list[str]) -> None:
         raw = channel.recv(length, socket.MSG_WAITALL)
         if len(raw) != length:
             raise ValueError
-        secrets = DeviceProtocol.validate(raw)
+        secrets = protocol.validate(raw)
         fd = os.open(
-            DeviceProtocol.FILE,
+            protocol.FILE,
             os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW,
             0o600,
             dir_fd=directory,
         )
         with os.fdopen(fd, "wb") as dest:
             dest.write(raw)
-    env = {
-        "HOME": "/home/agent",
-        "CODEX_HOME": DeviceProtocol.HOME,
-        "PATH": "/usr/local/bin:/usr/bin:/bin",
-        "NO_COLOR": "1",
-        "RUST_LOG": "off",
-    }
+    stderr_prompt = login and protocol is KimiProtocol
     child = subprocess.Popen(
         command,
         env=env,
         stdin=subprocess.DEVNULL if login else None,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL if stderr_prompt else subprocess.PIPE,
+        stderr=subprocess.PIPE if stderr_prompt else subprocess.DEVNULL,
         close_fds=True,
     )
-    if child.stdout is None:
+    stream = child.stderr if stderr_prompt else child.stdout
+    if stream is None:
         raise ValueError
     if login:
-        prompt = b""
-        while len(prompt) < 8192:
-            line = child.stdout.readline(1024)
-            if not line:
-                raise ValueError
-            prompt += line
-            if b"2. Enter this one-time code" in line:
-                prompt += child.stdout.readline(128)
-                break
-        code = DeviceProtocol.challenge(prompt.decode())
-        channel.sendall(code.encode())
-    output = child.stdout.read(DeviceProtocol.OUTPUT_BYTES + 1)
+        channel.sendall(_read_prompt(stream, protocol).encode())
+    output = stream.read(DeviceProtocol.OUTPUT_BYTES + 1)
     if len(output) > DeviceProtocol.OUTPUT_BYTES or child.wait() != 0:
         raise ValueError
     if login:
-        output = read_login(directory)
+        if b"://" in output:
+            raise ValueError
+        # 部分失败分支的进程退出码仍为零。只接受个人账号成功提示，拒绝工作区切换。
+        if stderr_prompt and output != b"Logged in to managed:kimi-code.\n":
+            raise ValueError
+        output = read_login(directory, protocol)
     elif any(value.encode() in output for value in secrets):
         raise ValueError
     channel.sendall(len(output).to_bytes(4, "big") + output)

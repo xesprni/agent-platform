@@ -1,4 +1,4 @@
-"""真实 MySQL、Agent 受理与 Deep Agents 图，仅替换 Podman 进程。"""
+"""真实应用库、Agent 受理与 Deep Agents 图，仅替换 Podman 进程。"""
 
 import asyncio
 import json
@@ -629,7 +629,8 @@ print(json.dumps(dict(response="OK",stats=dict(tools=dict(totalCalls=int(model==
 class OfficialFixture:
     """模拟受控容器进程，只生成合成凭据。其余权限、事务、HTTP 和 Worker 使用生产路径。"""
 
-    def __init__(self):
+    def __init__(self, cli: CliId = CliId.CODEX):
+        self.cli = cli
         self.granted = asyncio.Event()
         self.reaped = asyncio.Event()
         self.invocations = 0
@@ -641,6 +642,17 @@ class OfficialFixture:
                 assert call.device and not call.key
                 call.challenge("DEMO-ONLY")
                 await self.granted.wait()
+                if self.cli == CliId.KIMI:
+                    return json.dumps(
+                        {
+                            "access_token": "fixture.access.token",
+                            "refresh_token": "synthetic-refresh",
+                            "expires_at": 2100000000,
+                            "expires_in": 3600,
+                            "scope": "",
+                            "token_type": "Bearer",
+                        }
+                    )
                 return json.dumps(
                     {
                         "auth_mode": "chatgpt",
@@ -654,6 +666,28 @@ class OfficialFixture:
                 )
             finally:
                 self.reaped.set()
+        if self.cli == CliId.KIMI:
+            if not call.prompt:
+                return call.release.version
+            self.invocations += 1
+            if call.device:
+                assert "fixture.access.token" in call.key
+            session = "session_00000000-0000-0000-0000-000000000000"
+            command = f"kimi -r {session}"
+            return "\n".join(
+                json.dumps(event)
+                for event in (
+                    {"role": "meta", "type": "system.version", "version": call.release.version},
+                    {"role": "assistant", "content": "fixture.access.token" if self.leak else "OK"},
+                    {
+                        "role": "meta",
+                        "type": "session.resume_hint",
+                        "session_id": session,
+                        "command": command,
+                        "content": f"To resume this session: {command}",
+                    },
+                )
+            )
         if not call.prompt:
             return f"codex-cli {call.release.version}"
         self.invocations += 1
@@ -664,14 +698,16 @@ class OfficialFixture:
 
 
 @pytest.fixture
-async def official(environment):
+async def official(environment, request):
+    cli = getattr(request, "param", CliId.CODEX)
+    version = "2.10.2" if cli == CliId.KIMI else "1.10.0"
     _, settings, runtime, _, _ = environment
     image = "b" * 64
     settings.agent_cli = CliDeployment(
-        releases={CliId.CODEX: [CliRelease(image_id=image, version="1.10.0")]},
+        releases={cli: [CliRelease(image_id=image, version=version)]},
         device_images=[image],
     )
-    process = OfficialFixture()
+    process = OfficialFixture(cli)
     runtime.cli = CliRuntime(settings.agent_cli, process=process)
     return process
 
@@ -680,8 +716,22 @@ LOGINS = ROOT + "/logins"
 CREATE_DEVICE = {"create": {key: value for key, value in CONNECT.items() if key != "api_key"}}
 
 
-async def start_device(browser, process, payload=CREATE_DEVICE):
-    result = await browser.post(LOGINS, json=payload)
+def device_payload(cli: CliId):
+    """两种登录共用同一组归属、授权和重复提交场景。"""
+    if cli == CliId.KIMI:
+        return {
+            "create": {
+                **CREATE_DEVICE["create"],
+                "cli": "kimi",
+                "version": "2.10.2",
+                "model_id": "kimi-k3",
+            }
+        }
+    return CREATE_DEVICE
+
+
+async def start_device(browser, process, payload=None):
+    result = await browser.post(LOGINS, json=payload or device_payload(process.cli))
     assert result.status_code == 201 and result.headers["cache-control"] == "no-store"
     path = LOGINS + "/" + result.json()["login_id"]
     async with asyncio.timeout(3):
@@ -690,6 +740,11 @@ async def start_device(browser, process, payload=CREATE_DEVICE):
             assert state.status_code == 200 and state.headers["cache-control"] == "no-store"
             if state.json()["phase"] == "waiting":
                 assert state.json()["user_code"] == "DEMO-ONLY"
+                if process.cli == CliId.KIMI:
+                    assert (
+                        state.json()["verification_url"]
+                        == "https://www.kimi.com/code/authorize_device"
+                    )
                 return path
             await asyncio.sleep(0.01)
 
@@ -708,6 +763,7 @@ async def approve_device(browser, process, path, expected="ready"):
     process.granted.clear()
 
 
+@pytest.mark.parametrize("official", [CliId.CODEX, CliId.KIMI], indirect=True)
 async def test_official_create_renew_rotate_replay_and_disable(
     environment, credentials, official, browser, caplog
 ):
@@ -800,17 +856,18 @@ async def test_official_create_renew_rotate_replay_and_disable(
     ).status_code == 409
 
 
+@pytest.mark.parametrize("official", [CliId.CODEX, CliId.KIMI], indirect=True)
 async def test_device_cancel_binding_and_modes(environment, credentials, official, browser):
     database, settings, runtime, _, _ = environment
     _, actor = credentials
     presets = (await browser.get(ROOT + "/presets")).json()
-    assert [p["cli"] for p in presets if p["device_available"]] == ["codex"]
-    assert all("device_code" not in p["auth_modes"] for p in presets if p["cli"] != "codex")
+    assert [p["cli"] for p in presets if p["device_available"]] == [official.cli]
+    assert {p["cli"] for p in presets if "device_code" in p["auth_modes"]} == {"codex", "kimi"}
     assert (
         await browser.post(LOGINS, json={**CREATE_DEVICE, "callback": "https://invalid.example"})
     ).status_code == 422
     path = await start_device(browser, official)
-    assert (await browser.post(LOGINS, json=CREATE_DEVICE)).status_code == 409
+    assert (await browser.post(LOGINS, json=device_payload(official.cli))).status_code == 409
     async with database.sessions() as session:
         service = CliService(session, settings, runtime.cli)
         for update in [
@@ -828,6 +885,7 @@ async def test_device_cancel_binding_and_modes(environment, credentials, officia
     assert (await browser.get(CONNECTIONS)).json()["total"] == 0
 
 
+@pytest.mark.parametrize("official", [CliId.CODEX, CliId.KIMI], indirect=True)
 async def test_device_echo_rejected_and_write_permission_rechecked(
     environment, credentials, official, browser, monkeypatch
 ):
@@ -895,10 +953,14 @@ async def test_disable_during_version_probe_blocks_credential_injection(
     assert not process.calls[0].key and not process.calls[0].prompt
 
 
+@pytest.mark.parametrize("official", [CliId.CODEX, CliId.KIMI], indirect=True)
 async def test_switch_key_to_device_and_upgrade_only_approved_image(environment, official, browser):
     """换证后只在单独批准的镜像预检。更新流不携带账号材料，原密文保持不变。"""
     database, settings, _, _, _ = environment
-    uid = (await browser.post(CONNECTIONS, json=CONNECT)).json()["connection"]["id"]
+    command = CONNECT
+    if official.cli == CliId.KIMI:
+        command = {**CONNECT, "cli": "kimi", "version": "2.10.2", "model_id": "kimi-k3"}
+    uid = (await browser.post(CONNECTIONS, json=command)).json()["connection"]["id"]
     path = await start_device(browser, official, {"connection_id": uid, "expected_revision": 1})
     await approve_device(browser, official, path)
     switched = (await browser.post(path + "/finish")).json()["connection"]
@@ -907,8 +969,10 @@ async def test_switch_key_to_device_and_upgrade_only_approved_image(environment,
     async with database.sessions() as session:
         asset = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
         encrypted = asset.encrypted_credential
-    next_image = CliRelease(version="1.11.0", image_id="c" * 64)
-    settings.agent_cli.releases[CliId.CODEX].append(next_image)
+    next_image = CliRelease(
+        version="2.11.0" if official.cli == CliId.KIMI else "1.11.0", image_id="c" * 64
+    )
+    settings.agent_cli.releases[official.cli].append(next_image)
     upgrade = {"expected_revision": 2, "target_version": next_image.version}
     before = official.invocations
     denied = progress(await browser.post(base + "/upgrade", json=upgrade))
@@ -955,6 +1019,7 @@ async def saved_device(browser, official):
 
 
 @pytest.mark.parametrize("emergency", [False, True])
+@pytest.mark.parametrize("official", [CliId.CODEX, CliId.KIMI], indirect=True)
 async def test_device_revoke_preserves_ownership(environment, official, browser, emergency):
     database = environment[0]
     uid = await saved_device(browser, official)
@@ -1011,13 +1076,16 @@ async def test_device_revoke_preserves_ownership(environment, official, browser,
         assert (await browser.post(login + "/finish")).json()["connection"]["revision"] == 3
 
 
+@pytest.mark.parametrize("official", [CliId.CODEX, CliId.KIMI], indirect=True)
 async def test_device_upgrade_rechecks_owner_and_image_in_lock(
     environment, official, browser, credentials
 ):
     database, settings, _, _, _ = environment
     uid = await saved_device(browser, official)
-    candidate = CliRelease(version="1.11.0", image_id="c" * 64)
-    settings.agent_cli.releases[CliId.CODEX].append(candidate)
+    candidate = CliRelease(
+        version="2.11.0" if official.cli == CliId.KIMI else "1.11.0", image_id="c" * 64
+    )
+    settings.agent_cli.releases[official.cli].append(candidate)
     settings.agent_cli.device_images.append(candidate.image_id)
     upgrade = CliUpgrade(expected_revision=1, target_version=candidate.version)
     peer, other = await same_tenant_client(environment, admin=True)
@@ -1039,6 +1107,7 @@ async def test_device_upgrade_rechecks_owner_and_image_in_lock(
 @pytest.mark.parametrize(
     "action", ["logout", "logout-all", "sessions", "disable", "reset-password"]
 )
+@pytest.mark.parametrize("official", [CliId.CODEX, CliId.KIMI], indirect=True)
 async def test_revoking_console_session_reaps_login(
     environment, credentials, official, browser, action
 ):

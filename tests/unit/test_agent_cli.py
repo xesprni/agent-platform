@@ -162,6 +162,9 @@ else:
         (CliId.CLAUDE, "--bare", "ANTHROPIC_API_KEY"),
         (CliId.GEMINI, "--output-format", "GEMINI_API_KEY"),
         (CliId.OPENCODE, "openai/demo", "OPENAI_API_KEY"),
+        (CliId.QWEN, "--core-tools", "OPENAI_API_KEY"),
+        (CliId.KIMI, "--agent-file", "KIMI_MODEL_API_KEY"),
+        (CliId.CODEBUDDY, "--tools", "CODEBUDDY_API_KEY"),
     ],
 )
 async def test_fixed_entry_argv_and_isolated_environment(cli, expected, key, fake_podman):
@@ -183,6 +186,34 @@ async def test_fixed_entry_argv_and_isolated_environment(cli, expected, key, fak
     )
     for mount in ("/tmp", "/home/agent"):
         assert f"--tmpfs={mount}:rw,nosuid,nodev,noexec,size=128m,mode=1777" in argv
+    if cli == CliId.QWEN:
+        assert argv[argv.index("--core-tools") + 1] == "NoTools"
+        assert "--safe-mode" not in argv and "--allowed-mcp-server-names" in argv
+        assert "--env=OPENAI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1" in argv
+        assert (
+            f"--mount=type=bind,src={PodmanProcess.QWEN_POLICY},dst=/etc/agent-qwen,ro=true" in argv
+        )
+    if cli == CliId.KIMI:
+        assert {
+            "--stdin",
+            "--prompt",
+            "--env=KIMI_MODEL_NAME=demo",
+            "/etc/agent-kimi/answer.md",
+        } <= set(argv)
+        assert "--env=KIMI_MODEL_BASE_URL=https://api.moonshot.cn/v1" in argv
+        assert (
+            f"--mount=type=bind,src={PodmanProcess.KIMI_POLICY},dst=/etc/agent-kimi,ro=true" in argv
+        )
+    if cli == CliId.CODEBUDDY:
+        assert {
+            "--env=CODEBUDDY_INTERNET_ENVIRONMENT=internal",
+            "--strict-mcp-config",
+            "--disallowedTools",
+            "--verbose",
+            "stream-json",
+        } <= set(argv)
+        assert argv[argv.index("--tools") + 1] == ""
+        assert json.loads(argv[argv.index("--mcp-config") + 1]) == {"mcpServers": {}}
     if cli == CliId.GEMINI:
         assert "--env=GEMINI_CLI_SYSTEM_SETTINGS_PATH=/etc/gemini-cli/settings.json" in argv
         assert (

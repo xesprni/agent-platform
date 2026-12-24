@@ -1921,7 +1921,12 @@
           "gemini",
           "opencode",
           "cursor",
-          "aider"
+          "aider",
+          "qwen",
+          "kimi",
+          "codebuddy",
+          "iflow",
+          "trae"
         ],
         "title": "CliId",
         "type": "string"
@@ -1982,6 +1987,17 @@
             "title": "Device Available",
             "type": "boolean"
           },
+          "device_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Model"
+          },
           "executable": {
             "title": "Executable",
             "type": "string"
@@ -2020,8 +2036,33 @@
             "title": "Name",
             "type": "string"
           },
+          "region": {
+            "enum": [
+              "国际",
+              "中国大陆"
+            ],
+            "title": "Region",
+            "type": "string"
+          },
           "state": {
             "$ref": "#/components/schemas/CliState"
+          },
+          "supported_versions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported Versions",
+            "type": "array"
+          },
+          "verification_url": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationUrl"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "version": {
             "anyOf": [
@@ -2043,6 +2084,10 @@
           "executable",
           "model_id",
           "credential",
+          "region",
+          "verification_url",
+          "supported_versions",
+          "device_model",
           "connectable",
           "auth_modes",
           "login_hint",
@@ -7703,14 +7748,12 @@
           "verification_url": {
             "anyOf": [
               {
-                "const": "https://auth.openai.com/codex/device",
-                "type": "string"
+                "$ref": "#/components/schemas/VerificationUrl"
               },
               {
                 "type": "null"
               }
-            ],
-            "title": "Verification Url"
+            ]
           }
         },
         "required": [
@@ -15360,6 +15403,13 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VerificationUrl": {
+        "enum": [
+          "https://auth.openai.com/codex/device",
+          "https://www.kimi.com/code/authorize_device"
+        ],
+        "type": "string"
       },
       "VerifyMfaCommand": {
         "additionalProperties": false,

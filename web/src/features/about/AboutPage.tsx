@@ -22,7 +22,7 @@ const capabilities = [
     title: "Agent CLI",
     icon: Terminal,
     detail:
-      "使用独立 API Key，或在支持的预设上以官方设备码登录。隔离执行，先验证批准的镜像，再确认更新。",
+      "Qwen Code、Kimi Code CLI、腾讯 CodeBuddy 和部分国际预设支持独立 API Key。获准的 Kimi 与 Codex 支持本人设备码登录。更新前验证镜像与模型。心流 iFlow 与 TRAE CLI 仅检测版本。",
   },
   {
     title: "工作流与规则引擎",

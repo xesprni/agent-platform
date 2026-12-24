@@ -8,7 +8,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from agent_platform.adapters.agent_cli.device_bridge import DeviceProtocol
+from agent_platform.adapters.agent_cli.device_bridge import device_for
 from agent_platform.adapters.agent_cli.process import Invocation, PodmanProcess
 from agent_platform.adapters.agent_cli.registry import CliAdapter, CliRegistry
 from agent_platform.modules.agent_cli.contracts import (
@@ -107,6 +107,8 @@ class CliRuntime:
         self, adapter: CliAdapter, release: CliRelease, slots: asyncio.Semaphore
     ) -> None:
         """本地无网络探测，只接受与清单完全一致的版本。"""
+        if adapter.supported_versions and release.version not in adapter.supported_versions:
+            raise DomainError("CLI_VERSION", "该版本尚未核验，请使用支持清单中的固定版本", 409)
         output = await self._run(
             Invocation(adapter=adapter, release=release, seconds=self.deployment.probe_seconds),
             slots,
@@ -163,6 +165,10 @@ class CliRuntime:
                 CliPreset(
                     cli=adapter.cli,
                     name=adapter.name,
+                    region=adapter.region,
+                    supported_versions=list(adapter.supported_versions),
+                    device_model=adapter.device_model,
+                    verification_url=device_for(adapter.cli).URL if adapter.device_login else None,
                     executable=adapter.executable,
                     model_id=adapter.default_model,
                     auth_modes=adapter.auth_modes,
@@ -180,19 +186,23 @@ class CliRuntime:
             )
         return items
 
-    def device_available(self, cli: CliId, release: CliRelease) -> bool:
+    def device_available(self, cli: CliId, release: CliRelease, model: str | None = None) -> bool:
         """部署者须单独批准设备登录镜像，已有 API Key 镜像不自动获得托管能力。"""
+        adapter = self.registry.get(cli)
         return (
             release.image_id in self.deployment.device_images
             and release in self.deployment.releases.get(cli, [])
-            and bool(self.registry.require(cli).device_login)
+            and adapter is not None
+            and bool(adapter.device_login)
+            and (not adapter.supported_versions or release.version in adapter.supported_versions)
+            and (not adapter.device_model or model is None or adapter.device_model == model)
         )
 
     async def login(self, item: Login) -> str:
         """独立登录名额与总时限。登录容器销毁后再以全新容器实测，不持有业务会话。"""
         binding = item.target.binding
         adapter = self.registry.require(binding.cli)
-        if not self.device_available(binding.cli, binding.release):
+        if not self.device_available(binding.cli, binding.release, binding.model_id):
             raise DomainError("CLI_LOGIN_UNAVAILABLE", "此镜像尚未获准官方登录", 409)
         await self._inspect(adapter, binding.release, self._login_slots)
         raw = await self._run(
@@ -207,7 +217,7 @@ class CliRuntime:
         )
         if item.phase != LoginPhase.WAITING:
             raise ValueError
-        DeviceProtocol.validate(raw.encode())
+        device_for(binding.cli).validate(raw.encode())
         item.code = None
         item.phase = LoginPhase.VERIFYING
         # 必须再收到原管理台会话的有效轮询。避免失联或已被撤权的登录继续触发计费验证。
@@ -226,8 +236,11 @@ class CliRuntime:
         """首次验证使用登录池。验版和模型调用依次归还配额，单名额也不重复获取。"""
         adapter = self.registry.require(binding.cli)
         device = binding.auth_mode == AuthMode.DEVICE
-        if device and not self.device_available(binding.cli, binding.release):
+        if device and not self.device_available(binding.cli, binding.release, binding.model_id):
             raise DomainError("CLI_LOGIN_UNAVAILABLE", "当前镜像未批准官方账号认证", 409)
+        # 某些 CLI 在进入模型和工具策略前展开 @ 文件引用或解释斜杠、Shell 命令。
+        if adapter.command_expansion and ("@" in prompt or prompt.lstrip().startswith(("/", "!"))):
+            raise DomainError("CLI_INPUT", "该 CLI 不接受 @ 引用或命令前缀，请改用纯文本", 422)
         body = prompt.encode()
         if len(body) > CliLimits.INPUT_BYTES:
             raise DomainError("CLI_INPUT_LIMIT", "CLI 输入超限，请缩短对话", 409)
@@ -237,6 +250,12 @@ class CliRuntime:
             key = await key()
         if not key:
             raise DomainError("CLI_AUTH", "凭据已失效，请重新认证", 422)
+        tokens: tuple[str, ...] = ()
+        if device:
+            try:
+                tokens = device_for(binding.cli).validate(key.encode())
+            except (ValueError, KeyError, TypeError, RecursionError):
+                raise DomainError("CLI_AUTH", "官方登录已失效，请重新登录", 422) from None
         output = await self._run(
             Invocation(
                 adapter=adapter,
@@ -249,13 +268,13 @@ class CliRuntime:
             ),
             slots,
         )
-        if device:
-            try:
-                if any(token in output for token in DeviceProtocol.validate(key.encode())):
-                    raise ValueError
-            except Exception:
-                raise DomainError("CLI_AUTH", "官方登录已失效或响应异常，请重新登录", 422) from None
-        return adapter.reply(output, key)
+        if any(token in output for token in tokens):
+            raise DomainError("CLI_AUTH", "官方登录已失效或响应异常，请重新登录", 422)
+        # 原文未包含令牌时，仍须防止 JSON 转义或分段拼接后的回显。
+        reply = adapter.reply(output, key, binding.release.version)
+        if any(token in reply for token in tokens):
+            raise DomainError("CLI_AUTH", "官方登录响应异常，请重新登录", 422)
+        return reply
 
     async def verify(self, binding: CliBinding, key: CredentialSource) -> CliHealth:
         """固定小请求可能计费，成功必须收到严格匹配的回复。"""

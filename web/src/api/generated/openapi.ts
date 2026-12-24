@@ -5183,7 +5183,18 @@ export interface components {
      * @description 稳定的适配器标识，同时作为部署清单的键。
      * @enum {string}
      */
-    CliId: "claude" | "codex" | "gemini" | "opencode" | "cursor" | "aider";
+    CliId:
+      | "claude"
+      | "codex"
+      | "gemini"
+      | "opencode"
+      | "cursor"
+      | "aider"
+      | "qwen"
+      | "kimi"
+      | "codebuddy"
+      | "iflow"
+      | "trae";
     /**
      * CliPage
      * @description 分页连接目录。
@@ -5208,6 +5219,8 @@ export interface components {
       credential: string | null;
       /** Device Available */
       device_available: boolean;
+      /** Device Model */
+      device_model: string | null;
       /** Executable */
       executable: string;
       /** Guidance */
@@ -5220,7 +5233,15 @@ export interface components {
       model_id: string | null;
       /** Name */
       name: string;
+      /**
+       * Region
+       * @enum {string}
+       */
+      region: "国际" | "中国大陆";
       state: components["schemas"]["CliState"];
+      /** Supported Versions */
+      supported_versions: string[];
+      verification_url: components["schemas"]["VerificationUrl"] | null;
       /** Version */
       version: string | null;
     };
@@ -7705,8 +7726,7 @@ export interface components {
       remaining_seconds: number;
       /** User Code */
       user_code?: string | null;
-      /** Verification Url */
-      verification_url?: "https://auth.openai.com/codex/device" | null;
+      verification_url?: components["schemas"]["VerificationUrl"] | null;
     };
     /**
      * ManualTriggerCommand
@@ -10685,6 +10705,10 @@ export interface components {
       /** Error Type */
       type: string;
     };
+    /** @enum {string} */
+    VerificationUrl:
+      | "https://auth.openai.com/codex/device"
+      | "https://www.kimi.com/code/authorize_device";
     /**
      * VerifyMfaCommand
      * @description 完成已验证密码的短期挑战。

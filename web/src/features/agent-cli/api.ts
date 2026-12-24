@@ -39,6 +39,10 @@ const preset = health.extend({
   executable: z.string(),
   model_id: z.string().nullable(),
   credential: z.string().nullable(),
+  region: z.enum(cliConstraints.regions),
+  supported_versions: z.array(z.string()),
+  verification_url: z.enum(cliConstraints.verificationUrls).nullable(),
+  device_model: z.string().nullable(),
   connectable: z.boolean(),
   auth_modes: z.array(z.enum(cliConstraints.modes)),
   login_hint: z.string(),
@@ -63,7 +67,7 @@ export const loginView = z
     phase: z.enum(cliConstraints.phases),
     guidance: z.string(),
     remaining_seconds: z.number().int().min(0).max(600),
-    verification_url: z.literal(cliConstraints.verificationUrl).nullish(),
+    verification_url: z.enum(cliConstraints.verificationUrls).nullish(),
     user_code: z
       .string()
       .regex(new RegExp(cliConstraints.codePattern))

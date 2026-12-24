@@ -46,7 +46,8 @@ export function ConnectionRow({
   const [logs, setLogs] = useState<string[]>([]);
   const isUpgrade = confirm === "upgrade";
   const revoke = confirm === "revoke";
-  const toggleLabel = revoke ? "应急吊销" : item.enabled ? "停用" : "启用";
+  const toggleLabel = item.enabled ? "停用" : "启用";
+  const actionLabel = revoke ? "应急吊销" : toggleLabel;
   const blocked = locked || request.pending || request.uncertain;
   function confirmationMessage() {
     if (revoke)
@@ -204,12 +205,12 @@ export function ConnectionRow({
       <ConfirmationDialog
         open={Boolean(confirm)}
         contextKey={`${item.id}:${item.revision}:${confirm}:${target}`}
-        title={`${isUpgrade ? "更新" : toggleLabel} ${item.name} · r${item.revision}`}
+        title={`${isUpgrade ? "更新" : actionLabel} ${item.name} · r${item.revision}`}
         description={confirmationMessage()}
         confirmDisabled={locked || request.uncertain}
         cancelLabel={request.uncertain ? "关闭" : "取消"}
         tone={!isUpgrade && item.enabled ? "danger" : "primary"}
-        confirmLabel={isUpgrade ? "确认更新" : `确认${toggleLabel}`}
+        confirmLabel={isUpgrade ? "确认更新" : `确认${actionLabel}`}
         onClose={() => setConfirm(undefined)}
         onConfirm={commit}
       >

@@ -81,7 +81,10 @@ async function nextView(id: string, deadline: number, signal: AbortSignal) {
   }
 }
 
-export function useDeviceLogin(onSaved: (result: Receipt) => void) {
+export function useDeviceLogin(
+  onSaved: (result: Receipt) => void,
+  expectedUrl?: Login["verification_url"],
+) {
   const active = useRef<Attempt>();
   const onSavedRef = useRef(onSaved);
   const [view, setView] = useState<Login>();
@@ -129,7 +132,13 @@ export function useDeviceLogin(onSaved: (result: Receipt) => void) {
       const id = state.login_id;
       let deadline = Infinity;
       while (!signal.aborted && active.current === attempt) {
-        if (state.login_id !== id) throw new ResponseContractError();
+        if (
+          state.login_id !== id ||
+          (state.phase === "waiting" &&
+            expectedUrl !== undefined &&
+            state.verification_url !== expectedUrl)
+        )
+          throw new ResponseContractError();
         const now = performance.now();
         deadline = Math.min(deadline, now + state.remaining_seconds * 1000);
         if (state.phase === "failed") throw new Error(state.guidance);

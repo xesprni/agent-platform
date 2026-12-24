@@ -1,6 +1,7 @@
-"""仅调用 Linux rootless Podman 的本地镜像。仅 Gemini 挂载包内只读策略，禁止用户配置或引擎套接字挂载。"""
+"""仅调用 Linux rootless Podman 的本地镜像。仅挂载包内只读策略，禁止用户配置或引擎套接字挂载。"""
 
 import asyncio
+import hashlib
 import os
 import signal
 import socket
@@ -14,7 +15,7 @@ from uuid import uuid4
 
 from anyio import CancelScope
 
-from agent_platform.adapters.agent_cli.device_bridge import DeviceProtocol
+from agent_platform.adapters.agent_cli.device_bridge import DeviceProtocol, device_for
 from agent_platform.adapters.agent_cli.registry import CliAdapter
 from agent_platform.modules.agent_cli.contracts import CliId, CliLimits, CliRelease
 from agent_platform.shared.contracts import DomainError
@@ -39,7 +40,10 @@ class PodmanProcess:
 
     BINARY: Final = "/usr/bin/podman"
     CLEANUP_SECONDS: Final = 10
+    POLICY_MAX_BYTES: Final = 16 * 1024
     GEMINI_POLICY: Final = Path(__file__).resolve().with_name("gemini_policy")
+    QWEN_POLICY: Final = Path(__file__).resolve().with_name("qwen_policy")
+    KIMI_POLICY: Final = Path(__file__).resolve().with_name("kimi_policy")
     BRIDGE: Final = Path(__file__).with_name("device_bridge.py").read_text(encoding="utf-8")
     OPTIONS: Final = (
         "--rm",
@@ -78,21 +82,87 @@ class PodmanProcess:
         }
 
     @staticmethod
-    def _policy_readable(root: Path) -> bool:
-        """容器 UID 与宿主账号不同，逐层检查挂载树的 other 权限并拒绝符号链接。"""
+    def _policy_readable(root: Path, files: tuple[tuple[str, str], ...]) -> bool:
+        """容器 UID 与宿主账号不同，校验 o+rX 和固定内容，防止空配置悄悄恢复默认工具。"""
         traverse = stat.S_IROTH | stat.S_IXOTH
         try:
-            for directory in (root, root / "policies"):
+            for directory in {root, *((root / file).parent for file, _ in files)}:
                 mode = directory.lstat().st_mode
                 if not stat.S_ISDIR(mode) or mode & traverse != traverse:
                     return False
-            for file in (root / "settings.json", root / "policies/deny.toml"):
-                mode = file.lstat().st_mode
-                if not stat.S_ISREG(mode) or not mode & stat.S_IROTH:
+            for file, digest in files:
+                path = root / file
+                info = path.lstat()
+                if (
+                    not stat.S_ISREG(info.st_mode)
+                    or not info.st_mode & stat.S_IROTH
+                    or not 0 < info.st_size <= PodmanProcess.POLICY_MAX_BYTES
+                ):
                     return False
+                # 摘要与策略随版本共同审核。只允许由管理员维护的只读包目录。
+                flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+                with os.fdopen(os.open(path, flags), "rb") as policy:
+                    if (
+                        hashlib.sha256(policy.read(PodmanProcess.POLICY_MAX_BYTES + 1)).hexdigest()
+                        != digest
+                    ):
+                        return False
         except OSError:
             return False
         return True
+
+    def _policy_mount(self, adapter: CliAdapter) -> str | None:
+        """策略与发布包一起审阅，摘要变化必须重新核验工具限制。"""
+        policies = {
+            CliId.GEMINI: (
+                self.GEMINI_POLICY,
+                "/etc/gemini-cli",
+                (
+                    (
+                        "settings.json",
+                        "68d1ea7e0e5ac2e73e692d51ccc165cb232f7aad79d8d3c31b74f82d3564843b",
+                    ),
+                    (
+                        "policies/deny.toml",
+                        "8cf5ca6867d49f835132deb5c9c2f3b503d6d86f86009072d446cf1a0aba1828",
+                    ),
+                ),
+            ),
+            CliId.QWEN: (
+                self.QWEN_POLICY,
+                "/etc/agent-qwen",
+                (
+                    (
+                        "settings.json",
+                        "b1cb383c755c826f51803c8fbf0d2068e70dedec896470037d2e0fee4409a3c1",
+                    ),
+                ),
+            ),
+            CliId.KIMI: (
+                self.KIMI_POLICY,
+                "/etc/agent-kimi",
+                (
+                    (
+                        "answer.md",
+                        "94b128f228c26aad3c85d2cbed3db1262f6b88cd8f84799fe097d687d4488e01",
+                    ),
+                    (
+                        "device.toml",
+                        "73191013202ff39e750c8fe77bfa5cfbafc0ef4479fe330ec4a2ddb4d6cf59b4",
+                    ),
+                ),
+            ),
+        }
+        if adapter.cli not in policies:
+            return None
+        policy, destination, files = policies[adapter.cli]
+        if not self._policy_readable(policy, files):
+            raise DomainError(
+                "CLI_POLICY",
+                f"{adapter.name} 禁工具策略缺失、被改动或不可读，请核对部署权限",
+                503,
+            )
+        return f"--mount=type=bind,src={policy},dst={destination},ro=true"
 
     async def run(self, call: Invocation) -> str:
         """不经 shell，敏感信息只通过独立环境项和管道传递。异常不含命令输出。"""
@@ -108,14 +178,8 @@ class PodmanProcess:
             if call.device
             else f"--entrypoint={adapter.executable}",
         ]
-        if adapter.cli == CliId.GEMINI:
-            # 仅挂载包内管理员配置，屏蔽镜像默认策略，也不接受外部路径。
-            policy = self.GEMINI_POLICY
-            if not self._policy_readable(policy):
-                raise DomainError(
-                    "CLI_POLICY", "Gemini 禁工具策略缺失或不可读，请核对部署权限", 503
-                )
-            options.append(f"--mount=type=bind,src={policy},dst=/etc/gemini-cli,ro=true")
+        if mount := self._policy_mount(adapter):
+            options.append(mount)
         args = ["--version"]
         if call.device:
             if not adapter.device_login or (not call.challenge and not call.key):
@@ -124,7 +188,10 @@ class PodmanProcess:
             args = (
                 list(adapter.device_login)
                 if call.challenge
-                else [item.format(call.model) for item in adapter.arguments]
+                else [
+                    item.format(call.model)
+                    for item in (*adapter.arguments, *adapter.device_arguments)
+                ]
             )
         elif call.model is None:
             options.append("--network=none")
@@ -133,7 +200,9 @@ class PodmanProcess:
                 raise DomainError("CLI_AUTH", "请设置 CLI 凭据", 422)
             env[adapter.key_name] = call.key
             options.extend(("--network=agent-cli", f"--env={adapter.key_name}"))
-            options.extend(f"--env={item}" for item in adapter.environment)
+            options.extend(
+                f"--env={item.replace('{}', call.model)}" for item in adapter.environment
+            )
             args = [item.format(call.model) for item in adapter.arguments]
         process = None
         channel = child = None
@@ -245,7 +314,7 @@ class PodmanProcess:
                 call.challenge(code)
             else:
                 data = call.key.encode()
-                DeviceProtocol.validate(data)
+                device_for(call.adapter.cli).validate(data)
                 await asyncio.get_running_loop().sock_sendall(
                     channel, len(data).to_bytes(4, "big") + data
                 )
@@ -258,7 +327,7 @@ class PodmanProcess:
                 raise ValueError
             response = await receive(size)
             if call.challenge:
-                DeviceProtocol.validate(response)
+                device_for(call.adapter.cli).validate(response)
             return response.decode()
 
         exchange = asyncio.create_task(self._exchange(process, call.prompt))
@@ -381,4 +450,7 @@ class PodmanProcess:
             ):
                 raise DomainError("CLI_AUTH", "凭据未登录或已失效，请检查 API Key", 422)
             raise DomainError("CLI_FAILED", "CLI 执行失败，请检查镜像、模型权限与出站网络", 502)
-        return stdout.decode(errors="replace").strip()
+        try:
+            return stdout.decode().strip()
+        except UnicodeDecodeError:
+            raise DomainError("CLI_RESPONSE", "CLI 输出编码异常，请检查镜像", 502) from None

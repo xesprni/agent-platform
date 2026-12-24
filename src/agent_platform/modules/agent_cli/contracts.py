@@ -19,6 +19,11 @@ class CliId(StrEnum):
     OPENCODE = "opencode"
     CURSOR = "cursor"
     AIDER = "aider"
+    QWEN = "qwen"
+    KIMI = "kimi"
+    CODEBUDDY = "codebuddy"
+    IFLOW = "iflow"
+    TRAE = "trae"
 
 
 class AuthMode(StrEnum):
@@ -215,13 +220,18 @@ class LoginRequest(StrictModel):
         return self
 
 
+type VerificationUrl = Literal[
+    "https://auth.openai.com/codex/device", "https://www.kimi.com/code/authorize_device"
+]
+
+
 class LoginView(StrictModel):
     """无秘密的短期状态。URL 只允许完成设备码验证的固定页面。"""
 
     login_id: str
     phase: LoginPhase
     remaining_seconds: int
-    verification_url: Literal["https://auth.openai.com/codex/device"] | None = None
+    verification_url: VerificationUrl | None = None
     user_code: str | None = Field(default=None, pattern=r"^[A-Z0-9]{4}-[A-Z0-9]{4}$", repr=False)
     guidance: str
 
@@ -254,6 +264,10 @@ class CliPreset(CliHealth):
     executable: str
     model_id: str | None
     credential: str | None
+    region: Literal["国际", "中国大陆"]
+    verification_url: VerificationUrl | None
+    supported_versions: list[str]
+    device_model: str | None
     connectable: bool
     auth_modes: list[AuthMode]
     login_hint: str

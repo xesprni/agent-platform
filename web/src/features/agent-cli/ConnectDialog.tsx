@@ -38,12 +38,13 @@ export function ConnectDialog({
   const version = item?.version ?? preset.version;
   const available =
     (item?.device_available ?? preset.device_available) &&
+    preset.verification_url &&
     preset.auth_modes.includes("device_code");
   const [mode, setMode] = useState<AuthMode>(
     available && item?.auth_mode === "device_code" ? "device_code" : "api_key",
   );
   const device = mode === "device_code";
-  const login = useDeviceLogin(onSaved);
+  const login = useDeviceLogin(onSaved, preset.verification_url);
   const [name, setName] = useState(item?.name ?? preset.name);
   const [model, setModel] = useState(item?.model_id ?? preset.model_id ?? "");
   const [key, setKey] = useState("");
@@ -51,7 +52,12 @@ export function ConnectDialog({
   const locked =
     request.pending || login.busy || request.uncertain || login.uncertain;
   const nameError = name.trim() ? "" : "请输入名称";
-  const modelError = modelId.test(model) ? "" : "请填写不含路径或参数的模型 ID";
+  const modelError =
+    device && preset.device_model && model !== preset.device_model
+      ? `官方登录仅支持 ${preset.device_model}`
+      : modelId.test(model)
+        ? ""
+        : "请填写不含路径或参数的模型 ID";
   const keyError =
     key && !/^[!-~]+$/.test(key) ? "密钥仅允许不含空格的可打印 ASCII 字符" : "";
   const disabled = Boolean(
@@ -143,7 +149,7 @@ export function ConnectDialog({
           connect();
         }}
       >
-        {available && (
+        {available && !login.busy && (
           <Field label="认证方式" hint={preset.login_hint}>
             <Select
               value={mode}
@@ -165,11 +171,16 @@ export function ConnectDialog({
         {!available && (
           <p className="muted">
             {preset.auth_modes.includes("device_code")
-              ? "当前镜像未获准官方登录，请使用 API Key。"
+              ? "当前镜像或模型未获准官方登录，请使用 API Key。"
               : preset.login_hint}
           </p>
         )}
-        {!item && (
+        {login.busy && (
+          <p className="muted">
+            {name} · {model}
+          </p>
+        )}
+        {!item && !login.busy && (
           <>
             <Field label="连接与 Agent 名称" error={nameError}>
               <Input
@@ -197,7 +208,10 @@ export function ConnectDialog({
           </>
         )}
         {device ? (
-          <DeviceSteps view={login.view} />
+          <DeviceSteps
+            view={login.view}
+            expectedUrl={preset.verification_url}
+          />
         ) : (
           <Field
             label="API Key"

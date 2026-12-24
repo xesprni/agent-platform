@@ -154,8 +154,9 @@ async def test_owner_capacity_timeout_and_cancellation():
     assert not sessions.items and stopped == [second.login_id, first.login_id]
 
 
+@pytest.mark.parametrize(("cli", "version"), [(CliId.CODEX, "0.180.0"), (CliId.KIMI, "2.11.0")])
 async def test_device_container_receives_only_private_frame_and_approved_flags(
-    tmp_path, monkeypatch
+    tmp_path, monkeypatch, cli, version
 ):
     """真实子进程验证传输边界。合成凭据只能在私有套接字出现，命令与环境不携带它。"""
     import sys
@@ -186,13 +187,25 @@ with socket.socket(fileno=fd) as channel:
     executable.chmod(0o700)
     monkeypatch.setattr(PodmanProcess, "BINARY", str(executable))
     monkeypatch.setattr(os, "geteuid", lambda: 1000)
+    key = synthetic().decode()
+    if cli == CliId.KIMI:
+        key = json.dumps(
+            {
+                "access_token": "sample-access",
+                "refresh_token": "sample-refresh",
+                "expires_at": 2100000000,
+                "expires_in": 3600,
+                "scope": "code",
+                "token_type": "Bearer",
+            }
+        )
     request = Invocation(
-        adapter=CliRegistry().require(CliId.CODEX),
-        release=CliRelease(version="0.180.0", image_id="a" * 64),
+        adapter=CliRegistry().require(cli),
+        release=CliRelease(version=version, image_id="a" * 64),
         seconds=5,
         model="test",
         prompt=b"probe",
-        key=synthetic().decode(),
+        key=key,
         device=True,
     )
     assert await PodmanProcess().run(request) == "OK"

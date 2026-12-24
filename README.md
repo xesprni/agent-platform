@@ -8,7 +8,7 @@
 | --- | --- |
 | React 管理台与 FastAPI | 管理接口使用 `/admin/platform`，应用接入使用 `/rpc-api/platform`。在 `/about` 查看能力与构建信息 |
 | Agent 与对话 | Deep Agents 使用固定的模型、技能和知识库绑定，按权限调用 MCP 与数据库工具。支持人工审批、继续执行与工具回执 |
-| [Agent CLI](docs/agent-cli.md) | 在 `/agent-cli` 用独立 API Key 接入。获准的 Codex 镜像还支持本人设备码登录、续登和切换。升级先验版、验证模型，再显式提交 |
+| [Agent CLI](docs/agent-cli.md) | 在 `/agent-cli` 按地区查看 11 个预设。Qwen Code、Kimi Code CLI、腾讯 CodeBuddy 和四款国际 CLI 支持独立 API Key，获准的 Kimi 与 Codex 支持本人设备码登录、续登和切换。iFlow、TRAE、Cursor CLI、Aider 仅验版。升级先验版、验证模型，再显式提交 |
 | 工作流与规则引擎 | 数据集合、取数、特征、分支与 ZEN 决策表共享画布。支持 API、定时扫描和 Kafka 触发、运行回放与结果投递。历史名单保留存储和快照读取兼容 |
 | 执行与存储 | Celery 通过 Redis 调度 rule、agent、control 队列。MySQL 或 SQL Server 保存版本、运行、审计、结果和 Agent 状态。外部数据源独立配置 |
 

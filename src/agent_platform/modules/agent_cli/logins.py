@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import Final
 from uuid import uuid4
 
-from agent_platform.adapters.agent_cli.device_bridge import DeviceProtocol
+from agent_platform.adapters.agent_cli.device_bridge import DeviceProtocol, device_for
 from agent_platform.modules.agent_cli.contracts import (
     CliBinding,
     CliDeployment,
@@ -73,7 +73,7 @@ class Login:
             phase=self.phase,
             remaining_seconds=max(0, math.ceil(self.deadline - asyncio.get_running_loop().time())),
             user_code=self.code,
-            verification_url=DeviceProtocol.URL if self.code else None,
+            verification_url=device_for(self.target.binding.cli).URL if self.code else None,
             guidance=GUIDANCE[self.phase],
         )
 

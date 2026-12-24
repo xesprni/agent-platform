@@ -67,7 +67,9 @@ class CliService:
                 **{key: row[key] for key in ("id", "name", "revision", "enabled")},
                 "cli": binding.cli,
                 "auth_mode": binding.auth_mode,
-                "device_available": self.runtime.device_available(binding.cli, binding.release),
+                "device_available": self.runtime.device_available(
+                    binding.cli, binding.release, binding.model_id
+                ),
                 "version": binding.release.version,
                 "model_id": binding.model_id,
             }
@@ -345,8 +347,8 @@ class CliService:
             )
         else:
             raise DomainError("CLI_TARGET", "请指定唯一目标", 422)
-        if not self.runtime.device_available(binding.cli, binding.release):
-            raise DomainError("CLI_LOGIN_UNAVAILABLE", "该镜像未批准官方登录", 409)
+        if not self.runtime.device_available(binding.cli, binding.release, binding.model_id):
+            raise DomainError("CLI_LOGIN_UNAVAILABLE", "该镜像或模型未批准官方登录", 409)
         await self.session.rollback()
         return self.runtime.logins.start(owner, target, self.runtime.login)
 
@@ -394,7 +396,9 @@ class CliService:
             expected_revision=target.revision or 0,
         )
         await self.runtime.logins.dispose(login)
-        if not self.runtime.device_available(target.binding.cli, target.binding.release):
+        if not self.runtime.device_available(
+            target.binding.cli, target.binding.release, target.binding.model_id
+        ):
             raise DomainError("CLI_REVOKED", "已取消该镜像的登录授权", 409)
         if target.create:
             return await self._create(target.create, target.binding, secret, actor)

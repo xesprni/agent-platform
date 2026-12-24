@@ -5,7 +5,12 @@ import { Copy, ExternalLink } from "lucide-react";
 import { Button } from "../../components/ui";
 import type { Login } from "./api";
 
-export function DeviceSteps({ view }: { view?: Login }) {
+interface DeviceProps {
+  view?: Login;
+  expectedUrl: Login["verification_url"];
+}
+
+export function DeviceSteps({ view, expectedUrl }: DeviceProps) {
   const [message, setMessage] = useState("");
   const code = view?.user_code;
   const generation = useRef<AbortSignal>();
@@ -31,7 +36,10 @@ export function DeviceSteps({ view }: { view?: Login }) {
     <section aria-label="官方登录步骤" className="cli-steps">
       <ol>
         <li>发起登录，在新窗口打开官方授权页。</li>
-        <li>输入本次设备码，在官网完成授权。请勿分享设备码。</li>
+        <li>
+          核对 {expectedUrl && new URL(expectedUrl).hostname}{" "}
+          后输入本次设备码。请勿分享设备码。
+        </li>
         <li>
           返回此窗口等待验证。验证成功后自动保存，仅本人可使用官方账号连接。
         </li>
@@ -42,28 +50,32 @@ export function DeviceSteps({ view }: { view?: Login }) {
           <span aria-live="off"> · 剩余 {view.remaining_seconds} 秒</span>
         </p>
       )}
-      {view?.verification_url === cliConstraints.verificationUrl && code && (
-        <>
-          <a
-            className="ui-button ui-button--secondary"
-            href={view.verification_url}
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            打开官方授权页 <ExternalLink size={14} aria-hidden="true" />
-          </a>
-          <div className="cli-code">
-            <code>{code}</code>
-            <Button
-              icon={<Copy size={14} aria-hidden="true" />}
-              onClick={() => void copy(code)}
+      {view?.verification_url &&
+        view.verification_url === expectedUrl &&
+        cliConstraints.verificationUrls.includes(view.verification_url) &&
+        code &&
+        new RegExp(cliConstraints.codePattern).test(code) && (
+          <>
+            <a
+              className="ui-button ui-button--secondary"
+              href={view.verification_url}
+              target="_blank"
+              rel="noopener noreferrer"
             >
-              复制设备码
-            </Button>
-          </div>
-          <span role="status">{message}</span>
-        </>
-      )}
+              打开官方授权页 <ExternalLink size={14} aria-hidden="true" />
+            </a>
+            <div className="cli-code">
+              <code>{code}</code>
+              <Button
+                icon={<Copy size={14} aria-hidden="true" />}
+                onClick={() => void copy(code)}
+              >
+                复制设备码
+              </Button>
+            </div>
+            <span role="status">{message}</span>
+          </>
+        )}
     </section>
   );
 }

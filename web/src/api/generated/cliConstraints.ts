@@ -1,9 +1,25 @@
 /** CLI 适配器、状态和接入约束由 OpenAPI 生成，使用 api:generate 更新。 */
 export const cliConstraints = {
-  ids: ["claude", "codex", "gemini", "opencode", "cursor", "aider"],
+  ids: [
+    "claude",
+    "codex",
+    "gemini",
+    "opencode",
+    "cursor",
+    "aider",
+    "qwen",
+    "kimi",
+    "codebuddy",
+    "iflow",
+    "trae",
+  ],
   modes: ["api_key", "device_code"],
   phases: ["starting", "waiting", "verifying", "ready", "failed"],
-  verificationUrl: "https://auth.openai.com/codex/device",
+  verificationUrls: [
+    "https://auth.openai.com/codex/device",
+    "https://www.kimi.com/code/authorize_device",
+  ],
+  regions: ["国际", "中国大陆"],
   codePattern: "^[A-Z0-9]{4}-[A-Z0-9]{4}$",
   states: [
     "unknown",
