@@ -12,21 +12,22 @@ for (const file of ["favicon.ico", "mark.svg"])
 const catalog = JSON.parse(
   await readFile("src/features/demos/catalog.json", "utf8"),
 );
-const demosRoot = await realpath("public/demos");
+const demosRoot = resolve("public/demos");
+if ((await realpath(demosRoot)) !== demosRoot)
+  throw new Error("素材目录不能为符号链接");
+await mkdir("dist/demos");
 for (const scene of catalog.scenes) {
-  for (const variants of Object.values(scene.recordings)) {
-    for (const clip of Object.values(variants)) {
-      await mkdir("dist/demos", { recursive: true });
-      for (const file of [
-        clip.src,
-        clip.poster,
-        ...(clip.animation ? [clip.animation] : []),
-      ]) {
-        if (
-          typeof file !== "string" ||
-          !/^[-_a-zA-Z0-9]+\.(mp4|webm|png|jpg|jpeg|gif|webp)$/.test(file)
-        )
-          throw new Error("录屏文件名无效");
+  for (const device of ["desktop", "mobile"]) {
+    for (const theme of ["light", "dark"]) {
+      const clip = scene.recordings[device][theme];
+      const name = [scene.id, device, theme].join("-");
+      if (
+        !/^[a-z]+$/.test(scene.id) ||
+        clip.poster !== name + ".webp" ||
+        clip.animation !== name + "-loop.webp"
+      )
+        throw new Error("实录文件与场景、端型或主题不符");
+      for (const file of [clip.poster, clip.animation]) {
         const path = resolve("public/demos", file);
         if ((await realpath(path)) !== join(demosRoot, file))
           throw new Error("不能发布符号链接");

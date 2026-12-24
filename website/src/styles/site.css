@@ -22,8 +22,7 @@ dd {
   margin: 0;
 }
 button,
-textarea,
-input {
+textarea {
   font: inherit;
   color: inherit;
 }
@@ -225,64 +224,35 @@ textarea {
   margin-left: auto;
 }
 .hero {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  align-items: center;
-  padding: 40px 0 38px;
-  gap: 20px;
+  padding: clamp(28px, 4vw, 58px) 0 20px;
+  text-align: center;
 }
-.eyebrow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.hero p span {
+  display: inline-block;
+}
+.hero .promise {
   color: var(--primary);
   font-weight: 600;
-  letter-spacing: 0.07em;
+  letter-spacing: 0.08em;
   font-size: 15px;
 }
-.eyebrow::before {
-  content: "";
-  width: 28px;
-  border-top: 2px solid;
+.hero h1 {
+  font-size: clamp(27px, 6vw, 64px);
+  line-height: 1.2;
+  letter-spacing: -0.04em;
+  margin: 12px 0 14px;
 }
-.intro h1 {
-  font-size: clamp(42px, 4.3vw, 62px);
-  line-height: 1.23;
-  font-weight: 700;
-  letter-spacing: -0.035em;
-  margin: 21px 0;
-}
-.intro span {
-  display: block;
+.hero h1 span {
   color: var(--primary);
 }
-.intro p {
-  font-size: 18px;
-  line-height: 1.8;
+.hero p {
+  font-size: clamp(14px, 2vw, 18px);
+  text-wrap: balance;
 }
-.assurances {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  column-gap: 24px;
+.hero .button {
   margin-top: 20px;
-}
-.assurances a {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
   min-height: 44px;
-  color: var(--muted);
-  font-size: 14px;
-}
-.assurances a:hover,
-.assurances svg {
-  color: var(--primary);
-}
-.platform-art {
-  display: block;
-  width: 100%;
-  height: auto;
+  padding-inline: 22px;
 }
 .capability-section {
   padding: 100px 38px 104px;
@@ -327,10 +297,6 @@ textarea {
   margin-top: 12px;
   font-size: 14px;
 }
-.ecosystem {
-  background: var(--wash);
-}
-.ecosystem .wrap,
 .contact {
   padding: 104px 38px;
   display: grid;
@@ -339,51 +305,6 @@ textarea {
 }
 .wrap h2 + p {
   margin-top: 20px;
-}
-.ecosystem a {
-  display: inline-flex;
-  align-items: center;
-  font-size: 15px;
-  color: var(--primary);
-  gap: 4px;
-  margin-top: 18px;
-  min-height: 44px;
-}
-.ecosystem dl div {
-  display: grid;
-  grid-template-columns: 32% 1fr;
-  padding: 22px 0;
-  gap: 8px;
-  border-bottom: 1px solid var(--border);
-}
-.ecosystem dl div:first-child {
-  padding-top: 4px;
-}
-.ecosystem dl div:last-child {
-  border-bottom: none;
-  padding-bottom: 0;
-}
-.ecosystem dt {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  align-self: start;
-  font-weight: 600;
-}
-.ecosystem dt svg {
-  width: 20px;
-  color: var(--primary);
-}
-.ecosystem dd {
-  line-height: 1.6;
-}
-.ecosystem dd strong {
-  font-weight: 600;
-}
-.ecosystem dd p {
-  font-size: 14px;
-  margin-top: 4px;
-  line-height: 1.65;
 }
 footer {
   border-top: 1px solid var(--border);
@@ -401,8 +322,9 @@ footer .brand {
   color: var(--text);
   font-size: 16px;
 }
-footer img {
+footer .brand svg {
   width: 30px;
+  height: 30px;
 }
 footer small {
   margin-right: auto;
@@ -413,7 +335,6 @@ footer small {
     gap: 16px;
   }
   .capability-section,
-  .ecosystem .wrap,
   .contact {
     padding-inline: 0;
   }
@@ -426,7 +347,6 @@ footer small {
   .capabilities h3 {
     margin-top: 4px;
   }
-  .ecosystem .wrap,
   .contact {
     grid-template-columns: 37% 58%;
   }
@@ -442,12 +362,6 @@ footer small {
   }
   .header nav {
     gap: 16px;
-  }
-  .assurances {
-    column-gap: 14px;
-  }
-  .intro p {
-    font-size: 16px;
   }
 }
 @media (max-width: 860px) {
@@ -482,28 +396,10 @@ footer small {
   #links a {
     padding: 12px 0;
   }
-  .hero {
-    grid-template-columns: 55% 45%;
-    gap: 0;
-  }
-  .intro h1 {
-    font-size: 4.85vw;
-  }
-  .intro p {
-    font-size: 15px;
-  }
-  .assurances {
-    column-gap: 10px;
-  }
-  .assurances a {
-    gap: 4px;
-    font-size: 13px;
-  }
   footer .wrap {
     flex-wrap: wrap;
     gap: 10px 18px;
   }
-  .ecosystem .wrap,
   .contact {
     grid-template-columns: 1fr;
     gap: 30px;
@@ -542,42 +438,6 @@ footer small {
     width: 23px;
     height: 23px;
   }
-  .hero {
-    padding: 36px 0 14px;
-    display: flex;
-    flex-direction: column;
-    text-align: center;
-  }
-  .eyebrow {
-    font-size: 14px;
-    justify-content: center;
-  }
-  .eyebrow::after {
-    content: "";
-    width: 28px;
-    border-top: 2px solid;
-  }
-  .intro h1 {
-    font-size: clamp(34px, 9.7vw, 49px);
-    margin: 14px 0;
-    line-height: 1.27;
-  }
-  .intro p {
-    font-size: clamp(13px, 3.75vw, 17px);
-  }
-  .assurances {
-    justify-content: center;
-    gap: 0 clamp(7px, 3vw, 16px);
-    margin-top: 9px;
-  }
-  .assurances svg {
-    width: 15px;
-    height: 15px;
-  }
-  .platform-art {
-    width: min(85%, 360px);
-    margin-top: -6px;
-  }
   .capability-section {
     padding-block: 74px 58px;
   }
@@ -604,17 +464,8 @@ footer small {
     width: 82px;
     height: 72px;
   }
-  .ecosystem .wrap,
   .contact {
     padding-block: 60px;
-  }
-  .ecosystem dl div {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    padding-block: 18px;
-  }
-  .ecosystem dd strong {
-    font-size: 15px;
   }
   footer .wrap {
     padding-block: 18px;
@@ -633,12 +484,6 @@ footer small {
   }
   .header .default svg {
     display: none;
-  }
-  .assurances a {
-    font-size: 12px;
-  }
-  .assurances svg {
-    width: 12px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

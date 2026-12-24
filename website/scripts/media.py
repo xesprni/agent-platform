@@ -1,116 +1,157 @@
-"""检查录屏清单、源文件和构建副本。四个场景必须覆盖双端和明暗主题，不能残留未登记素材。"""
+"""完整解码官网实录，校对清单、无损首帧、循环边界与发布副本。"""
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+import hashlib
 import json
-import math
-import re
-import subprocess
 from filecmp import cmp
-from fractions import Fraction
 from pathlib import Path
-from typing import TypedDict
+from typing import Final, TypedDict
 
-ROOT = Path(__file__).resolve().parent.parent
-CATALOG = ROOT / "src/features/demos/catalog.json"
-IDS = {"report", "team", "knowledge", "update"}
+from PIL import Image, ImageSequence
 
 
-class Clip(TypedDict):
-    """清单内文件均使用相对路径，时间点单位为秒。"""
+class Media:
+    """本机实录规格。相同采样画面合并后，保留实际展示时长。"""
 
-    src: str
+    ROOT: Final = Path(__file__).resolve().parent.parent
+    IDS: Final = {"report", "team", "knowledge", "connect", "update"}
+    SIZES: Final = {"desktop": (2880, 1920), "mobile": (780, 1688)}
+    THEMES: Final = {"light", "dark"}
+    MIN_FRAMES: Final = 24
+    MIN_MS: Final = 3000
+    MAX_MS: Final = 121000
+    MAX_FRAME_MS: Final = 3000
+    MAX_BYTES: Final = 8 * 1024 * 1024
+
+
+class Recording(TypedDict):
+    """配对文件名和实际像素尺寸。"""
+
     poster: str
+    animation: str
     width: int
     height: int
-    starts: list[float]
 
 
 def require(condition: bool, message: str) -> None:
-    """显式校验，Python 的优化模式也必须报错。"""
+    """使用显式异常，优化模式不得跳过失败条件。"""
     if not condition:
         raise ValueError(message)
 
 
-def check_file(name: str, registered: set[str]) -> Path:
-    """只接受 demos 下的本地文件，防止检查或发布到目录以外。"""
-    require(isinstance(name, str) and bool(re.fullmatch(
-        r"[a-zA-Z0-9_-]+\.[a-z0-9]+", name)), f"文件名不合法 {name}")
-    for dirname in ("public", "dist"):
-        path = ROOT / dirname / "demos" / name
-        require(path.is_file() and path.resolve() == path and path.stat().st_size > 0,
-                f"缺少文件或路径越界 {path}")
-    source = ROOT / "public/demos" / name
-    require(cmp(source, ROOT / "dist/demos" / name, shallow=False), f"构建副本不一致 {name}")
-    require(name not in registered, f"不同场景和视图须独立录制 {name}")
-    registered.add(name)
+def blocks(data: bytes, offset: int) -> Iterator[tuple[bytes, bytes]]:
+    """逐块检查 RIFF 的长度和偶数字节对齐，忽略与图像无关的元数据。"""
+    while offset < len(data):
+        require(offset + 8 <= len(data), "块头不完整")
+        tag = data[offset:offset + 4]
+        length = int.from_bytes(data[offset + 4:offset + 8], "little")
+        end = offset + 8 + length
+        require(end <= len(data), "块数据越界")
+        yield tag, data[offset + 8:end]
+        offset = end + length % 2
+    require(offset == len(data), "块边界未对齐")
+
+
+def lossless(path: Path, count: int) -> None:
+    """静态图与每一帧的图像块必须是 VP8L，不能只凭编码参数判断质量。"""
+    data = path.read_bytes()
+    require(data[:4] == b"RIFF" and data[8:12] == b"WEBP", f"容器异常 {path.name}")
+    require(int.from_bytes(data[4:8], "little") + 8 == len(data), f"长度异常 {path.name}")
+    decoded = 0
+    for tag, content in blocks(data, 12):
+        if tag == b"ANMF":
+            require(count > 1 and len(content) > 16, f"动图帧异常 {path.name}")
+            kinds = [kind for kind, _ in blocks(content, 16) if kind in (b"VP8 ", b"VP8L")]
+            require(kinds == [b"VP8L"], f"非无损帧 {path.name}")
+            decoded += 1
+        elif tag in (b"VP8 ", b"VP8L"):
+            require(count == 1 and tag == b"VP8L", f"非无损首帧 {path.name}")
+            decoded += 1
+    require(decoded == count, f"帧块数量不一致 {path.name}")
+
+
+def check_file(name: str, registered: dict[str, str], root: Path) -> Path:
+    """名称已按场景限定，逐字节比对构建副本，不允许别名或重复文件。"""
+    source = root / "public/demos" / name
+    built = root / "dist/demos" / name
+    for path in (source, built):
+        require(path.is_file() and path.resolve() == path, f"缺少文件或路径越界 {path}")
+        require(0 < path.stat().st_size <= Media.MAX_BYTES, f"文件大小异常 {path}")
+    require(cmp(source, built, shallow=False), f"构建副本不一致 {name}")
+    digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    require(name not in registered and digest not in registered.values(), f"素材重复 {name}")
+    registered[name] = digest
     return source
 
 
-def verify_clip(clip: Clip, count: int, registered: set[str]) -> None:
-    """验证静音视频的解码、尺寸、章节范围，以及匹配的封面与可选动图。"""
-    from PIL import Image
-
-    require(set(clip) in (set(Clip.__annotations__), set(Clip.__annotations__) | {"animation"}),
-            "录屏字段不完整或有未知字段")
-    video = check_file(clip["src"], registered)
-    require(video.suffix in {".mp4", ".webm"}, "需要 MP4 或 WebM")
-    dimensions = (clip["width"], clip["height"])
-    require(all(type(value) is int and value > 0 for value in dimensions), "尺寸应为正整数")
-    metadata = json.loads(subprocess.check_output([
-        "ffprobe", "-v", "error", "-show_streams", "-show_format", "-of", "json", str(video)
-    ], timeout=30))
-    streams = metadata["streams"]
-    require(len(streams) == 1 and streams[0]["codec_type"] == "video", "只接受单条静音视频轨道")
-    require((streams[0]["width"], streams[0]["height"]) == dimensions, "视频尺寸与清单不符")
-    require(10 <= Fraction(streams[0]["avg_frame_rate"]) <= 15, "录屏应为 10 至 15 帧每秒")
-    seconds = float(metadata["format"]["duration"])
-    times = clip["starts"]
-    require(math.isfinite(seconds) and len(times) == count and times[0] == 0 and
-            all(type(value) in (int, float) and 0 <= value < seconds for value in times)
-            and all(a < b for a, b in zip(times, times[1:])), "章节与步骤数量或时长不符")
-    subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", str(video), "-f", "null", "-"],
-                   check=True, timeout=240)
-    for key in ("poster", "animation"):
-        if key not in clip:
-            continue
-        path = check_file(clip[key], registered)
-        animated = key == "animation"
-        extensions = {".gif", ".webp"} if animated else {".png", ".jpg", ".jpeg", ".webp"}
-        require(path.suffix in extensions, f"图片格式错误 {path.name}")
-        with Image.open(path) as image:
-            require(image.size == dimensions and (getattr(image, "n_frames", 1) > 1) == animated,
-                    f"图片尺寸或帧数不符 {path.name}")
-            for index in range(getattr(image, "n_frames", 1)):
-                image.seek(index)
-                image.load()
-    print(video.name, dimensions, seconds, "秒")
+def verify_pair(clip: Recording, name: str, registered: dict[str, str], *, root: Path = Media.ROOT) -> None:
+    """逐帧验收，静帧和动图首尾必须像素完全一致，且中间存在真实变化。"""
+    require(set(clip) == set(Recording.__annotations__), f"清单字段异常 {name}")
+    require(clip["poster"] == f"{name}.webp" and clip["animation"] == f"{name}-loop.webp",
+            f"素材配对错误 {name}")
+    still = check_file(clip["poster"], registered, root)
+    loop = check_file(clip["animation"], registered, root)
+    size = (clip["width"], clip["height"])
+    with Image.open(still, formats=["WEBP"]) as cover:
+        require(cover.size == size and not cover.is_animated, f"首帧尺寸或格式异常 {name}")
+        lossless(still, 1)
+        pixels = cover.convert("RGBA").tobytes()
+    with Image.open(loop, formats=["WEBP"]) as image:
+        require(image.size == size and image.is_animated and image.info.get("loop") == 0,
+                f"尺寸或无限循环设置异常 {name}")
+        require(image.n_frames >= Media.MIN_FRAMES, f"帧数不足 {name}")
+        lossless(loop, image.n_frames)
+        elapsed = 0
+        changes = 0
+        last = pixels
+        for index, frame in enumerate(ImageSequence.Iterator(image)):
+            frame.load()
+            duration = frame.info["duration"]
+            require(0 < duration <= Media.MAX_FRAME_MS, f"第 {index} 帧停留异常 {name}")
+            elapsed += duration
+            current = frame.convert("RGBA").tobytes()
+            if index == 0:
+                require(current == pixels, f"首帧不匹配 {name}")
+            if current != last:
+                changes += 1
+            last = current
+        require(index + 1 == image.n_frames and changes >= Media.MIN_FRAMES - 1,
+                f"解码不完整或画面变化不足 {name}")
+        require(last == pixels, f"循环首尾不一致 {name}")
+        require(Media.MIN_MS <= elapsed <= Media.MAX_MS, f"时长异常 {name}")
+        print(name, size, image.n_frames, "帧", elapsed, "毫秒", "首尾与静帧一致",
+              "无损 VP8L，动图与静帧字节", loop.stat().st_size, still.stat().st_size)
 
 
 def validate() -> None:
-    """校对版本、四个固定场景、端型、明暗两个主题和每个实际文件。"""
-    package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
-    catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
+    """读取唯一业务清单，强制覆盖五场景、双端型、双主题和全部发布文件。"""
+    package = json.loads((Media.ROOT / "package.json").read_text(encoding="utf-8"))
+    catalog = json.loads((Media.ROOT / "src/features/demos/catalog.json").read_text(encoding="utf-8"))
     require(package["version"] == catalog["version"] == "1.0.1", "版本不一致")
     scenes = catalog["scenes"]
-    require(len(scenes) == len(IDS) and {item["id"] for item in scenes} == IDS, "场景数量或标识有误")
-    registered: set[str] = set()
-    slots = 0
+    require(len(scenes) == len(Media.IDS) and {s["id"] for s in scenes} == Media.IDS, "场景有误")
+    registered: dict[str, str] = {}
     for scene in scenes:
-        require(len(scene["steps"]) == 4, "流程需要四步")
+        require(len(scene["steps"]) == 4 and all(
+            all(step[key].strip() for key in ("label", "detail", "page", "path"))
+            for step in scene["steps"]), "流程需要四个完整操作步骤")
+        require(set(scene["recordings"]) == set(Media.SIZES), "端型不完整")
         for device, variants in scene["recordings"].items():
-            require(device in {"desktop", "mobile"}, "端型不合法")
+            require(set(variants) == Media.THEMES, "主题不完整")
             for theme, clip in variants.items():
-                require(theme in {"light", "dark"}, "主题不合法")
-                verify_clip(clip, len(scene["steps"]), registered)
-                slots += 1
-    require(slots == len(IDS) * 2 * 2, "四个场景必须完整覆盖桌面、移动与明暗主题")
+                name = f"{scene['id']}-{device}-{theme}"
+                size = (clip["width"], clip["height"])
+                require(all(type(n) is int for n in size) and size == Media.SIZES[device],
+                        f"清单尺寸异常 {name}")
+                verify_pair(clip, name, registered)
     for directory in ("public", "dist"):
-        folder = ROOT / directory / "demos"
-        require(not folder.is_symlink(), "录屏目录不能为符号链接")
-        require({entry.name for entry in folder.glob("*")} == registered,
+        folder = Media.ROOT / directory / "demos"
+        require(not folder.is_symlink(), "素材目录不能为符号链接")
+        require({entry.name for entry in folder.iterdir()} == set(registered),
                 f"{directory} 内有未登记或缺少的媒体")
-    print(f"已验证 {len(scenes)} 个场景，{slots} 个录屏组合，{len(registered)} 个文件。")
+    print(f"已验证 {len(scenes)} 个场景，{len(registered) // 2} 组，{len(registered)} 个文件。")
 
 
 if __name__ == "__main__":

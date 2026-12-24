@@ -39,9 +39,9 @@ interface HeaderProps {
 function Links(): ReactElement {
   return (
     <>
-      <a href="#demos">业务场景</a>
-      <a href="#capabilities">核心能力</a>
-      <a href="#security">安全与隐私</a>
+      <a href="#report">工作台</a>
+      <a href="#demos">特色功能</a>
+      <a href="#capabilities">企业保障</a>
       <a href="#updates">持续更新</a>
     </>
   );

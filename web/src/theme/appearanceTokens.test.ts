@@ -24,7 +24,7 @@ it("每个服务端允许的配色均有明暗主色，只有多色提供渐变"
   }
 });
 
-it("切回默认橙后，悬停、焦点和选中项恢复设计系统的当前明暗值", () => {
+it("切回默认商务蓝后，悬停、焦点和选中项恢复设计系统的当前明暗值", () => {
   const root = document.createElement("div");
   applyPalette(root, "aurora", "dark");
   expect(root.style.getPropertyValue("--accent-background")).not.toBe("");
@@ -33,5 +33,9 @@ it("切回默认橙后，悬停、焦点和选中项恢复设计系统的当前�
   expect(root.style.getPropertyValue("--accent-background")).toBe("");
   expect(root.style.getPropertyValue("--focus-end")).toBe("");
   expect(root.style.getPropertyValue("--primary-foreground")).toBe("");
-  expect(root.style.getPropertyValue("--primary")).toBe("#b54708");
+  expect(root.style.getPropertyValue("--primary")).toBe("#194b9d");
+  applyPalette(root, "orange", "dark");
+  expect(root.style.getPropertyValue("--primary")).toBe("#99beff");
+  expect(root.style.getPropertyValue("--primary-fill")).toBe("#99beff");
+  expect(root.style.getPropertyValue("--focus-start")).toBe("");
 });

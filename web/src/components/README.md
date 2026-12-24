@@ -38,7 +38,7 @@ DebugModeProvider 默认关闭，只持久化浏览器偏好。业务页用 Diag
 
 从 `components/ui` 导入所有业务控件。Button 使用 `size`，Input/Textarea/Select 使用 `controlSize`，取值均为 `small/medium/large`，默认 small；桌面分别为 28/32/36px，菜单与选项默认最小 34px，移动端和粗指针至少 44px。任务正文使用完整工作区宽度，阅读段落可局部限制行宽；字段可用 `form-grid` 双列并在窄屏转单列。DataTable 的 `density` 默认 compact，宽表只在局部容器滚动。
 
-输入框聚焦由 `styles/input-focus.css` 统一在原有边框内绘制随主题调整的橙色流动渐变，使用 `--focus-start/--focus-end` 与 `--input-focus-duration`，不增加外环、阴影或控件尺寸。覆盖 Input、Textarea、Select 触发器、搜索区既有底边、代码编辑器与消息输入外壳；复合输入仅外壳绘制焦点，内部工具按钮不触发外壳动画。失焦或禁用停止动画，错误保持红色边框与错误文字，减少动态效果使用静态渐变；高对比模式保留系统 Highlight 轮廓。普通按钮继续使用静态 `--focus-gradient`，按钮、链接、复选框和开关保留原有键盘焦点。
+输入框聚焦由 `styles/input-focus.css` 统一在原有边框内绘制随主题调整的流动渐变，使用 `--focus-start/--focus-end` 与 `--input-focus-duration`，不增加外环、阴影或控件尺寸。覆盖 Input、Textarea、Select 触发器、搜索区既有底边、代码编辑器与消息输入外壳；复合输入仅外壳绘制焦点，内部工具按钮不触发外壳动画。失焦或禁用停止动画，错误保持红色边框与错误文字，减少动态效果使用静态渐变；高对比模式保留系统 Highlight 轮廓。普通按钮继续使用静态 `--focus-gradient`，按钮、链接、复选框和开关保留原有键盘焦点。
 
 `base.css` 的 `sr-only` 用于 caption、legend 等非交互说明，保持读屏可用而不占视觉空间。不得将可交互控件永久藏入该类；需要键盘跳转的隐藏入口使用 `sr-only-focusable`，聚焦后恢复正常显示。
 
@@ -71,7 +71,7 @@ JSON、代码、配置原文和 Markdown 代码块的复制入口统一在内容
 
 `useTheme()` 提供当前账号的主题快照和解析后的明暗模式。ThemeMenu 使用共享 IconButton，按浅色、深色、跟随系统循环，并将选择保存到本人账号。系统模式监听 matchMedia，其他标签收到同账号的新修订通知后重读。匿名入口继续使用浏览器的旧 `agent-platform:theme` 显示偏好。编辑器保持实例并通过上下文更新配色。[主题管理](../features/appearance/README.md)
 
-组件从 `tokens.css` 读取 surface、text、border 和 primary 等语义色。兼容变量 accent 与 brand 引用橙色 primary，导航选中项使用 accent-background/accent-foreground。流动焦点有独立 token，错误、成功、警告与信息保留独立语义。浅/深主题中的 Markdown、JSON、菜单、日期、CodeMirror 及 JDM 同时消费对应主题，禁止全局反色。独立 Panel 为 12px 圆角、细边界与极浅阴影；目录和内部 Panel 保持平面。
+组件从 `tokens.css` 读取 surface、text、border 和 primary 等语义色。兼容变量 accent 与 brand 引用默认商务蓝 primary，导航选中项使用 accent-background/accent-foreground。流动焦点有独立 token，错误、成功、警告与信息保留独立语义。浅/深主题中的 Markdown、JSON、菜单、日期、CodeMirror 及 JDM 同时消费对应主题，禁止全局反色。独立 Panel 为 12px 圆角、细边界与极浅阴影；目录和内部 Panel 保持平面。
 
 返回/返回列表及页头编辑配置使用 `ui-header-action`，桌面由`--control-height-compact`统一为28px；手机/粗指针实际44px触达盒，伪元素向内绘制28px可见框，不覆盖相邻按钮。其他按钮继续small28/medium32/large36。普通toolbar居中，带直接Field的筛选toolbar和`filter-bar`清除Field外部下边距并按控件底边排列；领域grid同时使用filter-bar时须保证选择器优先级，防止被后加载共享display:flex覆盖。
 

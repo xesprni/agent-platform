@@ -1,15 +1,13 @@
-/** 路由、阶段和真实媒体共用清单。空项表示该主题和端型尚无可展示的录屏。 */
+/** 实录与说明共用一份完整清单，构建和验收逐项核对来源、尺寸与配对关系。 */
 import catalog from "./catalog.json";
 import type { Theme } from "../../components/useTheme";
+
 export type Device = "desktop" | "mobile";
 export interface Recording {
-  src: string;
   poster: string;
+  animation: string;
   width: number;
   height: number;
-  /** 各业务步骤实际起点，单位为秒，第一项为零。 */
-  starts: readonly number[];
-  animation?: string;
 }
 interface Step {
   label: string;
@@ -25,25 +23,15 @@ export interface Scene {
   description: string;
   boundary: string;
   steps: readonly Step[];
-  recordings: Partial<Record<Device, Partial<Record<Theme, Recording>>>>;
+  recordings: Record<Device, Record<Theme, Recording>>;
 }
 export const scenes: readonly Scene[] = catalog.scenes;
-export const version = catalog.version;
 export const mobileQuery = "(max-width: 760px)";
 
-/** 清单只保存文件名，所有文件均相对首页加载，不从第三方获取。 */
-export function selectClip(
-  scene: Scene,
-  device: Device,
-  theme: Theme,
-): Recording | undefined {
-  const entry = scene.recordings[device]?.[theme];
-  if (!entry) return undefined;
-  const asset = (name: string): string => "./demos/" + encodeURIComponent(name);
-  return {
-    ...entry,
-    src: asset(entry.src),
-    poster: asset(entry.poster),
-    animation: entry.animation ? asset(entry.animation) : undefined,
-  };
+/** 文件名只取已审核的清单值，保持本地文件和子路径下的相对定位。 */
+export function sourceOf(recording: Recording, motion: boolean): string {
+  return (
+    "./demos/" +
+    encodeURIComponent(motion ? recording.animation : recording.poster)
+  );
 }

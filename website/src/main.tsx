@@ -1,20 +1,13 @@
-/** 官网单页，默认仅展示流程说明。真实录像按已核验清单挂载。 */
+/** 官网单页，按业务场景串联实录、接入条件和本机咨询清单。 */
 import { createRoot } from "react-dom/client";
 import type { ReactElement } from "react";
 import "./styles/site.css";
 import { Brand, company, Header } from "./components/Brand";
-import { PlatformArt } from "./components/PlatformArt";
 import { useTheme } from "./components/useTheme";
 import { Demos } from "./features/demos/Demos";
 import { Capabilities } from "./components/Capabilities";
 import { Consultation } from "./features/consultation/Consultation";
-import {
-  ShieldCheck,
-  LockKeyhole,
-  Workflow,
-  RefreshCw,
-  ArrowUp,
-} from "lucide-react";
+import { ArrowUp, ArrowRight } from "lucide-react";
 function Site(): ReactElement {
   const { theme, ...preference } = useTheme();
   return (
@@ -25,36 +18,18 @@ function Site(): ReactElement {
       <Header {...preference} />
       <main id="main-content" tabIndex={-1}>
         <div className="hero wrap">
-          <div className="intro">
-            <div className="eyebrow">中小企业智能协作平台</div>
-            <h1>
-              把重复工作交给 AI<span>把关键决策留给人</span>
-            </h1>
-            <p>
-              让多个助手分工处理对账、查资料和写周报。
-              <br />
-              由负责人核对依据，再决定是否发送。
-            </p>
-            <div className="assurances">
-              <a href="#security">
-                <ShieldCheck />
-                人工把关
-              </a>
-              <a href="#privacy">
-                <LockKeyhole />
-                私有部署
-              </a>
-              <a href="#reliability">
-                <Workflow />
-                规则执行
-              </a>
-              <a href="#updates">
-                <RefreshCw />
-                持续更新
-              </a>
-            </div>
-          </div>
-          <PlatformArt />
+          <p className="promise">安全 · 隐私 · 可靠 · 持续更新</p>
+          <h1>
+            让助手分工，<span>让你把关</span>
+          </h1>
+          <p>
+            <span>从核对门店销售额到写好经营周报，</span>
+
+            <span>把关键决定留给负责人。</span>
+          </p>
+          <a href="#demos" className="button default">
+            探索特色功能 <ArrowRight />
+          </a>
         </div>
         <Demos theme={theme} />
         <Capabilities />

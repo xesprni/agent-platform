@@ -20,8 +20,3 @@ export function Button({
 export function Textarea(props: ComponentProps<"textarea">): ReactElement {
   return <textarea data-slot="textarea" {...props} />;
 }
-export function Slider(
-  props: Omit<ComponentProps<"input">, "type">,
-): ReactElement {
-  return <input data-slot="slider" type="range" {...props} />;
-}

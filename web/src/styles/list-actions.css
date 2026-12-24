@@ -44,7 +44,7 @@ table thead th {
   min-height: 28px;
   padding: 0 4px;
   gap: 4px;
-  border: 1px solid var(--border);
+  border: 1px solid var(--control-border);
   border-radius: var(--radius-control);
   background: transparent;
   box-shadow: none;
@@ -71,14 +71,13 @@ table thead th {
 .data-table
   .row-actions
   :is(.ui-button, a):hover:not(:disabled):not([aria-disabled="true"]) {
-  border-color: color-mix(in srgb, var(--list-action-color) 55%, var(--border));
+  border-color: color-mix(in srgb, var(--list-action-color) 85%, var(--border));
   color: var(--list-action-color);
   background: color-mix(in srgb, var(--list-action-color) 10%, var(--surface));
 }
 .data-table .row-actions :is(.ui-button, a):focus-visible {
   border-color: var(--list-action-color);
-  outline: 2px solid
-    color-mix(in srgb, var(--list-action-color) 65%, transparent);
+  outline: 2px solid var(--list-action-color);
   outline-offset: 2px;
   background: color-mix(in srgb, var(--list-action-color) 12%, var(--surface));
 }
@@ -97,10 +96,10 @@ table thead th {
 .data-table .row-actions :is(.ui-button, a):disabled,
 .data-table .row-actions :is(.ui-button, a)[aria-disabled="true"] {
   color: var(--muted);
-  border-color: var(--border);
+  border-color: var(--control-border);
   background: transparent;
   cursor: not-allowed;
-  opacity: 0.72;
+  opacity: 1;
 }
 /* 文字按钮不再混用装饰图标；处理中的加载反馈仍可见。 */
 .data-table .row-actions .action-menu-inline__button > svg:not(.ui-spinner) {
