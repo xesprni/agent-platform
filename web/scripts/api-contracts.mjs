@@ -32,6 +32,10 @@ if (exported.error || exported.status !== 0) {
   process.exit(1);
 }
 const schema = JSON.parse(exported.stdout);
+const webVersion = JSON.parse(await readFile(new URL("package.json", webRoot), "utf8")).version;
+if (schema.info.version !== webVersion) {
+  throw new Error("管理台版本与 API 包版本不一致，请同步 package.json 并执行 uv sync --locked");
+}
 const resultSources = schema.components.schemas.ResultSource.enum;
 if (
   !Array.isArray(resultSources) ||

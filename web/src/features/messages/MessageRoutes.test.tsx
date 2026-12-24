@@ -1,13 +1,11 @@
 /** 多策略消息验证分支读取、精确恢复、权限与持久回执防重。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  cleanup,
+import { cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
-  within,
-} from "@testing-library/react";
+  within } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { MessageDetail } from "./MessageDetail";
 import { MessagesPage } from "./MessagesPage";

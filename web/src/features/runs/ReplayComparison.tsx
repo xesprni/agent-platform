@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** 回放比较保持执行结论与可消费结果差异分离，不把相同兜底当成验证通过。 */
 import { useCallback } from "react";
 import { Link } from "react-router-dom";
@@ -70,7 +71,7 @@ export function ReplayComparison({ runId }: { runId: string }) {
                   <Link
                     to={`/runs/${encodeURIComponent(query.data.source_run_id)}`}
                   >
-                    {query.data.source_run_id}
+                    <Reference value={query.data.source_run_id} />
                   </Link>
                 ),
               },

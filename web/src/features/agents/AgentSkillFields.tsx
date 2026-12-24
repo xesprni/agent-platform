@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** Skill绑定按数组顺序显式排序；资源、固定修订和正文预览分别读取。 */
 import { usePagination } from "../../hooks/usePagination";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -164,7 +165,9 @@ export function AgentSkillFields({
         >
           <div className="toolbar">
             <h3>{skillName(metadata.entries.get(skill.skill_id), index)}</h3>
-            <code className="agent-binding-id">{skill.skill_id}</code>
+            <code className="agent-binding-id">
+              <Reference value={skill.skill_id} />
+            </code>
             <span className="spacer" />
             <Button
               type="button"

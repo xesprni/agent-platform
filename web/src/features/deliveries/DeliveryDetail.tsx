@@ -1,3 +1,4 @@
+import { DiagnosticText } from "../../components/DebugMode";
 /** 固定目标、结果与尝试证据独立展示，不把未知外部状态显示为已回滚。 */
 import { useCallback } from "react";
 import {
@@ -139,7 +140,14 @@ function DeliveryDetailSession({ id }: { id: string }) {
                     label: "投递尝试",
                     value: `${item.attempt} / ${item.max_attempts}`,
                   },
-                  { label: "最近错误", value: item.error_code ?? "无" },
+                  {
+                    label: "最近错误",
+                    value: item.error_code ? (
+                      <DiagnosticText value={item.error_code} />
+                    ) : (
+                      "无"
+                    ),
+                  },
                   {
                     label: "下一次尝试",
                     value: DeliveryPresentation.nextAttempt(item),

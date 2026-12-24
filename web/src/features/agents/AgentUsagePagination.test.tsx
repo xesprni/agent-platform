@@ -1,14 +1,12 @@
 /** 请求明细真实分页；摘要来自整次运行，翻页和身份切换不能混用旧页。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  act,
+import { act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
-  within,
-} from "@testing-library/react";
+  within } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { AgentUsage } from "./AgentUsage";
 import type { AgentUsageData } from "./managementContracts";
 import { chooseSelect } from "../../test-support/select";

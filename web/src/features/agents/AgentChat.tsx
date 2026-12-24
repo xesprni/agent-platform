@@ -1,3 +1,4 @@
+import { DiagnosticText, TraceId, DebugOnly } from "../../components/DebugMode";
 import { usePagination } from "../../hooks/usePagination";
 import { ArrowDown, MessageSquare, Plus, RefreshCw } from "lucide-react";
 /** 会话索引与 SSE 分开呈现；模型正文通过安全 Markdown 预览，不执行 HTML。 */
@@ -625,10 +626,14 @@ export function AgentChat({
               )}
             </p>
           )}
+          <TraceId
+            value={active.current?.request_trace_id ?? active.current?.trace_id}
+          />
           {active.current?.error && (
             <p className="muted">
-              失败原因：{active.current.error.message}（
-              {active.current.error.code}）
+              失败原因：
+              <DiagnosticText value={active.current.error.message} />
+              <DebugOnly>（{active.current.error.code}）</DebugOnly>
             </p>
           )}
           {active.busy && !waitingRun && !acceptingCorrections && (

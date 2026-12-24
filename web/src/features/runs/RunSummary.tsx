@@ -1,3 +1,4 @@
+import { TraceId } from "../../components/DebugMode";
 /** 运行公开结果投影，不读取敏感输入；自由结果保留原始 JSON。 */
 import type { z } from "zod";
 import { runSchema } from "../../api/contracts";
@@ -63,6 +64,15 @@ export function RunSummary({
               ]
             : []),
         ]}
+      />
+      <TraceId
+        value={
+          typeof run.request_trace_id === "string"
+            ? run.request_trace_id
+            : typeof run.trace_id === "string"
+              ? run.trace_id
+              : undefined
+        }
       />
       <RunResult evidence={run} />
       {includeRaw && <JsonDetails title="完整运行记录" value={run} />}

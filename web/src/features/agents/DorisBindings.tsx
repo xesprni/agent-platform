@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** Doris 绑定读取固定修订和实时授权，不探测数据库；列范围只展示，不能由表单扩权。 */
 import { usePagination } from "../../hooks/usePagination";
 import { useCallback, useState } from "react";
@@ -117,7 +118,9 @@ function DorisBindingFields({
       <h4>
         {resource?.name ?? "固定 Doris 连接"} · r{binding.revision}
       </h4>
-      <code>{binding.connection_id}</code>
+      <code>
+        <Reference value={binding.connection_id} />
+      </code>
       <Loading {...query} retry={query.reload} />
       {resource && (
         <p className="muted">
@@ -232,7 +235,7 @@ function DorisBindingFields({
         </Field>
       </div>
       <Button type="button" onClick={onRemove}>
-        移除 Doris 绑定 {binding.connection_id}
+        移除 Doris 绑定 <Reference value={binding.connection_id} />
       </Button>
     </section>
   );

@@ -1,3 +1,4 @@
+import { DiagnosticText } from "../../components/DebugMode";
 /** 原文和提交/操作记录按访问懒加载，分页不下载全部历史。 */
 import { usePagination } from "../../hooks/usePagination";
 import { useCallback } from "react";
@@ -130,7 +131,7 @@ export function MessageRecords({
                       {record.input_evidence.diagnostics.map(
                         (diagnostic, index) => (
                           <small className="message-cell-secondary" key={index}>
-                            {diagnostic.code}
+                            <DiagnosticText value={diagnostic.code} />
                             {diagnostic.target_field &&
                               ` · 目标 ${diagnostic.target_field}`}
                             {diagnostic.source_pointer !== null &&
@@ -148,7 +149,7 @@ export function MessageRecords({
                   )}
                   {record.error_code && (
                     <small className="message-cell-secondary">
-                      {record.error_code}
+                      <DiagnosticText value={record.error_code} />
                     </small>
                   )}
                 </td>

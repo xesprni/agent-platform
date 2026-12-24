@@ -707,6 +707,17 @@
             "title": "Profile Revision",
             "type": "integer"
           },
+          "request_trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Trace Id"
+          },
           "result": {
             "anyOf": [
               {
@@ -1367,6 +1378,35 @@
           "last_used_at"
         ],
         "title": "ApplicationView",
+        "type": "object"
+      },
+      "ApplyUpdate": {
+        "additionalProperties": false,
+        "description": "人机确认时绑定版本、完整摘要以及检查时的执行器代号。",
+        "properties": {
+          "digest": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "digest",
+          "generation"
+        ],
+        "title": "ApplyUpdate",
         "type": "object"
       },
       "AuthMode": {
@@ -7575,6 +7615,35 @@
         "title": "ListResourceScope",
         "type": "object"
       },
+      "LogPage": {
+        "description": "最新记录在前，空页也可能有后续检索窗口。",
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "before"
+        ],
+        "title": "LogPage",
+        "type": "object"
+      },
       "LoginCommand": {
         "description": "登录输入；tenant 用于同名账号隔离。",
         "properties": {
@@ -9793,6 +9862,21 @@
         "title": "Permission",
         "type": "string"
       },
+      "Phase": {
+        "description": "执行器持久化的唯一更新状态集合。",
+        "enum": [
+          "idle",
+          "checking",
+          "pulling",
+          "restarting",
+          "verifying",
+          "succeeded",
+          "rolled_back",
+          "failed"
+        ],
+        "title": "Phase",
+        "type": "string"
+      },
       "PolicyResponse": {
         "description": "策略目录与当前发布指针。",
         "properties": {
@@ -10064,6 +10148,51 @@
           "routes"
         ],
         "title": "PreviewMessageRoutesCommand",
+        "type": "object"
+      },
+      "Progress": {
+        "additionalProperties": false,
+        "description": "每次受理更换代号。执行器不可达时 API 返回空进度，避免误报空闲。",
+        "properties": {
+          "events": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Events",
+            "type": "array"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "manual_recovery": {
+            "default": false,
+            "title": "Manual Recovery",
+            "type": "boolean"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/Phase"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "generation",
+          "phase"
+        ],
+        "title": "Progress",
         "type": "object"
       },
       "PromptExample": {
@@ -10491,6 +10620,70 @@
           "reason"
         ],
         "title": "RejectCommand",
+        "type": "object"
+      },
+      "Release": {
+        "additionalProperties": false,
+        "description": "签名覆盖所有字段。日期使用 ISO 8601 日历日期。",
+        "properties": {
+          "changelog": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "title": "Changelog",
+            "type": "string"
+          },
+          "database_backward_compatible": {
+            "const": true,
+            "title": "Database Backward Compatible",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "image": {
+            "maxLength": 350,
+            "title": "Image",
+            "type": "string"
+          },
+          "minimum_version": {
+            "maxLength": 64,
+            "title": "Minimum Version",
+            "type": "string"
+          },
+          "published": {
+            "maxLength": 10,
+            "title": "Published",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "security_required": {
+            "title": "Security Required",
+            "type": "boolean"
+          },
+          "version": {
+            "maxLength": 64,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "expires_at",
+          "version",
+          "minimum_version",
+          "image",
+          "published",
+          "changelog",
+          "security_required",
+          "database_backward_compatible"
+        ],
+        "title": "Release",
         "type": "object"
       },
       "ReplayCommand": {
@@ -14475,6 +14668,50 @@
         "title": "UpdateBase",
         "type": "object"
       },
+      "UpdateCheck": {
+        "description": "仅返回已验签且兼容的发布内容。",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "executor_configured": {
+            "title": "Executor Configured",
+            "type": "boolean"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Progress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release": {
+            "$ref": "#/components/schemas/Release"
+          },
+          "server_configured": {
+            "title": "Server Configured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "server_configured",
+          "executor_configured",
+          "progress",
+          "release",
+          "available"
+        ],
+        "title": "UpdateCheck",
+        "type": "object"
+      },
       "UpdateDestinationCommand": {
         "additionalProperties": false,
         "properties": {
@@ -15309,6 +15546,41 @@
         "title": "UpdateSkillCommand",
         "type": "object"
       },
+      "UpdateStatus": {
+        "description": "允许离线查看配置，进度缺失表示状态未知。",
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "executor_configured": {
+            "title": "Executor Configured",
+            "type": "boolean"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Progress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server_configured": {
+            "title": "Server Configured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "server_configured",
+          "executor_configured",
+          "progress"
+        ],
+        "title": "UpdateStatus",
+        "type": "object"
+      },
       "UpdateWorkflowTrigger": {
         "additionalProperties": false,
         "description": "编辑资料及启停必须匹配修订，不覆盖并发更新。",
@@ -15864,7 +16136,7 @@
     "description": "管理台通过 /admin/platform 管理 Agent、技能、知识库、CLI 连接、工作流、规则与运行证据。Agent CLI 支持 API Key 和经批准的官方设备码登录，验版后显式更新。规则引擎支持定时扫描、Kafka 与结果投递。外部应用通过 /rpc-api/platform 提交决策请求并读取本应用结果。两类身份独立授权。平台支持 MySQL 与 SQL Server 自动初始化。",
     "summary": "企业级 Agent 编排、对话与工作流决策平台",
     "title": "Agent Platform",
-    "version": "0.1.0"
+    "version": "1.0.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -23474,6 +23746,223 @@
         "summary": "Restore",
         "tags": [
           "独立投递目标"
+        ]
+      }
+    },
+    "/admin/platform/diagnostics/logs": {
+      "get": {
+        "description": "列出授权目录的当前及历史角色日志。",
+        "operationId": "list_logs_admin_platform_diagnostics_logs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response List Logs Admin Platform Diagnostics Logs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Logs",
+        "tags": [
+          "系统维护"
+        ]
+      }
+    },
+    "/admin/platform/diagnostics/logs/download": {
+      "get": {
+        "description": "打开后才构造文件名响应头，不重开用户可替换的路径。",
+        "operationId": "download_log_admin_platform_diagnostics_logs_download_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "File",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download Log",
+        "tags": [
+          "系统维护"
+        ]
+      }
+    },
+    "/admin/platform/diagnostics/logs/search": {
+      "get": {
+        "description": "按字节游标从新向旧检索。",
+        "operationId": "search_logs_admin_platform_diagnostics_logs_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "File",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DEBUG",
+                    "INFO",
+                    "WARNING",
+                    "ERROR",
+                    "CRITICAL"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Keyword"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trace Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search Logs",
+        "tags": [
+          "系统维护"
         ]
       }
     },
@@ -32115,6 +32604,107 @@
         "summary": "Initialize Agent Persistence",
         "tags": [
           "组件状态"
+        ]
+      }
+    },
+    "/admin/platform/system/updates/apply": {
+      "post": {
+        "description": "清单复验后再次锁定会话、提交批准审计，再发送一次指令。回执丢失只能核验。",
+        "operationId": "apply_update_admin_platform_system_updates_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Update",
+        "tags": [
+          "系统维护"
+        ]
+      }
+    },
+    "/admin/platform/system/updates/check": {
+      "post": {
+        "description": "用户显式请求才检查更新。",
+        "operationId": "check_update_admin_platform_system_updates_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Update",
+        "tags": [
+          "系统维护"
+        ]
+      }
+    },
+    "/admin/platform/system/updates/status": {
+      "get": {
+        "description": "只查询本机进度，不访问发布站。",
+        "operationId": "update_status_admin_platform_system_updates_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Status",
+        "tags": [
+          "系统维护"
         ]
       }
     },

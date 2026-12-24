@@ -1,3 +1,4 @@
+import { DiagnosticText } from "../../components/DebugMode";
 /** 目标配置与认证在资源页面完成，凭据仅写入且不持久化在浏览器。 */
 import { useCallback, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
@@ -506,7 +507,11 @@ function DestinationEditor({
               </div>
             </section>
           </fieldset>
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p role="alert">
+              <DiagnosticText value={error} />
+            </p>
+          )}
           <div className="destination-editor__actions">
             <Link
               className="ui-button ui-button--secondary ui-button--small destination-editor__back"

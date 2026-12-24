@@ -1,3 +1,4 @@
+import { Reference } from "../DebugMode";
 /** 模态侧栏供导航和对象辅助任务使用，关闭保护只处理本地输入。 */
 import { useId, type ReactNode } from "react";
 import { X } from "lucide-react";
@@ -60,10 +61,16 @@ function DrawerSession({
     >
       <header className="drawer-heading">
         <div>
-          <h2 id={id}>{title}</h2>
+          <h2 id={id}>
+            <Reference value={title} />
+          </h2>
           {description && (
             <div id={`${id}-description`} className="dialog-description">
-              {description}
+              {typeof description === "string" ? (
+                <Reference value={description} />
+              ) : (
+                description
+              )}
             </div>
           )}
         </div>

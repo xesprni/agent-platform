@@ -1,3 +1,4 @@
+import { Reference, DebugOnly } from "../../../components/DebugMode";
 /** 只管理本节点的 Skill 选择、顺序和固定版本预览。 */
 import type { PolicyBundle } from "../../../api/contracts";
 import type {
@@ -52,12 +53,21 @@ export function LlmSkillFields({
           >
             <strong>
               {index + 1}.{" "}
-              {binding
-                ? `${binding.asset_id} · r${binding.revision}`
-                : `${alias}（绑定缺失）`}
+              {binding ? (
+                <>
+                  <Reference value={binding.asset_id} /> · r{binding.revision}
+                </>
+              ) : (
+                `${alias}（绑定缺失）`
+              )}
             </strong>
             {binding && (
-              <small className="muted"> · {binding.digest.slice(0, 12)}</small>
+              <DebugOnly>
+                <small className="muted">
+                  {" "}
+                  · {binding.digest.slice(0, 12)}
+                </small>
+              </DebugOnly>
             )}
             <div className="toolbar">
               <Button

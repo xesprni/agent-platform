@@ -1,6 +1,7 @@
 /** 写入响应未知、CAS冲突与成功重读失败保持不同恢复语义。 */
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { ManagedForm } from "./ManagedForm";
 import { ApiError } from "../../api/client";

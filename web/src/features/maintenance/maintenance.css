@@ -1,0 +1,25 @@
+.update-panels {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.update-panels .panel {
+  margin: 0;
+}
+.update-panels ol {
+  line-height: 2;
+  color: var(--muted);
+  padding-inline-start: var(--space-5);
+}
+.update-notes,
+.log-results code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.log-results {
+  min-width: 0;
+  margin-block: var(--space-4);
+}
+.log-results .json-view {
+  max-height: 55vh;
+}

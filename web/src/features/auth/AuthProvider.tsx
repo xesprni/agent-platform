@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react";
 import { z } from "zod";
+import { useDebugMode } from "../../components/DebugMode";
 import type { LoginRequest, VerifyMfaRequest } from "./requests";
 import { api, errorMessage } from "../../api/client";
 import { type User } from "../../api/contracts";
@@ -49,6 +50,7 @@ class SessionTiming {
 }
 const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const { bindAccount } = useDebugMode();
   const [session, setSession] = useState<LoginComplete | null>(null);
   const [challenge, setChallenge] = useState<LoginChallenge | null>(null);
   const [loading, setLoading] = useState(true);
@@ -57,29 +59,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const generation = useRef(0);
   const logoutBusy = useRef(false);
   // 续期仍替换令牌与定时器。只在校验后的完整用户视图（含角色、权限）相等时复用引用。
-  const renew = useCallback((value: LoginComplete) => {
-    setSession((previous) =>
-      previous && JSON.stringify(previous.user) === JSON.stringify(value.user)
-        ? { ...value, user: previous.user }
-        : value,
-    );
-  }, []);
+  const renew = useCallback(
+    (value: LoginComplete) => {
+      bindAccount(JSON.stringify([value.user.tenant_id, value.user.id]));
+      setSession((previous) =>
+        previous && JSON.stringify(previous.user) === JSON.stringify(value.user)
+          ? { ...value, user: previous.user }
+          : value,
+      );
+    },
+    [bindAccount],
+  );
   const clear = useCallback(() => {
     generation.current += 1;
     resetSession();
+    bindAccount(null);
     setSession(null);
     setRecoveryCodes(null);
     setChallenge(null);
-  }, []);
-  const adopt = useCallback((value: LoginComplete) => {
-    generation.current += 1;
-    announceSessionChange();
-    acceptSession(value);
-    setSession(value);
-    setRecoveryCodes(value.recovery_codes ?? null);
-    setChallenge(null);
-    setError("");
-  }, []);
+  }, [bindAccount]);
+  const adopt = useCallback(
+    (value: LoginComplete) => {
+      generation.current += 1;
+      announceSessionChange();
+      bindAccount(JSON.stringify([value.user.tenant_id, value.user.id]));
+      acceptSession(value);
+      setSession(value);
+      setRecoveryCodes(value.recovery_codes ?? null);
+      setChallenge(null);
+      setError("");
+    },
+    [bindAccount],
+  );
   useEffect(() => {
     let active = true;
     api.setToken(null);
@@ -93,7 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active && current === generation.current) renew(value);
       })
       .catch(() => {
-        /* 无有效cookie时显示登录；不把匿名引导当作业务错误。 */
+        // 只清除本次冷启动的偏好，过期回执不能清除后续登录的身份。
+        if (active && current === generation.current) bindAccount(null);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -106,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("auth-expired", clear);
       api.setRefreshHandler();
     };
-  }, [clear, renew]);
+  }, [bindAccount, clear, renew]);
   useEffect(() => {
     if (!session) return;
     const current = generation.current;
@@ -143,6 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [session, clear, renew]);
   const login = useCallback(
     async (username: string, password: string) => {
+      bindAccount(null);
       resetSession();
       const current = ++generation.current;
       const value = await authRequest(
@@ -156,7 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if ("next_step" in value) setChallenge(value);
       else adopt(value);
     },
-    [adopt],
+    [adopt, bindAccount],
   );
   const verifyMfa = useCallback(
     async (factor: FactorInput) => {

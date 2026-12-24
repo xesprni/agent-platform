@@ -2,14 +2,12 @@ import { agentMessagePageFixture } from "../../test-support/agentMessagePage";
 import { chooseSelect, findSelectOption } from "../../test-support/select";
 /** 列表直达区域必须可用；正式对话固定发布模式，原调试和未保存保护不变。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  act,
+import { act,
   cleanup,
   fireEvent,
-  render,
   screen,
-  waitFor,
-} from "@testing-library/react";
+  waitFor } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { AgentsPage } from "./AgentsPage";
 import { AgentEditPage } from "./AgentEditPage";

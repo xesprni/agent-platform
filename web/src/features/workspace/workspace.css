@@ -1,0 +1,169 @@
+/* 首页与设置入口共享同一套阅读节奏，卡片按内容区宽度重排。 */
+.business-home {
+  display: grid;
+  gap: var(--space-6);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+}
+.business-home h2 {
+  font-size: var(--font-title);
+  margin: 0;
+}
+.business-welcome {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  background: linear-gradient(
+    115deg,
+    var(--accent-subtle),
+    var(--surface-subtle)
+  );
+  border: 1px solid var(--accent-border);
+  border-radius: var(--radius-overlay);
+  padding-inline: var(--space-6) 0;
+  overflow: hidden;
+  min-height: 112px;
+}
+.business-welcome div {
+  padding-block: var(--space-4);
+  overflow-wrap: anywhere;
+}
+.business-welcome h2 {
+  font-size: clamp(20px, 2vw, 26px);
+  letter-spacing: -0.02em;
+}
+.business-welcome p {
+  margin: var(--space-1) 0 0;
+  color: var(--muted);
+}
+.business-welcome svg {
+  width: min(32%, 240px);
+  color: var(--primary);
+  align-self: flex-end;
+  flex-shrink: 0;
+}
+.workspace-links,
+.business-lists,
+.business-counts {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr));
+}
+.workspace-links > a {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-content: start;
+  gap: var(--space-1);
+  padding: var(--space-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-overlay);
+  box-shadow: var(--shadow-panel);
+  color: var(--text);
+  background: var(--surface);
+}
+.workspace-links > a:hover,
+.workspace-links > a:focus-visible {
+  background: var(--surface-hover);
+  border-color: var(--accent);
+  text-decoration: none;
+}
+.workspace-links > a svg:first-child {
+  color: var(--accent-foreground);
+  background: var(--accent-subtle);
+  padding: 8px;
+  border-radius: var(--radius-surface);
+  width: 38px;
+  height: 38px;
+  margin-bottom: var(--space-3);
+}
+.workspace-links > a svg:last-child {
+  grid-row: 1;
+  grid-column: 2;
+  color: var(--muted);
+}
+.workspace-links > a strong,
+.workspace-links > a span {
+  grid-column: 1/-1;
+}
+.workspace-links > a strong {
+  font-size: var(--font-title);
+}
+.workspace-links > a span,
+.business-counts dt,
+.business-row span {
+  color: var(--muted);
+  font-size: var(--font-control);
+}
+.business-counts {
+  grid-template-columns: repeat(auto-fit, minmax(min(120px, 100%), 1fr));
+  background: var(--surface-subtle);
+  border-radius: var(--radius-surface);
+  margin: var(--space-3) 0 0;
+  padding: var(--space-5);
+}
+.business-counts dd {
+  margin: var(--space-1) 0 0;
+  font-size: 22px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+.business-lists {
+  grid-template-columns: repeat(auto-fit, minmax(min(330px, 100%), 1fr));
+}
+.business-lists .panel {
+  margin: 0;
+  min-width: 0;
+}
+.business-row {
+  display: flex;
+  gap: var(--space-3);
+  align-items: center;
+  min-height: 48px;
+  color: var(--text);
+  border-top: 1px solid var(--border);
+}
+.business-row strong,
+.business-row span {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.business-row span {
+  margin-left: auto;
+}
+.business-row svg {
+  flex: none;
+  color: var(--accent-foreground);
+}
+@media (max-width: 700px) {
+  .business-home {
+    gap: var(--space-4);
+  }
+  .business-welcome {
+    min-height: 94px;
+    padding-left: var(--space-4);
+  }
+  .workspace-links {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .workspace-links > a {
+    padding: var(--space-3);
+    overflow-wrap: anywhere;
+  }
+  .workspace-links > a strong {
+    font-size: var(--font-body);
+  }
+  .workspace-links > a svg:first-child {
+    margin-bottom: var(--space-1);
+  }
+  .business-counts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    padding: var(--space-4);
+  }
+  .business-lists a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+  }
+}

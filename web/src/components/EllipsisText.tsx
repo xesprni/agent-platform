@@ -1,3 +1,4 @@
+import { useDebugMode, publicText } from "./DebugMode";
 /** 截断提示只在交互时测量。键盘导航前准备相邻停靠点，不代替浏览器移动焦点。 */
 import { useLayoutEffect, useRef } from "react";
 import { Tooltip } from "./Tooltip";
@@ -81,12 +82,14 @@ function registerKeyboard() {
 }
 
 export function EllipsisText({ text, className = "" }: EllipsisTextProps) {
+  const { enabled } = useDebugMode();
+  const visible = enabled ? text : publicText(text);
   const content = useRef<HTMLSpanElement>(null);
   useLayoutEffect(registerKeyboard, []);
   return (
     <span className={`ellipsis-container ${className}`}>
       <Tooltip
-        content={text}
+        content={visible}
         canReveal={() =>
           Boolean(content.current && isTruncated(content.current))
         }
@@ -97,7 +100,7 @@ export function EllipsisText({ text, className = "" }: EllipsisTextProps) {
           className="ellipsis-text"
           onBlur={(event) => event.currentTarget.removeAttribute("tabindex")}
         >
-          {text}
+          {visible}
         </span>
       </Tooltip>
     </span>

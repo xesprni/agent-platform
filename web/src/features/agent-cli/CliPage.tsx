@@ -1,3 +1,4 @@
+import { DebugOnly, DiagnosticText } from "../../components/DebugMode";
 /** CLI 工作区。执行节点预设与租户已保存连接独立读取，切换身份丢弃旧状态。 */
 import { cliConstraints } from "../../api/generated/cliConstraints";
 import { RefreshCw } from "lucide-react";
@@ -108,14 +109,18 @@ function Directory({ editable }: { editable: boolean }) {
               </Link>
             )}
           </div>
-          <p>{receipt.guidance}</p>
-          <Disclosure title="操作记录">
-            <ol>
-              {receipt.logs.map((line, index) => (
-                <li key={index}>{line}</li>
-              ))}
-            </ol>
-          </Disclosure>
+          <p>
+            <DiagnosticText value={receipt.guidance} />
+          </p>
+          <DebugOnly>
+            <Disclosure title="操作记录">
+              <ol>
+                {receipt.logs.map((line, index) => (
+                  <li key={index}>{line}</li>
+                ))}
+              </ol>
+            </Disclosure>
+          </DebugOnly>
         </div>
       )}
       <Panel title="接入预设">

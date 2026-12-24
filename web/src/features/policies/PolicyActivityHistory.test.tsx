@@ -1,12 +1,10 @@
 /** 审计按需读取；回滚原因、未知事件及分页不从当前策略状态推断。 */
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  act,
+import { act,
   cleanup,
   fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+  screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { PolicyActivityHistory } from "./PolicyActivityHistory";
 import { ApiDefaults } from "../../api/client";
 afterEach(() => {

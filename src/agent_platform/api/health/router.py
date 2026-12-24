@@ -7,6 +7,7 @@ from fastapi import APIRouter, Request, Response, status
 from sqlalchemy import literal, select
 from sqlalchemy.exc import SQLAlchemyError
 
+from agent_platform import __version__
 from agent_platform.entrypoints.runtime_health import RuntimeHealth, probe_roles
 
 router = APIRouter(tags=["健康"])
@@ -78,6 +79,7 @@ async def ready(request: Request, response: Response) -> dict[str, str]:
     schema_ready = _startup_dependency_ready(request, "schema_ready")
     auth_ready = _startup_dependency_ready(request, "auth_ready")
 
+    response.headers["X-Platform-Version"] = __version__
     body = {
         **result.body,
         "database": "ready" if database_ready else "unavailable",

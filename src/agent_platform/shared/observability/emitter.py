@@ -39,7 +39,8 @@ class MetricsEmitter:
         if self._sink is None:
             logger = logging.getLogger("agent_platform.metrics")
             logger.setLevel(logging.INFO)
-            if not logger.hasHandlers():
+            logger.propagate = False
+            if not logger.handlers:
                 handler = logging.StreamHandler()
                 handler.setFormatter(logging.Formatter("%(message)s"))
                 logger.addHandler(handler)

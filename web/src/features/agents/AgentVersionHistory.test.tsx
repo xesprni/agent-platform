@@ -1,13 +1,11 @@
 /** 历史列表分页由后端完成，不能用最近100项冒充总历史。 */
 import { ApiDefaults } from "../../api/client";
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  cleanup,
+import { cleanup,
   fireEvent,
-  render,
   screen,
-  within,
-} from "@testing-library/react";
+  within } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { AgentVersionHistory } from "./AgentVersionHistory";
 import { OverlayActivityScope } from "../../components/ui";
 vi.mock("../auth/AuthProvider", () => ({

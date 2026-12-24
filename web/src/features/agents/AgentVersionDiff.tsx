@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../components/DebugMode";
 /** 两个固定修订的服务端有界比较；数组按索引展示，不排序或补全被裁剪内容。 */
 import { useCallback, useState } from "react";
 import { Disclosure, JsonDetails, Loading, Button } from "../../components/ui";
@@ -20,10 +21,16 @@ function DiffValue({
       {value.truncated ? null : value.value === null ? (
         <code>null（存在）</code>
       ) : (
-        <JsonDetails value={value.value} title="查看值（保留原顺序）" />
+        <JsonDetails
+          business
+          value={value.value}
+          title="查看值（保留原顺序）"
+        />
       )}
       {value.digest && (
-        <code className="agent-management-digest">摘要：{value.digest}</code>
+        <DebugOnly>
+          <code className="agent-management-digest">摘要：{value.digest}</code>
+        </DebugOnly>
       )}
     </>
   );
@@ -107,14 +114,16 @@ function VersionDiffSession({ profileId }: { profileId: string }) {
                   ? "差异已达到服务端展示上限，仅显示部分结果。未显示的内容不能视为相同。"
                   : `完整比较结果：${result.changes.length} 处差异。`}
               </p>
-              <Disclosure title="查看两侧完整摘要">
-                <code className="agent-management-digest">
-                  起点：{result.from_digest}
-                </code>
-                <code className="agent-management-digest">
-                  终点：{result.to_digest}
-                </code>
-              </Disclosure>
+              <DebugOnly>
+                <Disclosure title="查看两侧完整摘要">
+                  <code className="agent-management-digest">
+                    起点：{result.from_digest}
+                  </code>
+                  <code className="agent-management-digest">
+                    终点：{result.to_digest}
+                  </code>
+                </Disclosure>
+              </DebugOnly>
               {result.changes.length > 0 && (
                 <ol className="agent-diff-list" aria-label="配置与固定依赖差异">
                   {result.changes.map((change) => (

@@ -1,3 +1,4 @@
+import { DiagnosticText } from "../../components/DebugMode";
 /** 投递目标独立管理；Workflow 只引用目标 ID。 */
 import { displayTime } from "../../components/date-time/displayTime";
 import { useCallback, useState, type ReactNode } from "react";
@@ -260,7 +261,11 @@ function Directory({ kind }: { kind: z.infer<typeof destinationKind> }) {
         <p className="muted">
           配置更新用于新接受的运行；已接受运行和待投递任务继续使用原配置。停用或删除后，新运行不再向此目标投递。
         </p>
-        {error && <p role="alert">{error}</p>}
+        {error && (
+          <p role="alert">
+            <DiagnosticText value={error} />
+          </p>
+        )}
         {pending && (
           <Button disabled={busy} onClick={() => void reconcile()}>
             核对操作结果

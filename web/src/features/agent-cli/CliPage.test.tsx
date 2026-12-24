@@ -4,11 +4,11 @@ import {
   act,
   cleanup,
   renderHook,
-  render,
   screen,
   within,
   waitFor,
 } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { ToastProvider } from "../../components/ui";

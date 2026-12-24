@@ -125,8 +125,8 @@
 .field__label {
   display: flex;
   align-items: center;
-  gap: 5px;
-  margin-bottom: 5px;
+  gap: var(--space-1);
+  margin-bottom: 0;
 }
 .field__label > label {
   margin: 0;
@@ -228,8 +228,8 @@
   border-radius: var(--radius-overlay);
   box-shadow: var(--shadow-panel);
   background: var(--surface);
-  padding: 22px;
-  margin-bottom: 20px;
+  padding: clamp(var(--space-4), 2vw, var(--space-6));
+  margin-bottom: var(--space-5);
   min-width: 0;
 }
 .panel .panel {
@@ -317,8 +317,8 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  margin-bottom: 12px;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
   font-size: var(--font-control);
   min-width: 0;
 }
@@ -328,6 +328,12 @@
 }
 .field small {
   margin-top: 0;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+.field > small:not(.field-error) {
+  font-size: var(--font-label);
+  color: var(--muted);
 }
 .field .field-error {
   color: var(--danger);
@@ -371,7 +377,7 @@
   flex-direction: column;
   gap: 12px;
   text-align: center;
-  padding: 48px 24px;
+  padding: clamp(var(--space-6), 5vw, 48px) var(--space-4);
   color: var(--muted);
   font-size: var(--font-body);
 }
@@ -382,15 +388,17 @@
 }
 .empty > svg {
   box-sizing: content-box;
-  padding: 14px;
-  color: var(--accent);
+  padding: var(--space-4);
+  color: var(--accent-foreground);
   background: color-mix(in srgb, var(--accent-subtle) 65%, var(--surface));
   border: 1px solid var(--accent-border);
   border-radius: var(--radius-overlay);
   box-shadow: var(--shadow-control);
 }
 .empty p {
-  max-width: 60ch;
+  max-width: 48ch;
+  line-height: 1.7;
+  text-wrap: pretty;
   margin: 0;
 }
 .skeleton {

@@ -2,7 +2,8 @@ import { chooseSelect } from "../../test-support/select";
 /** 基本信息只更新当前草稿，不能改owner或隐式改变提示词契约。 */
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { AgentBasicFields } from "./AgentBasicFields";
 import { defaultConfig } from "./types";
 afterEach(cleanup);

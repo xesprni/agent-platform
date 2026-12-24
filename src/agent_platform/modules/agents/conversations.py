@@ -592,7 +592,7 @@ class ConversationService:
     @staticmethod
     async def _describe_run(session: AsyncSession, extension: AgentRun) -> JsonObject:
         row = await session.get(Run, extension.run_id, options=[load_only(
-            Run.uid, Run.status, Run.result, Run.error, Run.attempt, Run.pause_payload
+            Run.uid, Run.status, Run.result, Run.error, Run.attempt, Run.pause_payload, Run.request_trace_id
         )])
         if row is None:
             raise DomainError("RUN_NOT_FOUND", "Agent 运行不存在", 404)
@@ -600,6 +600,9 @@ class ConversationService:
         detail: JsonObject = {"id": row.uid, "run_id": row.uid, "thread_id": thread_uid,
             "status": row.status, "profile_revision": extension.profile_revision,
             "writer_stopped": extension.writer_stopped, "result": row.result, "error": row.error}
+        # 只返回首次受理时的服务端追踪号，历史任务和非 HTTP 运行可以没有该值。
+        if row.request_trace_id:
+            detail["request_trace_id"] = row.request_trace_id
         if row.status == RunStatus.WAITING_APPROVAL:
             approval = pending_approval(row.attempt, row.pause_payload, extension.tool_catalog)
             detail["pending_approval"] = approval.model_dump(mode="json", exclude_defaults=True)

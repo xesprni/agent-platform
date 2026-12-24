@@ -1,6 +1,7 @@
 /** 报告仅调用计划投影接口，草稿链接进入普通审核，权限不够时不发敏感请求。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { MemoryRouter } from "react-router-dom";
 import { ScheduleHistory } from "./ScheduleHistory";
 const auth = vi.hoisted(() => ({ permissions: ["read", "edit", "data.read"] }));

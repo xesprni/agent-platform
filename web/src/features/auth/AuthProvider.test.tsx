@@ -1,12 +1,14 @@
 /** 真实Provider验证MFA 挑战与权限精确匹配，使用合成传输。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { AuthProvider, useAuth } from "./AuthProvider";
 import { LoginPage } from "./LoginPage";
 import { resetSession } from "./session";
 import { api } from "../../api/client";
+import { TestStorage } from "../../test-support/storage";
+import { DebugModeProvider, useDebugMode } from "../../components/DebugMode";
 beforeEach(() => {
   resetSession();
   Object.defineProperty(navigator, "locks", {
@@ -274,5 +276,119 @@ it("续期仅令牌变化时复用上下文，角色和权限改变时立即更�
     expect(values.at(-1)?.can("read")).toBe(false);
   } finally {
     vi.useRealTimers();
+  }
+});
+
+it("同一账号跨标签同步调试偏好，切换身份或正常退出后删除偏好", async () => {
+  const key = "agent-platform.debug-mode";
+  const store = new TestStorage();
+  vi.stubGlobal("localStorage", store);
+  const session = (id: string) => ({
+    user: {
+      id,
+      tenant_id: "t",
+      username: id,
+      permissions: ["read"],
+      mfa_enabled: false,
+      mfa_required: false,
+    },
+    access_token: "session",
+    token_type: "bearer",
+    expires_in: 3600,
+    session_expires_at: new Date(Date.now() + 7200000).toISOString(),
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path.endsWith("/csrf")) return Response.json({ csrf_token: "csrf" });
+      if (path.endsWith("/logout")) return Response.json(null);
+      return Response.json(session("一"));
+    }),
+  );
+  function Switch() {
+    const auth = useAuth();
+    const debug = useDebugMode();
+    return (
+      <>
+        <p>
+          {auth.user?.id ?? "退出"}
+          {debug.enabled ? "已开" : "已关"}
+        </p>
+        <button onClick={() => debug.setEnabled(true)}>开启</button>
+        <button onClick={() => auth.adopt(session("二"))}>切换</button>
+        <button onClick={auth.logout}>注销</button>
+      </>
+    );
+  }
+  render(
+    <DebugModeProvider>
+      <AuthProvider>
+        <Switch />
+      </AuthProvider>
+    </DebugModeProvider>,
+  );
+  const user = userEvent.setup();
+  await screen.findByText("一已关");
+  await user.click(screen.getByText("开启"));
+  expect(store.getItem(key)).toBe("true");
+  for (const value of ["false", "true"]) {
+    store.setItem(key, value);
+    act(() => {
+      window.dispatchEvent(
+        new StorageEvent("storage", { key, newValue: value }),
+      );
+    });
+    expect(
+      screen.getByText(value === "true" ? "一已开" : "一已关"),
+    ).toBeVisible();
+  }
+  await user.click(screen.getByText("切换"));
+  expect(screen.getByText("二已关")).toBeVisible();
+  expect(store.getItem(key)).toBeNull();
+  await user.click(screen.getByText("开启"));
+  await user.click(screen.getByText("注销"));
+  expect(await screen.findByText("退出已关")).toBeVisible();
+  expect(store.getItem(key)).toBeNull();
+  expect(store.getItem("agent-platform.debug-owner")).toBeNull();
+});
+
+it("冷启动会话失效会清除调试偏好，匿名页忽略其他标签的开启事件", async () => {
+  const key = "agent-platform.debug-mode";
+  const owner = "agent-platform.debug-owner";
+  const store = new TestStorage();
+  vi.stubGlobal("localStorage", store);
+  store.setItem(key, "true");
+  store.setItem(owner, "历史账号");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      path.endsWith("/csrf")
+        ? Response.json({ csrf_token: "csrf" })
+        : Response.json({}, { status: 401 }),
+    ),
+  );
+  function Status() {
+    const { loading, user } = useAuth();
+    const { enabled } = useDebugMode();
+    if (loading || user) return null;
+    return <span>{enabled ? "匿名调试已开启" : "匿名调试已关闭"}</span>;
+  }
+  render(
+    <DebugModeProvider>
+      <AuthProvider>
+        <Status />
+      </AuthProvider>
+    </DebugModeProvider>,
+  );
+  expect(await screen.findByText("匿名调试已关闭")).toBeVisible();
+  expect(store.getItem(key)).toBeNull();
+  expect(store.getItem(owner)).toBeNull();
+  store.setItem(owner, "另一账号");
+  store.setItem(key, "true");
+  for (const name of [owner, key]) {
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: name }));
+    });
+    expect(screen.getByText("匿名调试已关闭")).toBeVisible();
   }
 });

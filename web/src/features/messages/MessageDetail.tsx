@@ -1,3 +1,4 @@
+import { Reference, useDebugMode } from "../../components/DebugMode";
 /** 消息详情只装配摘要、原文及恢复操作，保留原始消息与派生执行的区别。 */
 import { OverlayPresence } from "../../components/overlay/OverlayPresence";
 import { useCallback, useState } from "react";
@@ -69,6 +70,7 @@ function MessageDetailSession({ messageId }: { messageId: string }) {
   );
   const item = query.data;
   const managed = item?.routing_mode === "TRIGGER";
+  const { enabled } = useDebugMode();
   const views = [
     { value: "summary", label: "消息概览" },
     ...(managed
@@ -77,7 +79,7 @@ function MessageDetailSession({ messageId }: { messageId: string }) {
           { value: "operations", label: "执行与操作" },
           { value: "attempts", label: "提交尝试" },
         ]),
-    { value: "payload", label: "原始消息" },
+    ...(enabled ? [{ value: "payload", label: "原始消息" }] : []),
   ];
   const view =
     views.find((entry) => entry.value === search.get("view"))?.value ??
@@ -180,7 +182,9 @@ function MessageDetailSession({ messageId }: { messageId: string }) {
                         <Link
                           to={`/policies/${encodeURIComponent(item.policy_id)}`}
                         >
-                          {item.policy_name ?? item.policy_id}
+                          <Reference
+                            value={item.policy_name ?? item.policy_id}
+                          />
                         </Link>
                       ) : (
                         "未归类"
@@ -234,7 +238,14 @@ function MessageDetailSession({ messageId }: { messageId: string }) {
                         ? `已接受 ${item.accepted_routes} · 待提交 ${item.pending_routes} · 拒绝 ${item.rejected_routes}`
                         : item.submit_attempts,
                     },
-                    { label: "最近错误", value: item.error_code ?? "无" },
+                    {
+                      label: "最近错误",
+                      value: item.error_code
+                        ? enabled
+                          ? item.error_code
+                          : "处理未完成，请检查任务状态"
+                        : "无",
+                    },
                     {
                       label: "下次提交时间",
                       value: messageTime(item.next_attempt_at),

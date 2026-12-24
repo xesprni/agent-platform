@@ -1,12 +1,10 @@
 /** 旧批准、未知决定、分页和候选更新均不能被渲染成当前有效批准。 */
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  act,
+import { act,
   cleanup,
   fireEvent,
-  render,
-  screen,
-} from "@testing-library/react";
+  screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { ChangeHistory } from "./ChangeHistory";
 import { ApiDefaults } from "../../api/client";
 

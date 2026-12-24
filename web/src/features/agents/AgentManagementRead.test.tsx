@@ -1,13 +1,11 @@
 import { chooseSelect, findSelectOption } from "../../test-support/select";
 /** 有界差异、本人历史和用量的可观察契约；不从缺失信息推测实际消耗。 */
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  cleanup,
+import { cleanup,
   fireEvent,
-  render,
   screen,
-  waitFor,
-} from "@testing-library/react";
+  waitFor } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import {
   createMemoryRouter,
   RouterProvider,

@@ -1,3 +1,4 @@
+import { DiagnosticText } from "../../components/DebugMode";
 /** 一次操作固定参数与幂等键；取得持久回执后只重读，不再次提交。 */
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -217,9 +218,13 @@ export function MessageAction({
       {receipt && (
         <div role="status">
           <p>
-            {receipt.status === "ACCEPTED"
-              ? "操作已接受。"
-              : `操作未完成：${receipt.error_code ?? receipt.status}。关闭后可发起新的操作。`}
+            {receipt.status === "ACCEPTED" ? (
+              "操作已接受。"
+            ) : (
+              <DiagnosticText
+                value={`操作未完成：${receipt.error_code ?? receipt.status}。关闭后可发起新的操作。`}
+              />
+            )}
           </p>
           {receipt.run_id && (
             <Link

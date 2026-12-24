@@ -9,7 +9,9 @@ export const ComponentStatusPage = lazy(() =>
     }),
   ),
 );
-export const KnowledgeDirectory = lazy(() => import("../features/knowledge/KnowledgeDirectory"));
+export const KnowledgeDirectory = lazy(
+  () => import("../features/knowledge/KnowledgeDirectory"),
+);
 export const PolicyList = lazy(() =>
   import("../features/policies/PolicyList").then((module) => ({
     default: module.PolicyList,
@@ -256,4 +258,28 @@ export const DestinationEditorPage = lazy(() =>
   import("../features/deliveries/DestinationEditorPage").then((module) => ({
     default: module.DestinationEditorPage,
   })),
+);
+export const Dashboard = lazy(() =>
+  import("../features/workspace/Workspaces").then((module) => ({
+    default: module.Dashboard,
+  })),
+);
+export const ConnectPage = lazy(() =>
+  import("../features/workspace/Workspaces").then((module) => ({
+    default: module.ConnectPage,
+  })),
+);
+export const KnowledgePage = lazy(() =>
+  import("../features/workspace/Workspaces").then((module) => ({
+    default: module.KnowledgePage,
+  })),
+);
+export const SettingsPage = lazy(() =>
+  import("../features/workspace/Workspaces").then((module) => ({
+    default: module.SettingsPage,
+  })),
+);
+export const LogsPage = lazy(() => import("../features/maintenance/LogsPage"));
+export const UpdatesPage = lazy(
+  () => import("../features/maintenance/UpdatesPage"),
 );

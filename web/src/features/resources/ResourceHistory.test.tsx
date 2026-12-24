@@ -4,13 +4,11 @@ import {
 } from "../../test-support/codeEditor";
 /** 资源历史读取元数据页，指定版本正文单独查询；错误不回退latest。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  cleanup,
-  render,
+import { cleanup,
   screen,
   within,
-  waitFor,
-} from "@testing-library/react";
+  waitFor } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { ResourceHistory } from "./ResourceHistory";
 

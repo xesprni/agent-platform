@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "expires_at": "2027-12-24T00:00:00Z",
+  "version": "1.0.1",
+  "minimum_version": "1.0.0",
+  "image": "registry.example.com/team/platform@sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "published": "2026-12-24",
+  "changelog": "工作台、系统日志和受控镜像更新",
+  "security_required": false,
+  "database_backward_compatible": true
+}

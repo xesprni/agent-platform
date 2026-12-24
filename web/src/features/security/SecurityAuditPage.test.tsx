@@ -1,6 +1,7 @@
 /** 审计筛选与分页均交由服务器，不下载全部事件后在浏览器过滤。 */
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { SecurityAuditPage } from "./SecurityAuditPage";

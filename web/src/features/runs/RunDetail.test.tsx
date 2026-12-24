@@ -1,14 +1,12 @@
 /** trace 单独授权/失败不能吞掉运行结果；Agent 取消必须进入会话控制服务。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  act,
+import { act,
   cleanup,
   within,
   fireEvent,
-  render,
   screen,
-  waitFor,
-} from "@testing-library/react";
+  waitFor } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { RunDetail } from "./RunDetail";
 const auth = vi.hoisted(() => ({ permissions: ["read"] }));

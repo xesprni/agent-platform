@@ -16,12 +16,14 @@ from agent_platform.adapters.valkey_cluster import ValkeyBrokerTransport
 from agent_platform.bootstrap.broker import BrokerOptions, TaskQueue
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
+from agent_platform.bootstrap.file_logging import configure_logging, stop_logging
 from agent_platform.bootstrap.valkey import ValkeyClusterConfig
 from agent_platform.entrypoints.worker.beat import BeatDefaults, DistributedBeatScheduler
 from agent_platform.entrypoints.worker.consumer_health import register_consumer_health
 from agent_platform.entrypoints.worker.dispatch import ControlDispatcher
 from agent_platform.entrypoints.worker.execution import ProcessWorker, WorkerExecutor
 from agent_platform.modules.agents.conversations import ConversationService
+from agent_platform.modules.diagnostics.logs import LogRole
 from agent_platform.modules.runs.queue_metrics import QueueSamplingOptions, RunQueueSampler
 from agent_platform.modules.runs.service import RunService
 from agent_platform.modules.schedules.service import ScheduleService
@@ -112,6 +114,18 @@ async def _prepare_database() -> None:
 
 
 @signals.worker_init.connect
+def configure_worker_logs(**kwargs: object) -> None:
+    """在 prefork 前装配，文件锁在各子进程每次写入时独立获取。"""
+    configure_logging(settings, LogRole.WORKER)
+
+
+@signals.beat_init.connect
+def configure_beat_logs(**kwargs: object) -> None:
+    """调度器与执行进程使用不同的日志文件。"""
+    configure_logging(settings, LogRole.BEAT)
+
+
+@signals.worker_init.connect
 @signals.beat_init.connect
 def prepare_database(**kwargs: object) -> None:
     """Celery 信号会记录并忽略普通异常，必须让启动失败以非零状态退出。"""
@@ -143,6 +157,7 @@ def worker_process_init(**kwargs: object) -> None:
     # 使用 SDK 导出的初始化函数，Linux fork 重复调用亦保持同一应用注册表。
     from celery.app.trace import setup_worker_optimizations
 
+    configure_logging(settings, LogRole.WORKER, announce=False)
     setup_worker_optimizations(current_app._get_current_object())
     _process = ProcessWorker()
 
@@ -155,6 +170,7 @@ def worker_process_shutdown(**kwargs: object) -> None:
         _process.loop.run(_process.close())
         _process.loop.close()
         _process = None
+    stop_logging()
 
 
 async def _execute(run_id: str, kind: str) -> None:
@@ -251,8 +267,11 @@ async def _control_tick() -> dict[str, int]:
             # 采样独立只读会话失败不阻断业务补投；旧样本按观察时间自然变为 stale。
             logger.warning("队列观测采样失败，本轮未更新指标")
     dispatched = await ControlDispatcher(
-        runs, CeleryTaskSender(), runtime.metrics,
-        concurrency=options.dispatch_concurrency, max_batches=options.dispatch_max_batches,
+        runs,
+        CeleryTaskSender(),
+        runtime.metrics,
+        concurrency=options.dispatch_concurrency,
+        max_batches=options.dispatch_max_batches,
     ).dispatch()
     released = await ConversationService(database, worker.settings).reconcile_terminal()
     memory = await _cleanup_memory(worker)

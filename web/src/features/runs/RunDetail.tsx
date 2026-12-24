@@ -1,3 +1,4 @@
+import { useDebugMode } from "../../components/DebugMode";
 import { OverlayPresence } from "../../components/overlay/OverlayPresence";
 import { RefreshCw } from "lucide-react";
 /** 运行摘要与敏感证据独立加载，证据拒绝访问不会遮蔽已获授权的运行结果。 */
@@ -85,6 +86,7 @@ function RunDetailSession({ identity }: { identity: string }) {
     ),
   );
   const workflowRun = query.data?.kind === "RULE";
+  const { enabled } = useDebugMode();
   const views = [
     { value: "result", label: "概览与结果" },
     { value: "nodes", label: workflowRun ? "全流程 Trace" : "节点证据" },
@@ -94,7 +96,7 @@ function RunDetailSession({ identity }: { identity: string }) {
     { value: "reports", label: "分析产物" },
     { value: "usage", label: "运行用量" },
     { value: "tools", label: "数据库执行回执" },
-    { value: "raw", label: "原始记录" },
+    ...(enabled ? [{ value: "raw", label: "原始记录" }] : []),
   ];
   const view = views.some((item) => item.value === requestedView)
     ? requestedView

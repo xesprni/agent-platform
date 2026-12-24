@@ -41,7 +41,8 @@
   color: var(--text);
   text-decoration: none;
 }
-.workspace-navigation {
+.workspace-navigation,
+.navigation-advanced:not([hidden]) {
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
@@ -404,4 +405,66 @@
   border-top: 1px solid var(--border);
   margin-top: auto;
   padding-top: 8px;
+}
+
+/* 日常导航与高级目录共享选中态，调试标识在窄屏保留可读状态。 */
+.navigation-primary {
+  gap: var(--space-1);
+}
+.workspace-navigation .navigation-primary a {
+  min-height: 40px;
+  font-weight: 550;
+}
+.workspace-navigation .advanced-toggle {
+  justify-content: space-between;
+  color: var(--muted);
+  padding-inline: var(--space-3);
+  min-height: 36px;
+}
+.advanced-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.topbar .debug-toggle[aria-pressed="true"] {
+  background: var(--accent-subtle);
+  color: var(--accent-foreground);
+  border-color: var(--accent-border);
+}
+.topbar .debug-toggle[aria-pressed="true"]:hover {
+  background: var(--accent-hover);
+  color: var(--primary-foreground);
+}
+.debug-trace {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+@media (max-width: 760px), (pointer: coarse) {
+  .workspace-navigation .advanced-toggle,
+  .workspace-navigation .navigation-primary a {
+    min-height: 44px;
+  }
+}
+@media (max-width: 700px) {
+  .topbar:has(.debug-toggle[aria-pressed="true"]) .brand > svg {
+    display: block;
+  }
+  .topbar:has(.debug-toggle[aria-pressed="true"]) .brand {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+    justify-content: center;
+  }
+  .topbar .debug-toggle[aria-pressed="false"] span,
+  .topbar:has(.debug-toggle[aria-pressed="true"]) .brand span {
+    display: none;
+  }
+  .topbar .topbar-account,
+  .topbar .topbar-start {
+    gap: 0;
+  }
+  .topbar .debug-toggle {
+    font-size: var(--font-label);
+    gap: var(--space-1);
+    white-space: nowrap;
+  }
 }

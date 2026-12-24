@@ -4,6 +4,10 @@
 
 `PolicyFilter.tsx` 是目录共用的业务选择器，不属于基础 UI：有界读取策略名称与精确编号，调用方控制筛选值、权限和 URL。消息、投递与模拟目录复用同一入口；`emptyMessage` 可表达各目录的空状态。
 
+## 调试与展示
+
+DebugModeProvider 默认关闭，只持久化浏览器偏好。业务页用 DiagnosticText 显示错误，TraceId 提供复制，Reference 缩短内部 UUID，DebugOnly 包裹纯诊断内容。切换不能清空草稿、修改请求参数或提升权限。JsonDetails 默认仅限调试，展示必要业务输出时传入 business 保留结构视图。JsonEditor 仍用于主动编辑配置。服务端权限、日志脱敏和安全边界见[系统维护指南](../../../docs/system-updates.md)。
+
 ## 文件边界
 
 - `ui/`：本地 shadcn Button/Card/Tabs/Collapsible 源组件；Button 门面完成业务 variant 与 size 映射，Tabs 与 Disclosure 保留既有键盘/挂载契约。新增源组件必须接入门面及实际调用方，不能只生成未使用文件。

@@ -1,3 +1,4 @@
+import { useDebugMode } from "../../components/DebugMode";
 /** 绑定选择只改变显式修订；分页不替换已选旧修订，正文由预览组件单独加载。 */
 import { usePagination } from "../../hooks/usePagination";
 import { Field, Loading, Pagination, Select } from "../../components/ui";
@@ -16,6 +17,7 @@ export function ResourceRevisionPicker({
   label: string;
   onChange: (revision: number) => void;
 }) {
+  const { enabled } = useDebugMode();
   const { page, setPage, pageSize, setPageSize } = usePagination();
   const query = useRequest(
     useCallback(
@@ -40,7 +42,8 @@ export function ResourceRevisionPicker({
           )}
           {query.data?.items.map((item) => (
             <option key={item.revision} value={item.revision}>
-              r{item.revision} · {item.digest.slice(0, 12)}
+              r{item.revision}
+              {enabled && ` · ${item.digest.slice(0, 12)}`}
             </option>
           ))}
         </Select>

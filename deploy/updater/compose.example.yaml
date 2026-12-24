@@ -1,0 +1,21 @@
+# 复制为批准项目的 compose.yaml。19999 应替换为宿主上专用套接字组的 GID。
+services:
+  platform:
+    image: ${PLATFORM_IMAGE:?请在 image.env 中设置完整镜像摘要}
+    restart: unless-stopped
+    env_file:
+      - ./platform.env
+    ports:
+      - "127.0.0.1:8080:8080"
+    group_add:
+      - "19999"
+    volumes:
+      - logs:/app/var/logs
+      - type: bind
+        source: /run/agent-updater
+        target: /run/agent-updater
+        read_only: true
+        bind:
+          create_host_path: false
+volumes:
+  logs: {}

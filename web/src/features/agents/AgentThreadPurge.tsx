@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../components/DebugMode";
 import { RefreshCw } from "lucide-react";
 /** 不可逆清理必须明确确认和原因；统一运行、工具回执及审核证据始终保留。 */
 import { useEffect, useRef, useState } from "react";
@@ -105,7 +106,7 @@ export function AgentThreadPurge({
         )}
         {purge.query.data?.error_code && (
           <p role="alert">
-            清理错误码：{purge.query.data.error_code}
+            清理未完成<DebugOnly>（{purge.query.data.error_code}）</DebugOnly>
             ；后台将继续处理，可刷新进度。
           </p>
         )}
