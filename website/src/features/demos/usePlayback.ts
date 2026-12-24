@@ -14,7 +14,12 @@ export interface Playback {
   fail: () => void;
 }
 
-export function usePlayback(): Playback {
+/** 只在本页保存各场景的秒数。切换端型或主题会换源，首次拿到新时长时才恢复位置。 */
+export function usePlayback(
+  sceneId: string,
+  progress: RefObject<Map<string, number>>,
+): Playback {
+  const last = useRef(0);
   const video = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(false);
   const [duration, setDuration] = useState(0);
@@ -27,11 +32,12 @@ export function usePlayback(): Playback {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     let visible = false;
     let auto = !motion.matches;
-    let last = 0;
+    let restored = false;
+    const positions = progress.current;
     const sync = (): void => {
       const current = Math.floor(media.currentTime);
-      if (last !== current) {
-        last = current;
+      if (last.current !== current) {
+        last.current = current;
         setSeconds(current);
       }
     };
@@ -55,6 +61,14 @@ export function usePlayback(): Playback {
         fail();
         return;
       }
+      if (!restored) {
+        restored = true;
+        const saved = positions.get(sceneId);
+        if (saved !== undefined) {
+          media.currentTime = Math.min(media.duration, saved);
+          sync();
+        }
+      }
       setDuration(media.duration);
       if (visible && auto && !document.hidden) {
         auto = false;
@@ -77,6 +91,7 @@ export function usePlayback(): Playback {
     if (media.readyState >= HTMLMediaElement.HAVE_METADATA) initialize();
     if (media.error) fail();
     return () => {
+      if (restored && !media.error) positions.set(sceneId, media.currentTime);
       observer.disconnect();
       document.removeEventListener("visibilitychange", visibility);
       motion.removeEventListener("change", preference);
@@ -88,7 +103,7 @@ export function usePlayback(): Playback {
       media.removeAttribute("src");
       media.load();
     };
-  }, [failed]);
+  }, [failed, sceneId, progress]);
   return {
     video,
     playing,
@@ -110,7 +125,8 @@ export function usePlayback(): Playback {
       // 读回 currentTime 时浏览器可能仍在异步定位，先按用户目标更新时间。
       const target = Math.min(time, media.duration);
       media.currentTime = target;
-      setSeconds(Math.floor(target));
+      last.current = Math.floor(target);
+      setSeconds(last.current);
     },
   };
 }

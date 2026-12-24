@@ -2,13 +2,14 @@
 import assert from "node:assert/strict";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
-import { pathToFileURL } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { chromium } from "playwright-core";
 import { preview } from "./preview.mjs";
 import { verifyPlayer } from "./verify-player.mjs";
 import { contrast } from "./contrast.mjs";
 
-const evidence = ".evidence/phase2";
+process.chdir(fileURLToPath(new URL("../", import.meta.url)));
+const evidence = process.env.WEBSITE_EVIDENCE_DIR || ".evidence/phase3";
 const catalog = JSON.parse(
   await readFile("src/features/demos/catalog.json", "utf8"),
 );
@@ -18,6 +19,7 @@ const views = [
 ];
 const local = pathToFileURL(resolve("dist/index.html")).href;
 const failures = [];
+const canceledMedia = [];
 const resources = new Set();
 const checks = [];
 async function watch(page, address) {
@@ -40,13 +42,23 @@ async function watch(page, address) {
     if (response.status() >= 400)
       failures.push(response.status() + " " + response.url());
   });
-  page.on("requestfailed", (request) =>
-    failures.push(request.url() + " " + request.failure()?.errorText),
-  );
-  await page.route("**/*", (route) => {
-    if (matches(route.request().url())) return route.continue();
-    failures.push("超出预览来源 " + route.request().url());
-    return route.abort();
+  page.on("requestfailed", (request) => {
+    const reason = request.failure()?.errorText;
+    // 换源或卸载播放器时，Chrome 会取消剩余分段读取。单列取消的文件，要求每个文件均有真实播放证据。
+    const url = request.url();
+    if (
+      matches(url) &&
+      request.resourceType() === "media" &&
+      reason === "net::ERR_ABORTED" &&
+      url.endsWith(".mp4")
+    ) {
+      canceledMedia.push(new URL(url).pathname.split("/").at(-1));
+      return;
+    }
+    failures.push(url + " " + reason);
+  });
+  page.on("request", (request) => {
+    if (!matches(request.url())) failures.push("超出预览来源 " + request.url());
   });
 }
 async function themeIs(page, mode, theme) {
@@ -350,8 +362,14 @@ try {
       console.log("通过", mode, viewport);
     }
   await edgeCases(browser, url);
-  const player = await verifyPlayer(browser, url);
+  const player = await verifyPlayer(browser, url, evidence);
+  const played = new Set(player.map((item) => item.src));
+  for (const name of new Set(canceledMedia)) assert(played.has(name), name);
   const summary = {
+    canceledMedia: {
+      count: canceledMedia.length,
+      files: [...new Set(canceledMedia)],
+    },
     chrome: browser.version(),
     url,
     resources: [...resources],

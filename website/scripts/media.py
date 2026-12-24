@@ -1,4 +1,4 @@
-"""检查录屏清单、源文件和构建副本。无录屏是有效的待录制状态，不能残留未登记素材。"""
+"""检查录屏清单、源文件和构建副本。四个场景必须覆盖双端和明暗主题，不能残留未登记素材。"""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import math
 import re
 import subprocess
 from filecmp import cmp
+from fractions import Fraction
 from pathlib import Path
 from typing import TypedDict
 
@@ -41,6 +42,7 @@ def check_file(name: str, registered: set[str]) -> Path:
                 f"缺少文件或路径越界 {path}")
     source = ROOT / "public/demos" / name
     require(cmp(source, ROOT / "dist/demos" / name, shallow=False), f"构建副本不一致 {name}")
+    require(name not in registered, f"不同场景和视图须独立录制 {name}")
     registered.add(name)
     return source
 
@@ -61,6 +63,7 @@ def verify_clip(clip: Clip, count: int, registered: set[str]) -> None:
     streams = metadata["streams"]
     require(len(streams) == 1 and streams[0]["codec_type"] == "video", "只接受单条静音视频轨道")
     require((streams[0]["width"], streams[0]["height"]) == dimensions, "视频尺寸与清单不符")
+    require(10 <= Fraction(streams[0]["avg_frame_rate"]) <= 15, "录屏应为 10 至 15 帧每秒")
     seconds = float(metadata["format"]["duration"])
     times = clip["starts"]
     require(math.isfinite(seconds) and len(times) == count and times[0] == 0 and
@@ -101,6 +104,7 @@ def validate() -> None:
                 require(theme in {"light", "dark"}, "主题不合法")
                 verify_clip(clip, len(scene["steps"]), registered)
                 slots += 1
+    require(slots == len(IDS) * 2 * 2, "四个场景必须完整覆盖桌面、移动与明暗主题")
     for directory in ("public", "dist"):
         folder = ROOT / directory / "demos"
         require(not folder.is_symlink(), "录屏目录不能为符号链接")

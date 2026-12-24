@@ -1,6 +1,7 @@
 /** 无录像时展示场景的业务含义、接入条件和待录页面。只为选中的清单项创建播放器。 */
 import {
   useState,
+  useRef,
   useSyncExternalStore,
   type KeyboardEvent,
   type ReactElement,
@@ -64,6 +65,7 @@ function Process({
 }
 const icons = [ChartColumn, Network, BookOpen, ShieldCheck];
 export function Demos({ theme }: { theme: Theme }): ReactElement {
+  const progress = useRef(new Map<string, number>());
   const [scene, setScene] = useState(scenes[0]);
   const device = useSyncExternalStore(subscribe, () => viewport.matches)
     ? "mobile"
@@ -101,7 +103,7 @@ export function Demos({ theme }: { theme: Theme }): ReactElement {
               tabIndex={scene === item ? 0 : -1}
               onClick={() => setScene(item)}
               onKeyDown={(event) => navigate(event, index)}
-              aria-label={item.title}
+              aria-label={device === "mobile" ? item.short : item.title}
             >
               <Icon aria-hidden="true" />
               <span>{item.title}</span>
@@ -120,6 +122,7 @@ export function Demos({ theme }: { theme: Theme }): ReactElement {
           <Player
             key={[scene.id, device, theme, clip.src].join("/")}
             scene={scene}
+            progress={progress}
             clip={clip}
           />
         )}

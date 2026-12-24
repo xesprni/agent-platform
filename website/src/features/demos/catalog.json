@@ -5,141 +5,289 @@
       "id": "report",
       "title": "企业报表工作流",
       "short": "企业报表",
-      "headline": "周一开会前，核对经营周报",
-      "description": "把各门店的订单按同一口径汇总。财务先看出哪些数字偏离预期，再决定哪些原因需要写进周报。",
-      "boundary": "需要配置数据源、报表模板和通知渠道。发送前的人工确认需接入企业审批流程。",
+      "headline": "从销售数据到一份经营周报",
+      "description": "给经营分析助手两周净销售额，核对环比变化和建议，再确认周报的内部传阅范围。",
+      "boundary": "使用手工输入的示例数字与本机模型。对话中的确认用于交接，未接入审批系统或对外发送。",
       "steps": [
         {
-          "label": "定时取数",
-          "detail": "按门店归集上周订单与退款记录",
-          "page": "定时任务",
-          "path": "schedules"
+          "label": "进入工作台",
+          "detail": "从工作台发起对话",
+          "page": "工作台",
+          "path": "./"
         },
         {
-          "label": "汇总分析",
-          "detail": "按固定规则计算净销售额，标记异常",
-          "page": "工作流列表",
-          "path": "policies"
+          "label": "选择助手",
+          "detail": "创建独立的经营分析会话",
+          "page": "Agent 对话",
+          "path": "agents"
         },
         {
-          "label": "复核依据",
-          "detail": "核对异常记录，确认周报内容和接收人",
-          "page": "运行与追踪",
-          "path": "runs"
+          "label": "生成周报",
+          "detail": "根据两周净销售额分析环比",
+          "page": "Agent 对话",
+          "path": "agents"
         },
         {
-          "label": "核对送达",
-          "detail": "检查管理层通知渠道的投递回执",
-          "page": "投递记录",
-          "path": "deliveries"
+          "label": "确认流转",
+          "detail": "限定周报的内部传阅范围",
+          "page": "Agent 对话",
+          "path": "agents"
         }
       ],
-      "recordings": {}
+      "recordings": {
+        "desktop": {
+          "light": {
+            "src": "report-desktop-light.mp4",
+            "poster": "report-desktop-light.webp",
+            "animation": "report-desktop-light-loop.webp",
+            "width": 1440,
+            "height": 810,
+            "starts": [0, 3.035, 7.307, 18.773]
+          },
+          "dark": {
+            "src": "report-desktop-dark.mp4",
+            "poster": "report-desktop-dark.webp",
+            "animation": "report-desktop-dark-loop.webp",
+            "width": 1440,
+            "height": 810,
+            "starts": [0, 2.869, 7.316, 18.322]
+          }
+        },
+        "mobile": {
+          "light": {
+            "src": "report-mobile-light.mp4",
+            "poster": "report-mobile-light.webp",
+            "animation": "report-mobile-light-loop.webp",
+            "width": 390,
+            "height": 720,
+            "starts": [0, 2.91, 7.486, 18.531]
+          },
+          "dark": {
+            "src": "report-mobile-dark.mp4",
+            "poster": "report-mobile-dark.webp",
+            "animation": "report-mobile-dark-loop.webp",
+            "width": 390,
+            "height": 720,
+            "starts": [0, 2.941, 7.208, 19.447]
+          }
+        }
+      }
     },
     {
       "id": "team",
       "title": "多助手协作（A2A）",
       "short": "多助手协作",
-      "headline": "跨部门复核，交付月度简报",
-      "description": "让财务和合规分别核对收入与披露范围。起草简报时保留数字来源和修改意见，减少来回传递文件。",
-      "boundary": "现有入口为 Agent 管理和对话。A2A 跨系统分派与交接属于规划流程，需在整合后核验。",
+      "headline": "一起核对简报的数字和传阅范围",
+      "description": "总控助手邀请财务核对销售额与退款。查看协作链后，由负责人在任务卡中选择传阅范围，助手再接着答复。",
+      "boundary": "本次为同一平台内的授权伙伴协作。确认卡来自预先发起的简报任务，未向外部系统发送。",
       "steps": [
         {
-          "label": "确定职责",
-          "detail": "给每个助手分配工作范围与工具权限",
-          "page": "Agent 管理",
-          "path": "agents/manage"
+          "label": "查看团队",
+          "detail": "浏览总控、财务与合规角色",
+          "page": "助手团队",
+          "path": "bots"
         },
         {
-          "label": "拆分任务",
-          "detail": "说明报告期间、数据口径和使用范围",
-          "page": "Agent 对话",
-          "path": "agents"
+          "label": "主页提问",
+          "detail": "用 @ 邀请财务助手核对净额",
+          "page": "助手团队",
+          "path": "bots"
         },
         {
-          "label": "交叉核对",
-          "detail": "分别检查收入口径和需要脱敏的字段",
-          "page": "Agent 对话",
-          "path": "agents"
+          "label": "核对回报",
+          "detail": "查看协作链和财务答复",
+          "page": "助手团队",
+          "path": "bots"
         },
         {
-          "label": "汇总简报",
-          "detail": "由负责人检查分歧，确认最终版本",
-          "page": "运行与追踪",
-          "path": "runs"
+          "label": "人工确认",
+          "detail": "在待办任务中决定传阅范围并查看答复",
+          "page": "助手团队",
+          "path": "bots"
         }
       ],
-      "recordings": {}
+      "recordings": {
+        "desktop": {
+          "light": {
+            "src": "team-desktop-light.mp4",
+            "poster": "team-desktop-light.webp",
+            "animation": "team-desktop-light-loop.webp",
+            "width": 1440,
+            "height": 810,
+            "starts": [0, 6.053, 19.6, 23.361]
+          },
+          "dark": {
+            "src": "team-desktop-dark.mp4",
+            "poster": "team-desktop-dark.webp",
+            "animation": "team-desktop-dark-loop.webp",
+            "width": 1440,
+            "height": 810,
+            "starts": [0, 6.011, 19.995, 23.852]
+          }
+        },
+        "mobile": {
+          "light": {
+            "src": "team-mobile-light.mp4",
+            "poster": "team-mobile-light.webp",
+            "animation": "team-mobile-light-loop.webp",
+            "width": 390,
+            "height": 720,
+            "starts": [0, 6.031, 22.056, 25.923]
+          },
+          "dark": {
+            "src": "team-mobile-dark.mp4",
+            "poster": "team-mobile-dark.webp",
+            "animation": "team-mobile-dark-loop.webp",
+            "width": 390,
+            "height": 720,
+            "starts": [0, 6.057, 19.77, 23.545]
+          }
+        }
+      }
     },
     {
       "id": "knowledge",
       "title": "OpenViking 分层知识库",
       "short": "分层知识库",
       "headline": "从制度摘要追溯到原文条款",
-      "description": "员工咨询报销标准时，先按业务范围定位有效制度，再查看适用条件和例外条款，避免只凭摘要作答。",
-      "boundary": "现有入口为知识库管理。OpenViking 的分层检索、来源展示与权限联动需在整合后核验。",
+      "description": "浏览财务制度目录，逐层阅读摘要、概览与原文，再用自然语言查找上海出差的住宿标准。",
+      "boundary": "示例制度已在本机 OpenViking 建立索引。摘要与检索结果供定位参考，报销依据以有效原文为准。",
       "steps": [
         {
-          "label": "整理资料",
-          "detail": "区分差旅制度、报销流程和历史版本",
+          "label": "定位资料",
+          "detail": "打开财务制度的目录树",
           "page": "知识库管理",
-          "path": "knowledge-bases"
+          "path": "knowledge"
         },
         {
-          "label": "限定范围",
-          "detail": "为助手指定可查阅的制度资料",
-          "page": "Agent 管理",
-          "path": "agents/manage"
-        },
-        {
-          "label": "逐层查找",
-          "detail": "从目录和摘要定位到原文中的例外条款",
-          "page": "Agent 对话",
-          "path": "agents"
-        },
-        {
-          "label": "核实来源",
-          "detail": "比对原文、适用部门和生效日期",
+          "label": "阅读摘要",
+          "detail": "选择差旅文件并查看 L0 摘要",
           "page": "知识库管理",
-          "path": "knowledge-bases"
+          "path": "knowledge"
+        },
+        {
+          "label": "核对原文",
+          "detail": "从 L1 概览切换至 L2 全文",
+          "page": "知识库管理",
+          "path": "knowledge"
+        },
+        {
+          "label": "语义检索",
+          "detail": "用住宿问题查找相关条款",
+          "page": "知识库管理",
+          "path": "knowledge"
         }
       ],
-      "recordings": {}
+      "recordings": {
+        "desktop": {
+          "light": {
+            "src": "knowledge-desktop-light.mp4",
+            "poster": "knowledge-desktop-light.webp",
+            "animation": "knowledge-desktop-light-loop.webp",
+            "width": 1440,
+            "height": 810,
+            "starts": [0, 3.284, 6.264, 11.587]
+          },
+          "dark": {
+            "src": "knowledge-desktop-dark.mp4",
+            "poster": "knowledge-desktop-dark.webp",
+            "animation": "knowledge-desktop-dark-loop.webp",
+            "width": 1440,
+            "height": 810,
+            "starts": [0, 3.576, 6.511, 11.891]
+          }
+        },
+        "mobile": {
+          "light": {
+            "src": "knowledge-mobile-light.mp4",
+            "poster": "knowledge-mobile-light.webp",
+            "animation": "knowledge-mobile-light-loop.webp",
+            "width": 390,
+            "height": 720,
+            "starts": [0, 3.287, 6.212, 11.554]
+          },
+          "dark": {
+            "src": "knowledge-mobile-dark.mp4",
+            "poster": "knowledge-mobile-dark.webp",
+            "animation": "knowledge-mobile-dark-loop.webp",
+            "width": 390,
+            "height": 720,
+            "starts": [0, 3.359, 6.316, 11.564]
+          }
+        }
+      }
     },
     {
       "id": "update",
       "title": "安全隐私与一键持续更新",
       "short": "安全与更新",
-      "headline": "先核对授权，再切换运行版本",
-      "description": "在自有服务器上确认谁可以使用模型、哪些请求会离开内网，再检查已批准的 CLI 版本，安排升级窗口。",
-      "boundary": "CLI 可一键检查版本，更新需确认。平台签名升级和异常自动回滚属于规划，不能替代生产备份与恢复演练。",
+      "headline": "排查问题，核对更新摘要",
+      "description": "先查看关闭调试模式时的页面，再按需查阅脱敏日志。检查可用更新，核对版本和完整镜像摘要。",
+      "boundary": "使用本机签名演示清单，目标版本仅为测试样例。演示停在确认窗口，未安装更新。部署前仍需备份并安排维护窗口。",
       "steps": [
         {
-          "label": "检查权限",
-          "detail": "核对账号权限与多因素验证策略",
-          "page": "安全策略",
-          "path": "system/security"
+          "label": "检查边界",
+          "detail": "默认关闭调试模式，隐藏日志",
+          "page": "系统日志排查",
+          "path": "system/logs"
         },
         {
-          "label": "确认边界",
-          "detail": "核对获准镜像、认证方式和模型出口",
-          "page": "Agent CLI 接入",
-          "path": "agent-cli"
+          "label": "排查日志",
+          "detail": "开启调试模式查看脱敏记录",
+          "page": "系统日志排查",
+          "path": "system/logs"
         },
         {
           "label": "检查更新",
-          "detail": "对照批准清单，确认后验证版本和模型",
-          "page": "Agent CLI 接入",
-          "path": "agent-cli"
+          "detail": "核对当前版本和签名清单",
+          "page": "系统设置",
+          "path": "settings"
         },
         {
-          "label": "追踪变更",
-          "detail": "检查更新记录，复核新修订是否生效",
-          "page": "安全审计",
-          "path": "system/security/audits"
+          "label": "二次确认",
+          "detail": "核对镜像摘要和重启提示",
+          "page": "系统更新",
+          "path": "system/updates"
         }
       ],
-      "recordings": {}
+      "recordings": {
+        "desktop": {
+          "light": {
+            "src": "update-desktop-light.mp4",
+            "poster": "update-desktop-light.webp",
+            "animation": "update-desktop-light-loop.webp",
+            "width": 1440,
+            "height": 810,
+            "starts": [0, 1.538, 5.525, 10.554]
+          },
+          "dark": {
+            "src": "update-desktop-dark.mp4",
+            "poster": "update-desktop-dark.webp",
+            "animation": "update-desktop-dark-loop.webp",
+            "width": 1440,
+            "height": 810,
+            "starts": [0, 1.537, 5.55, 10.642]
+          }
+        },
+        "mobile": {
+          "light": {
+            "src": "update-mobile-light.mp4",
+            "poster": "update-mobile-light.webp",
+            "animation": "update-mobile-light-loop.webp",
+            "width": 390,
+            "height": 720,
+            "starts": [0, 1.543, 5.537, 11.303]
+          },
+          "dark": {
+            "src": "update-mobile-dark.mp4",
+            "poster": "update-mobile-dark.webp",
+            "animation": "update-mobile-dark-loop.webp",
+            "width": 390,
+            "height": 720,
+            "starts": [0, 1.563, 5.574, 11.662]
+          }
+        }
+      }
     }
   ]
 }

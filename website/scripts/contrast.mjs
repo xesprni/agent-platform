@@ -46,6 +46,11 @@ export async function contrast(page) {
     );
     const input = document.querySelector("textarea");
     return {
+      brand: Math.min(
+        ...[...document.querySelectorAll(".brand svg")].map((mark) =>
+          ratio(getComputedStyle(mark).fill, background(mark)),
+        ),
+      ),
       body: ratio(root.color, root.backgroundColor),
       muted: ratio(token("muted"), token("wash")),
       emphasis: ratio(token("primary"), token("paper")),
@@ -59,7 +64,7 @@ export async function contrast(page) {
   });
   for (const [key, value] of Object.entries(values)) {
     assert(
-      value >= (["control", "track", "focus"].includes(key) ? 3 : 4.5),
+      value >= (["control", "track", "focus", "brand"].includes(key) ? 3 : 4.5),
       key + " " + value,
     );
     values[key] = Number(value.toFixed(2));

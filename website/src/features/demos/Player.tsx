@@ -1,5 +1,11 @@
-/** 仅挂载已声明的真实录屏。媒体出错后卸载全部预览和链接，由用户触发重新加载。 */
-import { useEffect, useRef, useState, type ReactElement } from "react";
+/** 仅挂载已声明的真实录屏。弹窗媒体与主播放器分别处理加载失败和重试。 */
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ReactElement,
+  type RefObject,
+} from "react";
 import {
   Download,
   Expand,
@@ -15,9 +21,12 @@ import type { Recording, Scene } from "./scenes";
 import { usePlayback } from "./usePlayback";
 import "./player.css";
 
-interface PlayerProps {
+interface ClipProps {
   scene: Scene;
   clip: Recording;
+}
+interface PlayerProps extends ClipProps {
+  progress: RefObject<Map<string, number>>;
 }
 function clock(seconds: number): string {
   const value = Math.floor(seconds);
@@ -25,15 +34,25 @@ function clock(seconds: number): string {
     .map((n) => String(n).padStart(2, "0"))
     .join(":");
 }
-interface PreviewProps extends PlayerProps {
+interface PreviewProps extends ClipProps {
   pause: () => void;
-  fail: () => void;
 }
-function Preview({ scene, clip, pause, fail }: PreviewProps): ReactElement {
+function Preview({ scene, clip, pause }: PreviewProps): ReactElement {
+  const [failed, setFailed] = useState(false);
+  const [animate, setAnimate] = useState(false);
+  const fail = (): void => setFailed(true);
   const dialog = useRef<HTMLDialogElement>(null);
   const [source, setSource] = useState("");
   useEffect(() => {
-    if (!source || source !== clip.src) return;
+    if (!source || failed) return;
+    if (source === clip.animation) {
+      const motion = matchMedia("(prefers-reduced-motion: reduce)");
+      const stop = (): void => {
+        if (motion.matches) setAnimate(false);
+      };
+      motion.addEventListener("change", stop);
+      return () => motion.removeEventListener("change", stop);
+    }
     const media = dialog.current?.querySelector("video");
     if (!media) return;
     const visibility = (): void => {
@@ -44,9 +63,11 @@ function Preview({ scene, clip, pause, fail }: PreviewProps): ReactElement {
       document.removeEventListener("visibilitychange", visibility);
       media.pause();
     };
-  }, [source, clip.src]);
+  }, [source, clip.animation, failed]);
   function show(path: string): void {
     pause();
+    setFailed(false);
+    setAnimate(!matchMedia("(prefers-reduced-motion: reduce)").matches);
     setSource(path);
     dialog.current?.showModal();
   }
@@ -94,7 +115,13 @@ function Preview({ scene, clip, pause, fail }: PreviewProps): ReactElement {
               <X />
             </Button>
           </div>
-          {source && source === clip.src && (
+          {failed && (
+            <div role="alert">
+              <p>预览加载失败，请检查文件或网络连接。</p>
+              <Button onClick={() => setFailed(false)}>重试预览</Button>
+            </div>
+          )}
+          {!failed && source && source === clip.src && (
             <video
               src={source}
               muted
@@ -108,14 +135,19 @@ function Preview({ scene, clip, pause, fail }: PreviewProps): ReactElement {
               aria-label={scene.title}
             />
           )}
-          {source && source === clip.animation && (
-            <img
-              src={source}
-              width={clip.width}
-              height={clip.height}
-              alt={scene.title}
-              onError={fail}
-            />
+          {!failed && source && source === clip.animation && (
+            <>
+              <img
+                src={animate ? source : clip.poster}
+                width={clip.width}
+                height={clip.height}
+                alt={scene.title}
+                onError={fail}
+              />
+              <Button variant="ghost" onClick={() => setAnimate(!animate)}>
+                {animate ? "停止动图" : "播放动图"}
+              </Button>
+            </>
           )}
           {source && (
             <div className="media-row">
@@ -136,6 +168,7 @@ function Video({
   scene,
   clip,
   retry,
+  progress,
 }: PlayerProps & { retry: () => void }): ReactElement {
   const {
     video,
@@ -148,12 +181,12 @@ function Video({
     pause,
     seek,
     fail,
-  } = usePlayback();
+  } = usePlayback(scene.id, progress);
   const index = Math.max(
     0,
     clip.starts.filter((start) => start <= seconds).length - 1,
   );
-  const label = scene.steps[index].label;
+  const label = scene.steps[index]?.label ?? scene.title;
   const elapsed = clock(seconds),
     total = clock(duration);
   return (
@@ -235,7 +268,7 @@ function Video({
           </div>
           <div className="media-row">
             {ready ? (
-              <Preview scene={scene} clip={clip} pause={pause} fail={fail} />
+              <Preview scene={scene} clip={clip} pause={pause} />
             ) : (
               <span>正在读取录屏…</span>
             )}

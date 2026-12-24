@@ -1,4 +1,5 @@
 /** 验收本地预览与录制的边界条件。只使用独立的回环服务和空白浏览器，绝不调用录制入口。 */
+import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { access, symlink, unlink } from "node:fs/promises";
 import { randomUUID } from "node:crypto";
@@ -6,6 +7,7 @@ import { resolve } from "node:path";
 import { parsePort, preview } from "./preview.mjs";
 import { options, withSession } from "./render.mjs";
 
+process.chdir(fileURLToPath(new URL("../", import.meta.url)));
 async function checkPreview() {
   for (const invalid of ["", "0", "9e3", "-1", "65536", "NaN", " 3000", "80px"])
     assert.throws(() => parsePort(invalid), RangeError);

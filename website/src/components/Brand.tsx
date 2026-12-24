@@ -16,7 +16,11 @@ export const company = "健豪企业咨询有限公司";
 export function Brand(): ReactElement {
   return (
     <a className="brand" href="#home">
-      <img src="./mark.svg" width="37" height="37" alt="" />
+      <svg viewBox="0 0 40 40" aria-hidden="true" fill="var(--primary)">
+        <path d="M2 13 20 3l18 10-8 4.6-10-5.5-10 5.5z" />
+        <path d="m2 19 8-4.5V24l6 3.5V17l8-4.5V32l-8 4.5L2 28z" />
+        <path d="m28 20 10-5.5v13L28 33z" />
+      </svg>
       {company}
     </a>
   );
@@ -78,7 +82,11 @@ export function Header({ mode, select }: HeaderProps): ReactElement {
         if (event.key === "Escape" && panel) dismiss();
       }}
       onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setPanel(null);
+        if (
+          event.relatedTarget &&
+          !event.currentTarget.contains(event.relatedTarget)
+        )
+          setPanel(null);
       }}
       onClick={(event) => {
         if (event.target instanceof Element && event.target.closest("a"))

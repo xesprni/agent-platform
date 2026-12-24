@@ -1,4 +1,4 @@
-/** 后续阶段专用。录制本机已整合平台的真实操作，登录过程不取帧。素材进入私有待审目录。 */
+/** 录制本机已整合平台的真实操作，登录过程不取帧。素材进入私有待审目录。 */
 import { execFile } from "node:child_process";
 import {
   mkdir,
@@ -24,11 +24,11 @@ const catalog = JSON.parse(
 const frameRoot = join(root, ".frames");
 const pending = join(root, ".recordings");
 const devices = {
-  desktop: { width: 1440, height: 960 },
-  mobile: { width: 390, height: 844 },
+  desktop: { width: 1440, height: 810 },
+  mobile: { width: 390, height: 720 },
 };
 const run = promisify(execFile);
-const fps = 24;
+const fps = 12;
 /** 只允许本机测试实例，必须明确指定端型、场景和主题。 */
 export function options(args) {
   const { values } = parseArgs({
@@ -89,7 +89,7 @@ export async function withSession({ device, theme, headless = false }, task) {
       colorScheme: theme,
       isMobile: device === "mobile",
       hasTouch: device === "mobile",
-      deviceScaleFactor: device === "mobile" ? 2 : 1,
+      deviceScaleFactor: 1,
       serviceWorkers: "block",
       acceptDownloads: false,
     });
@@ -154,21 +154,29 @@ async function checkPage(page, config) {
   )
     throw new Error("请检查页面主题、登录状态与前台可见性");
 }
-/** 只读取浏览器真实帧。按实际采样间隔合成时间轴，避免慢机器产生加速录像。 */
-async function capture({ page, signal, temp, cancel }, config) {
-  await page.route("**/*", (route) => {
-    const target = new URL(route.request().url());
-    return target.origin === config.base.origin
-      ? route.continue()
-      : route.abort();
-  });
-  const response = await page.goto(
-    new URL(config.scene.steps[0].path, config.base).href,
-    { waitUntil: "domcontentloaded" },
+/** 只取真实可见帧，按采样间隔编码。交互模式由操作者登录。自动模式须预先登录，
+ * guide 仅在开始取帧后驱动页面，并在后续章节调用 mark，超时或操作失败时不输出成片。
+ */
+export async function capture({ page, signal, temp, cancel }, config, guide) {
+  const ready = await page.request.get(
+    new URL("health/ready", config.base).href,
+    { maxRedirects: 0 },
   );
-  if (!response?.ok()) throw new Error("未能打开真实平台入口");
-  signal.throwIfAborted();
-  await confirmStart(signal, cancel);
+  if (!ready.ok() || ready.headers()["x-platform-version"] !== catalog.version)
+    throw new Error("请检查本机平台就绪状态和版本");
+  // 只观察来源，不改写请求、响应或 SSE。专用浏览器随本次会话关闭。
+  page.context().on("request", (request) => {
+    if (new URL(request.url()).origin !== config.base.origin) cancel();
+  });
+  if (!guide) {
+    const response = await page.goto(
+      new URL(config.scene.steps[0].path, config.base).href,
+      { waitUntil: "domcontentloaded" },
+    );
+    if (!response?.ok()) throw new Error("未能打开真实平台入口");
+    signal.throwIfAborted();
+    await confirmStart(signal, cancel);
+  }
   await checkPage(page, config);
   await page.waitForFunction(() =>
     Array.from(document.images).every(
@@ -179,27 +187,48 @@ async function capture({ page, signal, temp, cancel }, config) {
   await page.evaluate(() => document.fonts.ready);
   const frames = [];
   const begin = performance.now();
-  const end = begin + config.seconds * 1000;
-  while (performance.now() < end) {
-    signal.throwIfAborted();
-    await checkPage(page, config);
-    const file = "frame-" + frames.length + ".jpg";
-    const time = performance.now();
-    await page.screenshot({
-      path: join(temp, file),
-      type: "jpeg",
-      quality: 95,
-      timeout: 5000,
-    });
-    await checkPage(page, config);
-    frames.push({ time, file });
-    await delay(
-      Math.max(0, 1000 / fps - (performance.now() - time)),
-      undefined,
-      { signal },
-    );
-  }
-  if (frames.length < 2) throw new Error("有效帧不足");
+  const deadline = begin + config.seconds * 1000;
+  const starts = [0];
+  let finished = false;
+  const mark = () => starts.push(Math.round(performance.now() - begin) / 1000);
+  const actions = guide?.(mark).then(
+    () => {
+      finished = true;
+    },
+    (error) => {
+      cancel();
+      throw error;
+    },
+  );
+  const sample = async () => {
+    while (!finished && performance.now() < deadline) {
+      signal.throwIfAborted();
+      await checkPage(page, config);
+      const file = "frame-" + frames.length + ".jpg";
+      const time = performance.now();
+      await page.screenshot({
+        path: join(temp, file),
+        type: "jpeg",
+        quality: 95,
+        timeout: 5000,
+      });
+      await checkPage(page, config);
+      frames.push({ time, file });
+      await delay(
+        Math.max(0, 1000 / fps - (performance.now() - time)),
+        undefined,
+        { signal },
+      );
+    }
+    if (guide && !finished) throw new Error("场景录制超过时限");
+  };
+  await Promise.all([sample(), actions]);
+  const end = performance.now();
+  if (
+    frames.length < 2 ||
+    (guide && starts.length !== config.scene.steps.length)
+  )
+    throw new Error("有效帧或章节不足");
   const lines = frames.flatMap(({ time, file }, index) => [
     "file " + file,
     "duration " +
@@ -225,12 +254,12 @@ async function capture({ page, signal, temp, cancel }, config) {
       "-an",
       "-c:v",
       "libx264",
-      "-r",
-      String(fps),
+      "-vf",
+      "fps=" + fps,
       "-pix_fmt",
       "yuv420p",
       "-crf",
-      "16",
+      "20",
       "-movflags",
       "+faststart",
       join(output, name + ".mp4"),
@@ -238,6 +267,8 @@ async function capture({ page, signal, temp, cancel }, config) {
     { cwd: temp, timeout: 240000, signal },
   );
   await copyFile(join(temp, frames[0].file), join(output, name + ".jpg"));
+  if (guide)
+    await writeFile(join(output, "chapters.json"), JSON.stringify(starts));
   signal.throwIfAborted();
   await mkdir(pending, { recursive: true, mode: 0o700 });
   const destination = join(pending, name + "-" + Date.now());
