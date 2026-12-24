@@ -42,6 +42,7 @@ import {
   ChatListPage,
   ChatConversationPage,
   AgentsPage,
+  BotsPage,
   AgentEditPage,
   SchedulesPage,
   ScheduleCreatePage,
@@ -273,6 +274,7 @@ export function applicationRoutes() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/agent-cli" element={<CliPage />} />
           <Route path="/agents" element={<ChatListPage />} />
+          <Route path="/bots" element={<BotsPage />} />
           <Route
             path="/agents/manage"
             element={<AgentsPage />}

@@ -41,6 +41,7 @@ export const navigation: NavigationGroup[] = [
     title: "工作空间",
     items: [
       { path: "/agents", title: "Agent 对话", icon: MessageSquare },
+      { path: "/bots", title: "助手团队", icon: Users },
       { path: "/agents/manage", title: "Agent 管理", icon: Bot },
       { path: "/agent-cli", title: "Agent CLI 接入", icon: Terminal, permission: "connections.manage" },
     ],

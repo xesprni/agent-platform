@@ -1,0 +1,218 @@
+/* 桌面三栏分别滚动，窄屏恢复文档流。 */
+.bot-grid {
+  display: grid;
+  grid-template-columns: minmax(160px, 18%) minmax(0, 1fr) minmax(310px, 30%);
+  flex: 1;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--surface);
+  overflow: hidden;
+}
+.bot-grid > * {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.bot-list,
+.bot-stack,
+.bot-record,
+.bot-turn,
+.bot-chat {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.bot-list {
+  padding: var(--space-3);
+  background: var(--surface-subtle);
+  border-right: 1px solid var(--border);
+  gap: var(--space-1);
+}
+.bot-list button {
+  height: auto;
+  min-height: 56px;
+  justify-content: flex-start;
+  text-align: left;
+  white-space: normal;
+  max-width: 100%;
+}
+.bot-list button[aria-pressed="true"] {
+  background: var(--accent-background);
+  color: var(--accent-foreground);
+}
+.bot-list small {
+  display: block;
+  margin-top: 4px;
+}
+.bot-list b,
+.bot-record[data-needs="true"] small {
+  color: var(--warning);
+}
+.bot-face {
+  display: inline-grid;
+  place-items: center;
+  min-width: 32px;
+  height: 32px;
+  padding-inline: 6px;
+  border-radius: 10px;
+  color: var(--primary-foreground);
+  background: var(--primary);
+  overflow: hidden;
+}
+.bot-face[data-color="success"] {
+  background: var(--success);
+  color: var(--surface);
+}
+.bot-face[data-color="info"] {
+  background: var(--info);
+  color: var(--surface);
+}
+.bot-face[data-color="warning"] {
+  background: var(--warning);
+  color: var(--surface);
+}
+.bot-between,
+.bot-row {
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.bot-between {
+  justify-content: space-between;
+}
+.bot-row > *,
+.bot-between > *,
+.bot-stack > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.bot-row > .field,
+.bot-row > input,
+.bot-row > .ui-input-shell {
+  flex: 1;
+  min-width: 80px;
+}
+.bot-grid h3,
+.bot-stack h3 {
+  font-size: 14px;
+  margin: 0;
+}
+.bot-grid p {
+  margin: 0;
+  white-space: pre-wrap;
+}
+.bot-grid small,
+.bot-welcome p {
+  color: var(--muted);
+}
+.bot-chat {
+  padding: var(--space-4);
+  gap: 0;
+}
+.bot-chat-head {
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.bot-chat-head > :first-child {
+  flex: 1;
+}
+.bot-feed {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding-block: var(--space-4);
+}
+.bot-welcome {
+  text-align: center;
+  margin: auto;
+  padding: var(--space-6);
+}
+.bot-feed > .bot-welcome {
+  margin-top: 12%;
+}
+.bot-welcome h2 {
+  font-size: 18px;
+  margin-block: var(--space-3);
+}
+.bot-turn,
+.bot-chain {
+  margin-bottom: var(--space-4);
+}
+.bot-user {
+  align-self: flex-end;
+  background: var(--accent-background);
+  border-radius: 12px;
+  padding: var(--space-3);
+  max-width: 90%;
+}
+.bot-chain,
+.bot-record[data-needs="true"] {
+  border-radius: 12px;
+  background: var(--surface-subtle);
+  padding: var(--space-3);
+}
+.bot-chain p {
+  margin-block: var(--space-2);
+}
+.bot-composer {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.bot-composer .bot-row > :last-child {
+  margin-left: auto;
+}
+.bot-composer .bot-row > :first-child {
+  max-width: 48%;
+}
+.bot-side {
+  border-left: 1px solid var(--border);
+  padding: var(--space-4);
+}
+.bot-stack .field {
+  margin-bottom: 0;
+}
+.bot-record {
+  border-bottom: 1px solid var(--border);
+  padding-block: var(--space-3);
+}
+@media (max-width: 1050px), (max-height: 639px) {
+  .bot-grid {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .bot-grid > * {
+    overflow: visible;
+    flex-shrink: 0;
+  }
+  .bot-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(145px, 100%), 1fr));
+    max-height: 220px;
+    overflow: auto;
+    border-right: none;
+  }
+  .bot-list button {
+    flex-shrink: 0;
+  }
+  .bot-side {
+    border-left: none;
+    border-top: 1px solid var(--border);
+  }
+  .bot-feed {
+    min-height: 180px;
+    max-height: 50vh;
+    flex: auto;
+  }
+  .bot-feed > .bot-welcome {
+    margin: 0;
+  }
+  .bot-grid button {
+    min-height: 44px;
+  }
+}

@@ -257,3 +257,4 @@ export const DestinationEditorPage = lazy(() =>
     default: module.DestinationEditorPage,
   })),
 );
+export const BotsPage = lazy(() => import("../features/bots/BotsPage"));
