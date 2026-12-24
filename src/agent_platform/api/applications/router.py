@@ -18,7 +18,7 @@ from agent_platform.modules.applications.schemas import (
 )
 from agent_platform.modules.applications.service import ApplicationService
 
-router = APIRouter(prefix="/admin/riskcenter/applications", tags=["应用"])
+router = APIRouter(prefix="/admin/platform/applications", tags=["应用"])
 
 
 def application_service(session: SessionDep, settings: SettingsDep) -> ApplicationService:

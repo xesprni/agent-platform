@@ -359,14 +359,14 @@ def test_simple_openapi_only_exposes_workflow_business_endpoints(token_settings)
     from agent_platform.api.app import create_app
 
     paths = create_app(token_settings).openapi()["paths"]
-    assert {path for path in paths if path.startswith("/rpc-api/riskcenter/")} == {
-        "/rpc-api/riskcenter/policies/{policy_id}/evaluations",
-        "/rpc-api/riskcenter/evaluations",
-        "/rpc-api/riskcenter/evaluations/{run_id}",
-        "/rpc-api/riskcenter/workflow-triggers/{uid}/invoke",
+    assert {path for path in paths if path.startswith("/rpc-api/platform/")} == {
+        "/rpc-api/platform/policies/{policy_id}/evaluations",
+        "/rpc-api/platform/evaluations",
+        "/rpc-api/platform/evaluations/{run_id}",
+        "/rpc-api/platform/workflow-triggers/{uid}/invoke",
     }
     assert not any(path.startswith("/open/v1") for path in paths)
     assert "/oauth/token" not in paths
-    assert "/admin/riskcenter/applications/policy-options" not in paths
-    assert "/admin/riskcenter/applications/{application_id}/grants" not in paths
-    assert "/admin/riskcenter/applications/{application_id}/budgets" not in paths
+    assert "/admin/platform/applications/policy-options" not in paths
+    assert "/admin/platform/applications/{application_id}/grants" not in paths
+    assert "/admin/platform/applications/{application_id}/budgets" not in paths

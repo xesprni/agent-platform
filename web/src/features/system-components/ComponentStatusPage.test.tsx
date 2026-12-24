@@ -34,7 +34,7 @@ const ready: SystemComponent = {
 const firstCheck = "2026-11-19T04:21:51Z";
 const nextCheck = "2026-11-19T04:22:06Z";
 const statusUrl =
-  "/admin/riskcenter/system/components?include_async_roles=true";
+  "/admin/platform/system/components?include_async_roles=true";
 const queueReadings = [
   { name: "control", pending: 0 },
   { name: "rule", pending: 19 },
@@ -184,7 +184,7 @@ it.each(["succeeded", "lost-receipt", "failed-refresh", "busy"] as const)(
       [
         [statusUrl, "GET"],
         [
-          "/admin/riskcenter/system/components/agent-persistence/initialize",
+          "/admin/platform/system/components/agent-persistence/initialize",
           "POST",
         ],
         ...(outcome === "failed-refresh" ? [[statusUrl, "GET"]] : []),

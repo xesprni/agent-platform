@@ -66,7 +66,7 @@ from agent_platform.shared.observability.contracts import ProcessRole
 from agent_platform.shared.observability.prometheus_http import HttpPrometheusMetrics
 
 
-class RiskApi(FastAPI):
+class PlatformApi(FastAPI):
     """鉴权后流式解析正文的入口仍从同一Pydantic模型导出完整协议。"""
 
     def openapi(self) -> dict[str, object]:
@@ -86,7 +86,7 @@ class RiskApi(FastAPI):
             "type": "http",
             "scheme": "bearer",
             "bearerFormat": "Application credential",
-            "description": "应用绑定的长期凭证；禁用立即失效，仅供/rpc-api/riskcenter接口。",
+            "description": "应用绑定的长期凭证；禁用立即失效，仅供/rpc-api/platform接口。",
         }
         return document
 
@@ -142,8 +142,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                     await dispatch.close()
                     await database.close()
 
-    app = RiskApi(
+    app = PlatformApi(
         title=ProductBrand.NAME,
+        summary="企业级 Agent 编排、对话与工作流决策平台",
+        description=(
+            "管理台通过 /admin/platform 管理 Agent、技能、知识库、CLI 连接、工作流、规则与运行证据。"
+            "Agent CLI 支持 API Key 和经批准的官方设备码登录，验版后显式更新。"
+            "规则引擎支持定时扫描、Kafka 与结果投递。"
+            "外部应用通过 /rpc-api/platform 提交决策请求并读取本应用结果。"
+            "两类身份独立授权。平台支持 MySQL 与 SQL Server 自动初始化。"
+        ),
         version="0.1.0",
         lifespan=lifespan,
         docs_url="/docs" if configuration.api_docs_enabled else None,

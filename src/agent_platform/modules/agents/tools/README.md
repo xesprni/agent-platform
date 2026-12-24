@@ -21,7 +21,7 @@
 | rules.diff / rules.publish | change_id |
 | rules.simulate | change_id、expected_revision、business_id、inputs |
 
-离线历史回放由 ReplayService 与 `/admin/riskcenter/replays` 提供；规则工具目录目前不新增独立 replay 工具。工具输入边界与返回值均为已验证 JSON，异常使用脱敏 DomainError，不输出底层 SQL 或凭据。
+离线历史回放由 ReplayService 与 `/admin/platform/replays` 提供；规则工具目录目前不新增独立 replay 工具。工具输入边界与返回值均为已验证 JSON，异常使用脱敏 DomainError，不输出底层 SQL 或凭据。
 
 `tests/integration/test_core.py` 验证并发重复工具调用只创建一个草稿、同 ID 改参冲突、人工审核不可伪造、Profile 范围、实时撤权、重复发布及模拟复用固定子 run。测试使用真实 MySQL 行锁与唯一约束。
 

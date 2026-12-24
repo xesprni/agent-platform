@@ -18,11 +18,12 @@
   overflow-wrap: anywhere;
 }
 .agent-cli .cli-preset {
-  grid-template-rows: auto auto 1fr auto;
+  display: flex;
+  flex-direction: column;
   align-items: start;
 }
 .agent-cli .cli-preset > :last-child {
-  justify-self: start;
+  margin-top: auto;
 }
 .agent-cli .cli-controls,
 .agent-cli .cli-heading {
@@ -32,6 +33,7 @@
   gap: var(--space-2);
 }
 .agent-cli .cli-heading {
+  align-self: stretch;
   justify-content: space-between;
 }
 .agent-cli .cli-row {
@@ -63,4 +65,35 @@
   .agent-cli .cli-presets {
     grid-template-columns: minmax(0, 1fr);
   }
+}
+.cli-badge {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--font-label);
+  padding: 2px 8px;
+  display: inline-block;
+}
+.cli-steps {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.cli-steps ol {
+  padding-left: var(--space-5);
+}
+.cli-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.cli-code code {
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+}
+
+.agent-cli .cli-region {
+  margin: var(--space-4) 0 var(--space-2);
+  font-size: var(--font-subtitle);
 }

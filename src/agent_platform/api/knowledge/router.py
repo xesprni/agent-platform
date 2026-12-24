@@ -17,7 +17,7 @@ from agent_platform.modules.knowledge.schemas import (
 from agent_platform.modules.knowledge.service import KnowledgeService
 from agent_platform.shared.schemas import JsonObject
 
-router = APIRouter(prefix="/admin/riskcenter/knowledge-bases", tags=["知识库"])
+router = APIRouter(prefix="/admin/platform/knowledge-bases", tags=["知识库"])
 Keyword = Annotated[str, Query(max_length=500)]
 Revision = Annotated[int | None, Query(ge=1)]
 

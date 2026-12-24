@@ -6,7 +6,7 @@ from agent_platform.api.dependencies import ActorDep, DatabaseDep
 from agent_platform.modules.history.report_contracts import HistoryReportDocument, HistoryReportPage
 from agent_platform.modules.history.reports import HistoryReportService
 
-router = APIRouter(prefix="/admin/riskcenter/history", tags=["历史分析报告"])
+router = APIRouter(prefix="/admin/platform/history", tags=["历史分析报告"])
 
 
 @router.get("/reports/{report_id}")

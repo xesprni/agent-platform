@@ -26,6 +26,7 @@ class CsrfView(BaseModel):
     """仅发送到可信同源的CSRF令牌。"""
 
     csrf_token: str
+    has_refresh_cookie: bool
 
 
 class Reauthenticated(BaseModel):

@@ -59,7 +59,7 @@ await worker.execute(run_id)
 
 ## 资产管理契约
 
-模型连接、MCP 连接和 Skill 的 `PATCH /admin/riskcenter/<资源>/{id}` 都要求 `expected_revision`。更新在资产行锁下检查 CAS，任意配置/启停/密钥修改都产生新 revision；旧 Agent 快照仍使用固定配置。`credential` 缺省或 null 表示保留，密钥非空时才加密替换，不提供隐式清空。历史版本、列表、详情和审计均不保存明文密钥，审计仅记录改动字段及轮换标记。
+模型连接、MCP 连接和 Skill 的 `PATCH /admin/platform/<资源>/{id}` 都要求 `expected_revision`。更新在资产行锁下检查 CAS，任意配置/启停/密钥修改都产生新 revision；旧 Agent 快照仍使用固定配置。`credential` 缺省或 null 表示保留，密钥非空时才加密替换，不提供隐式清空。历史版本、列表、详情和审计均不保存明文密钥，审计仅记录改动字段及轮换标记。
 
 - 模型连接可更新 `name/enabled/provider/base_url/model_ids/capabilities/credential`。
 - MCP 连接可更新 `name/enabled/url/transport/allowed_tools/credential`，空工具列表表示撤销全部能力。
@@ -97,14 +97,14 @@ Linux 有 machine-id 的主机沿用原有主机名、machine-id、boot-id 和 P
 消息与 checkpoint 在正常运行期间保留，不因为页面离开、运行终态或记忆 TTL 自动删除。`memory.retention_days` 只控制跨会话 Store 内容；读取与控制任务负责回收过期记忆。用户主动清理会话时，消息、事件、SDK checkpoint/pending writes 和该会话来源的 Store 记录通过同一持久清理状态机处理。
 
 ```http
-POST /admin/riskcenter/agent-threads/<thread-id>/purge
+POST /admin/platform/agent-threads/<thread-id>/purge
 Authorization: Bearer <当前所有者 token>
 Content-Type: application/json
 
 {"confirmed":true,"reason":"该会话已结束，清理对话内容并保留业务证据"}
 ```
 
-仅会话所有者且拥有 `read/execute` 权限可提交，必须没有 active run，所有历史 run 均为终态且 writer 已确认停止。等待人工、未知 Worker、恢复排队或其他活动运行均拒绝。返回 HTTP 202 只表示接受；`GET /admin/riskcenter/agent-threads/<thread-id>/purge` 返回持久状态和阶段，`PURGED/DONE` 才表示完成。其他身份不可查询进度。重复 POST 不重新开始、不替换原确认原因。
+仅会话所有者且拥有 `read/execute` 权限可提交，必须没有 active run，所有历史 run 均为终态且 writer 已确认停止。等待人工、未知 Worker、恢复排队或其他活动运行均拒绝。返回 HTTP 202 只表示接受；`GET /admin/platform/agent-threads/<thread-id>/purge` 返回持久状态和阶段，`PURGED/DONE` 才表示完成。其他身份不可查询进度。重复 POST 不重新开始、不替换原确认原因。
 
 - 接受事务持有 thread 行锁，立即置为 `PURGING`；普通消息、恢复和 Agent 明细入口返回 410，thread 列表隐藏该会话。清理不可取消，以免部分 SDK 状态已删除后恢复不完整的图。专用状态入口保留至墓碑态，调用方需保留清理目标 ID 轮询进度。
 - 控制 Worker 复用进程持久池调用 `AgentThreadPurgeWorker.sweep()`。整个 tick 最多十秒，SDK 单批默认八秒；扫描、清单、消息和事件均分批。独立清单表按 `(thread_id, kind, target_key)` 去重 checkpoint，避免把无限 key 列表放进 JSON 或一次全表载入内存。

@@ -8,7 +8,7 @@ from agent_platform.api.dependencies import ActorDep, SettingsDep
 from agent_platform.modules.policies.llm.contracts import LlmLimits, PolicyToolCatalog
 from agent_platform.modules.policies.llm.eligibility import PolicyToolEligibility
 
-router = APIRouter(prefix="/admin/riskcenter/policy-llm", tags=["策略 LLM"])
+router = APIRouter(prefix="/admin/platform/policy-llm", tags=["策略 LLM"])
 
 
 @router.get("/tools", response_model=PolicyToolCatalog)

@@ -56,13 +56,13 @@
         }
       },
       {
-        "id": "risk",
+        "id": "review",
         "kind": "ruleset",
         "bindings": {
           "amount": "nodes.feature.amount"
         },
         "config": {
-          "rule_ref": "risk.json",
+          "rule_ref": "review.json",
           "input_schema": {
             "type": "object",
             "properties": {
@@ -78,14 +78,14 @@
         "id": "result",
         "kind": "output",
         "bindings": {
-          "decision": "nodes.risk.decision"
+          "decision": "nodes.review.decision"
         }
       }
     ],
     "edges": []
   },
   "rules": {
-    "risk.json": {
+    "review.json": {
       "nodes": [
         {
           "id": "input",

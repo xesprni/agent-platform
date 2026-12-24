@@ -198,7 +198,7 @@ async def test_large_anonymous_body_rejected_before_full_consumption(auth_settin
         transport=httpx.ASGITransport(app), base_url="http://isolated"
     ) as client:
         result = await client.post(
-            "/admin/riskcenter/policies",
+            "/admin/platform/policies",
             content=body(),
             headers={"Content-Type": "application/json"},
         )
@@ -223,7 +223,7 @@ async def test_anonymous_scrape_exposes_samples_and_management_still_requires_lo
         assert "agent_platform_http_requests_total" in response.text
         assert 'route="/health/live"' in response.text
         assert "agent_platform_http_request_duration_seconds_bucket" in response.text
-        management = await client.get("/admin/riskcenter/system/components")
+        management = await client.get("/admin/platform/system/components")
         assert management.status_code == 401
         assert management.json()["error"]["code"] == "UNAUTHENTICATED"
         assert (await client.get("/docs")).status_code == 404
@@ -279,7 +279,7 @@ async def test_slow_body_hits_total_read_deadline(auth_settings):
         transport=httpx.ASGITransport(app), base_url="http://isolated"
     ) as client:
         response = await client.post(
-            "/admin/riskcenter/policies",
+            "/admin/platform/policies",
             content=body(),
             headers={"Content-Type": "application/json"},
         )
@@ -296,6 +296,6 @@ async def test_removed_namespaces_do_not_fall_back_to_business_routes(auth_setti
         assert (await client.post("/v1/auth/login", json={})).status_code == 404
         assert (await client.get("/openapi/evaluations")).status_code == 404
     operations = app.openapi()["paths"]
-    assert "/admin/riskcenter/auth/login" in operations
-    assert "/rpc-api/riskcenter/evaluations" in operations
+    assert "/admin/platform/auth/login" in operations
+    assert "/rpc-api/platform/evaluations" in operations
     assert not any(path.startswith("/v1/") or path.startswith("/openapi/") for path in operations)

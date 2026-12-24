@@ -4,7 +4,7 @@ from collections.abc import AsyncGenerator, AsyncIterator
 from typing import Annotated
 
 from anyio import CancelScope
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from fastapi.responses import StreamingResponse
 from starlette.types import Receive, Scope, Send
 
@@ -20,14 +20,17 @@ from agent_platform.modules.agent_cli.contracts import (
     CliProgress,
     CliReceipt,
     CliRevision,
+    CliRotateKey,
     CliToggle,
     CliUpgrade,
+    LoginRequest,
+    LoginView,
 )
 from agent_platform.modules.agent_cli.service import CliService
 from agent_platform.modules.audit.http_rejection import record_http_rejection
 from agent_platform.shared.contracts import DomainError
 
-router = APIRouter(prefix="/admin/riskcenter/agent-cli", tags=["Agent CLI"])
+router = APIRouter(prefix="/admin/platform/agent-cli", tags=["Agent CLI"])
 
 
 def service(request: Request, session: SessionDep, settings: SettingsDep) -> CliService:
@@ -146,3 +149,41 @@ async def enabled(
 ) -> CliConnection:
     """按预期修订启停租户范围的 CLI 连接。"""
     return await cli.toggle(asset_id, command, actor)
+
+
+@router.post("/connections/{asset_id}/api-key")
+async def replace_key(
+    asset_id: str, command: CliRotateKey, cli: ServiceDep, actor: ActorDep
+) -> CliReceipt:
+    """验证并替换 API Key，旧认证立即失效。"""
+    return await cli.rotate_key(asset_id, command, actor)
+
+
+@router.post("/logins", status_code=201)
+async def begin_login(
+    command: LoginRequest, cli: ServiceDep, actor: ActorDep, response: Response
+) -> LoginView:
+    """发起限时官方设备码登录，不接收回调、口令或令牌。"""
+    response.headers["Cache-Control"] = "no-store"
+    return await cli.begin(command, actor)
+
+
+@router.get("/logins/{login_id}")
+async def poll_login(
+    login_id: str, cli: ServiceDep, actor: ActorDep, response: Response
+) -> LoginView:
+    """仅原管理台会话可读取挑战和验证状态。"""
+    response.headers["Cache-Control"] = "no-store"
+    return await cli.poll(login_id, actor)
+
+
+@router.delete("/logins/{login_id}", status_code=204)
+async def cancel_login(login_id: str, cli: ServiceDep, actor: ActorDep) -> None:
+    """取消等待并销毁隔离环境。"""
+    await cli.cancel(login_id, actor)
+
+
+@router.post("/logins/{login_id}/finish")
+async def finish_login(login_id: str, cli: ServiceDep, actor: ActorDep) -> CliReceipt:
+    """一次性消费验证结果，创建草稿或替换目标连接的当前凭据。"""
+    return await cli.finish(login_id, actor)

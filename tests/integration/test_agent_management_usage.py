@@ -510,15 +510,15 @@ async def test_http_management_usage_requires_live_identity_and_keeps_unknown(en
             headers={"Authorization": "Bearer " + key["api_key"]},
         ) as client,
     ):
-        response = await client.get(f"/admin/riskcenter/agent-runs/{claim.run_id}/usage")
+        response = await client.get(f"/admin/platform/agent-runs/{claim.run_id}/usage")
         assert response.status_code == 200, response.text
         result = response.json()
         assert result["reported_total_tokens"] is None and result["coverage"] == "complete"
         assert result["attempts"][0]["outcome"] == "FAILED" and result["human_wait_intervals"] == []
-        assert (await client.get(f"/admin/riskcenter/agents/{profile['id']}/runs?limit=1")).json()["total"] == 1
-        version = (await client.get(f"/admin/riskcenter/agents/{profile['id']}/versions/1")).json()
+        assert (await client.get(f"/admin/platform/agents/{profile['id']}/runs?limit=1")).json()["total"] == 1
+        version = (await client.get(f"/admin/platform/agents/{profile['id']}/versions/1")).json()
         copied = await client.post(
-            f"/admin/riskcenter/agents/{profile['id']}/copies",
+            f"/admin/platform/agents/{profile['id']}/copies",
             json={
                 "source_revision": 1,
                 "expected_source_digest": version["digest"],
@@ -527,25 +527,25 @@ async def test_http_management_usage_requires_live_identity_and_keeps_unknown(en
         )
         assert copied.status_code == 201 and not copied.json()["enabled"]
         enabled = await client.post(
-            f"/admin/riskcenter/agents/{profile['id']}/enabled",
+            f"/admin/platform/agents/{profile['id']}/enabled",
             json={"expected_revision": 1, "enabled": False, "reason": "本机HTTP合成停用验证"},
         )
         assert enabled.status_code == 200 and enabled.json()["active_revision"] == 1
-        diff = await client.get(f"/admin/riskcenter/agents/{profile['id']}/diff?from_revision=1&to_revision=2")
+        diff = await client.get(f"/admin/platform/agents/{profile['id']}/diff?from_revision=1&to_revision=2")
         assert diff.status_code == 200 and diff.json()["changes"] == []
         async with database.sessions.begin() as session:
             identity = await session.get(Identity, actor.internal_id)
             identity.permissions = [Permission.READ]
         denied = await client.post(
-            f"/admin/riskcenter/agents/{profile['id']}/enabled",
+            f"/admin/platform/agents/{profile['id']}/enabled",
             json={"expected_revision": 2, "enabled": True, "reason": "撤权不得改变资源状态"},
         )
         assert denied.status_code == 403
-        assert (await client.get(f"/admin/riskcenter/agent-runs/{claim.run_id}/usage")).status_code == 200
+        assert (await client.get(f"/admin/platform/agent-runs/{claim.run_id}/usage")).status_code == 200
         async with database.sessions.begin() as session:
             identity = await session.get(Identity, actor.internal_id)
             identity.enabled = False
-        assert (await client.get(f"/admin/riskcenter/agent-runs/{claim.run_id}/usage")).status_code in {401, 403}
+        assert (await client.get(f"/admin/platform/agent-runs/{claim.run_id}/usage")).status_code in {401, 403}
 
 
 async def test_terminal_cancellation_observation_and_partial_historical_coverage(environment):

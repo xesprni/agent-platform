@@ -45,7 +45,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) => {
-      if (url === "/admin/riskcenter/agent-threads" && options?.method === "POST") {
+      if (url === "/admin/platform/agent-threads" && options?.method === "POST") {
         writes.push(JSON.parse(String(options.body)));
         return Response.json({
           id: "thread",
@@ -66,9 +66,9 @@ beforeEach(() => {
         return Response.json({ id: "run", status: "QUEUED" });
       if (url.includes("/versions?"))
         return Response.json({ items: [], total: 0 });
-      if (url.startsWith("/admin/riskcenter/agents?"))
+      if (url.startsWith("/admin/platform/agents?"))
         return Response.json({ items: [agent], total: 100 });
-      if (url === "/admin/riskcenter/agents/p") return Response.json(agent);
+      if (url === "/admin/platform/agents/p") return Response.json(agent);
       if (new URL(url, "http://localhost").pathname.endsWith("/messages/page"))
         return Response.json(
           agentMessagePageFixture({ items: [], total: 0 }, url),
@@ -242,11 +242,11 @@ it("目录启停提交后刷新失败保留确认和原因，同次重试仅GET�
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) => {
-      if (url === "/admin/riskcenter/agents/p/enabled" && options?.method === "POST") {
+      if (url === "/admin/platform/agents/p/enabled" && options?.method === "POST") {
         stateWrites++;
         return Response.json({ ...agent, enabled: false, revision: 3 });
       }
-      if (url.startsWith("/admin/riskcenter/agents?") && stateWrites && failRead)
+      if (url.startsWith("/admin/platform/agents?") && stateWrites && failRead)
         throw new TypeError("目录刷新失败");
       return original(url, options);
     }),
@@ -256,14 +256,14 @@ it("目录启停提交后刷新失败保留确认和原因，同次重试仅GET�
     await screen.findByRole("switch", { name: "已发布工作台启用状态" }),
   );
   fireEvent.change(screen.getByLabelText("启停原因"), {
-    target: { value: "暂停新增风险评估" },
+    target: { value: "暂停新增决策评估" },
   });
   fireEvent.click(screen.getByRole("button", { name: "确认停用" }));
   await screen.findByText(/操作已提交，但状态刷新失败/);
   expect(
     screen.getByRole("alertdialog", { name: "停用 Agent" }),
   ).toBeInTheDocument();
-  expect(screen.getByLabelText("启停原因")).toHaveValue("暂停新增风险评估");
+  expect(screen.getByLabelText("启停原因")).toHaveValue("暂停新增决策评估");
   expect(screen.getAllByText(/目录刷新失败/)).toHaveLength(1);
   failRead = false;
   fireEvent.click(screen.getByRole("button", { name: "确认停用" }));
@@ -431,11 +431,11 @@ it("目录创建弹窗取消零写入，创建后定位完整编辑页并保留�
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) => {
-      if (url === "/admin/riskcenter/agents" && options?.method === "POST") {
+      if (url === "/admin/platform/agents" && options?.method === "POST") {
         writes.push(JSON.parse(String(options.body)));
         return Response.json({ ...agent, id: "new" });
       }
-      if (url === "/admin/riskcenter/agents/new")
+      if (url === "/admin/platform/agents/new")
         return Response.json({ ...agent, id: "new" });
       return original(url, options);
     }),
@@ -489,12 +489,12 @@ it("保存成功但权威重读失败只重读，保留单次PATCH并在当前�
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) => {
-      if (url === "/admin/riskcenter/agents/p" && options?.method === "PATCH") {
+      if (url === "/admin/platform/agents/p" && options?.method === "PATCH") {
         saved = true;
         writes.push(JSON.parse(String(options.body)));
         return Response.json({ ...agent, name: "新名称", revision: 3 });
       }
-      if (url === "/admin/riskcenter/agents/p" && saved && failRead)
+      if (url === "/admin/platform/agents/p" && saved && failRead)
         throw new TypeError("权威读取失败");
       return original(url, options);
     }),
@@ -517,7 +517,7 @@ it("保存成功但权威重读失败只重读，保留单次PATCH并在当前�
   expect(writes).toHaveLength(1);
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   await act(() => router.navigate("/agents"));
-  await screen.findByRole("heading", { name: "Agent管理" });
+  await screen.findByRole("heading", { name: "Agent 管理" });
   expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
 });
 
@@ -526,7 +526,7 @@ it("Skill选择层取消不改配置，应用后仍由配置保存的dirty保护
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) => {
-      if (url.startsWith("/admin/riskcenter/skills?"))
+      if (url.startsWith("/admin/platform/skills?"))
         return Response.json({
           items: [{ id: "s", name: "分析方法", revision: 2, enabled: true }],
           total: 1,
@@ -632,7 +632,7 @@ it("旧配置元数据可读但不能编辑、启用或进入正式对话，没�
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) =>
-      url === "/admin/riskcenter/agents/p"
+      url === "/admin/platform/agents/p"
         ? Response.json({
             ...agent,
             enabled: false,
@@ -677,7 +677,7 @@ it("在对话卡片指定审核记录后保护返回导航并保留输入", asyn
           ],
           total: 1,
         });
-      if (url === "/admin/riskcenter/agent-runs/run")
+      if (url === "/admin/platform/agent-runs/run")
         return Response.json({
           id: "run",
           status: "WAITING_APPROVAL",
@@ -721,7 +721,7 @@ it("新建使用推荐输出预算，历史草稿可保存到新上限并保留�
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) => {
-      if (url === "/admin/riskcenter/agents/p" && options?.method === "PATCH") {
+      if (url === "/admin/platform/agents/p" && options?.method === "PATCH") {
         writes.push(JSON.parse(String(options.body)));
         agent = {
           ...agent,
@@ -730,7 +730,7 @@ it("新建使用推荐输出预算，历史草稿可保存到新上限并保留�
         };
         return Response.json(agent);
       }
-      if (url.startsWith("/admin/riskcenter/model-connections"))
+      if (url.startsWith("/admin/platform/model-connections"))
         return Response.json({ items: [], total: 0 });
       return original(url, options);
     }),

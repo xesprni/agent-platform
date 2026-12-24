@@ -210,7 +210,7 @@ async def test_generic_requires_new_policy_id_without_changing_legacy_or_replay_
     assert loaded.business_id is None and loaded.inputs == {"original": True}
 
 
-async def test_http_latest_route_validation_and_sensitive_evidence_remain_separate(core) -> None:
+async def test_http_latest_route_validation_and_sensitive_evidence_remain_separate(core, monkeypatch) -> None:
     database, settings, actor = core
     policy, _ = await published(core)
     key_admin = await persisted_actor(
@@ -238,31 +238,37 @@ async def test_http_latest_route_validation_and_sensitive_evidence_remain_separa
         body = request(policy.scenario).model_dump(mode="json")
         absent = dict(body)
         absent.pop("business_id")
-        assert (await client.post("/admin/riskcenter/risk/evaluations", json=absent)).status_code == 422
-        accepted = await client.post("/admin/riskcenter/risk/evaluations", json=body)
+        assert (await client.post("/admin/platform/evaluations", json=absent)).status_code == 422
+        accepted = await client.post("/admin/platform/evaluations", json=body)
         assert accepted.status_code == 202 and accepted.json()["business_id"] == "Order-0007"
         run_id = accepted.json()["id"]
         client.headers["Authorization"] = "Bearer " + str(read_key["api_key"])
         parameters = {"scenario": policy.scenario, "business_id": "Order-0007"}
-        latest = await client.get("/admin/riskcenter/risk/evaluations/latest", params=parameters)
+        # 管理台只接受人工会话。先验证服务身份被拒，再对真实人工会话收窄权限测试证据边界。
+        from agent_platform.modules.identity.schemas import HumanPermissions
+
+        assert (await client.get("/admin/platform/evaluations/latest", params=parameters)).status_code == 403
+        client.headers["Authorization"] = "Bearer " + str(key["api_key"])
+        monkeypatch.setattr(HumanPermissions, "STANDARD", frozenset({Permission.READ}))
+        latest = await client.get("/admin/platform/evaluations/latest", params=parameters)
         assert latest.status_code == 200 and latest.json()["id"] == run_id
-        history = await client.get("/admin/riskcenter/risk/evaluations", params=parameters)
+        history = await client.get("/admin/platform/evaluations", params=parameters)
         assert history.status_code == 200 and history.json()["total"] == 1
         assert "bundle" not in latest.json() and "inputs" not in latest.json()
-        assert (await client.get(f"/admin/riskcenter/runs/{run_id}/trace")).status_code == 403
+        assert (await client.get(f"/admin/platform/runs/{run_id}/trace")).status_code == 403
         assert (
-            await client.get("/admin/riskcenter/risk/evaluations/latest", params={"scenario": policy.scenario})
+            await client.get("/admin/platform/evaluations/latest", params={"scenario": policy.scenario})
         ).status_code == 422
         assert (
-            await client.get("/admin/riskcenter/risk/evaluations", params={**parameters, "limit": 101})
+            await client.get("/admin/platform/evaluations", params={**parameters, "limit": 101})
         ).status_code == 422
         assert (
             await client.get(
-                "/admin/riskcenter/risk/evaluations/latest", params={**parameters, "business_id": "missing"}
+                "/admin/platform/evaluations/latest", params={**parameters, "business_id": "missing"}
             )
         ).status_code == 404
         general = await client.get(
-            "/admin/riskcenter/runs", params={"business_id": "Order-0007", "policy_id": policy.uid}
+            "/admin/platform/runs", params={"business_id": "Order-0007", "policy_id": policy.uid}
         )
         assert general.status_code == 200 and general.json()["total"] == 1
     async with database.sessions() as session:
@@ -288,7 +294,7 @@ async def test_workflow_trace_links_fixed_input_nodes_and_result_to_one_run(core
             headers={"Authorization": "Bearer " + token},
         ) as client,
     ):
-        trace = await client.get(f"/admin/riskcenter/runs/{run_id}/trace")
+        trace = await client.get(f"/admin/platform/runs/{run_id}/trace")
         assert trace.status_code == 200
         workflow = trace.json()["workflow"]
         assert workflow["input"]["data"] == command.data
@@ -309,7 +315,7 @@ async def test_workflow_trace_links_fixed_input_nodes_and_result_to_one_run(core
                 result=outcome.result, trace=outcome.trace, bundle_digest=outcome.bundle_digest
             ),
         )
-        completed = await client.get(f"/admin/riskcenter/runs/{run_id}/trace")
+        completed = await client.get(f"/admin/platform/runs/{run_id}/trace")
         assert completed.status_code == 200
         evidence = completed.json()
         assert evidence["run_id"] == run_id

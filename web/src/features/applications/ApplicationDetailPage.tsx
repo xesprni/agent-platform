@@ -171,10 +171,10 @@ function Editor({
           <CodeBlock
             language="text"
             text={
-              "Authorization: Bearer <应用凭证>\n\nPOST /rpc-api/riskcenter/policies/<policy_id>/evaluations\nGET /rpc-api/riskcenter/evaluations\nGET /rpc-api/riskcenter/evaluations/<run_id>"
+              "Authorization: Bearer <应用凭证>\n\nPOST /rpc-api/platform/policies/<policy_id>/evaluations\nGET /rpc-api/platform/evaluations\nGET /rpc-api/platform/evaluations/<run_id>"
             }
           />
-          <p>凭证仅用于 /rpc-api/riskcenter 接口，结果查询只返回本应用的正式运行。</p>
+          <p>凭证仅用于 /rpc-api/platform 接口，结果查询只返回本应用的正式运行。</p>
           {auth.can("security.audit.read") && (
             <Link
               to={`/system/security/audits?application_id=${encodeURIComponent(application.id)}`}

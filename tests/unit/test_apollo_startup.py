@@ -16,10 +16,10 @@ from agent_platform.entrypoints import apollo_start
 STARTUP = {
     "APOLLO_ENABLED": "true",
     "APOLLO_CONFIGSERVICE": "https://apollo.invalid",
-    "APOLLO_APP_ID": "risk-test",
+    "APOLLO_APP_ID": "platform-test",
 }
 URLS = {
-    "AGENT_PLATFORM_DATABASE_URL": "mysql+asyncmy://tester:sample@mysql.invalid/risk",
+    "AGENT_PLATFORM_DATABASE_URL": "mysql+asyncmy://tester:sample@mysql.invalid/review",
     "AGENT_PLATFORM_REDIS_URL": "redis://redis.invalid/0",
 }
 
@@ -56,7 +56,7 @@ def test_enabled_without_endpoint_stops_before_network():
 
     with httpx.Client(transport=httpx.MockTransport(unexpected)) as client:
         with pytest.raises(ApolloConfigError, match="必须设置 APOLLO_CONFIGSERVICE"):
-            runtime_environment({"APOLLO_ENABLED": "true", "APOLLO_APP_ID": "risk-test"}, client)
+            runtime_environment({"APOLLO_ENABLED": "true", "APOLLO_APP_ID": "platform-test"}, client)
 
 
 def test_default_namespace_and_signed_request():
@@ -72,12 +72,12 @@ def test_default_namespace_and_signed_request():
 
     (request,) = requests
     assert request.method == "GET"
-    assert str(request.url) == "https://apollo.invalid/configs/risk-test/default/application"
+    assert str(request.url) == "https://apollo.invalid/configs/platform-test/default/application"
     timestamp = request.headers["Timestamp"]
     assert timestamp.isdigit() and len(timestamp) == 13
     signed_data = timestamp.encode() + b"\n" + request.url.raw_path
     signature = base64.b64encode(hmac.digest(access_key.encode(), signed_data, "sha1")).decode()
-    assert request.headers["Authorization"] == f"Apollo risk-test:{signature}"
+    assert request.headers["Authorization"] == f"Apollo platform-test:{signature}"
     assert result["AGENT_PLATFORM_DATABASE_URL"] == URLS["AGENT_PLATFORM_DATABASE_URL"]
     assert result["AGENT_PLATFORM_REDIS_URL"] == URLS["AGENT_PLATFORM_REDIS_URL"]
     assert result["AGENT_PLATFORM_LOCAL_DEV_SKIP_MFA"] == "false"
@@ -103,7 +103,7 @@ def test_process_then_first_namespace_wins_and_only_project_keys_are_loaded():
     }
     releases = {
         "application": {
-            "AGENT_PLATFORM_DATABASE_URL": "mysql+asyncmy://tester@other.invalid/risk",
+            "AGENT_PLATFORM_DATABASE_URL": "mysql+asyncmy://tester@other.invalid/review",
             "AGENT_PLATFORM_BOOTSTRAP_TENANT_ID": "tenant-app",
             "AGENT_PLATFORM_ENVIRONMENT": "STAGING",
             "PATH": "/unused",
@@ -124,8 +124,8 @@ def test_process_then_first_namespace_wins_and_only_project_keys_are_loaded():
         result = runtime_environment(environment, client)
 
     assert sorted(paths) == [
-        "/configs/risk-test/release/application",
-        "/configs/risk-test/release/shared",
+        "/configs/platform-test/release/application",
+        "/configs/platform-test/release/shared",
     ]
     assert result["AGENT_PLATFORM_BOOTSTRAP_TENANT_ID"] == "tenant-app"
     assert result["AGENT_PLATFORM_ENVIRONMENT"] == "STAGING"

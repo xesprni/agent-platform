@@ -37,7 +37,7 @@ from agent_platform.modules.agents.usage_contracts import AgentRunHistoryPage
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.modules.runs.models import RunStatus
 
-router = APIRouter(prefix="/admin/riskcenter/agents", tags=["Agent 配置"])
+router = APIRouter(prefix="/admin/platform/agents", tags=["Agent 配置"])
 
 
 @router.post("/{profile_id}/prompt-preview")

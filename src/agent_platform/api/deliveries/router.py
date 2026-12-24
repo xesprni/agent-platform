@@ -24,7 +24,7 @@ from agent_platform.modules.deliveries.schemas import (
 from agent_platform.modules.deliveries.service import DeliveryDefaults, DeliveryService
 from agent_platform.modules.identity.schemas import Permission
 
-router = APIRouter(prefix="/admin/riskcenter/deliveries", tags=["结果投递"])
+router = APIRouter(prefix="/admin/platform/deliveries", tags=["结果投递"])
 
 
 @router.get("", response_model=PageResponse[DeliverySummary])

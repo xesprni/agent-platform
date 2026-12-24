@@ -365,6 +365,20 @@ const defaultTheme =
 const cliInput = schema.components.schemas.CliConnect.properties;
 const cliConstraints = {
   ids: schema.components.schemas.CliId.enum,
+  modes: schema.components.schemas.AuthMode.enum,
+  phases: schema.components.schemas.LoginPhase.enum,
+  verificationUrls: schema.components.schemas.VerificationUrl.enum,
+  // FastAPI 序列化 OpenAPI 时省略空值，所有非设备预设必须显式生成 null。
+  verificationUrlsByCli: Object.fromEntries(
+    schema.components.schemas.CliId.enum.map((id) => [
+      id,
+      schema.components.schemas.CliPreset.properties.verification_url[
+        "x-verification-urls-by-cli"
+      ][id] ?? null,
+    ]),
+  ),
+  regions: schema.components.schemas.CliPreset.properties.region.enum,
+  codePattern: schema.components.schemas.LoginView.properties.user_code.anyOf[0].pattern,
   states: schema.components.schemas.CliState.enum,
   modelPattern: cliInput.model_id.pattern,
   modelLength: cliInput.model_id.maxLength,

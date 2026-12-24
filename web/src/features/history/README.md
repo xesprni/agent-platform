@@ -4,7 +4,7 @@
 
 ## 入口与数据流
 
-- `HistoryReportPage`：`/history/reports/:id` 本人报告路由，读取 `/admin/riskcenter/history/reports/{id}`。
+- `HistoryReportPage`：`/history/reports/:id` 本人报告路由，读取 `/admin/platform/history/reports/{id}`。
 - `AgentRunReports`：Agent运行详情的按需入口，先读本人运行摘要列表，再显式选择正文。
 - `ReportArtifacts`：计划或本人运行的摘要列表，选中正文使用居中、有界的阅读窗，不在目录下追加完整报告；计划上下文始终使用 `/schedules/{id}/triggers/{id}/reports/{id}`，不能借通用run读取服务身份的私有会话。
 - `HistoryReportLoader`：按对象和来源卸载旧请求，权限不足不读取，身份不匹配响应拒绝，失败显示重试。

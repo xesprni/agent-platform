@@ -51,7 +51,7 @@ it("首次直接读取最新100条所在尾页，向上按游标补齐且不重�
     expect(result.current.data?.items.at(-1)?.id).toBe("m1200"),
   );
   expect(urls).toHaveLength(1);
-  expect(urls[0].pathname).toBe("/admin/riskcenter/agent-threads/thread/messages/page");
+  expect(urls[0].pathname).toBe("/admin/platform/agent-threads/thread/messages/page");
   expect(urls[0].searchParams.get("offset")).toBeNull();
   expect(urls[0].searchParams.get("limit")).toBe("100");
   const preserveAnchor = vi.fn();

@@ -12,7 +12,7 @@ from agent_platform.bootstrap.component_status import (
     SystemComponentStatus,
 )
 
-router = APIRouter(prefix="/admin/riskcenter/system/components", tags=["组件状态"])
+router = APIRouter(prefix="/admin/platform/system/components", tags=["组件状态"])
 
 
 def component_monitor(request: Request) -> ComponentMonitor:

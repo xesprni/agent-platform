@@ -46,10 +46,10 @@ ORM先投影octet_length，再通过CASE约束实际JSON取值；只读取graph.
 
 ## 读取与发现
 
-- GET /admin/riskcenter/history/reports/{report_id}：HistoryReportDocument，仅本人、同租户且父Profile当前仍可见/启用。已结束父运行无需仍持租约。
-- GET /admin/riskcenter/history/agent-runs/{run_id}/reports：本人真实Agent运行的HistoryReportPage，最多10条摘要，附truncated及limit；不加载statistics正文，用户无需从模型文字猜报告链接。
+- GET /admin/platform/history/reports/{report_id}：HistoryReportDocument，仅本人、同租户且父Profile当前仍可见/启用。已结束父运行无需仍持租约。
+- GET /admin/platform/history/agent-runs/{run_id}/reports：本人真实Agent运行的HistoryReportPage，最多10条摘要，附truncated及limit；不加载statistics正文，用户无需从模型文字猜报告链接。
 - 原计划报告追加artifacts与artifacts_truncated，保留result/drafts；最多10个HistoryReportReference，摘要集合最多16KiB。
-- GET /admin/riskcenter/schedules/{schedule_id}/triggers/{trigger_id}/reports/{report_id}：READ/EDIT/DATA_READ计划管理身份读取真实Trigger→Run→report关联产物，仍核验Profile可见/启用，不放宽普通Run、report或私有thread权限。
+- GET /admin/platform/schedules/{schedule_id}/triggers/{trigger_id}/reports/{report_id}：READ/EDIT/DATA_READ计划管理身份读取真实Trigger→Run→report关联产物，仍核验Profile可见/启用，不放宽普通Run、report或私有thread权限。
 
 没有报告HTTP写入口。读取与创建有审计。权限/身份撤销、来源或窗口错误、重复source、不同候选、未终态、摘要损坏均明确失败，不以空报告冒充成功。
 

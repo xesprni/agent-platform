@@ -149,14 +149,14 @@ async def test_policy_delete_keeps_history_and_idempotent_acceptance(core):
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app), base_url="http://test"
     ) as client:
-        default = await client.get("/admin/riskcenter/policies")
-        history = await client.get("/admin/riskcenter/policies?include_deleted=true")
-        detail = await client.get(f"/admin/riskcenter/policies/{policy.uid}")
+        default = await client.get("/admin/platform/policies")
+        history = await client.get("/admin/platform/policies?include_deleted=true")
+        detail = await client.get(f"/admin/platform/policies/{policy.uid}")
         assert default.json()["total"] == 0
         assert history.json()["total"] == 1
         assert detail.json()["deleted_at"] is not None
         missing_cas = await client.request(
-            "DELETE", f"/admin/riskcenter/policies/{policy.uid}", json={"reason": "缺少显式可空指针"}
+            "DELETE", f"/admin/platform/policies/{policy.uid}", json={"reason": "缺少显式可空指针"}
         )
         assert missing_cas.status_code == 422
 

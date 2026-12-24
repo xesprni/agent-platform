@@ -1369,6 +1369,15 @@
         "title": "ApplicationView",
         "type": "object"
       },
+      "AuthMode": {
+        "description": "仅标识已实现的官方交互。设备码流程不接收浏览器回调或授权码。",
+        "enum": [
+          "api_key",
+          "device_code"
+        ],
+        "title": "AuthMode",
+        "type": "string"
+      },
       "BeatActivity": {
         "description": "调度器实际使用的 tick 周期、租约时长，以及本进程最后一次确认入队的时间。",
         "properties": {
@@ -1789,7 +1798,7 @@
       },
       "CliConnect": {
         "additionalProperties": false,
-        "description": "只接受模型名称和独立凭据。版本用于确认，不能覆盖服务端选择。",
+        "description": "兼容现有 API Key 快速接入。",
         "properties": {
           "api_key": {
             "format": "password",
@@ -1823,11 +1832,11 @@
           }
         },
         "required": [
+          "api_key",
           "cli",
           "name",
           "model_id",
-          "version",
-          "api_key"
+          "version"
         ],
         "title": "CliConnect",
         "type": "object"
@@ -1836,8 +1845,15 @@
         "additionalProperties": false,
         "description": "当前租户的 CLI 模型连接，独立于已发布 Agent 固定的修订。",
         "properties": {
+          "auth_mode": {
+            "$ref": "#/components/schemas/AuthMode"
+          },
           "cli": {
             "$ref": "#/components/schemas/CliId"
+          },
+          "device_available": {
+            "title": "Device Available",
+            "type": "boolean"
           },
           "enabled": {
             "title": "Enabled",
@@ -1871,7 +1887,9 @@
           "version",
           "model_id",
           "revision",
-          "enabled"
+          "enabled",
+          "auth_mode",
+          "device_available"
         ],
         "title": "CliConnection",
         "type": "object"
@@ -1903,7 +1921,12 @@
           "gemini",
           "opencode",
           "cursor",
-          "aider"
+          "aider",
+          "qwen",
+          "kimi",
+          "codebuddy",
+          "iflow",
+          "trae"
         ],
         "title": "CliId",
         "type": "string"
@@ -1935,6 +1958,13 @@
         "additionalProperties": false,
         "description": "适配器目录及当前执行环境的非秘密信息。",
         "properties": {
+          "auth_modes": {
+            "items": {
+              "$ref": "#/components/schemas/AuthMode"
+            },
+            "title": "Auth Modes",
+            "type": "array"
+          },
           "cli": {
             "$ref": "#/components/schemas/CliId"
           },
@@ -1953,12 +1983,31 @@
             ],
             "title": "Credential"
           },
+          "device_available": {
+            "title": "Device Available",
+            "type": "boolean"
+          },
+          "device_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Device Model"
+          },
           "executable": {
             "title": "Executable",
             "type": "string"
           },
           "guidance": {
             "title": "Guidance",
+            "type": "string"
+          },
+          "login_hint": {
+            "title": "Login Hint",
             "type": "string"
           },
           "model_hint": {
@@ -1987,8 +2036,37 @@
             "title": "Name",
             "type": "string"
           },
+          "region": {
+            "enum": [
+              "国际",
+              "中国大陆"
+            ],
+            "title": "Region",
+            "type": "string"
+          },
           "state": {
             "$ref": "#/components/schemas/CliState"
+          },
+          "supported_versions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Supported Versions",
+            "type": "array"
+          },
+          "verification_url": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationUrl"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "x-verification-urls-by-cli": {
+              "codex": "https://auth.openai.com/codex/device",
+              "kimi": "https://www.kimi.com/code/authorize_device"
+            }
           },
           "version": {
             "anyOf": [
@@ -2010,7 +2088,14 @@
           "executable",
           "model_id",
           "credential",
+          "region",
+          "verification_url",
+          "supported_versions",
+          "device_model",
           "connectable",
+          "auth_modes",
+          "login_hint",
+          "device_available",
           "version"
         ],
         "title": "CliPreset",
@@ -2124,6 +2209,31 @@
         "title": "CliRevision",
         "type": "object"
       },
+      "CliRotateKey": {
+        "additionalProperties": false,
+        "description": "覆盖已有连接的凭据，验证失败保持原值。",
+        "properties": {
+          "api_key": {
+            "format": "password",
+            "maxLength": 4096,
+            "minLength": 1,
+            "title": "Api Key",
+            "type": "string",
+            "writeOnly": true
+          },
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "api_key",
+          "expected_revision"
+        ],
+        "title": "CliRotateKey",
+        "type": "object"
+      },
       "CliState": {
         "description": "本地发现不推断认证成功，只有实际推理回执可以证明可用。",
         "enum": [
@@ -2138,10 +2248,51 @@
         "title": "CliState",
         "type": "string"
       },
+      "CliTarget": {
+        "additionalProperties": false,
+        "description": "只接受连接名称和模型。版本用于确认，不能覆盖服务端选择。",
+        "properties": {
+          "cli": {
+            "$ref": "#/components/schemas/CliId"
+          },
+          "model_id": {
+            "maxLength": 96,
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}$",
+            "title": "Model Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "pattern": ".*\\S.*",
+            "title": "Name",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 96,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cli",
+          "name",
+          "model_id",
+          "version"
+        ],
+        "title": "CliTarget",
+        "type": "object"
+      },
       "CliToggle": {
         "additionalProperties": false,
         "description": "停用后禁止执行和升级，历史修订仍可查询。",
         "properties": {
+          "emergency_revoke": {
+            "default": false,
+            "title": "Emergency Revoke",
+            "type": "boolean"
+          },
           "enabled": {
             "title": "Enabled",
             "type": "boolean"
@@ -3789,10 +3940,15 @@
           "csrf_token": {
             "title": "Csrf Token",
             "type": "string"
+          },
+          "has_refresh_cookie": {
+            "title": "Has Refresh Cookie",
+            "type": "boolean"
           }
         },
         "required": [
-          "csrf_token"
+          "csrf_token",
+          "has_refresh_cookie"
         ],
         "title": "CsrfView",
         "type": "object"
@@ -7505,6 +7661,112 @@
           "session_expires_at"
         ],
         "title": "LoginComplete",
+        "type": "object"
+      },
+      "LoginPhase": {
+        "description": "仅已验证的登录可由原会话一次性提交。",
+        "enum": [
+          "starting",
+          "waiting",
+          "verifying",
+          "ready",
+          "failed"
+        ],
+        "title": "LoginPhase",
+        "type": "string"
+      },
+      "LoginRequest": {
+        "additionalProperties": false,
+        "description": "创建和续登互斥。已有连接的名称、版本、模型只能从当前修订读取。",
+        "properties": {
+          "connection_id": {
+            "anyOf": [
+              {
+                "maxLength": 36,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Connection Id"
+          },
+          "create": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CliTarget"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "expected_revision": {
+            "anyOf": [
+              {
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Revision"
+          }
+        },
+        "title": "LoginRequest",
+        "type": "object"
+      },
+      "LoginView": {
+        "additionalProperties": false,
+        "description": "无秘密的短期状态。URL 只允许完成设备码验证的固定页面。",
+        "properties": {
+          "guidance": {
+            "title": "Guidance",
+            "type": "string"
+          },
+          "login_id": {
+            "title": "Login Id",
+            "type": "string"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/LoginPhase"
+          },
+          "remaining_seconds": {
+            "title": "Remaining Seconds",
+            "type": "integer"
+          },
+          "user_code": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Z0-9]{4}-[A-Z0-9]{4}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Code"
+          },
+          "verification_url": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/VerificationUrl"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "login_id",
+          "phase",
+          "remaining_seconds",
+          "guidance"
+        ],
+        "title": "LoginView",
         "type": "object"
       },
       "MCPBinding": {
@@ -13639,7 +13901,7 @@
             "type": "integer"
           },
           "system_prompt": {
-            "default": "你是风控规则分析助手。基于证据分析，所有规则变更必须人工审核。",
+            "default": "你是企业协作助手。基于证据分析，所有规则变更必须人工审核。",
             "maxLength": 32000,
             "title": "System Prompt",
             "type": "string"
@@ -15146,6 +15408,13 @@
         "title": "ValidationError",
         "type": "object"
       },
+      "VerificationUrl": {
+        "enum": [
+          "https://auth.openai.com/codex/device",
+          "https://www.kimi.com/code/authorize_device"
+        ],
+        "type": "string"
+      },
       "VerifyMfaCommand": {
         "additionalProperties": false,
         "description": "完成已验证密码的短期挑战。",
@@ -15581,7 +15850,7 @@
     "securitySchemes": {
       "ApplicationBearer": {
         "bearerFormat": "Application credential",
-        "description": "应用绑定的长期凭证；禁用立即失效，仅供/rpc-api/riskcenter接口。",
+        "description": "应用绑定的长期凭证；禁用立即失效，仅供/rpc-api/platform接口。",
         "scheme": "bearer",
         "type": "http"
       },
@@ -15592,15 +15861,17 @@
     }
   },
   "info": {
-    "title": "AGENT-PLATFORM",
+    "description": "管理台通过 /admin/platform 管理 Agent、技能、知识库、CLI 连接、工作流、规则与运行证据。Agent CLI 支持 API Key 和经批准的官方设备码登录，验版后显式更新。规则引擎支持定时扫描、Kafka 与结果投递。外部应用通过 /rpc-api/platform 提交决策请求并读取本应用结果。两类身份独立授权。平台支持 MySQL 与 SQL Server 自动初始化。",
+    "summary": "企业级 Agent 编排、对话与工作流决策平台",
+    "title": "Agent Platform",
     "version": "0.1.0"
   },
   "openapi": "3.1.0",
   "paths": {
-    "/admin/riskcenter/accounts": {
+    "/admin/platform/accounts": {
       "get": {
         "description": "读取独立权限保护的账号目录。",
-        "operationId": "accounts_admin_riskcenter_accounts_get",
+        "operationId": "accounts_admin_platform_accounts_get",
         "parameters": [
           {
             "in": "query",
@@ -15726,7 +15997,7 @@
       },
       "post": {
         "description": "开通待激活账号，一次秘密响应禁止缓存。",
-        "operationId": "create_account_admin_riskcenter_accounts_post",
+        "operationId": "create_account_admin_platform_accounts_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -15770,10 +16041,10 @@
         ]
       }
     },
-    "/admin/riskcenter/accounts/{account_id}": {
+    "/admin/platform/accounts/{account_id}": {
       "get": {
         "description": "读取同租户账号详情。",
-        "operationId": "account_admin_riskcenter_accounts__account_id__get",
+        "operationId": "account_admin_platform_accounts__account_id__get",
         "parameters": [
           {
             "in": "path",
@@ -15819,7 +16090,7 @@
       },
       "patch": {
         "description": "以期望修订修改资料与可选账号类型。",
-        "operationId": "update_account_admin_riskcenter_accounts__account_id__patch",
+        "operationId": "update_account_admin_platform_accounts__account_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -15874,10 +16145,10 @@
         ]
       }
     },
-    "/admin/riskcenter/accounts/{account_id}/disable": {
+    "/admin/platform/accounts/{account_id}/disable": {
       "post": {
         "description": "停用并使旧认证代数失效。",
-        "operationId": "disable_account_admin_riskcenter_accounts__account_id__disable_post",
+        "operationId": "disable_account_admin_platform_accounts__account_id__disable_post",
         "parameters": [
           {
             "in": "path",
@@ -15932,10 +16203,10 @@
         ]
       }
     },
-    "/admin/riskcenter/accounts/{account_id}/enable": {
+    "/admin/platform/accounts/{account_id}/enable": {
       "post": {
         "description": "启用时不恢复任何旧认证状态。",
-        "operationId": "enable_account_admin_riskcenter_accounts__account_id__enable_post",
+        "operationId": "enable_account_admin_platform_accounts__account_id__enable_post",
         "parameters": [
           {
             "in": "path",
@@ -15990,10 +16261,10 @@
         ]
       }
     },
-    "/admin/riskcenter/accounts/{account_id}/recover-mfa": {
+    "/admin/platform/accounts/{account_id}/recover-mfa": {
       "post": {
         "description": "仅签发受限凭据；目标需当前密码消费，不向管理员返回目标JWT。",
-        "operationId": "recover_mfa_admin_riskcenter_accounts__account_id__recover_mfa_post",
+        "operationId": "recover_mfa_admin_platform_accounts__account_id__recover_mfa_post",
         "parameters": [
           {
             "in": "path",
@@ -16048,10 +16319,10 @@
         ]
       }
     },
-    "/admin/riskcenter/accounts/{account_id}/reset-password": {
+    "/admin/platform/accounts/{account_id}/reset-password": {
       "post": {
         "description": "管理员仅拿到受限恢复凭证，不能取得目标JWT。",
-        "operationId": "reset_password_admin_riskcenter_accounts__account_id__reset_password_post",
+        "operationId": "reset_password_admin_platform_accounts__account_id__reset_password_post",
         "parameters": [
           {
             "in": "path",
@@ -16106,10 +16377,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-cli/connections": {
+    "/admin/platform/agent-cli/connections": {
       "get": {
         "description": "分页读取当前租户的连接。",
-        "operationId": "connections_admin_riskcenter_agent_cli_connections_get",
+        "operationId": "connections_admin_platform_agent_cli_connections_get",
         "parameters": [
           {
             "in": "query",
@@ -16169,7 +16440,7 @@
       },
       "post": {
         "description": "验证并原子保存连接与私有草稿。",
-        "operationId": "connect_admin_riskcenter_agent_cli_connections_post",
+        "operationId": "connect_admin_platform_agent_cli_connections_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -16213,10 +16484,68 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-cli/connections/{asset_id}/check": {
+    "/admin/platform/agent-cli/connections/{asset_id}/api-key": {
+      "post": {
+        "description": "验证并替换 API Key，旧认证立即失效。",
+        "operationId": "replace_key_admin_platform_agent_cli_connections__asset_id__api_key_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "asset_id",
+            "required": true,
+            "schema": {
+              "title": "Asset Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CliRotateKey"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Replace Key",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/platform/agent-cli/connections/{asset_id}/check": {
       "post": {
         "description": "检查批准目标和版本优先级。",
-        "operationId": "check_admin_riskcenter_agent_cli_connections__asset_id__check_post",
+        "operationId": "check_admin_platform_agent_cli_connections__asset_id__check_post",
         "parameters": [
           {
             "in": "path",
@@ -16271,10 +16600,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-cli/connections/{asset_id}/enabled": {
+    "/admin/platform/agent-cli/connections/{asset_id}/enabled": {
       "post": {
         "description": "按预期修订启停租户范围的 CLI 连接。",
-        "operationId": "enabled_admin_riskcenter_agent_cli_connections__asset_id__enabled_post",
+        "operationId": "enabled_admin_platform_agent_cli_connections__asset_id__enabled_post",
         "parameters": [
           {
             "in": "path",
@@ -16329,10 +16658,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-cli/connections/{asset_id}/upgrade": {
+    "/admin/platform/agent-cli/connections/{asset_id}/upgrade": {
       "post": {
         "description": "首条进度前完成授权、目标及并发预检，HTTP 拒绝由统一异常处理器审计。",
-        "operationId": "upgrade_admin_riskcenter_agent_cli_connections__asset_id__upgrade_post",
+        "operationId": "upgrade_admin_platform_agent_cli_connections__asset_id__upgrade_post",
         "parameters": [
           {
             "in": "path",
@@ -16387,10 +16716,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-cli/connections/{asset_id}/verify": {
+    "/admin/platform/agent-cli/connections/{asset_id}/verify": {
       "post": {
         "description": "验证指定连接，可能产生模型费用。",
-        "operationId": "verify_admin_riskcenter_agent_cli_connections__asset_id__verify_post",
+        "operationId": "verify_admin_platform_agent_cli_connections__asset_id__verify_post",
         "parameters": [
           {
             "in": "path",
@@ -16445,10 +16774,192 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-cli/presets": {
+    "/admin/platform/agent-cli/logins": {
+      "post": {
+        "description": "发起限时官方设备码登录，不接收回调、口令或令牌。",
+        "operationId": "begin_login_admin_platform_agent_cli_logins_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Begin Login",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/platform/agent-cli/logins/{login_id}": {
+      "delete": {
+        "description": "取消等待并销毁隔离环境。",
+        "operationId": "cancel_login_admin_platform_agent_cli_logins__login_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "login_id",
+            "required": true,
+            "schema": {
+              "title": "Login Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Cancel Login",
+        "tags": [
+          "Agent CLI"
+        ]
+      },
+      "get": {
+        "description": "仅原管理台会话可读取挑战和验证状态。",
+        "operationId": "poll_login_admin_platform_agent_cli_logins__login_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "login_id",
+            "required": true,
+            "schema": {
+              "title": "Login Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginView"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Poll Login",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/platform/agent-cli/logins/{login_id}/finish": {
+      "post": {
+        "description": "一次性消费验证结果，创建草稿或替换目标连接的当前凭据。",
+        "operationId": "finish_login_admin_platform_agent_cli_logins__login_id__finish_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "login_id",
+            "required": true,
+            "schema": {
+              "title": "Login Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CliReceipt"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Finish Login",
+        "tags": [
+          "Agent CLI"
+        ]
+      }
+    },
+    "/admin/platform/agent-cli/presets": {
       "get": {
         "description": "在 API 隔离运行环境检测预设，Worker 调用前独立复核。",
-        "operationId": "presets_admin_riskcenter_agent_cli_presets_get",
+        "operationId": "presets_admin_platform_agent_cli_presets_get",
         "responses": {
           "200": {
             "content": {
@@ -16457,7 +16968,7 @@
                   "items": {
                     "$ref": "#/components/schemas/CliPreset"
                   },
-                  "title": "Response Presets Admin Riskcenter Agent Cli Presets Get",
+                  "title": "Response Presets Admin Platform Agent Cli Presets Get",
                   "type": "array"
                 }
               }
@@ -16476,10 +16987,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-resources/database": {
+    "/admin/platform/agent-resources/database": {
       "get": {
         "description": "列出账号执行可选连接；不要求旧 Doris Grant，也不向外部源发送探测。",
-        "operationId": "database_resources_admin_riskcenter_agent_resources_database_get",
+        "operationId": "database_resources_admin_platform_agent_resources_database_get",
         "parameters": [
           {
             "in": "query",
@@ -16573,10 +17084,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-resources/doris": {
+    "/admin/platform/agent-resources/doris": {
       "get": {
         "description": "只读取已登记授权，不连接 Doris，不输出地址或密钥。",
-        "operationId": "doris_resources_admin_riskcenter_agent_resources_doris_get",
+        "operationId": "doris_resources_admin_platform_agent_resources_doris_get",
         "parameters": [
           {
             "in": "query",
@@ -16645,7 +17156,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Doris Resources Admin Riskcenter Agent Resources Doris Get",
+                  "title": "Response Doris Resources Admin Platform Agent Resources Doris Get",
                   "type": "object"
                 }
               }
@@ -16674,9 +17185,9 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-runs/{run_id}": {
+    "/admin/platform/agent-runs/{run_id}": {
       "get": {
-        "operationId": "run_detail_admin_riskcenter_agent_runs__run_id__get",
+        "operationId": "run_detail_admin_platform_agent_runs__run_id__get",
         "parameters": [
           {
             "in": "path",
@@ -16721,9 +17232,9 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-runs/{run_id}/cancel": {
+    "/admin/platform/agent-runs/{run_id}/cancel": {
       "post": {
-        "operationId": "cancel_admin_riskcenter_agent_runs__run_id__cancel_post",
+        "operationId": "cancel_admin_platform_agent_runs__run_id__cancel_post",
         "parameters": [
           {
             "in": "path",
@@ -16743,7 +17254,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Cancel Admin Riskcenter Agent Runs  Run Id  Cancel Post",
+                  "title": "Response Cancel Admin Platform Agent Runs  Run Id  Cancel Post",
                   "type": "object"
                 }
               }
@@ -16772,10 +17283,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-runs/{run_id}/events": {
+    "/admin/platform/agent-runs/{run_id}/events": {
       "get": {
         "description": "事件序号绑定当前 run，实时复验账号；流式等待期间不占用数据库连接。",
-        "operationId": "events_admin_riskcenter_agent_runs__run_id__events_get",
+        "operationId": "events_admin_platform_agent_runs__run_id__events_get",
         "parameters": [
           {
             "in": "path",
@@ -16834,10 +17345,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-runs/{run_id}/events/page": {
+    "/admin/platform/agent-runs/{run_id}/events/page": {
       "get": {
         "description": "读取本人历史运行的调用证据或公开回复分片，游标按运行内序号前进。",
-        "operationId": "event_page_admin_riskcenter_agent_runs__run_id__events_page_get",
+        "operationId": "event_page_admin_platform_agent_runs__run_id__events_page_get",
         "parameters": [
           {
             "in": "path",
@@ -16915,9 +17426,9 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-runs/{run_id}/resume": {
+    "/admin/platform/agent-runs/{run_id}/resume": {
       "post": {
-        "operationId": "resume_admin_riskcenter_agent_runs__run_id__resume_post",
+        "operationId": "resume_admin_platform_agent_runs__run_id__resume_post",
         "parameters": [
           {
             "in": "path",
@@ -16947,7 +17458,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Resume Admin Riskcenter Agent Runs  Run Id  Resume Post",
+                  "title": "Response Resume Admin Platform Agent Runs  Run Id  Resume Post",
                   "type": "object"
                 }
               }
@@ -16976,10 +17487,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-runs/{run_id}/steering": {
+    "/admin/platform/agent-runs/{run_id}/steering": {
       "get": {
         "description": "恢复有界纠正状态，读历史不会重新发送指令。",
-        "operationId": "steering_messages_admin_riskcenter_agent_runs__run_id__steering_get",
+        "operationId": "steering_messages_admin_platform_agent_runs__run_id__steering_get",
         "parameters": [
           {
             "in": "path",
@@ -17025,7 +17536,7 @@
       },
       "post": {
         "description": "受理普通用户纠正，当前工具结束后在下一模型边界加入上下文。",
-        "operationId": "steer_admin_riskcenter_agent_runs__run_id__steering_post",
+        "operationId": "steer_admin_platform_agent_runs__run_id__steering_post",
         "parameters": [
           {
             "in": "path",
@@ -17080,10 +17591,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-runs/{run_id}/usage": {
+    "/admin/platform/agent-runs/{run_id}/usage": {
       "get": {
         "description": "全账本摘要加有界明细页，未知供应商usage不视为0。",
-        "operationId": "run_usage_admin_riskcenter_agent_runs__run_id__usage_get",
+        "operationId": "run_usage_admin_platform_agent_runs__run_id__usage_get",
         "parameters": [
           {
             "in": "path",
@@ -17151,9 +17662,9 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-threads": {
+    "/admin/platform/agent-threads": {
       "get": {
-        "operationId": "threads_admin_riskcenter_agent_threads_get",
+        "operationId": "threads_admin_platform_agent_threads_get",
         "parameters": [
           {
             "in": "query",
@@ -17251,7 +17762,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Threads Admin Riskcenter Agent Threads Get",
+                  "title": "Response Threads Admin Platform Agent Threads Get",
                   "type": "object"
                 }
               }
@@ -17280,7 +17791,7 @@
         ]
       },
       "post": {
-        "operationId": "create_thread_admin_riskcenter_agent_threads_post",
+        "operationId": "create_thread_admin_platform_agent_threads_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -17299,7 +17810,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Create Thread Admin Riskcenter Agent Threads Post",
+                  "title": "Response Create Thread Admin Platform Agent Threads Post",
                   "type": "object"
                 }
               }
@@ -17328,9 +17839,9 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-threads/{thread_id}/messages": {
+    "/admin/platform/agent-threads/{thread_id}/messages": {
       "get": {
-        "operationId": "messages_admin_riskcenter_agent_threads__thread_id__messages_get",
+        "operationId": "messages_admin_platform_agent_threads__thread_id__messages_get",
         "parameters": [
           {
             "in": "path",
@@ -17373,7 +17884,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Messages Admin Riskcenter Agent Threads  Thread Id  Messages Get",
+                  "title": "Response Messages Admin Platform Agent Threads  Thread Id  Messages Get",
                   "type": "object"
                 }
               }
@@ -17402,7 +17913,7 @@
         ]
       },
       "post": {
-        "operationId": "send_admin_riskcenter_agent_threads__thread_id__messages_post",
+        "operationId": "send_admin_platform_agent_threads__thread_id__messages_post",
         "parameters": [
           {
             "in": "path",
@@ -17432,7 +17943,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Send Admin Riskcenter Agent Threads  Thread Id  Messages Post",
+                  "title": "Response Send Admin Platform Agent Threads  Thread Id  Messages Post",
                   "type": "object"
                 }
               }
@@ -17461,10 +17972,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-threads/{thread_id}/messages/page": {
+    "/admin/platform/agent-threads/{thread_id}/messages/page": {
       "get": {
         "description": "读取最新消息页或按当前会话消息UUID翻页；不影响已接受运行与原offset接口。",
-        "operationId": "message_page_admin_riskcenter_agent_threads__thread_id__messages_page_get",
+        "operationId": "message_page_admin_platform_agent_threads__thread_id__messages_page_get",
         "parameters": [
           {
             "in": "path",
@@ -17561,10 +18072,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-threads/{thread_id}/profile-revision": {
+    "/admin/platform/agent-threads/{thread_id}/profile-revision": {
       "post": {
         "description": "显式切换已发布配置，不能影响仍在等待/执行的运行。",
-        "operationId": "adopt_profile_revision_admin_riskcenter_agent_threads__thread_id__profile_revision_post",
+        "operationId": "adopt_profile_revision_admin_platform_agent_threads__thread_id__profile_revision_post",
         "parameters": [
           {
             "in": "path",
@@ -17594,7 +18105,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Adopt Profile Revision Admin Riskcenter Agent Threads  Thread Id  Profile Revision Post",
+                  "title": "Response Adopt Profile Revision Admin Platform Agent Threads  Thread Id  Profile Revision Post",
                   "type": "object"
                 }
               }
@@ -17623,10 +18134,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-threads/{thread_id}/purge": {
+    "/admin/platform/agent-threads/{thread_id}/purge": {
       "get": {
         "description": "轮询持久进度；失败由后台继续重试，业务审计始终保留。",
-        "operationId": "purge_status_admin_riskcenter_agent_threads__thread_id__purge_get",
+        "operationId": "purge_status_admin_platform_agent_threads__thread_id__purge_get",
         "parameters": [
           {
             "in": "path",
@@ -17646,7 +18157,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Purge Status Admin Riskcenter Agent Threads  Thread Id  Purge Get",
+                  "title": "Response Purge Status Admin Platform Agent Threads  Thread Id  Purge Get",
                   "type": "object"
                 }
               }
@@ -17676,7 +18187,7 @@
       },
       "post": {
         "description": "需要明确确认和原因；返回接受状态不代表 SDK 清理已经完成。",
-        "operationId": "request_purge_admin_riskcenter_agent_threads__thread_id__purge_post",
+        "operationId": "request_purge_admin_platform_agent_threads__thread_id__purge_post",
         "parameters": [
           {
             "in": "path",
@@ -17706,7 +18217,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Request Purge Admin Riskcenter Agent Threads  Thread Id  Purge Post",
+                  "title": "Response Request Purge Admin Platform Agent Threads  Thread Id  Purge Post",
                   "type": "object"
                 }
               }
@@ -17735,10 +18246,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agent-tools": {
+    "/admin/platform/agent-tools": {
       "get": {
         "description": "平台已实现工具目录及当前权限提示；不执行工具。",
-        "operationId": "builtin_tools_admin_riskcenter_agent_tools_get",
+        "operationId": "builtin_tools_admin_platform_agent_tools_get",
         "responses": {
           "200": {
             "content": {
@@ -17747,7 +18258,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Builtin Tools Admin Riskcenter Agent Tools Get",
+                  "title": "Response Builtin Tools Admin Platform Agent Tools Get",
                   "type": "object"
                 }
               }
@@ -17766,10 +18277,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agents": {
+    "/admin/platform/agents": {
       "get": {
         "description": "可选策略协作目录；精确恢复选择仍复用生效授权过滤及计数。",
-        "operationId": "profiles_admin_riskcenter_agents_get",
+        "operationId": "profiles_admin_platform_agents_get",
         "parameters": [
           {
             "in": "query",
@@ -17849,7 +18360,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Profiles Admin Riskcenter Agents Get",
+                  "title": "Response Profiles Admin Platform Agents Get",
                   "type": "object"
                 }
               }
@@ -17878,7 +18389,7 @@
         ]
       },
       "post": {
-        "operationId": "create_admin_riskcenter_agents_post",
+        "operationId": "create_admin_platform_agents_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -17897,7 +18408,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Create Admin Riskcenter Agents Post",
+                  "title": "Response Create Admin Platform Agents Post",
                   "type": "object"
                 }
               }
@@ -17926,10 +18437,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}": {
+    "/admin/platform/agents/{profile_id}": {
       "delete": {
         "description": "软删除Profile；不会提前释放运行writer或删除聊天历史。",
-        "operationId": "delete_admin_riskcenter_agents__profile_id__delete",
+        "operationId": "delete_admin_platform_agents__profile_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -17959,7 +18470,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Delete Admin Riskcenter Agents  Profile Id  Delete",
+                  "title": "Response Delete Admin Platform Agents  Profile Id  Delete",
                   "type": "object"
                 }
               }
@@ -17988,7 +18499,7 @@
         ]
       },
       "get": {
-        "operationId": "detail_admin_riskcenter_agents__profile_id__get",
+        "operationId": "detail_admin_platform_agents__profile_id__get",
         "parameters": [
           {
             "in": "path",
@@ -18008,7 +18519,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Detail Admin Riskcenter Agents  Profile Id  Get",
+                  "title": "Response Detail Admin Platform Agents  Profile Id  Get",
                   "type": "object"
                 }
               }
@@ -18037,7 +18548,7 @@
         ]
       },
       "patch": {
-        "operationId": "update_admin_riskcenter_agents__profile_id__patch",
+        "operationId": "update_admin_platform_agents__profile_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -18067,7 +18578,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Update Admin Riskcenter Agents  Profile Id  Patch",
+                  "title": "Response Update Admin Platform Agents  Profile Id  Patch",
                   "type": "object"
                 }
               }
@@ -18096,10 +18607,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}/copies": {
+    "/admin/platform/agents/{profile_id}/copies": {
       "post": {
         "description": "复制明确固定修订；新资源默认私有、停用、未发布。",
-        "operationId": "copy_profile_admin_riskcenter_agents__profile_id__copies_post",
+        "operationId": "copy_profile_admin_platform_agents__profile_id__copies_post",
         "parameters": [
           {
             "in": "path",
@@ -18129,7 +18640,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Copy Profile Admin Riskcenter Agents  Profile Id  Copies Post",
+                  "title": "Response Copy Profile Admin Platform Agents  Profile Id  Copies Post",
                   "type": "object"
                 }
               }
@@ -18158,10 +18669,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}/diff": {
+    "/admin/platform/agents/{profile_id}/diff": {
       "get": {
         "description": "有界结构比较，不伪造未保存在版本中的元数据历史。",
-        "operationId": "config_diff_admin_riskcenter_agents__profile_id__diff_get",
+        "operationId": "config_diff_admin_platform_agents__profile_id__diff_get",
         "parameters": [
           {
             "in": "path",
@@ -18201,7 +18712,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Config Diff Admin Riskcenter Agents  Profile Id  Diff Get",
+                  "title": "Response Config Diff Admin Platform Agents  Profile Id  Diff Get",
                   "type": "object"
                 }
               }
@@ -18230,10 +18741,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}/enabled": {
+    "/admin/platform/agents/{profile_id}/enabled": {
       "post": {
         "description": "启停与编辑共用CAS，生效版本指针不改变。",
-        "operationId": "set_enabled_admin_riskcenter_agents__profile_id__enabled_post",
+        "operationId": "set_enabled_admin_platform_agents__profile_id__enabled_post",
         "parameters": [
           {
             "in": "path",
@@ -18263,7 +18774,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Set Enabled Admin Riskcenter Agents  Profile Id  Enabled Post",
+                  "title": "Response Set Enabled Admin Platform Agents  Profile Id  Enabled Post",
                   "type": "object"
                 }
               }
@@ -18292,9 +18803,9 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}/prompt-preview": {
+    "/admin/platform/agents/{profile_id}/prompt-preview": {
       "post": {
-        "operationId": "preview_admin_riskcenter_agents__profile_id__prompt_preview_post",
+        "operationId": "preview_admin_platform_agents__profile_id__prompt_preview_post",
         "parameters": [
           {
             "in": "path",
@@ -18324,7 +18835,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Preview Admin Riskcenter Agents  Profile Id  Prompt Preview Post",
+                  "title": "Response Preview Admin Platform Agents  Profile Id  Prompt Preview Post",
                   "type": "object"
                 }
               }
@@ -18353,9 +18864,9 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}/publish": {
+    "/admin/platform/agents/{profile_id}/publish": {
       "post": {
-        "operationId": "publish_admin_riskcenter_agents__profile_id__publish_post",
+        "operationId": "publish_admin_platform_agents__profile_id__publish_post",
         "parameters": [
           {
             "in": "path",
@@ -18385,7 +18896,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Publish Admin Riskcenter Agents  Profile Id  Publish Post",
+                  "title": "Response Publish Admin Platform Agents  Profile Id  Publish Post",
                   "type": "object"
                 }
               }
@@ -18414,9 +18925,9 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}/rollback": {
+    "/admin/platform/agents/{profile_id}/rollback": {
       "post": {
-        "operationId": "rollback_admin_riskcenter_agents__profile_id__rollback_post",
+        "operationId": "rollback_admin_platform_agents__profile_id__rollback_post",
         "parameters": [
           {
             "in": "path",
@@ -18446,7 +18957,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Rollback Admin Riskcenter Agents  Profile Id  Rollback Post",
+                  "title": "Response Rollback Admin Platform Agents  Profile Id  Rollback Post",
                   "type": "object"
                 }
               }
@@ -18475,10 +18986,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}/runs": {
+    "/admin/platform/agents/{profile_id}/runs": {
       "get": {
         "description": "本人运行元数据和真实用量摘要；不返回聊天正文。",
-        "operationId": "profile_runs_admin_riskcenter_agents__profile_id__runs_get",
+        "operationId": "profile_runs_admin_platform_agents__profile_id__runs_get",
         "parameters": [
           {
             "in": "path",
@@ -18579,10 +19090,10 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}/runtime-preview": {
+    "/admin/platform/agents/{profile_id}/runtime-preview": {
       "post": {
         "description": "仅预览 v4 的目录、命名空间和中断解释，不执行外部请求。",
-        "operationId": "runtime_preview_admin_riskcenter_agents__profile_id__runtime_preview_post",
+        "operationId": "runtime_preview_admin_platform_agents__profile_id__runtime_preview_post",
         "parameters": [
           {
             "in": "path",
@@ -18612,7 +19123,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Runtime Preview Admin Riskcenter Agents  Profile Id  Runtime Preview Post",
+                  "title": "Response Runtime Preview Admin Platform Agents  Profile Id  Runtime Preview Post",
                   "type": "object"
                 }
               }
@@ -18641,9 +19152,9 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}/versions": {
+    "/admin/platform/agents/{profile_id}/versions": {
       "get": {
-        "operationId": "versions_admin_riskcenter_agents__profile_id__versions_get",
+        "operationId": "versions_admin_platform_agents__profile_id__versions_get",
         "parameters": [
           {
             "in": "path",
@@ -18702,7 +19213,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Versions Admin Riskcenter Agents  Profile Id  Versions Get",
+                  "title": "Response Versions Admin Platform Agents  Profile Id  Versions Get",
                   "type": "object"
                 }
               }
@@ -18731,9 +19242,9 @@
         ]
       }
     },
-    "/admin/riskcenter/agents/{profile_id}/versions/{revision}": {
+    "/admin/platform/agents/{profile_id}/versions/{revision}": {
       "get": {
-        "operationId": "version_admin_riskcenter_agents__profile_id__versions__revision__get",
+        "operationId": "version_admin_platform_agents__profile_id__versions__revision__get",
         "parameters": [
           {
             "in": "path",
@@ -18762,7 +19273,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Version Admin Riskcenter Agents  Profile Id  Versions  Revision  Get",
+                  "title": "Response Version Admin Platform Agents  Profile Id  Versions  Revision  Get",
                   "type": "object"
                 }
               }
@@ -18791,10 +19302,10 @@
         ]
       }
     },
-    "/admin/riskcenter/applications": {
+    "/admin/platform/applications": {
       "get": {
         "description": "有界应用目录。",
-        "operationId": "applications_admin_riskcenter_applications_get",
+        "operationId": "applications_admin_platform_applications_get",
         "parameters": [
           {
             "in": "query",
@@ -18855,7 +19366,7 @@
       },
       "post": {
         "description": "原子建立独占service主体及简化应用。",
-        "operationId": "create_application_admin_riskcenter_applications_post",
+        "operationId": "create_application_admin_platform_applications_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -18899,10 +19410,10 @@
         ]
       }
     },
-    "/admin/riskcenter/applications/{application_id}": {
+    "/admin/platform/applications/{application_id}": {
       "get": {
         "description": "读取同租户应用安全摘要。",
-        "operationId": "application_admin_riskcenter_applications__application_id__get",
+        "operationId": "application_admin_platform_applications__application_id__get",
         "parameters": [
           {
             "in": "path",
@@ -18949,7 +19460,7 @@
       },
       "patch": {
         "description": "资料或启停使用CAS；启停需要原因。",
-        "operationId": "update_application_admin_riskcenter_applications__application_id__patch",
+        "operationId": "update_application_admin_platform_applications__application_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -19005,10 +19516,10 @@
         ]
       }
     },
-    "/admin/riskcenter/applications/{application_id}/credentials": {
+    "/admin/platform/applications/{application_id}/credentials": {
       "get": {
         "description": "同租户完整凭据历史，分页响应永不包含秘密。",
-        "operationId": "credential_history_admin_riskcenter_applications__application_id__credentials_get",
+        "operationId": "credential_history_admin_platform_applications__application_id__credentials_get",
         "parameters": [
           {
             "in": "path",
@@ -19079,7 +19590,7 @@
       },
       "post": {
         "description": "一次秘密响应禁止缓存。",
-        "operationId": "credentials_admin_riskcenter_applications__application_id__credentials_post",
+        "operationId": "credentials_admin_platform_applications__application_id__credentials_post",
         "parameters": [
           {
             "in": "path",
@@ -19135,10 +19646,10 @@
         ]
       }
     },
-    "/admin/riskcenter/applications/{application_id}/credentials/{credential_id}": {
+    "/admin/platform/applications/{application_id}/credentials/{credential_id}": {
       "delete": {
         "description": "禁用凭据立即拒绝新开放请求，不取消已接受运行。",
-        "operationId": "revoke_admin_riskcenter_applications__application_id__credentials__credential_id__delete",
+        "operationId": "revoke_admin_platform_applications__application_id__credentials__credential_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -19187,10 +19698,10 @@
         ]
       }
     },
-    "/admin/riskcenter/audits": {
+    "/admin/platform/audits": {
       "get": {
         "description": "返回授权审计；名单成员原文需要 DATA_READ，历史事实不改写。",
-        "operationId": "audits_admin_riskcenter_audits_get",
+        "operationId": "audits_admin_platform_audits_get",
         "parameters": [
           {
             "in": "query",
@@ -19238,7 +19749,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Audits Admin Riskcenter Audits Get",
+                  "title": "Response Audits Admin Platform Audits Get",
                   "type": "object"
                 }
               }
@@ -19267,10 +19778,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/activate": {
+    "/admin/platform/auth/activate": {
       "post": {
         "description": "一次激活只设置密码，不获取业务登录会话。",
-        "operationId": "activate_admin_riskcenter_auth_activate_post",
+        "operationId": "activate_admin_platform_auth_activate_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19309,10 +19820,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/api-keys/{key_id}": {
+    "/admin/platform/auth/api-keys/{key_id}": {
       "delete": {
         "description": "撤销内部服务key，应用专用主体不能通过此入口生成管理Bearer。",
-        "operationId": "revoke_key_admin_riskcenter_auth_api_keys__key_id__delete",
+        "operationId": "revoke_key_admin_platform_auth_api_keys__key_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -19350,10 +19861,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/csrf": {
+    "/admin/platform/auth/csrf": {
       "get": {
         "description": "登录前建立绑定引导，刷新后按新Cookie重新获取。",
-        "operationId": "csrf_admin_riskcenter_auth_csrf_get",
+        "operationId": "csrf_admin_platform_auth_csrf_get",
         "responses": {
           "200": {
             "content": {
@@ -19372,10 +19883,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/identities": {
+    "/admin/platform/auth/identities": {
       "post": {
         "description": "旧身份管理入口保留既有显式权限边界。",
-        "operationId": "create_identity_admin_riskcenter_auth_identities_post",
+        "operationId": "create_identity_admin_platform_auth_identities_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19419,10 +19930,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/identities/{identity_id}/api-keys": {
+    "/admin/platform/auth/identities/{identity_id}/api-keys": {
       "post": {
         "description": "兼容内部服务key明文仅一次返回。",
-        "operationId": "issue_key_admin_riskcenter_auth_identities__identity_id__api_keys_post",
+        "operationId": "issue_key_admin_platform_auth_identities__identity_id__api_keys_post",
         "parameters": [
           {
             "in": "path",
@@ -19442,7 +19953,7 @@
                   "additionalProperties": {
                     "type": "string"
                   },
-                  "title": "Response Issue Key Admin Riskcenter Auth Identities  Identity Id  Api Keys Post",
+                  "title": "Response Issue Key Admin Platform Auth Identities  Identity Id  Api Keys Post",
                   "type": "object"
                 }
               }
@@ -19471,10 +19982,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/login": {
+    "/admin/platform/auth/login": {
       "post": {
         "description": "所有人工账号默认须完成 MFA 才能访问业务。只有显式本机开发模式允许密码登录。",
-        "operationId": "login_admin_riskcenter_auth_login_post",
+        "operationId": "login_admin_platform_auth_login_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19498,7 +20009,7 @@
                       "$ref": "#/components/schemas/MfaRequired"
                     }
                   ],
-                  "title": "Response Login Admin Riskcenter Auth Login Post"
+                  "title": "Response Login Admin Platform Auth Login Post"
                 }
               }
             },
@@ -19521,10 +20032,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/logout": {
+    "/admin/platform/auth/logout": {
       "post": {
         "description": "浏览器以当前refresh Cookie及来源/CSRF撤销该会话；无Cookie时要求有效Bearer。",
-        "operationId": "logout_admin_riskcenter_auth_logout_post",
+        "operationId": "logout_admin_platform_auth_logout_post",
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -19542,10 +20053,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/logout-all": {
+    "/admin/platform/auth/logout-all": {
       "post": {
         "description": "退出全部设备，同时提升凭据epoch。",
-        "operationId": "logout_all_admin_riskcenter_auth_logout_all_post",
+        "operationId": "logout_all_admin_platform_auth_logout_all_post",
         "responses": {
           "204": {
             "description": "Successful Response"
@@ -19562,10 +20073,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/me": {
+    "/admin/platform/auth/me": {
       "get": {
         "description": "保持原扁平身份响应，同时返回当前因子与会话截止摘要。",
-        "operationId": "me_admin_riskcenter_auth_me_get",
+        "operationId": "me_admin_platform_auth_me_get",
         "responses": {
           "200": {
             "content": {
@@ -19589,10 +20100,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/me/theme": {
+    "/admin/platform/auth/me/theme": {
       "get": {
         "description": "读取登录账号的完整主题，未设置时返回系统默认快照。",
-        "operationId": "read_theme_admin_riskcenter_auth_me_theme_get",
+        "operationId": "read_theme_admin_platform_auth_me_theme_get",
         "responses": {
           "200": {
             "content": {
@@ -19617,7 +20128,7 @@
       },
       "put": {
         "description": "按本人主题修订保存，成功后所有设备重新读取时生效。",
-        "operationId": "save_theme_admin_riskcenter_auth_me_theme_put",
+        "operationId": "save_theme_admin_platform_auth_me_theme_put",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19661,10 +20172,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/mfa/confirm": {
+    "/admin/platform/auth/mfa/confirm": {
       "post": {
         "description": "本人确认后启用MFA；替换全新会话并一次返回恢复码。",
-        "operationId": "confirm_admin_riskcenter_auth_mfa_confirm_post",
+        "operationId": "confirm_admin_platform_auth_mfa_confirm_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19708,10 +20219,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/mfa/disable": {
+    "/admin/platform/auth/mfa/disable": {
       "post": {
         "description": "验证本人当前密码及已绑定动态码或恢复码，成功后撤销旧会话并关闭验证器。",
-        "operationId": "disable_admin_riskcenter_auth_mfa_disable_post",
+        "operationId": "disable_admin_platform_auth_mfa_disable_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19755,10 +20266,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/mfa/enroll": {
+    "/admin/platform/auth/mfa/enroll": {
       "post": {
         "description": "创建短期待确认绑定，秘密只显示一次。",
-        "operationId": "enroll_admin_riskcenter_auth_mfa_enroll_post",
+        "operationId": "enroll_admin_platform_auth_mfa_enroll_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19802,10 +20313,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/mfa/recover": {
+    "/admin/platform/auth/mfa/recover": {
       "post": {
         "description": "本人以当前密码和专用凭据恢复MFA；完成后正常重登，不签发会话。",
-        "operationId": "recover_mfa_admin_riskcenter_auth_mfa_recover_post",
+        "operationId": "recover_mfa_admin_platform_auth_mfa_recover_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19844,10 +20355,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/mfa/verify": {
+    "/admin/platform/auth/mfa/verify": {
       "post": {
         "description": "MFA挑战不可直接作为Bearer；OTP/恢复码在事务内单次消费。",
-        "operationId": "verify_mfa_admin_riskcenter_auth_mfa_verify_post",
+        "operationId": "verify_mfa_admin_platform_auth_mfa_verify_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19886,10 +20397,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/password": {
+    "/admin/platform/auth/password": {
       "put": {
         "description": "管理员使用当前密码和已绑定因子改密，成功后所有设备重新登录。",
-        "operationId": "password_admin_riskcenter_auth_password_put",
+        "operationId": "password_admin_platform_auth_password_put",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19933,10 +20444,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/reauthenticate": {
+    "/admin/platform/auth/reauthenticate": {
       "post": {
         "description": "按当前会话的认证方式验证本人，成功后记录实际认证时间。",
-        "operationId": "reauthenticate_admin_riskcenter_auth_reauthenticate_post",
+        "operationId": "reauthenticate_admin_platform_auth_reauthenticate_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -19980,10 +20491,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/refresh": {
+    "/admin/platform/auth/refresh": {
       "post": {
         "description": "只通过安全Cookie续期，不接受正文或URL的refresh。",
-        "operationId": "refresh_admin_riskcenter_auth_refresh_post",
+        "operationId": "refresh_admin_platform_auth_refresh_post",
         "responses": {
           "200": {
             "content": {
@@ -20002,10 +20513,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/reset-password": {
+    "/admin/platform/auth/reset-password": {
       "post": {
         "description": "消费受限恢复凭据，不更改MFA启用事实。",
-        "operationId": "reset_password_admin_riskcenter_auth_reset_password_post",
+        "operationId": "reset_password_admin_platform_auth_reset_password_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -20044,10 +20555,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/session/activity": {
+    "/admin/platform/auth/session/activity": {
       "post": {
         "description": "按最小间隔记录本人活动，绝不提高认证等级或延长会话。",
-        "operationId": "activity_admin_riskcenter_auth_session_activity_post",
+        "operationId": "activity_admin_platform_auth_session_activity_post",
         "responses": {
           "200": {
             "content": {
@@ -20071,10 +20582,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/sessions": {
+    "/admin/platform/auth/sessions": {
       "get": {
         "description": "分页读取本人设备会话。",
-        "operationId": "sessions_admin_riskcenter_auth_sessions_get",
+        "operationId": "sessions_admin_platform_auth_sessions_get",
         "parameters": [
           {
             "in": "query",
@@ -20133,10 +20644,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/sessions/{session_id}": {
+    "/admin/platform/auth/sessions/{session_id}": {
       "delete": {
         "description": "只能撤销本人会话，无法通过公开UUID越权。",
-        "operationId": "revoke_session_admin_riskcenter_auth_sessions__session_id__delete",
+        "operationId": "revoke_session_admin_platform_auth_sessions__session_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -20174,10 +20685,10 @@
         ]
       }
     },
-    "/admin/riskcenter/auth/setup": {
+    "/admin/platform/auth/setup": {
       "get": {
         "description": "首次打开管理台时读取部署租户的当前安装状态。",
-        "operationId": "setup_status_admin_riskcenter_auth_setup_get",
+        "operationId": "setup_status_admin_platform_auth_setup_get",
         "responses": {
           "200": {
             "content": {
@@ -20197,7 +20708,7 @@
       },
       "post": {
         "description": "验证来源与 CSRF，在首次设置窗口内准备 Agent 状态表并创建管理员。",
-        "operationId": "setup_console_admin_riskcenter_auth_setup_post",
+        "operationId": "setup_console_admin_platform_auth_setup_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -20236,10 +20747,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes": {
+    "/admin/platform/changes": {
       "get": {
         "description": "分页候选，可按策略过滤。",
-        "operationId": "changes_admin_riskcenter_changes_get",
+        "operationId": "changes_admin_platform_changes_get",
         "parameters": [
           {
             "in": "query",
@@ -20330,10 +20841,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}": {
+    "/admin/platform/changes/{change_id}": {
       "get": {
         "description": "读取候选与检查报告。",
-        "operationId": "change_admin_riskcenter_changes__change_id__get",
+        "operationId": "change_admin_platform_changes__change_id__get",
         "parameters": [
           {
             "in": "path",
@@ -20379,7 +20890,7 @@
       },
       "patch": {
         "description": "保存会作废原检查和审批。",
-        "operationId": "save_change_admin_riskcenter_changes__change_id__patch",
+        "operationId": "save_change_admin_platform_changes__change_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -20434,10 +20945,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/approve": {
+    "/admin/platform/changes/{change_id}/approve": {
       "post": {
         "description": "仅真实人工身份可创建批准。",
-        "operationId": "approve_admin_riskcenter_changes__change_id__approve_post",
+        "operationId": "approve_admin_platform_changes__change_id__approve_post",
         "parameters": [
           {
             "in": "path",
@@ -20492,10 +21003,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/check": {
+    "/admin/platform/changes/{change_id}/check": {
       "post": {
         "description": "真实图和规则编译，不伪造历史回放状态。",
-        "operationId": "check_admin_riskcenter_changes__change_id__check_post",
+        "operationId": "check_admin_platform_changes__change_id__check_post",
         "parameters": [
           {
             "in": "path",
@@ -20550,10 +21061,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/diff": {
+    "/admin/platform/changes/{change_id}/diff": {
       "get": {
         "description": "文本差异由权威版本生成。",
-        "operationId": "diff_admin_riskcenter_changes__change_id__diff_get",
+        "operationId": "diff_admin_platform_changes__change_id__diff_get",
         "parameters": [
           {
             "in": "path",
@@ -20571,7 +21082,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Diff Admin Riskcenter Changes  Change Id  Diff Get",
+                  "title": "Response Diff Admin Platform Changes  Change Id  Diff Get",
                   "type": "object"
                 }
               }
@@ -20600,10 +21111,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/history": {
+    "/admin/platform/changes/{change_id}/history": {
       "get": {
         "description": "查询人工审核记录及精确内容绑定，不根据当前状态伪造历史批准。",
-        "operationId": "review_history_admin_riskcenter_changes__change_id__history_get",
+        "operationId": "review_history_admin_platform_changes__change_id__history_get",
         "parameters": [
           {
             "in": "path",
@@ -20671,10 +21182,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/kafka-input-preview": {
+    "/admin/platform/changes/{change_id}/kafka-input-preview": {
       "post": {
         "description": "预览未保存映射，响应永远是NOT_RUN。",
-        "operationId": "preview_admin_riskcenter_changes__change_id__kafka_input_preview_post",
+        "operationId": "preview_admin_platform_changes__change_id__kafka_input_preview_post",
         "parameters": [
           {
             "in": "path",
@@ -20729,10 +21240,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/kafka-input-sources": {
+    "/admin/platform/changes/{change_id}/kafka-input-sources": {
       "get": {
         "description": "分页返回候选策略的触发器元数据。",
-        "operationId": "sources_admin_riskcenter_changes__change_id__kafka_input_sources_get",
+        "operationId": "sources_admin_platform_changes__change_id__kafka_input_sources_get",
         "parameters": [
           {
             "in": "path",
@@ -20800,10 +21311,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/kafka-input-sources/{trigger_id}": {
+    "/admin/platform/changes/{change_id}/kafka-input-sources/{trigger_id}": {
       "get": {
         "description": "精确读取所选来源修订，不隐式升级Schema。",
-        "operationId": "source_admin_riskcenter_changes__change_id__kafka_input_sources__trigger_id__get",
+        "operationId": "source_admin_platform_changes__change_id__kafka_input_sources__trigger_id__get",
         "parameters": [
           {
             "in": "path",
@@ -20867,10 +21378,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/publish": {
+    "/admin/platform/changes/{change_id}/publish": {
       "post": {
         "description": "带幂等键发布，版本冲突不自动 rebase。",
-        "operationId": "publish_admin_riskcenter_changes__change_id__publish_post",
+        "operationId": "publish_admin_platform_changes__change_id__publish_post",
         "parameters": [
           {
             "in": "path",
@@ -20925,10 +21436,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/reject": {
+    "/admin/platform/changes/{change_id}/reject": {
       "post": {
         "description": "仅人工拒绝；保留审核事实并将新 revision 退回待编辑草稿。",
-        "operationId": "reject_admin_riskcenter_changes__change_id__reject_post",
+        "operationId": "reject_admin_platform_changes__change_id__reject_post",
         "parameters": [
           {
             "in": "path",
@@ -20983,10 +21494,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/rollout": {
+    "/admin/platform/changes/{change_id}/rollout": {
       "post": {
         "description": "开始灰度；独立路由防止旧服务把灰度命令当作普通全量发布。",
-        "operationId": "start_rollout_admin_riskcenter_changes__change_id__rollout_post",
+        "operationId": "start_rollout_admin_platform_changes__change_id__rollout_post",
         "parameters": [
           {
             "in": "path",
@@ -21041,10 +21552,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/simulate": {
+    "/admin/platform/changes/{change_id}/simulate": {
       "post": {
         "description": "同 Runner 执行候选，实际输入输出留存为 SIMULATION 运行。",
-        "operationId": "simulate_admin_riskcenter_changes__change_id__simulate_post",
+        "operationId": "simulate_admin_platform_changes__change_id__simulate_post",
         "parameters": [
           {
             "in": "path",
@@ -21072,7 +21583,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Simulate Admin Riskcenter Changes  Change Id  Simulate Post",
+                  "title": "Response Simulate Admin Platform Changes  Change Id  Simulate Post",
                   "type": "object"
                 }
               }
@@ -21101,10 +21612,10 @@
         ]
       }
     },
-    "/admin/riskcenter/changes/{change_id}/submit-review": {
+    "/admin/platform/changes/{change_id}/submit-review": {
       "post": {
         "description": "提交精确候选给人工审核。",
-        "operationId": "submit_review_admin_riskcenter_changes__change_id__submit_review_post",
+        "operationId": "submit_review_admin_platform_changes__change_id__submit_review_post",
         "parameters": [
           {
             "in": "path",
@@ -21159,10 +21670,10 @@
         ]
       }
     },
-    "/admin/riskcenter/connections": {
+    "/admin/platform/connections": {
       "get": {
         "description": "有界分页；明文凭据与密文均不返回。",
-        "operationId": "list_connections_admin_riskcenter_connections_get",
+        "operationId": "list_connections_admin_platform_connections_get",
         "parameters": [
           {
             "in": "query",
@@ -21224,7 +21735,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response List Connections Admin Riskcenter Connections Get",
+                  "title": "Response List Connections Admin Platform Connections Get",
                   "type": "object"
                 }
               }
@@ -21254,7 +21765,7 @@
       },
       "post": {
         "description": "创建配置和独立秘密。",
-        "operationId": "create_admin_riskcenter_connections_post",
+        "operationId": "create_admin_platform_connections_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -21271,7 +21782,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Create Admin Riskcenter Connections Post",
+                  "title": "Response Create Admin Platform Connections Post",
                   "type": "object"
                 }
               }
@@ -21300,10 +21811,10 @@
         ]
       }
     },
-    "/admin/riskcenter/connections/test": {
+    "/admin/platform/connections/test": {
       "post": {
         "description": "只探测当前草稿；释放认证读取事务后外部I/O，不登记连接或保存凭据。",
-        "operationId": "test_draft_admin_riskcenter_connections_test_post",
+        "operationId": "test_draft_admin_platform_connections_test_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -21347,10 +21858,10 @@
         ]
       }
     },
-    "/admin/riskcenter/connections/{connection_id}": {
+    "/admin/platform/connections/{connection_id}": {
       "delete": {
         "description": "软删除拒绝未来新租约，本进程已有租约按有界期限排空。",
-        "operationId": "delete_admin_riskcenter_connections__connection_id__delete",
+        "operationId": "delete_admin_platform_connections__connection_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -21378,7 +21889,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Delete Admin Riskcenter Connections  Connection Id  Delete",
+                  "title": "Response Delete Admin Platform Connections  Connection Id  Delete",
                   "type": "object"
                 }
               }
@@ -21408,7 +21919,7 @@
       },
       "get": {
         "description": "读取公开登记信息。",
-        "operationId": "get_admin_riskcenter_connections__connection_id__get",
+        "operationId": "get_admin_platform_connections__connection_id__get",
         "parameters": [
           {
             "in": "path",
@@ -21426,7 +21937,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Get Admin Riskcenter Connections  Connection Id  Get",
+                  "title": "Response Get Admin Platform Connections  Connection Id  Get",
                   "type": "object"
                 }
               }
@@ -21456,7 +21967,7 @@
       },
       "patch": {
         "description": "停用先落库再通知本进程池排空，其他进程 resolver 同样实时拒绝。",
-        "operationId": "update_state_admin_riskcenter_connections__connection_id__patch",
+        "operationId": "update_state_admin_platform_connections__connection_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -21484,7 +21995,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Update State Admin Riskcenter Connections  Connection Id  Patch",
+                  "title": "Response Update State Admin Platform Connections  Connection Id  Patch",
                   "type": "object"
                 }
               }
@@ -21513,9 +22024,9 @@
         ]
       }
     },
-    "/admin/riskcenter/connections/{connection_id}/doris-grants": {
+    "/admin/platform/connections/{connection_id}/doris-grants": {
       "put": {
-        "operationId": "grant_doris_admin_riskcenter_connections__connection_id__doris_grants_put",
+        "operationId": "grant_doris_admin_platform_connections__connection_id__doris_grants_put",
         "parameters": [
           {
             "in": "path",
@@ -21543,7 +22054,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Grant Doris Admin Riskcenter Connections  Connection Id  Doris Grants Put",
+                  "title": "Response Grant Doris Admin Platform Connections  Connection Id  Doris Grants Put",
                   "type": "object"
                 }
               }
@@ -21572,10 +22083,10 @@
         ]
       }
     },
-    "/admin/riskcenter/connections/{connection_id}/metrics": {
+    "/admin/platform/connections/{connection_id}/metrics": {
       "get": {
         "description": "当前 API 进程中此租户/连接的指标，不能代表整个 Worker 集群。",
-        "operationId": "metrics_admin_riskcenter_connections__connection_id__metrics_get",
+        "operationId": "metrics_admin_platform_connections__connection_id__metrics_get",
         "parameters": [
           {
             "in": "path",
@@ -21593,7 +22104,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Metrics Admin Riskcenter Connections  Connection Id  Metrics Get",
+                  "title": "Response Metrics Admin Platform Connections  Connection Id  Metrics Get",
                   "type": "object"
                 }
               }
@@ -21622,10 +22133,10 @@
         ]
       }
     },
-    "/admin/riskcenter/connections/{connection_id}/revisions": {
+    "/admin/platform/connections/{connection_id}/revisions": {
       "get": {
         "description": "公开固定修订和凭据兼容状态，软删除后仍保留审计读取。",
-        "operationId": "history_admin_riskcenter_connections__connection_id__revisions_get",
+        "operationId": "history_admin_platform_connections__connection_id__revisions_get",
         "parameters": [
           {
             "in": "path",
@@ -21666,7 +22177,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response History Admin Riskcenter Connections  Connection Id  Revisions Get",
+                  "title": "Response History Admin Platform Connections  Connection Id  Revisions Get",
                   "type": "object"
                 }
               }
@@ -21696,7 +22207,7 @@
       },
       "post": {
         "description": "新版本必须显式 CAS，不覆盖旧运行配置。",
-        "operationId": "revise_admin_riskcenter_connections__connection_id__revisions_post",
+        "operationId": "revise_admin_platform_connections__connection_id__revisions_post",
         "parameters": [
           {
             "in": "path",
@@ -21724,7 +22235,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Revise Admin Riskcenter Connections  Connection Id  Revisions Post",
+                  "title": "Response Revise Admin Platform Connections  Connection Id  Revisions Post",
                   "type": "object"
                 }
               }
@@ -21753,10 +22264,10 @@
         ]
       }
     },
-    "/admin/riskcenter/connections/{connection_id}/rotate-credential": {
+    "/admin/platform/connections/{connection_id}/rotate-credential": {
       "post": {
         "description": "先真实测试新凭据，再 CAS 代次切换；旧池在后续租约中排空。",
-        "operationId": "rotate_admin_riskcenter_connections__connection_id__rotate_credential_post",
+        "operationId": "rotate_admin_platform_connections__connection_id__rotate_credential_post",
         "parameters": [
           {
             "in": "path",
@@ -21784,7 +22295,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Rotate Admin Riskcenter Connections  Connection Id  Rotate Credential Post",
+                  "title": "Response Rotate Admin Platform Connections  Connection Id  Rotate Credential Post",
                   "type": "object"
                 }
               }
@@ -21813,10 +22324,10 @@
         ]
       }
     },
-    "/admin/riskcenter/connections/{connection_id}/test": {
+    "/admin/platform/connections/{connection_id}/test": {
       "post": {
         "description": "返回真实连接测试结论，不把登记成功当成连接成功。",
-        "operationId": "test_admin_riskcenter_connections__connection_id__test_post",
+        "operationId": "test_admin_platform_connections__connection_id__test_post",
         "parameters": [
           {
             "in": "path",
@@ -21834,7 +22345,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Test Admin Riskcenter Connections  Connection Id  Test Post",
+                  "title": "Response Test Admin Platform Connections  Connection Id  Test Post",
                   "type": "object"
                 }
               }
@@ -21863,10 +22374,10 @@
         ]
       }
     },
-    "/admin/riskcenter/database-executions": {
+    "/admin/platform/database-executions": {
       "get": {
         "description": "按私人 run_id 发现回执身份，只返回有界摘要，不加载完整结果行。",
-        "operationId": "list_receipts_admin_riskcenter_database_executions_get",
+        "operationId": "list_receipts_admin_platform_database_executions_get",
         "parameters": [
           {
             "in": "query",
@@ -21936,10 +22447,10 @@
         ]
       }
     },
-    "/admin/riskcenter/database-executions/{execution_id}": {
+    "/admin/platform/database-executions/{execution_id}": {
       "get": {
         "description": "读取回执，无回源或重发副作用；PENDING 明确返回 unknown 完成状态。",
-        "operationId": "get_receipt_admin_riskcenter_database_executions__execution_id__get",
+        "operationId": "get_receipt_admin_platform_database_executions__execution_id__get",
         "parameters": [
           {
             "in": "path",
@@ -21986,10 +22497,10 @@
         ]
       }
     },
-    "/admin/riskcenter/deliveries": {
+    "/admin/platform/deliveries": {
       "get": {
         "description": "列表只返回小摘要，按策略、运行、类型和状态在服务端筛选。",
-        "operationId": "deliveries_admin_riskcenter_deliveries_get",
+        "operationId": "deliveries_admin_platform_deliveries_get",
         "parameters": [
           {
             "in": "query",
@@ -22186,10 +22697,10 @@
         ]
       }
     },
-    "/admin/riskcenter/deliveries/channels": {
+    "/admin/platform/deliveries/channels": {
       "get": {
         "description": "集中查看按 Workflow 版本发布的外部投递目标。",
-        "operationId": "channels_admin_riskcenter_deliveries_channels_get",
+        "operationId": "channels_admin_platform_deliveries_channels_get",
         "parameters": [
           {
             "in": "query",
@@ -22278,10 +22789,10 @@
         ]
       }
     },
-    "/admin/riskcenter/deliveries/{identifier}": {
+    "/admin/platform/deliveries/{identifier}": {
       "get": {
         "description": "固定命令可能含显式选择的源字段，遵循证据data.read权限。",
-        "operationId": "delivery_admin_riskcenter_deliveries__identifier__get",
+        "operationId": "delivery_admin_platform_deliveries__identifier__get",
         "parameters": [
           {
             "in": "path",
@@ -22326,10 +22837,10 @@
         ]
       }
     },
-    "/admin/riskcenter/deliveries/{identifier}/attempts": {
+    "/admin/platform/deliveries/{identifier}/attempts": {
       "get": {
         "description": "读取逐次确认状态，不重新访问目标。",
-        "operationId": "attempts_admin_riskcenter_deliveries__identifier__attempts_get",
+        "operationId": "attempts_admin_platform_deliveries__identifier__attempts_get",
         "parameters": [
           {
             "in": "path",
@@ -22397,10 +22908,10 @@
         ]
       }
     },
-    "/admin/riskcenter/deliveries/{identifier}/retry": {
+    "/admin/platform/deliveries/{identifier}/retry": {
       "post": {
         "description": "只排队指定目标补投，不重新执行策略，也不改变旧载荷。",
-        "operationId": "retry_admin_riskcenter_deliveries__identifier__retry_post",
+        "operationId": "retry_admin_platform_deliveries__identifier__retry_post",
         "parameters": [
           {
             "in": "path",
@@ -22455,9 +22966,9 @@
         ]
       }
     },
-    "/admin/riskcenter/delivery-destinations": {
+    "/admin/platform/delivery-destinations": {
       "get": {
-        "operationId": "destinations_admin_riskcenter_delivery_destinations_get",
+        "operationId": "destinations_admin_platform_delivery_destinations_get",
         "parameters": [
           {
             "in": "query",
@@ -22579,7 +23090,7 @@
         ]
       },
       "post": {
-        "operationId": "create_admin_riskcenter_delivery_destinations_post",
+        "operationId": "create_admin_platform_delivery_destinations_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -22623,9 +23134,9 @@
         ]
       }
     },
-    "/admin/riskcenter/delivery-destinations/{identifier}": {
+    "/admin/platform/delivery-destinations/{identifier}": {
       "get": {
-        "operationId": "get_admin_riskcenter_delivery_destinations__identifier__get",
+        "operationId": "get_admin_platform_delivery_destinations__identifier__get",
         "parameters": [
           {
             "in": "path",
@@ -22670,7 +23181,7 @@
         ]
       },
       "patch": {
-        "operationId": "update_admin_riskcenter_delivery_destinations__identifier__patch",
+        "operationId": "update_admin_platform_delivery_destinations__identifier__patch",
         "parameters": [
           {
             "in": "path",
@@ -22725,9 +23236,9 @@
         ]
       }
     },
-    "/admin/riskcenter/delivery-destinations/{identifier}/delete": {
+    "/admin/platform/delivery-destinations/{identifier}/delete": {
       "post": {
-        "operationId": "delete_admin_riskcenter_delivery_destinations__identifier__delete_post",
+        "operationId": "delete_admin_platform_delivery_destinations__identifier__delete_post",
         "parameters": [
           {
             "in": "path",
@@ -22782,9 +23293,9 @@
         ]
       }
     },
-    "/admin/riskcenter/delivery-destinations/{identifier}/enabled": {
+    "/admin/platform/delivery-destinations/{identifier}/enabled": {
       "post": {
-        "operationId": "enabled_admin_riskcenter_delivery_destinations__identifier__enabled_post",
+        "operationId": "enabled_admin_platform_delivery_destinations__identifier__enabled_post",
         "parameters": [
           {
             "in": "path",
@@ -22839,9 +23350,9 @@
         ]
       }
     },
-    "/admin/riskcenter/delivery-destinations/{identifier}/history": {
+    "/admin/platform/delivery-destinations/{identifier}/history": {
       "get": {
-        "operationId": "history_admin_riskcenter_delivery_destinations__identifier__history_get",
+        "operationId": "history_admin_platform_delivery_destinations__identifier__history_get",
         "parameters": [
           {
             "in": "path",
@@ -22909,9 +23420,9 @@
         ]
       }
     },
-    "/admin/riskcenter/delivery-destinations/{identifier}/restore": {
+    "/admin/platform/delivery-destinations/{identifier}/restore": {
       "post": {
-        "operationId": "restore_admin_riskcenter_delivery_destinations__identifier__restore_post",
+        "operationId": "restore_admin_platform_delivery_destinations__identifier__restore_post",
         "parameters": [
           {
             "in": "path",
@@ -22966,10 +23477,298 @@
         ]
       }
     },
-    "/admin/riskcenter/history/agent-runs/{run_id}/reports": {
+    "/admin/platform/evaluations": {
+      "get": {
+        "description": "按业务场景和编号查询正式评估历史；仅返回公开结果，不读取敏感证据。",
+        "operationId": "evaluations_admin_platform_evaluations_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scenario",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "minLength": 1,
+              "title": "Scenario",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Business Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PageResponse_RunResponse_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Evaluations",
+        "tags": [
+          "运行"
+        ]
+      },
+      "post": {
+        "description": "事务接受并固定版本，由 control 派发；不等待外部数据或模型。",
+        "operationId": "evaluate_admin_platform_evaluations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EvaluationCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Evaluate",
+        "tags": [
+          "运行"
+        ]
+      }
+    },
+    "/admin/platform/evaluations/latest": {
+      "get": {
+        "description": "返回最新提交的真实状态；静态路由必须先于按运行 ID 的动态路由。",
+        "operationId": "latest_evaluation_admin_platform_evaluations_latest_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "scenario",
+            "required": true,
+            "schema": {
+              "maxLength": 120,
+              "minLength": 1,
+              "title": "Scenario",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "business_id",
+            "required": true,
+            "schema": {
+              "maxLength": 160,
+              "minLength": 1,
+              "title": "Business Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Latest Evaluation",
+        "tags": [
+          "运行"
+        ]
+      }
+    },
+    "/admin/platform/evaluations/{run_id}": {
+      "get": {
+        "description": "只返回公开运行结果。",
+        "operationId": "run_admin_platform_evaluations__run_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Run",
+        "tags": [
+          "运行"
+        ]
+      }
+    },
+    "/admin/platform/evaluations/{run_id}/trace": {
+      "get": {
+        "description": "trace 可能包含特征值，要求独立数据读取能力。",
+        "operationId": "trace_admin_platform_evaluations__run_id__trace_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "run_id",
+            "required": true,
+            "schema": {
+              "title": "Run Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Trace Admin Platform Evaluations  Run Id  Trace Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Trace",
+        "tags": [
+          "运行"
+        ]
+      }
+    },
+    "/admin/platform/history/agent-runs/{run_id}/reports": {
       "get": {
         "description": "固定最多10条本人运行产物摘要，未加载部分明确标记截断。",
-        "operationId": "list_run_reports_admin_riskcenter_history_agent_runs__run_id__reports_get",
+        "operationId": "list_run_reports_admin_platform_history_agent_runs__run_id__reports_get",
         "parameters": [
           {
             "in": "path",
@@ -23014,10 +23813,10 @@
         ]
       }
     },
-    "/admin/riskcenter/history/reports/{report_id}": {
+    "/admin/platform/history/reports/{report_id}": {
       "get": {
         "description": "返回本人且当前仍可见的不可变报告。",
-        "operationId": "get_report_admin_riskcenter_history_reports__report_id__get",
+        "operationId": "get_report_admin_platform_history_reports__report_id__get",
         "parameters": [
           {
             "in": "path",
@@ -23062,9 +23861,9 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/direct-topics": {
+    "/admin/platform/kafka/direct-topics": {
       "post": {
-        "operationId": "create_direct_topic_admin_riskcenter_kafka_direct_topics_post",
+        "operationId": "create_direct_topic_admin_platform_kafka_direct_topics_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -23108,9 +23907,9 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/direct-topics/operations/{operation_id}": {
+    "/admin/platform/kafka/direct-topics/operations/{operation_id}": {
       "get": {
-        "operationId": "direct_topic_operation_admin_riskcenter_kafka_direct_topics_operations__operation_id__get",
+        "operationId": "direct_topic_operation_admin_platform_kafka_direct_topics_operations__operation_id__get",
         "parameters": [
           {
             "in": "path",
@@ -23155,9 +23954,9 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/direct-topics/routes/{route_id}": {
+    "/admin/platform/kafka/direct-topics/routes/{route_id}": {
       "patch": {
-        "operationId": "update_direct_topic_admin_riskcenter_kafka_direct_topics_routes__route_id__patch",
+        "operationId": "update_direct_topic_admin_platform_kafka_direct_topics_routes__route_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -23212,10 +24011,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages": {
+    "/admin/platform/kafka/messages": {
       "get": {
         "description": "按策略/状态/来源/时间分页，不携带原文。",
-        "operationId": "messages_admin_riskcenter_kafka_messages_get",
+        "operationId": "messages_admin_platform_kafka_messages_get",
         "parameters": [
           {
             "in": "query",
@@ -23424,10 +24223,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/statistics": {
+    "/admin/platform/kafka/messages/statistics": {
       "get": {
         "description": "查看当前筛选下的持久积压和保存体积，不加载原文。",
-        "operationId": "statistics_admin_riskcenter_kafka_messages_statistics_get",
+        "operationId": "statistics_admin_platform_kafka_messages_statistics_get",
         "parameters": [
           {
             "in": "query",
@@ -23636,10 +24435,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}": {
+    "/admin/platform/kafka/messages/{message_id}": {
       "get": {
         "description": "读取可见消息摘要，不能借此获取原文。",
-        "operationId": "message_admin_riskcenter_kafka_messages__message_id__get",
+        "operationId": "message_admin_platform_kafka_messages__message_id__get",
         "parameters": [
           {
             "in": "path",
@@ -23684,10 +24483,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/attempts": {
+    "/admin/platform/kafka/messages/{message_id}/attempts": {
       "get": {
         "description": "读取接收提交尝试，不与 Worker 运行尝试混淆。",
-        "operationId": "attempts_admin_riskcenter_kafka_messages__message_id__attempts_get",
+        "operationId": "attempts_admin_platform_kafka_messages__message_id__attempts_get",
         "parameters": [
           {
             "in": "path",
@@ -23905,10 +24704,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/operations": {
+    "/admin/platform/kafka/messages/{message_id}/operations": {
       "get": {
         "description": "查看操作与关联运行，不发起恢复。",
-        "operationId": "operations_admin_riskcenter_kafka_messages__message_id__operations_get",
+        "operationId": "operations_admin_platform_kafka_messages__message_id__operations_get",
         "parameters": [
           {
             "in": "path",
@@ -24126,10 +24925,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/payload": {
+    "/admin/platform/kafka/messages/{message_id}/payload": {
       "get": {
         "description": "独立 data.read 权限保护二进制原文及 headers。",
-        "operationId": "payload_admin_riskcenter_kafka_messages__message_id__payload_get",
+        "operationId": "payload_admin_platform_kafka_messages__message_id__payload_get",
         "parameters": [
           {
             "in": "path",
@@ -24174,10 +24973,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/replay": {
+    "/admin/platform/kafka/messages/{message_id}/replay": {
       "post": {
         "description": "持久接受快照回放，由现有调度执行；不在 HTTP 事务中执行策略。",
-        "operationId": "replay_admin_riskcenter_kafka_messages__message_id__replay_post",
+        "operationId": "replay_admin_platform_kafka_messages__message_id__replay_post",
         "parameters": [
           {
             "in": "path",
@@ -24232,10 +25031,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/reprocess": {
+    "/admin/platform/kafka/messages/{message_id}/reprocess": {
       "post": {
         "description": "新建正式运行；同次确认幂等，来源证据不覆盖。",
-        "operationId": "reprocess_admin_riskcenter_kafka_messages__message_id__reprocess_post",
+        "operationId": "reprocess_admin_platform_kafka_messages__message_id__reprocess_post",
         "parameters": [
           {
             "in": "path",
@@ -24290,10 +25089,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/retry": {
+    "/admin/platform/kafka/messages/{message_id}/retry": {
       "post": {
         "description": "重试原先暂时失败的提交，已接受消息只关联首个运行。",
-        "operationId": "retry_admin_riskcenter_kafka_messages__message_id__retry_post",
+        "operationId": "retry_admin_platform_kafka_messages__message_id__retry_post",
         "parameters": [
           {
             "in": "path",
@@ -24348,10 +25147,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/routes": {
+    "/admin/platform/kafka/messages/{message_id}/routes": {
       "get": {
         "description": "分页查看同一原文命中的各策略处理事实。",
-        "operationId": "message_routes_admin_riskcenter_kafka_messages__message_id__routes_get",
+        "operationId": "message_routes_admin_platform_kafka_messages__message_id__routes_get",
         "parameters": [
           {
             "in": "path",
@@ -24569,10 +25368,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/routes/{route_id}/attempts": {
+    "/admin/platform/kafka/messages/{message_id}/routes/{route_id}/attempts": {
       "get": {
         "description": "读取精确策略分支的接受尝试。",
-        "operationId": "route_attempts_admin_riskcenter_kafka_messages__message_id__routes__route_id__attempts_get",
+        "operationId": "route_attempts_admin_platform_kafka_messages__message_id__routes__route_id__attempts_get",
         "parameters": [
           {
             "in": "path",
@@ -24799,10 +25598,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/routes/{route_id}/replay": {
+    "/admin/platform/kafka/messages/{message_id}/routes/{route_id}/replay": {
       "post": {
         "description": "仅回放选中策略的关联快照，不重新采集或外发。",
-        "operationId": "replay_route_admin_riskcenter_kafka_messages__message_id__routes__route_id__replay_post",
+        "operationId": "replay_route_admin_platform_kafka_messages__message_id__routes__route_id__replay_post",
         "parameters": [
           {
             "in": "path",
@@ -24866,10 +25665,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/routes/{route_id}/reprocess": {
+    "/admin/platform/kafka/messages/{message_id}/routes/{route_id}/reprocess": {
       "post": {
         "description": "按选中策略的原运行创建新正式运行。",
-        "operationId": "reprocess_route_admin_riskcenter_kafka_messages__message_id__routes__route_id__reprocess_post",
+        "operationId": "reprocess_route_admin_platform_kafka_messages__message_id__routes__route_id__reprocess_post",
         "parameters": [
           {
             "in": "path",
@@ -24933,10 +25732,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/messages/{message_id}/routes/{route_id}/retry": {
+    "/admin/platform/kafka/messages/{message_id}/routes/{route_id}/retry": {
       "post": {
         "description": "只重试选中策略的首次接受，其他分支不重复执行。",
-        "operationId": "retry_route_admin_riskcenter_kafka_messages__message_id__routes__route_id__retry_post",
+        "operationId": "retry_route_admin_platform_kafka_messages__message_id__routes__route_id__retry_post",
         "parameters": [
           {
             "in": "path",
@@ -25000,10 +25799,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/routing-preview": {
+    "/admin/platform/kafka/routing-preview": {
       "post": {
         "description": "只预览样例命中，不连接 Broker 或执行 Workflow。",
-        "operationId": "preview_routes_admin_riskcenter_kafka_routing_preview_post",
+        "operationId": "preview_routes_admin_platform_kafka_routing_preview_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -25047,10 +25846,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/subscriptions": {
+    "/admin/platform/kafka/subscriptions": {
       "get": {
         "description": "选择 Topic 时读取共享订阅及既有消费起点。",
-        "operationId": "subscriptions_admin_riskcenter_kafka_subscriptions_get",
+        "operationId": "subscriptions_admin_platform_kafka_subscriptions_get",
         "parameters": [
           {
             "in": "query",
@@ -25180,10 +25979,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/subscriptions/{subscription_id}": {
+    "/admin/platform/kafka/subscriptions/{subscription_id}": {
       "patch": {
         "description": "所有触发器停用后可切换共享公开修订，位置不重置。",
-        "operationId": "update_subscription_admin_riskcenter_kafka_subscriptions__subscription_id__patch",
+        "operationId": "update_subscription_admin_platform_kafka_subscriptions__subscription_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -25238,9 +26037,9 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/subscriptions/{subscription_id}/connection": {
+    "/admin/platform/kafka/subscriptions/{subscription_id}/connection": {
       "get": {
-        "operationId": "direct_topic_source_admin_riskcenter_kafka_subscriptions__subscription_id__connection_get",
+        "operationId": "direct_topic_source_admin_platform_kafka_subscriptions__subscription_id__connection_get",
         "parameters": [
           {
             "in": "path",
@@ -25285,10 +26084,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/topic-routes": {
+    "/admin/platform/kafka/topic-routes": {
       "post": {
         "description": "一次提交同一 Topic 的全部新增路由；任何失败均回滚。",
-        "operationId": "create_topic_routes_admin_riskcenter_kafka_topic_routes_post",
+        "operationId": "create_topic_routes_admin_platform_kafka_topic_routes_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -25332,10 +26131,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/triggers": {
+    "/admin/platform/kafka/triggers": {
       "get": {
         "description": "按来源/Topic/策略查询触发器，不返回秘密。",
-        "operationId": "triggers_admin_riskcenter_kafka_triggers_get",
+        "operationId": "triggers_admin_platform_kafka_triggers_get",
         "parameters": [
           {
             "in": "query",
@@ -25466,7 +26265,7 @@
       },
       "post": {
         "description": "显式创建 Topic 与策略绑定，首次订阅必须选择消费起点。",
-        "operationId": "create_trigger_admin_riskcenter_kafka_triggers_post",
+        "operationId": "create_trigger_admin_platform_kafka_triggers_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -25510,10 +26309,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/triggers/{trigger_id}": {
+    "/admin/platform/kafka/triggers/{trigger_id}": {
       "get": {
         "description": "读取触发器公开配置及关联名称。",
-        "operationId": "trigger_admin_riskcenter_kafka_triggers__trigger_id__get",
+        "operationId": "trigger_admin_platform_kafka_triggers__trigger_id__get",
         "parameters": [
           {
             "in": "path",
@@ -25559,7 +26358,7 @@
       },
       "patch": {
         "description": "CAS 修改配置，只影响新消息匹配。",
-        "operationId": "update_trigger_admin_riskcenter_kafka_triggers__trigger_id__patch",
+        "operationId": "update_trigger_admin_platform_kafka_triggers__trigger_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -25614,10 +26413,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/triggers/{trigger_id}/enabled": {
+    "/admin/platform/kafka/triggers/{trigger_id}/enabled": {
       "post": {
         "description": "按修订启停；已接收分支不被取消。",
-        "operationId": "trigger_enabled_admin_riskcenter_kafka_triggers__trigger_id__enabled_post",
+        "operationId": "trigger_enabled_admin_platform_kafka_triggers__trigger_id__enabled_post",
         "parameters": [
           {
             "in": "path",
@@ -25672,10 +26471,10 @@
         ]
       }
     },
-    "/admin/riskcenter/kafka/triggers/{trigger_id}/revisions": {
+    "/admin/platform/kafka/triggers/{trigger_id}/revisions": {
       "get": {
         "description": "有界读取不可变公开修订。",
-        "operationId": "trigger_revisions_admin_riskcenter_kafka_triggers__trigger_id__revisions_get",
+        "operationId": "trigger_revisions_admin_platform_kafka_triggers__trigger_id__revisions_get",
         "parameters": [
           {
             "in": "path",
@@ -25814,10 +26613,10 @@
         ]
       }
     },
-    "/admin/riskcenter/knowledge-bases": {
+    "/admin/platform/knowledge-bases": {
       "get": {
         "description": "按名称查看本租户知识库。",
-        "operationId": "bases_admin_riskcenter_knowledge_bases_get",
+        "operationId": "bases_admin_platform_knowledge_bases_get",
         "parameters": [
           {
             "in": "query",
@@ -25862,7 +26661,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Bases Admin Riskcenter Knowledge Bases Get",
+                  "title": "Response Bases Admin Platform Knowledge Bases Get",
                   "type": "object"
                 }
               }
@@ -25892,7 +26691,7 @@
       },
       "post": {
         "description": "新建知识库并写入初始修订。",
-        "operationId": "create_admin_riskcenter_knowledge_bases_post",
+        "operationId": "create_admin_platform_knowledge_bases_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -25911,7 +26710,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Create Admin Riskcenter Knowledge Bases Post",
+                  "title": "Response Create Admin Platform Knowledge Bases Post",
                   "type": "object"
                 }
               }
@@ -25940,10 +26739,10 @@
         ]
       }
     },
-    "/admin/riskcenter/knowledge-bases/{base_id}": {
+    "/admin/platform/knowledge-bases/{base_id}": {
       "delete": {
         "description": "软删除知识库并撤销新检索。",
-        "operationId": "remove_admin_riskcenter_knowledge_bases__base_id__delete",
+        "operationId": "remove_admin_platform_knowledge_bases__base_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -25973,7 +26772,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Remove Admin Riskcenter Knowledge Bases  Base Id  Delete",
+                  "title": "Response Remove Admin Platform Knowledge Bases  Base Id  Delete",
                   "type": "object"
                 }
               }
@@ -26003,7 +26802,7 @@
       },
       "get": {
         "description": "读取当前目录详情。",
-        "operationId": "detail_admin_riskcenter_knowledge_bases__base_id__get",
+        "operationId": "detail_admin_platform_knowledge_bases__base_id__get",
         "parameters": [
           {
             "in": "path",
@@ -26023,7 +26822,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Detail Admin Riskcenter Knowledge Bases  Base Id  Get",
+                  "title": "Response Detail Admin Platform Knowledge Bases  Base Id  Get",
                   "type": "object"
                 }
               }
@@ -26053,7 +26852,7 @@
       },
       "patch": {
         "description": "原子保存名称、说明和可用状态。",
-        "operationId": "update_admin_riskcenter_knowledge_bases__base_id__patch",
+        "operationId": "update_admin_platform_knowledge_bases__base_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -26083,7 +26882,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Update Admin Riskcenter Knowledge Bases  Base Id  Patch",
+                  "title": "Response Update Admin Platform Knowledge Bases  Base Id  Patch",
                   "type": "object"
                 }
               }
@@ -26112,10 +26911,10 @@
         ]
       }
     },
-    "/admin/riskcenter/knowledge-bases/{base_id}/articles": {
+    "/admin/platform/knowledge-bases/{base_id}/articles": {
       "get": {
         "description": "可查看当前条目或指定修订中的条目。",
-        "operationId": "articles_admin_riskcenter_knowledge_bases__base_id__articles_get",
+        "operationId": "articles_admin_platform_knowledge_bases__base_id__articles_get",
         "parameters": [
           {
             "in": "path",
@@ -26186,7 +26985,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Articles Admin Riskcenter Knowledge Bases  Base Id  Articles Get",
+                  "title": "Response Articles Admin Platform Knowledge Bases  Base Id  Articles Get",
                   "type": "object"
                 }
               }
@@ -26216,7 +27015,7 @@
       },
       "post": {
         "description": "创建有来源的问答条目。",
-        "operationId": "create_article_admin_riskcenter_knowledge_bases__base_id__articles_post",
+        "operationId": "create_article_admin_platform_knowledge_bases__base_id__articles_post",
         "parameters": [
           {
             "in": "path",
@@ -26246,7 +27045,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Create Article Admin Riskcenter Knowledge Bases  Base Id  Articles Post",
+                  "title": "Response Create Article Admin Platform Knowledge Bases  Base Id  Articles Post",
                   "type": "object"
                 }
               }
@@ -26275,10 +27074,10 @@
         ]
       }
     },
-    "/admin/riskcenter/knowledge-bases/{base_id}/articles/{article_id}": {
+    "/admin/platform/knowledge-bases/{base_id}/articles/{article_id}": {
       "delete": {
         "description": "从当前知识库撤下条目，历史修订保留。",
-        "operationId": "remove_article_admin_riskcenter_knowledge_bases__base_id__articles__article_id__delete",
+        "operationId": "remove_article_admin_platform_knowledge_bases__base_id__articles__article_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -26317,7 +27116,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Remove Article Admin Riskcenter Knowledge Bases  Base Id  Articles  Article Id  Delete",
+                  "title": "Response Remove Article Admin Platform Knowledge Bases  Base Id  Articles  Article Id  Delete",
                   "type": "object"
                 }
               }
@@ -26347,7 +27146,7 @@
       },
       "get": {
         "description": "通过条目 ID 和知识库修订查阅引用的原文。",
-        "operationId": "article_admin_riskcenter_knowledge_bases__base_id__articles__article_id__get",
+        "operationId": "article_admin_platform_knowledge_bases__base_id__articles__article_id__get",
         "parameters": [
           {
             "in": "path",
@@ -26393,7 +27192,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Article Admin Riskcenter Knowledge Bases  Base Id  Articles  Article Id  Get",
+                  "title": "Response Article Admin Platform Knowledge Bases  Base Id  Articles  Article Id  Get",
                   "type": "object"
                 }
               }
@@ -26423,7 +27222,7 @@
       },
       "patch": {
         "description": "按条目修订防止覆盖并发编辑。",
-        "operationId": "update_article_admin_riskcenter_knowledge_bases__base_id__articles__article_id__patch",
+        "operationId": "update_article_admin_platform_knowledge_bases__base_id__articles__article_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -26462,7 +27261,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Update Article Admin Riskcenter Knowledge Bases  Base Id  Articles  Article Id  Patch",
+                  "title": "Response Update Article Admin Platform Knowledge Bases  Base Id  Articles  Article Id  Patch",
                   "type": "object"
                 }
               }
@@ -26491,10 +27290,10 @@
         ]
       }
     },
-    "/admin/riskcenter/knowledge-bases/{base_id}/search": {
+    "/admin/platform/knowledge-bases/{base_id}/search": {
       "post": {
         "description": "使用与流程节点相同的检索逻辑试查。",
-        "operationId": "search_admin_riskcenter_knowledge_bases__base_id__search_post",
+        "operationId": "search_admin_platform_knowledge_bases__base_id__search_post",
         "parameters": [
           {
             "in": "path",
@@ -26524,7 +27323,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Search Admin Riskcenter Knowledge Bases  Base Id  Search Post",
+                  "title": "Response Search Admin Platform Knowledge Bases  Base Id  Search Post",
                   "type": "object"
                 }
               }
@@ -26553,10 +27352,10 @@
         ]
       }
     },
-    "/admin/riskcenter/knowledge-bases/{base_id}/versions": {
+    "/admin/platform/knowledge-bases/{base_id}/versions": {
       "get": {
         "description": "列出供流程固定引用的修订元数据。",
-        "operationId": "versions_admin_riskcenter_knowledge_bases__base_id__versions_get",
+        "operationId": "versions_admin_platform_knowledge_bases__base_id__versions_get",
         "parameters": [
           {
             "in": "path",
@@ -26599,7 +27398,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Versions Admin Riskcenter Knowledge Bases  Base Id  Versions Get",
+                  "title": "Response Versions Admin Platform Knowledge Bases  Base Id  Versions Get",
                   "type": "object"
                 }
               }
@@ -26628,10 +27427,10 @@
         ]
       }
     },
-    "/admin/riskcenter/mcp-connections": {
+    "/admin/platform/mcp-connections": {
       "get": {
         "description": "部署默认项单独展示，不作为可编辑资产参与分页或绑定。",
-        "operationId": "mcps_admin_riskcenter_mcp_connections_get",
+        "operationId": "mcps_admin_platform_mcp_connections_get",
         "parameters": [
           {
             "in": "query",
@@ -26675,7 +27474,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Mcps Admin Riskcenter Mcp Connections Get",
+                  "title": "Response Mcps Admin Platform Mcp Connections Get",
                   "type": "object"
                 }
               }
@@ -26704,7 +27503,7 @@
         ]
       },
       "post": {
-        "operationId": "create_mcp_admin_riskcenter_mcp_connections_post",
+        "operationId": "create_mcp_admin_platform_mcp_connections_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -26723,7 +27522,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Create Mcp Admin Riskcenter Mcp Connections Post",
+                  "title": "Response Create Mcp Admin Platform Mcp Connections Post",
                   "type": "object"
                 }
               }
@@ -26752,10 +27551,10 @@
         ]
       }
     },
-    "/admin/riskcenter/mcp-connections/default": {
+    "/admin/platform/mcp-connections/default": {
       "get": {
         "description": "仅展示非秘密配置及本地授权清单，不触发握手。",
-        "operationId": "default_mcp_detail_admin_riskcenter_mcp_connections_default_get",
+        "operationId": "default_mcp_detail_admin_platform_mcp_connections_default_get",
         "responses": {
           "200": {
             "content": {
@@ -26779,10 +27578,10 @@
         ]
       }
     },
-    "/admin/riskcenter/mcp-connections/default/test": {
+    "/admin/platform/mcp-connections/default/test": {
       "post": {
         "description": "只发现可用工具。复用进程连接池，网络等待期间释放鉴权事务。",
-        "operationId": "test_default_mcp_admin_riskcenter_mcp_connections_default_test_post",
+        "operationId": "test_default_mcp_admin_platform_mcp_connections_default_test_post",
         "responses": {
           "200": {
             "content": {
@@ -26806,10 +27605,10 @@
         ]
       }
     },
-    "/admin/riskcenter/mcp-connections/{asset_id}": {
+    "/admin/platform/mcp-connections/{asset_id}": {
       "delete": {
         "description": "软删除目录资源并撤销后续调用，保留修订与固定历史。",
-        "operationId": "delete_asset_admin_riskcenter_mcp_connections__asset_id__delete",
+        "operationId": "delete_asset_admin_platform_mcp_connections__asset_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -26839,7 +27638,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Delete Asset Admin Riskcenter Mcp Connections  Asset Id  Delete",
+                  "title": "Response Delete Asset Admin Platform Mcp Connections  Asset Id  Delete",
                   "type": "object"
                 }
               }
@@ -26869,7 +27668,7 @@
       },
       "get": {
         "description": "返回非秘密配置供详情页检查。",
-        "operationId": "mcp_detail_admin_riskcenter_mcp_connections__asset_id__get",
+        "operationId": "mcp_detail_admin_platform_mcp_connections__asset_id__get",
         "parameters": [
           {
             "in": "path",
@@ -26899,7 +27698,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Mcp Detail Admin Riskcenter Mcp Connections  Asset Id  Get",
+                  "title": "Response Mcp Detail Admin Platform Mcp Connections  Asset Id  Get",
                   "type": "object"
                 }
               }
@@ -26929,7 +27728,7 @@
       },
       "patch": {
         "description": "更新 MCP 白名单、端点、启停或可选密钥。",
-        "operationId": "update_mcp_admin_riskcenter_mcp_connections__asset_id__patch",
+        "operationId": "update_mcp_admin_platform_mcp_connections__asset_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -26959,7 +27758,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Update Mcp Admin Riskcenter Mcp Connections  Asset Id  Patch",
+                  "title": "Response Update Mcp Admin Platform Mcp Connections  Asset Id  Patch",
                   "type": "object"
                 }
               }
@@ -26988,10 +27787,10 @@
         ]
       }
     },
-    "/admin/riskcenter/mcp-connections/{asset_id}/catalog": {
+    "/admin/platform/mcp-connections/{asset_id}/catalog": {
       "get": {
         "description": "列出固定修订登记白名单；Schema 仍须运行时发现核验。",
-        "operationId": "mcp_catalog_admin_riskcenter_mcp_connections__asset_id__catalog_get",
+        "operationId": "mcp_catalog_admin_platform_mcp_connections__asset_id__catalog_get",
         "parameters": [
           {
             "in": "path",
@@ -27051,7 +27850,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Mcp Catalog Admin Riskcenter Mcp Connections  Asset Id  Catalog Get",
+                  "title": "Response Mcp Catalog Admin Platform Mcp Connections  Asset Id  Catalog Get",
                   "type": "object"
                 }
               }
@@ -27080,9 +27879,9 @@
         ]
       }
     },
-    "/admin/riskcenter/mcp-connections/{asset_id}/test": {
+    "/admin/platform/mcp-connections/{asset_id}/test": {
       "post": {
-        "operationId": "test_mcp_admin_riskcenter_mcp_connections__asset_id__test_post",
+        "operationId": "test_mcp_admin_platform_mcp_connections__asset_id__test_post",
         "parameters": [
           {
             "in": "path",
@@ -27102,7 +27901,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Test Mcp Admin Riskcenter Mcp Connections  Asset Id  Test Post",
+                  "title": "Response Test Mcp Admin Platform Mcp Connections  Asset Id  Test Post",
                   "type": "object"
                 }
               }
@@ -27131,10 +27930,10 @@
         ]
       }
     },
-    "/admin/riskcenter/mcp-connections/{asset_id}/version-options": {
+    "/admin/platform/mcp-connections/{asset_id}/version-options": {
       "get": {
         "description": "分页版本元数据；正文使用明确修订的详情端点。",
-        "operationId": "mcp_connections_version_options_admin_riskcenter_mcp_connections__asset_id__version_options_get",
+        "operationId": "mcp_connections_version_options_admin_platform_mcp_connections__asset_id__version_options_get",
         "parameters": [
           {
             "in": "path",
@@ -27177,7 +27976,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Mcp Connections Version Options Admin Riskcenter Mcp Connections  Asset Id  Version Options Get",
+                  "title": "Response Mcp Connections Version Options Admin Platform Mcp Connections  Asset Id  Version Options Get",
                   "type": "object"
                 }
               }
@@ -27206,10 +28005,10 @@
         ]
       }
     },
-    "/admin/riskcenter/mcp-connections/{asset_id}/versions": {
+    "/admin/platform/mcp-connections/{asset_id}/versions": {
       "get": {
         "description": "展示远端连接历史版本，恢复仍按 run 冻结目录执行。",
-        "operationId": "mcp_versions_admin_riskcenter_mcp_connections__asset_id__versions_get",
+        "operationId": "mcp_versions_admin_platform_mcp_connections__asset_id__versions_get",
         "parameters": [
           {
             "in": "path",
@@ -27229,7 +28028,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Mcp Versions Admin Riskcenter Mcp Connections  Asset Id  Versions Get",
+                  "title": "Response Mcp Versions Admin Platform Mcp Connections  Asset Id  Versions Get",
                   "type": "object"
                 }
               }
@@ -27258,10 +28057,10 @@
         ]
       }
     },
-    "/admin/riskcenter/mcp-connections/{asset_id}/versions/{revision}": {
+    "/admin/platform/mcp-connections/{asset_id}/versions/{revision}": {
       "get": {
         "description": "读取固定历史正文，不回退 latest。",
-        "operationId": "mcp_connections_version_detail_admin_riskcenter_mcp_connections__asset_id__versions__revision__get",
+        "operationId": "mcp_connections_version_detail_admin_platform_mcp_connections__asset_id__versions__revision__get",
         "parameters": [
           {
             "in": "path",
@@ -27290,7 +28089,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Mcp Connections Version Detail Admin Riskcenter Mcp Connections  Asset Id  Versions  Revision  Get",
+                  "title": "Response Mcp Connections Version Detail Admin Platform Mcp Connections  Asset Id  Versions  Revision  Get",
                   "type": "object"
                 }
               }
@@ -27319,10 +28118,10 @@
         ]
       }
     },
-    "/admin/riskcenter/model-connections": {
+    "/admin/platform/model-connections": {
       "get": {
         "description": "只有 Agent 模型选择器显式请求 CLI，旧目录和 Workflow 保留 HTTP 协议。",
-        "operationId": "models_admin_riskcenter_model_connections_get",
+        "operationId": "models_admin_platform_model_connections_get",
         "parameters": [
           {
             "in": "query",
@@ -27376,7 +28175,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Models Admin Riskcenter Model Connections Get",
+                  "title": "Response Models Admin Platform Model Connections Get",
                   "type": "object"
                 }
               }
@@ -27405,7 +28204,7 @@
         ]
       },
       "post": {
-        "operationId": "create_model_admin_riskcenter_model_connections_post",
+        "operationId": "create_model_admin_platform_model_connections_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -27424,7 +28223,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Create Model Admin Riskcenter Model Connections Post",
+                  "title": "Response Create Model Admin Platform Model Connections Post",
                   "type": "object"
                 }
               }
@@ -27453,10 +28252,10 @@
         ]
       }
     },
-    "/admin/riskcenter/model-connections/{asset_id}": {
+    "/admin/platform/model-connections/{asset_id}": {
       "delete": {
         "description": "软删除目录资源并撤销后续调用，保留修订与固定历史。",
-        "operationId": "delete_asset_admin_riskcenter_model_connections__asset_id__delete",
+        "operationId": "delete_asset_admin_platform_model_connections__asset_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -27486,7 +28285,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Delete Asset Admin Riskcenter Model Connections  Asset Id  Delete",
+                  "title": "Response Delete Asset Admin Platform Model Connections  Asset Id  Delete",
                   "type": "object"
                 }
               }
@@ -27516,7 +28315,7 @@
       },
       "get": {
         "description": "完整详情限 HTTP 模型。metadata_only 同时可解析 CLI 标签，绝不加载绑定或凭据。",
-        "operationId": "model_admin_riskcenter_model_connections__asset_id__get",
+        "operationId": "model_admin_platform_model_connections__asset_id__get",
         "parameters": [
           {
             "in": "path",
@@ -27546,7 +28345,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Model Admin Riskcenter Model Connections  Asset Id  Get",
+                  "title": "Response Model Admin Platform Model Connections  Asset Id  Get",
                   "type": "object"
                 }
               }
@@ -27576,7 +28375,7 @@
       },
       "patch": {
         "description": "CAS 保存模型配置、启停或密钥轮换，不返回任何凭据。",
-        "operationId": "update_model_admin_riskcenter_model_connections__asset_id__patch",
+        "operationId": "update_model_admin_platform_model_connections__asset_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -27606,7 +28405,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Update Model Admin Riskcenter Model Connections  Asset Id  Patch",
+                  "title": "Response Update Model Admin Platform Model Connections  Asset Id  Patch",
                   "type": "object"
                 }
               }
@@ -27635,10 +28434,10 @@
         ]
       }
     },
-    "/admin/riskcenter/model-connections/{asset_id}/catalog": {
+    "/admin/platform/model-connections/{asset_id}/catalog": {
       "get": {
         "description": "投影已登记的模型能力；不解密凭据、不调用供应商发现接口。",
-        "operationId": "model_catalog_admin_riskcenter_model_connections__asset_id__catalog_get",
+        "operationId": "model_catalog_admin_platform_model_connections__asset_id__catalog_get",
         "parameters": [
           {
             "in": "path",
@@ -27698,7 +28497,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Model Catalog Admin Riskcenter Model Connections  Asset Id  Catalog Get",
+                  "title": "Response Model Catalog Admin Platform Model Connections  Asset Id  Catalog Get",
                   "type": "object"
                 }
               }
@@ -27727,10 +28526,10 @@
         ]
       }
     },
-    "/admin/riskcenter/model-connections/{asset_id}/test": {
+    "/admin/platform/model-connections/{asset_id}/test": {
       "post": {
         "description": "指定模型时执行一次短对话；旧调用可继续探测模型目录。",
-        "operationId": "test_model_admin_riskcenter_model_connections__asset_id__test_post",
+        "operationId": "test_model_admin_platform_model_connections__asset_id__test_post",
         "parameters": [
           {
             "in": "path",
@@ -27767,7 +28566,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Test Model Admin Riskcenter Model Connections  Asset Id  Test Post",
+                  "title": "Response Test Model Admin Platform Model Connections  Asset Id  Test Post",
                   "type": "object"
                 }
               }
@@ -27796,10 +28595,10 @@
         ]
       }
     },
-    "/admin/riskcenter/model-connections/{asset_id}/version-options": {
+    "/admin/platform/model-connections/{asset_id}/version-options": {
       "get": {
         "description": "分页版本元数据；正文使用明确修订的详情端点。",
-        "operationId": "model_connections_version_options_admin_riskcenter_model_connections__asset_id__version_options_get",
+        "operationId": "model_connections_version_options_admin_platform_model_connections__asset_id__version_options_get",
         "parameters": [
           {
             "in": "path",
@@ -27842,7 +28641,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Model Connections Version Options Admin Riskcenter Model Connections  Asset Id  Version Options Get",
+                  "title": "Response Model Connections Version Options Admin Platform Model Connections  Asset Id  Version Options Get",
                   "type": "object"
                 }
               }
@@ -27871,10 +28670,10 @@
         ]
       }
     },
-    "/admin/riskcenter/model-connections/{asset_id}/versions": {
+    "/admin/platform/model-connections/{asset_id}/versions": {
       "get": {
         "description": "展示不可变历史配置，不包含历史秘密。",
-        "operationId": "model_versions_admin_riskcenter_model_connections__asset_id__versions_get",
+        "operationId": "model_versions_admin_platform_model_connections__asset_id__versions_get",
         "parameters": [
           {
             "in": "path",
@@ -27894,7 +28693,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Model Versions Admin Riskcenter Model Connections  Asset Id  Versions Get",
+                  "title": "Response Model Versions Admin Platform Model Connections  Asset Id  Versions Get",
                   "type": "object"
                 }
               }
@@ -27923,10 +28722,10 @@
         ]
       }
     },
-    "/admin/riskcenter/model-connections/{asset_id}/versions/{revision}": {
+    "/admin/platform/model-connections/{asset_id}/versions/{revision}": {
       "get": {
         "description": "读取固定历史正文，不回退 latest。",
-        "operationId": "model_connections_version_detail_admin_riskcenter_model_connections__asset_id__versions__revision__get",
+        "operationId": "model_connections_version_detail_admin_platform_model_connections__asset_id__versions__revision__get",
         "parameters": [
           {
             "in": "path",
@@ -27955,7 +28754,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Model Connections Version Detail Admin Riskcenter Model Connections  Asset Id  Versions  Revision  Get",
+                  "title": "Response Model Connections Version Detail Admin Platform Model Connections  Asset Id  Versions  Revision  Get",
                   "type": "object"
                 }
               }
@@ -27984,10 +28783,10 @@
         ]
       }
     },
-    "/admin/riskcenter/model-providers": {
+    "/admin/platform/model-providers": {
       "get": {
         "description": "列出已核对的接入模板和实际登记数量。",
-        "operationId": "model_providers_admin_riskcenter_model_providers_get",
+        "operationId": "model_providers_admin_platform_model_providers_get",
         "responses": {
           "200": {
             "content": {
@@ -28011,9 +28810,9 @@
         ]
       }
     },
-    "/admin/riskcenter/model-providers/openrouter/models": {
+    "/admin/platform/model-providers/openrouter/models": {
       "get": {
-        "operationId": "openrouter_models_admin_riskcenter_model_providers_openrouter_models_get",
+        "operationId": "openrouter_models_admin_platform_model_providers_openrouter_models_get",
         "responses": {
           "200": {
             "content": {
@@ -28037,10 +28836,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies": {
+    "/admin/platform/policies": {
       "get": {
         "description": "分页只扫描本租户策略。",
-        "operationId": "policies_admin_riskcenter_policies_get",
+        "operationId": "policies_admin_platform_policies_get",
         "parameters": [
           {
             "in": "query",
@@ -28160,7 +28959,7 @@
       },
       "post": {
         "description": "创建独立场景。",
-        "operationId": "create_policy_admin_riskcenter_policies_post",
+        "operationId": "create_policy_admin_platform_policies_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -28204,10 +29003,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies/{policy_id}": {
+    "/admin/platform/policies/{policy_id}": {
       "delete": {
         "description": "确认删除目录入口，历史版本及运行仍保留。",
-        "operationId": "delete_policy_admin_riskcenter_policies__policy_id__delete",
+        "operationId": "delete_policy_admin_platform_policies__policy_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -28263,7 +29062,7 @@
       },
       "get": {
         "description": "读取策略详情。",
-        "operationId": "policy_admin_riskcenter_policies__policy_id__get",
+        "operationId": "policy_admin_platform_policies__policy_id__get",
         "parameters": [
           {
             "in": "path",
@@ -28308,10 +29107,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies/{policy_id}/business-domain": {
+    "/admin/platform/policies/{policy_id}/business-domain": {
       "patch": {
         "description": "为 Workflow 分配或调整业务域，已有执行场景与版本继续有效。",
-        "operationId": "set_workflow_domain_admin_riskcenter_policies__policy_id__business_domain_patch",
+        "operationId": "set_workflow_domain_admin_platform_policies__policy_id__business_domain_patch",
         "parameters": [
           {
             "in": "path",
@@ -28366,10 +29165,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies/{policy_id}/changes": {
+    "/admin/platform/policies/{policy_id}/changes": {
       "post": {
         "description": "从当前基线创建草稿。",
-        "operationId": "create_change_admin_riskcenter_policies__policy_id__changes_post",
+        "operationId": "create_change_admin_platform_policies__policy_id__changes_post",
         "parameters": [
           {
             "in": "path",
@@ -28424,10 +29223,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies/{policy_id}/entrypoints": {
+    "/admin/platform/policies/{policy_id}/entrypoints": {
       "get": {
         "description": "流程画布读取当前绑定入口，管理操作仍走原触发器接口。",
-        "operationId": "workflow_entrypoints_admin_riskcenter_policies__policy_id__entrypoints_get",
+        "operationId": "workflow_entrypoints_admin_platform_policies__policy_id__entrypoints_get",
         "parameters": [
           {
             "in": "path",
@@ -28472,10 +29271,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies/{policy_id}/operations": {
+    "/admin/platform/policies/{policy_id}/operations": {
       "get": {
         "description": "读取此流程与候选的操作日志，不暴露配置正文或审计原始载荷。",
-        "operationId": "workflow_operations_admin_riskcenter_policies__policy_id__operations_get",
+        "operationId": "workflow_operations_admin_platform_policies__policy_id__operations_get",
         "parameters": [
           {
             "in": "path",
@@ -28543,10 +29342,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies/{policy_id}/restore": {
+    "/admin/platform/policies/{policy_id}/restore": {
       "post": {
         "description": "恢复软删策略入口，历史版本和运行事实保持不变。",
-        "operationId": "restore_policy_admin_riskcenter_policies__policy_id__restore_post",
+        "operationId": "restore_policy_admin_platform_policies__policy_id__restore_post",
         "parameters": [
           {
             "in": "path",
@@ -28601,10 +29400,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies/{policy_id}/rollback": {
+    "/admin/platform/policies/{policy_id}/rollback": {
       "post": {
         "description": "回到已审核历史版本，必须 CAS 当前版本。",
-        "operationId": "rollback_admin_riskcenter_policies__policy_id__rollback_post",
+        "operationId": "rollback_admin_platform_policies__policy_id__rollback_post",
         "parameters": [
           {
             "in": "path",
@@ -28659,10 +29458,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies/{policy_id}/rollout": {
+    "/admin/platform/policies/{policy_id}/rollout": {
       "get": {
         "description": "读取本租户最近一轮灰度及其受理统计，尚无记录时返回 null。",
-        "operationId": "policy_rollout_admin_riskcenter_policies__policy_id__rollout_get",
+        "operationId": "policy_rollout_admin_platform_policies__policy_id__rollout_get",
         "parameters": [
           {
             "in": "path",
@@ -28687,7 +29486,7 @@
                       "type": "null"
                     }
                   ],
-                  "title": "Response Policy Rollout Admin Riskcenter Policies  Policy Id  Rollout Get"
+                  "title": "Response Policy Rollout Admin Platform Policies  Policy Id  Rollout Get"
                 }
               }
             },
@@ -28716,7 +29515,7 @@
       },
       "post": {
         "description": "按当前灰度修订调整、停止或晋级，只影响后续新受理。",
-        "operationId": "update_rollout_admin_riskcenter_policies__policy_id__rollout_post",
+        "operationId": "update_rollout_admin_platform_policies__policy_id__rollout_post",
         "parameters": [
           {
             "in": "path",
@@ -28771,10 +29570,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies/{policy_id}/state": {
+    "/admin/platform/policies/{policy_id}/state": {
       "patch": {
         "description": "暂停或恢复当前已发布版本；与新运行接受共用父流程行锁。",
-        "operationId": "set_workflow_state_admin_riskcenter_policies__policy_id__state_patch",
+        "operationId": "set_workflow_state_admin_platform_policies__policy_id__state_patch",
         "parameters": [
           {
             "in": "path",
@@ -28829,10 +29628,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policies/{policy_id}/versions": {
+    "/admin/platform/policies/{policy_id}/versions": {
       "get": {
         "description": "列出不可变历史版本。",
-        "operationId": "versions_admin_riskcenter_policies__policy_id__versions_get",
+        "operationId": "versions_admin_platform_policies__policy_id__versions_get",
         "parameters": [
           {
             "in": "path",
@@ -28900,10 +29699,10 @@
         ]
       }
     },
-    "/admin/riskcenter/policy-llm/tools": {
+    "/admin/platform/policy-llm/tools": {
       "get": {
         "description": "返回无需审批工具的可用性；强制审批项展示明确原因且不可执行。",
-        "operationId": "tools_admin_riskcenter_policy_llm_tools_get",
+        "operationId": "tools_admin_platform_policy_llm_tools_get",
         "parameters": [
           {
             "in": "query",
@@ -28962,10 +29761,10 @@
         ]
       }
     },
-    "/admin/riskcenter/replays": {
+    "/admin/platform/replays": {
       "post": {
         "description": "执行原版本或指定候选，返回行为与覆盖报告。",
-        "operationId": "replay_admin_riskcenter_replays_post",
+        "operationId": "replay_admin_platform_replays_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -28982,7 +29781,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Replay Admin Riskcenter Replays Post",
+                  "title": "Response Replay Admin Platform Replays Post",
                   "type": "object"
                 }
               }
@@ -29011,10 +29810,10 @@
         ]
       }
     },
-    "/admin/riskcenter/replays/{run_id}": {
+    "/admin/platform/replays/{run_id}": {
       "get": {
         "description": "按持久运行事实重新生成同一报告。",
-        "operationId": "report_admin_riskcenter_replays__run_id__get",
+        "operationId": "report_admin_platform_replays__run_id__get",
         "parameters": [
           {
             "in": "path",
@@ -29032,7 +29831,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Report Admin Riskcenter Replays  Run Id  Get",
+                  "title": "Response Report Admin Platform Replays  Run Id  Get",
                   "type": "object"
                 }
               }
@@ -29061,298 +29860,10 @@
         ]
       }
     },
-    "/admin/riskcenter/risk/evaluations": {
-      "get": {
-        "description": "按业务场景和编号查询正式评估历史；仅返回公开结果，不读取敏感证据。",
-        "operationId": "evaluations_admin_riskcenter_risk_evaluations_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "scenario",
-            "required": true,
-            "schema": {
-              "maxLength": 120,
-              "minLength": 1,
-              "title": "Scenario",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "business_id",
-            "required": true,
-            "schema": {
-              "maxLength": 160,
-              "minLength": 1,
-              "title": "Business Id",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "limit",
-            "required": false,
-            "schema": {
-              "default": 30,
-              "maximum": 100,
-              "minimum": 1,
-              "title": "Limit",
-              "type": "integer"
-            }
-          },
-          {
-            "in": "query",
-            "name": "offset",
-            "required": false,
-            "schema": {
-              "default": 0,
-              "minimum": 0,
-              "title": "Offset",
-              "type": "integer"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageResponse_RunResponse_"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Evaluations",
-        "tags": [
-          "运行"
-        ]
-      },
-      "post": {
-        "description": "事务接受并固定版本，由 control 派发；不等待外部数据或模型。",
-        "operationId": "evaluate_admin_riskcenter_risk_evaluations_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/EvaluationCommand"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "202": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Evaluate",
-        "tags": [
-          "运行"
-        ]
-      }
-    },
-    "/admin/riskcenter/risk/evaluations/latest": {
-      "get": {
-        "description": "返回最新提交的真实状态；静态路由必须先于按运行 ID 的动态路由。",
-        "operationId": "latest_evaluation_admin_riskcenter_risk_evaluations_latest_get",
-        "parameters": [
-          {
-            "in": "query",
-            "name": "scenario",
-            "required": true,
-            "schema": {
-              "maxLength": 120,
-              "minLength": 1,
-              "title": "Scenario",
-              "type": "string"
-            }
-          },
-          {
-            "in": "query",
-            "name": "business_id",
-            "required": true,
-            "schema": {
-              "maxLength": 160,
-              "minLength": 1,
-              "title": "Business Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Latest Evaluation",
-        "tags": [
-          "运行"
-        ]
-      }
-    },
-    "/admin/riskcenter/risk/evaluations/{run_id}": {
-      "get": {
-        "description": "只返回公开运行结果。",
-        "operationId": "run_admin_riskcenter_risk_evaluations__run_id__get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/RunResponse"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Run",
-        "tags": [
-          "运行"
-        ]
-      }
-    },
-    "/admin/riskcenter/risk/evaluations/{run_id}/trace": {
-      "get": {
-        "description": "trace 可能包含特征值，要求独立数据读取能力。",
-        "operationId": "trace_admin_riskcenter_risk_evaluations__run_id__trace_get",
-        "parameters": [
-          {
-            "in": "path",
-            "name": "run_id",
-            "required": true,
-            "schema": {
-              "title": "Run Id",
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "additionalProperties": true,
-                  "title": "Response Trace Admin Riskcenter Risk Evaluations  Run Id  Trace Get",
-                  "type": "object"
-                }
-              }
-            },
-            "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
-          }
-        },
-        "security": [
-          {
-            "HTTPBearer": []
-          }
-        ],
-        "summary": "Trace",
-        "tags": [
-          "运行"
-        ]
-      }
-    },
-    "/admin/riskcenter/rulesets/preview": {
+    "/admin/platform/rulesets/preview": {
       "post": {
         "description": "预览未保存的纯规则节点，不建立 Workflow 运行。",
-        "operationId": "preview_ruleset_node_admin_riskcenter_rulesets_preview_post",
+        "operationId": "preview_ruleset_node_admin_platform_rulesets_preview_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -29396,10 +29907,10 @@
         ]
       }
     },
-    "/admin/riskcenter/runs": {
+    "/admin/platform/runs": {
       "get": {
         "description": "可见运行按类型、状态与策略交集分页；列表和总数使用同一身份及筛选条件。",
-        "operationId": "runs_admin_riskcenter_runs_get",
+        "operationId": "runs_admin_platform_runs_get",
         "parameters": [
           {
             "in": "query",
@@ -29526,10 +30037,10 @@
         ]
       }
     },
-    "/admin/riskcenter/runs/{run_id}": {
+    "/admin/platform/runs/{run_id}": {
       "get": {
         "description": "只返回公开运行结果。",
-        "operationId": "run_admin_riskcenter_runs__run_id__get",
+        "operationId": "run_admin_platform_runs__run_id__get",
         "parameters": [
           {
             "in": "path",
@@ -29574,10 +30085,10 @@
         ]
       }
     },
-    "/admin/riskcenter/runs/{run_id}/attempts": {
+    "/admin/platform/runs/{run_id}/attempts": {
       "get": {
         "description": "有界读取实际领取环境与失败证据，复用 trace 的数据权限和私有运行约束。",
-        "operationId": "attempts_admin_riskcenter_runs__run_id__attempts_get",
+        "operationId": "attempts_admin_platform_runs__run_id__attempts_get",
         "parameters": [
           {
             "in": "path",
@@ -29645,10 +30156,10 @@
         ]
       }
     },
-    "/admin/riskcenter/runs/{run_id}/cancel": {
+    "/admin/platform/runs/{run_id}/cancel": {
       "post": {
         "description": "取消立即使旧执行令牌失效。",
-        "operationId": "cancel_admin_riskcenter_runs__run_id__cancel_post",
+        "operationId": "cancel_admin_platform_runs__run_id__cancel_post",
         "parameters": [
           {
             "in": "path",
@@ -29693,10 +30204,10 @@
         ]
       }
     },
-    "/admin/riskcenter/runs/{run_id}/graph": {
+    "/admin/platform/runs/{run_id}/graph": {
       "get": {
         "description": "只读取已接受运行的固定 graph，不追随当前策略或草稿，不返回整个 bundle。",
-        "operationId": "graph_admin_riskcenter_runs__run_id__graph_get",
+        "operationId": "graph_admin_platform_runs__run_id__graph_get",
         "parameters": [
           {
             "in": "path",
@@ -29741,10 +30252,10 @@
         ]
       }
     },
-    "/admin/riskcenter/runs/{run_id}/messages": {
+    "/admin/platform/runs/{run_id}/messages": {
       "get": {
         "description": "从已授权运行反查全部关联消息。",
-        "operationId": "run_messages_admin_riskcenter_runs__run_id__messages_get",
+        "operationId": "run_messages_admin_platform_runs__run_id__messages_get",
         "parameters": [
           {
             "in": "path",
@@ -29962,10 +30473,10 @@
         ]
       }
     },
-    "/admin/riskcenter/runs/{run_id}/snapshots": {
+    "/admin/platform/runs/{run_id}/snapshots": {
       "get": {
         "description": "消费快照与输入仅授权人员可见；分页不跨租户。",
-        "operationId": "snapshots_admin_riskcenter_runs__run_id__snapshots_get",
+        "operationId": "snapshots_admin_platform_runs__run_id__snapshots_get",
         "parameters": [
           {
             "in": "path",
@@ -30006,7 +30517,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Snapshots Admin Riskcenter Runs  Run Id  Snapshots Get",
+                  "title": "Response Snapshots Admin Platform Runs  Run Id  Snapshots Get",
                   "type": "object"
                 }
               }
@@ -30035,10 +30546,10 @@
         ]
       }
     },
-    "/admin/riskcenter/runs/{run_id}/trace": {
+    "/admin/platform/runs/{run_id}/trace": {
       "get": {
         "description": "trace 可能包含特征值，要求独立数据读取能力。",
-        "operationId": "trace_admin_riskcenter_runs__run_id__trace_get",
+        "operationId": "trace_admin_platform_runs__run_id__trace_get",
         "parameters": [
           {
             "in": "path",
@@ -30056,7 +30567,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response Trace Admin Riskcenter Runs  Run Id  Trace Get",
+                  "title": "Response Trace Admin Platform Runs  Run Id  Trace Get",
                   "type": "object"
                 }
               }
@@ -30085,9 +30596,9 @@
         ]
       }
     },
-    "/admin/riskcenter/schedules": {
+    "/admin/platform/schedules": {
       "get": {
-        "operationId": "list_schedules_admin_riskcenter_schedules_get",
+        "operationId": "list_schedules_admin_platform_schedules_get",
         "parameters": [
           {
             "in": "query",
@@ -30121,7 +30632,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response List Schedules Admin Riskcenter Schedules Get",
+                  "title": "Response List Schedules Admin Platform Schedules Get",
                   "type": "object"
                 }
               }
@@ -30150,7 +30661,7 @@
         ]
       },
       "post": {
-        "operationId": "create_admin_riskcenter_schedules_post",
+        "operationId": "create_admin_platform_schedules_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -30169,7 +30680,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Create Admin Riskcenter Schedules Post",
+                  "title": "Response Create Admin Platform Schedules Post",
                   "type": "object"
                 }
               }
@@ -30198,10 +30709,10 @@
         ]
       }
     },
-    "/admin/riskcenter/schedules/preview": {
+    "/admin/platform/schedules/preview": {
       "post": {
         "description": "展示同一 cron 算法的未来时刻与 DST 语义。",
-        "operationId": "preview_admin_riskcenter_schedules_preview_post",
+        "operationId": "preview_admin_platform_schedules_preview_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -30220,7 +30731,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Preview Admin Riskcenter Schedules Preview Post",
+                  "title": "Response Preview Admin Platform Schedules Preview Post",
                   "type": "object"
                 }
               }
@@ -30249,9 +30760,9 @@
         ]
       }
     },
-    "/admin/riskcenter/schedules/{schedule_id}": {
+    "/admin/platform/schedules/{schedule_id}": {
       "get": {
-        "operationId": "get_admin_riskcenter_schedules__schedule_id__get",
+        "operationId": "get_admin_platform_schedules__schedule_id__get",
         "parameters": [
           {
             "in": "path",
@@ -30271,7 +30782,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Get Admin Riskcenter Schedules  Schedule Id  Get",
+                  "title": "Response Get Admin Platform Schedules  Schedule Id  Get",
                   "type": "object"
                 }
               }
@@ -30300,7 +30811,7 @@
         ]
       },
       "patch": {
-        "operationId": "update_admin_riskcenter_schedules__schedule_id__patch",
+        "operationId": "update_admin_platform_schedules__schedule_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -30330,7 +30841,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Update Admin Riskcenter Schedules  Schedule Id  Patch",
+                  "title": "Response Update Admin Platform Schedules  Schedule Id  Patch",
                   "type": "object"
                 }
               }
@@ -30359,9 +30870,9 @@
         ]
       }
     },
-    "/admin/riskcenter/schedules/{schedule_id}/pause": {
+    "/admin/platform/schedules/{schedule_id}/pause": {
       "post": {
-        "operationId": "pause_admin_riskcenter_schedules__schedule_id__pause_post",
+        "operationId": "pause_admin_platform_schedules__schedule_id__pause_post",
         "parameters": [
           {
             "in": "path",
@@ -30381,7 +30892,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Pause Admin Riskcenter Schedules  Schedule Id  Pause Post",
+                  "title": "Response Pause Admin Platform Schedules  Schedule Id  Pause Post",
                   "type": "object"
                 }
               }
@@ -30410,9 +30921,9 @@
         ]
       }
     },
-    "/admin/riskcenter/schedules/{schedule_id}/resume": {
+    "/admin/platform/schedules/{schedule_id}/resume": {
       "post": {
-        "operationId": "resume_admin_riskcenter_schedules__schedule_id__resume_post",
+        "operationId": "resume_admin_platform_schedules__schedule_id__resume_post",
         "parameters": [
           {
             "in": "path",
@@ -30432,7 +30943,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Resume Admin Riskcenter Schedules  Schedule Id  Resume Post",
+                  "title": "Response Resume Admin Platform Schedules  Schedule Id  Resume Post",
                   "type": "object"
                 }
               }
@@ -30461,9 +30972,9 @@
         ]
       }
     },
-    "/admin/riskcenter/schedules/{schedule_id}/trigger": {
+    "/admin/platform/schedules/{schedule_id}/trigger": {
       "post": {
-        "operationId": "trigger_admin_riskcenter_schedules__schedule_id__trigger_post",
+        "operationId": "trigger_admin_platform_schedules__schedule_id__trigger_post",
         "parameters": [
           {
             "in": "path",
@@ -30493,7 +31004,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Trigger Admin Riskcenter Schedules  Schedule Id  Trigger Post",
+                  "title": "Response Trigger Admin Platform Schedules  Schedule Id  Trigger Post",
                   "type": "object"
                 }
               }
@@ -30522,9 +31033,9 @@
         ]
       }
     },
-    "/admin/riskcenter/schedules/{schedule_id}/triggers": {
+    "/admin/platform/schedules/{schedule_id}/triggers": {
       "get": {
-        "operationId": "history_admin_riskcenter_schedules__schedule_id__triggers_get",
+        "operationId": "history_admin_platform_schedules__schedule_id__triggers_get",
         "parameters": [
           {
             "in": "path",
@@ -30567,7 +31078,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response History Admin Riskcenter Schedules  Schedule Id  Triggers Get",
+                  "title": "Response History Admin Platform Schedules  Schedule Id  Triggers Get",
                   "type": "object"
                 }
               }
@@ -30596,10 +31107,10 @@
         ]
       }
     },
-    "/admin/riskcenter/schedules/{schedule_id}/triggers/{trigger_id}/report": {
+    "/admin/platform/schedules/{schedule_id}/triggers/{trigger_id}/report": {
       "get": {
         "description": "计划管理身份读取指定分析报告；服务层执行关联授权并记录读取审计。",
-        "operationId": "report_admin_riskcenter_schedules__schedule_id__triggers__trigger_id__report_get",
+        "operationId": "report_admin_platform_schedules__schedule_id__triggers__trigger_id__report_get",
         "parameters": [
           {
             "in": "path",
@@ -30653,10 +31164,10 @@
         ]
       }
     },
-    "/admin/riskcenter/schedules/{schedule_id}/triggers/{trigger_id}/reports/{report_id}": {
+    "/admin/platform/schedules/{schedule_id}/triggers/{trigger_id}/reports/{report_id}": {
       "get": {
         "description": "只读取真实触发关联的确定性产物，不暴露私人会话。",
-        "operationId": "artifact_admin_riskcenter_schedules__schedule_id__triggers__trigger_id__reports__report_id__get",
+        "operationId": "artifact_admin_platform_schedules__schedule_id__triggers__trigger_id__reports__report_id__get",
         "parameters": [
           {
             "in": "path",
@@ -30719,10 +31230,10 @@
         ]
       }
     },
-    "/admin/riskcenter/security/events": {
+    "/admin/platform/security/events": {
       "get": {
         "description": "保留匿名事件的脱敏投影；普通read没有此读取能力。",
-        "operationId": "events_admin_riskcenter_security_events_get",
+        "operationId": "events_admin_platform_security_events_get",
         "parameters": [
           {
             "in": "query",
@@ -30906,10 +31417,10 @@
         ]
       }
     },
-    "/admin/riskcenter/security/policy": {
+    "/admin/platform/security/policy": {
       "get": {
         "description": "读取安全策略，不因读取隐式创建策略行。",
-        "operationId": "policy_admin_riskcenter_security_policy_get",
+        "operationId": "policy_admin_platform_security_policy_get",
         "responses": {
           "200": {
             "content": {
@@ -30934,7 +31445,7 @@
       },
       "put": {
         "description": "近期人工验证后更新策略并写入原因。",
-        "operationId": "update_policy_admin_riskcenter_security_policy_put",
+        "operationId": "update_policy_admin_platform_security_policy_put",
         "requestBody": {
           "content": {
             "application/json": {
@@ -30978,9 +31489,9 @@
         ]
       }
     },
-    "/admin/riskcenter/skills": {
+    "/admin/platform/skills": {
       "get": {
-        "operationId": "skills_admin_riskcenter_skills_get",
+        "operationId": "skills_admin_platform_skills_get",
         "parameters": [
           {
             "in": "query",
@@ -31024,7 +31535,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Skills Admin Riskcenter Skills Get",
+                  "title": "Response Skills Admin Platform Skills Get",
                   "type": "object"
                 }
               }
@@ -31053,7 +31564,7 @@
         ]
       },
       "post": {
-        "operationId": "create_skill_admin_riskcenter_skills_post",
+        "operationId": "create_skill_admin_platform_skills_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -31072,7 +31583,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Create Skill Admin Riskcenter Skills Post",
+                  "title": "Response Create Skill Admin Platform Skills Post",
                   "type": "object"
                 }
               }
@@ -31101,10 +31612,10 @@
         ]
       }
     },
-    "/admin/riskcenter/skills/{asset_id}": {
+    "/admin/platform/skills/{asset_id}": {
       "delete": {
         "description": "软删除目录资源并撤销后续调用，保留修订与固定历史。",
-        "operationId": "delete_asset_admin_riskcenter_skills__asset_id__delete",
+        "operationId": "delete_asset_admin_platform_skills__asset_id__delete",
         "parameters": [
           {
             "in": "path",
@@ -31134,7 +31645,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Delete Asset Admin Riskcenter Skills  Asset Id  Delete",
+                  "title": "Response Delete Asset Admin Platform Skills  Asset Id  Delete",
                   "type": "object"
                 }
               }
@@ -31164,7 +31675,7 @@
       },
       "get": {
         "description": "默认返回正文；轻量模式用于离页绑定名称和启停状态解析。",
-        "operationId": "skill_admin_riskcenter_skills__asset_id__get",
+        "operationId": "skill_admin_platform_skills__asset_id__get",
         "parameters": [
           {
             "in": "path",
@@ -31194,7 +31705,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Skill Admin Riskcenter Skills  Asset Id  Get",
+                  "title": "Response Skill Admin Platform Skills  Asset Id  Get",
                   "type": "object"
                 }
               }
@@ -31224,7 +31735,7 @@
       },
       "patch": {
         "description": "统一修改 Skill 内容/元数据/启停；原 revisions 接口继续可用。",
-        "operationId": "update_skill_asset_admin_riskcenter_skills__asset_id__patch",
+        "operationId": "update_skill_asset_admin_platform_skills__asset_id__patch",
         "parameters": [
           {
             "in": "path",
@@ -31254,7 +31765,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Update Skill Asset Admin Riskcenter Skills  Asset Id  Patch",
+                  "title": "Response Update Skill Asset Admin Platform Skills  Asset Id  Patch",
                   "type": "object"
                 }
               }
@@ -31283,9 +31794,9 @@
         ]
       }
     },
-    "/admin/riskcenter/skills/{asset_id}/revisions": {
+    "/admin/platform/skills/{asset_id}/revisions": {
       "post": {
-        "operationId": "revise_skill_admin_riskcenter_skills__asset_id__revisions_post",
+        "operationId": "revise_skill_admin_platform_skills__asset_id__revisions_post",
         "parameters": [
           {
             "in": "path",
@@ -31315,7 +31826,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Revise Skill Admin Riskcenter Skills  Asset Id  Revisions Post",
+                  "title": "Response Revise Skill Admin Platform Skills  Asset Id  Revisions Post",
                   "type": "object"
                 }
               }
@@ -31344,10 +31855,10 @@
         ]
       }
     },
-    "/admin/riskcenter/skills/{asset_id}/version-options": {
+    "/admin/platform/skills/{asset_id}/version-options": {
       "get": {
         "description": "分页版本元数据；正文使用明确修订的详情端点。",
-        "operationId": "skills_version_options_admin_riskcenter_skills__asset_id__version_options_get",
+        "operationId": "skills_version_options_admin_platform_skills__asset_id__version_options_get",
         "parameters": [
           {
             "in": "path",
@@ -31390,7 +31901,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Skills Version Options Admin Riskcenter Skills  Asset Id  Version Options Get",
+                  "title": "Response Skills Version Options Admin Platform Skills  Asset Id  Version Options Get",
                   "type": "object"
                 }
               }
@@ -31419,9 +31930,9 @@
         ]
       }
     },
-    "/admin/riskcenter/skills/{asset_id}/versions": {
+    "/admin/platform/skills/{asset_id}/versions": {
       "get": {
-        "operationId": "skill_versions_admin_riskcenter_skills__asset_id__versions_get",
+        "operationId": "skill_versions_admin_platform_skills__asset_id__versions_get",
         "parameters": [
           {
             "in": "path",
@@ -31441,7 +31952,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Skill Versions Admin Riskcenter Skills  Asset Id  Versions Get",
+                  "title": "Response Skill Versions Admin Platform Skills  Asset Id  Versions Get",
                   "type": "object"
                 }
               }
@@ -31470,10 +31981,10 @@
         ]
       }
     },
-    "/admin/riskcenter/skills/{asset_id}/versions/{revision}": {
+    "/admin/platform/skills/{asset_id}/versions/{revision}": {
       "get": {
         "description": "读取固定历史正文，不回退 latest。",
-        "operationId": "skills_version_detail_admin_riskcenter_skills__asset_id__versions__revision__get",
+        "operationId": "skills_version_detail_admin_platform_skills__asset_id__versions__revision__get",
         "parameters": [
           {
             "in": "path",
@@ -31502,7 +32013,7 @@
                   "additionalProperties": {
                     "$ref": "#/components/schemas/JsonValue"
                   },
-                  "title": "Response Skills Version Detail Admin Riskcenter Skills  Asset Id  Versions  Revision  Get",
+                  "title": "Response Skills Version Detail Admin Platform Skills  Asset Id  Versions  Revision  Get",
                   "type": "object"
                 }
               }
@@ -31531,10 +32042,10 @@
         ]
       }
     },
-    "/admin/riskcenter/system/components": {
+    "/admin/platform/system/components": {
       "get": {
         "description": "先释放认证连接。旧管理台严格校验组件枚举，显式请求时才返回两个新角色。",
-        "operationId": "components_admin_riskcenter_system_components_get",
+        "operationId": "components_admin_platform_system_components_get",
         "parameters": [
           {
             "in": "query",
@@ -31580,10 +32091,10 @@
         ]
       }
     },
-    "/admin/riskcenter/system/components/agent-persistence/initialize": {
+    "/admin/platform/system/components/agent-persistence/initialize": {
       "post": {
         "description": "仅初始化当前部署的 Agent 状态表，在同库多个副本之间互斥。",
-        "operationId": "initialize_agent_persistence_admin_riskcenter_system_components_agent_persistence_initialize_post",
+        "operationId": "initialize_agent_persistence_admin_platform_system_components_agent_persistence_initialize_post",
         "responses": {
           "200": {
             "content": {
@@ -31607,10 +32118,10 @@
         ]
       }
     },
-    "/admin/riskcenter/workflow-triggers": {
+    "/admin/platform/workflow-triggers": {
       "get": {
         "description": "每个类别只显示本租户的实例。",
-        "operationId": "directory_admin_riskcenter_workflow_triggers_get",
+        "operationId": "directory_admin_platform_workflow_triggers_get",
         "parameters": [
           {
             "in": "query",
@@ -31683,7 +32194,7 @@
       },
       "post": {
         "description": "单一Workflow和接入应用在创建时固定。",
-        "operationId": "create_admin_riskcenter_workflow_triggers_post",
+        "operationId": "create_admin_platform_workflow_triggers_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -31727,10 +32238,10 @@
         ]
       }
     },
-    "/admin/riskcenter/workflow-triggers/{uid}": {
+    "/admin/platform/workflow-triggers/{uid}": {
       "get": {
         "description": "查看实例资料和入站地址，不返回任何应用秘密。",
-        "operationId": "detail_admin_riskcenter_workflow_triggers__uid__get",
+        "operationId": "detail_admin_platform_workflow_triggers__uid__get",
         "parameters": [
           {
             "in": "path",
@@ -31776,7 +32287,7 @@
       },
       "patch": {
         "description": "修改说明或暂停/恢复；修订冲突返回409。",
-        "operationId": "update_admin_riskcenter_workflow_triggers__uid__patch",
+        "operationId": "update_admin_platform_workflow_triggers__uid__patch",
         "parameters": [
           {
             "in": "path",
@@ -31831,10 +32342,10 @@
         ]
       }
     },
-    "/admin/riskcenter/workflow-triggers/{uid}/runs": {
+    "/admin/platform/workflow-triggers/{uid}/runs": {
       "get": {
         "description": "触发历史中的运行仍沿用原运行详情与逐节点追踪入口。",
-        "operationId": "history_admin_riskcenter_workflow_triggers__uid__runs_get",
+        "operationId": "history_admin_platform_workflow_triggers__uid__runs_get",
         "parameters": [
           {
             "in": "path",
@@ -31875,7 +32386,7 @@
               "application/json": {
                 "schema": {
                   "additionalProperties": true,
-                  "title": "Response History Admin Riskcenter Workflow Triggers  Uid  Runs Get",
+                  "title": "Response History Admin Platform Workflow Triggers  Uid  Runs Get",
                   "type": "object"
                 }
               }
@@ -31932,7 +32443,7 @@
     },
     "/health/ready": {
       "get": {
-        "description": "验证角色、数据库和 Redis；schema 与认证密钥使用启动阶段的真实校验结果。\n\n数据库只借用一个 ORM 会话。全库 schema 反射和认证密钥解析在应用启动时完成，\n此处不再嵌套第二个连接或在每次探针请求重复反射。",
+        "description": "验证角色、数据库和 Redis；schema 与认证密钥使用启动阶段的真实校验结果。\n\n数据库只借用一个 ORM 会话。迁移版本检查和认证密钥解析在应用启动时完成，\n此处不再嵌套第二个连接或在每次探针请求重复反射。",
         "operationId": "ready_health_ready_get",
         "responses": {
           "200": {
@@ -31956,10 +32467,10 @@
         ]
       }
     },
-    "/rpc-api/riskcenter/evaluations": {
+    "/rpc-api/platform/evaluations": {
       "get": {
         "description": "摘要分页与计数均在服务器按本应用和当前授权过滤。",
-        "operationId": "evaluations_rpc_api_riskcenter_evaluations_get",
+        "operationId": "evaluations_rpc_api_platform_evaluations_get",
         "parameters": [
           {
             "in": "query",
@@ -32088,10 +32599,10 @@
         ]
       }
     },
-    "/rpc-api/riskcenter/evaluations/{run_id}": {
+    "/rpc-api/platform/evaluations/{run_id}": {
       "get": {
         "description": "仅安全结果投影，不开放输入、trace、bundle或原始证据。",
-        "operationId": "evaluation_rpc_api_riskcenter_evaluations__run_id__get",
+        "operationId": "evaluation_rpc_api_platform_evaluations__run_id__get",
         "parameters": [
           {
             "in": "path",
@@ -32137,10 +32648,10 @@
         ]
       }
     },
-    "/rpc-api/riskcenter/policies/{policy_id}/evaluations": {
+    "/rpc-api/platform/policies/{policy_id}/evaluations": {
       "post": {
         "description": "202只证明持久受理；幂等命中仍不在POST返回结果。",
-        "operationId": "evaluate_rpc_api_riskcenter_policies__policy_id__evaluations_post",
+        "operationId": "evaluate_rpc_api_platform_policies__policy_id__evaluations_post",
         "parameters": [
           {
             "in": "path",
@@ -32196,10 +32707,10 @@
         ]
       }
     },
-    "/rpc-api/riskcenter/workflow-triggers/{uid}/invoke": {
+    "/rpc-api/platform/workflow-triggers/{uid}/invoke": {
       "post": {
         "description": "202仅表示Run已持久接受；最终结果沿既有evaluation地址读取。",
-        "operationId": "invoke_rpc_api_riskcenter_workflow_triggers__uid__invoke_post",
+        "operationId": "invoke_rpc_api_platform_workflow_triggers__uid__invoke_post",
         "parameters": [
           {
             "in": "path",

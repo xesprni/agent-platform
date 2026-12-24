@@ -1,0 +1,60 @@
+{
+  "tools": {
+    "core": [
+      "NoTools"
+    ],
+    "exclude": [
+      "get_goal",
+      "update_goal",
+      "tool_call",
+      "tool_search",
+      "skill",
+      "report_findings",
+      "enter_worktree",
+      "exit_worktree",
+      "record_artifact",
+      "prune_tool_result",
+      "agent",
+      "list_agents",
+      "task_stop",
+      "send_message"
+    ],
+    "approvalMode": "default"
+  },
+  "permissions": {
+    "deny": [
+      "get_goal",
+      "update_goal",
+      "tool_call",
+      "tool_search",
+      "skill",
+      "report_findings",
+      "enter_worktree",
+      "exit_worktree",
+      "record_artifact",
+      "prune_tool_result",
+      "agent",
+      "list_agents",
+      "task_stop",
+      "send_message"
+    ]
+  },
+  "mcpServers": {},
+  "telemetry": {
+    "enabled": false
+  },
+  "memory": {
+    "enableManagedAutoMemory": false,
+    "enableManagedAutoDream": false,
+    "enableAutoSkill": false,
+    "enableTeamMemory": false
+  },
+  "general": {
+    "enableAutoUpdate": false
+  },
+  "mcp": {
+    "excluded": [
+      "*"
+    ]
+  }
+}

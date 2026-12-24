@@ -25,7 +25,7 @@ vi.mock("../auth/AuthProvider", () => ({
 const message = {
   id: "message-1",
   source_id: "input-one",
-  topic: "risk-events",
+  topic: "workflow-events",
   partition: 0,
   offset: 42,
   payload_digest: "digest",
@@ -179,7 +179,7 @@ async function messageAction(label: string) {
 }
 it("按策略与未归类互斥筛选，目录不请求原文", async () => {
   const router = mount("/messages?page=3");
-  await screen.findByText("risk-events · 0:42");
+  await screen.findByText("workflow-events · 0:42");
   await screen.findByText("20 字节");
   await chooseSelect("策略筛选", "交易策略");
   await waitFor(() =>
@@ -278,7 +278,7 @@ async function setRangeDraft(start: string, end: string) {
 }
 it("单个时间范围下拉一次编辑两端，应用前零查询并重置页码", async () => {
   const router = mount("/messages?page=3");
-  await screen.findByText("risk-events · 0:42");
+  await screen.findByText("workflow-events · 0:42");
   assertVisibleFilters();
   expect(screen.queryByLabelText("接收开始时间")).toBeNull();
   expect(screen.queryByLabelText("接收结束时间")).toBeNull();
@@ -305,7 +305,7 @@ it("单个时间范围下拉一次编辑两端，应用前零查询并重置页�
 
 it("范围下拉统一拒绝无效日期和倒置，保留两端且不查询", async () => {
   const router = mount("/messages");
-  await screen.findByText("risk-events · 0:42");
+  await screen.findByText("workflow-events · 0:42");
   const before = reads.length;
   await openRange();
   fireEvent.change(screen.getByLabelText("开始时间"), {
@@ -336,7 +336,7 @@ it("旧offset微秒深链初载不改URL，下拉未修改确定仍保留原精�
     source_id: "input-one",
   });
   const router = mount(`/messages?${search}`);
-  await screen.findByText("risk-events · 0:42");
+  await screen.findByText("workflow-events · 0:42");
   expect(
     new URLSearchParams(router.state.location.search).get("created_from"),
   ).toBe(original);
@@ -357,7 +357,7 @@ it("旧offset微秒深链初载不改URL，下拉未修改确定仍保留原精�
 
 it("改变高频策略筛选保留尚未应用的来源与时间范围", async () => {
   mount("/messages");
-  await screen.findByText("risk-events · 0:42");
+  await screen.findByText("workflow-events · 0:42");
   assertVisibleFilters();
   fireEvent.change(screen.getByLabelText("来源编号"), {
     target: { value: "draft-source" },
@@ -383,7 +383,7 @@ it("范围统一取消不改草稿，统一清空后应用移除两端", async (
     created_to: "2026-10-27T02:30:00Z",
   });
   const router = mount(`/messages?${original}`);
-  await screen.findByText("risk-events · 0:42");
+  await screen.findByText("workflow-events · 0:42");
   await openRange();
   const before = reads.length;
   const previous = screen.getByLabelText("开始时间").getAttribute("value");
@@ -405,7 +405,7 @@ it("时间范围经POP和forward恢复对应的已应用值", async () => {
   const router = mount(
     `/messages?${new URLSearchParams({ created_from: first })}`,
   );
-  await screen.findByText("risk-events · 0:42");
+  await screen.findByText("workflow-events · 0:42");
   await openRange();
   const original = screen.getByLabelText("开始时间").getAttribute("value");
   fireEvent.click(screen.getByRole("button", { name: "取消" }));
@@ -439,7 +439,7 @@ it("范围下拉原样确认DST回拨合法区间，仍按原offset查询", asyn
     const router = mount(
       `/messages?${new URLSearchParams({ created_from: start, created_to: end })}`,
     );
-    await screen.findByText("risk-events · 0:42");
+    await screen.findByText("workflow-events · 0:42");
     await openRange();
     expect(screen.getByLabelText("开始时间")).toHaveValue(
       "2026-11-01 01:30:00",
@@ -470,7 +470,7 @@ it.each([
 
 it("来源与时间始终显示，重置同时清除未应用草稿", async () => {
   const router = mount("/messages");
-  await screen.findByText("risk-events · 0:42");
+  await screen.findByText("workflow-events · 0:42");
   assertVisibleFilters();
   fireEvent.change(screen.getByLabelText("来源编号"), {
     target: { value: "draft-source" },

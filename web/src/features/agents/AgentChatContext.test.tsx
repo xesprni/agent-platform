@@ -46,7 +46,7 @@ it("候选切换隔离已有选择，发送绑定当前候选修订", async () =
         bodies.push(JSON.parse(String(options.body)));
         return Response.json({ id: "run", status: "QUEUED" });
       }
-      if (String(url) === "/admin/riskcenter/agents/p")
+      if (String(url) === "/admin/platform/agents/p")
         return Response.json({ active_revision: 1 });
       if (String(url).endsWith("/versions/1"))
         return Response.json({

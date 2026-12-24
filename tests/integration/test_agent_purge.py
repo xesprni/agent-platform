@@ -212,11 +212,11 @@ async def test_purge_api_requires_confirmation_and_reports_persistent_state(envi
     app.state.database = database
     app.dependency_overrides[get_actor] = lambda: actor
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-        path = f"/admin/riskcenter/agent-threads/{thread['id']}/purge"
+        path = f"/admin/platform/agent-threads/{thread['id']}/purge"
         assert (await client.post(path, json={"confirmed": False, "reason": COMMAND.reason})).status_code == 422
         response = await client.post(path, json=COMMAND.model_dump())
         assert response.status_code == 202 and response.json()["state"] == "PURGING"
-        assert (await client.get(f"/admin/riskcenter/agent-threads/{thread['id']}/messages")).status_code == 410
+        assert (await client.get(f"/admin/platform/agent-threads/{thread['id']}/messages")).status_code == 410
         service = AgentThreadPurgeService(database)
         await drain(AgentThreadPurgeWorker(database, persistence), service, thread["id"], actor)
         status = await client.get(path)

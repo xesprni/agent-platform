@@ -12,7 +12,7 @@ from agent_platform.modules.workflow_triggers.schemas import (
 )
 from agent_platform.modules.workflow_triggers.service import WorkflowTriggerService
 
-router = APIRouter(prefix="/admin/riskcenter/workflow-triggers", tags=["Workflow触发器"])
+router = APIRouter(prefix="/admin/platform/workflow-triggers", tags=["Workflow触发器"])
 
 
 @router.get("", response_model=WorkflowTriggerPage)

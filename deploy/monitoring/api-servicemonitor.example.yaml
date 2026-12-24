@@ -1,10 +1,10 @@
-# 示例：将 risk-test、monitoring、release 标签和 API Pod 选择器改为本环境实际值。
+# 示例：将 platform-test、monitoring、release 标签和 API Pod 选择器改为本环境实际值。
 # 如已有内部 API Service，复用它的标签与具名端口即可，无须创建第二个 Service。
 apiVersion: v1
 kind: Service
 metadata:
   name: agent-platform-api
-  namespace: risk-test
+  namespace: platform-test
   labels:
     app.kubernetes.io/name: agent-platform
     app.kubernetes.io/component: api
@@ -28,7 +28,7 @@ metadata:
     release: kube-prometheus-stack
 spec:
   namespaceSelector:
-    matchNames: [risk-test]
+    matchNames: [platform-test]
   selector:
     matchLabels:
       app.kubernetes.io/name: agent-platform

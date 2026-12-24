@@ -55,7 +55,7 @@ it("卡片提示下一步，空规则集不提示选择外部文件", () => {
   expect(workflowNodeSummary(input, bundle)?.detail).toContain("未绑定字段");
   expect(workflowNodeSummary(output, bundle)?.detail).toBe("未配置外部投递");
   const rules = workflowNodeSummary(
-    { id: "risk", kind: "ruleset", config: {}, bindings: {} },
+    { id: "review", kind: "ruleset", config: {}, bindings: {} },
     bundle,
   );
   expect(rules?.detail).toBe("在节点内新建规则");

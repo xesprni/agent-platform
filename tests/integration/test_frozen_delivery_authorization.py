@@ -63,7 +63,7 @@ async def test_frozen_authority_respects_revocation_not_calculation_deadline(app
     db, settings, client, _, policy = qa
     app, credential = await registered(qa)
     response = await client.post(
-        f"/rpc-api/riskcenter/policies/{policy}/evaluations",
+        f"/rpc-api/platform/policies/{policy}/evaluations",
         headers=await bearer(qa, credential),
         json=business(),
     )

@@ -106,7 +106,7 @@ it.each([
     );
     expect(writes).toEqual([
       {
-        url: `/admin/riskcenter/delivery-destinations/target/${action}`,
+        url: `/admin/platform/delivery-destinations/target/${action}`,
         body: {
           expected_revision: 1,
           ...(action === "enabled" ? { enabled: !enabled } : {}),

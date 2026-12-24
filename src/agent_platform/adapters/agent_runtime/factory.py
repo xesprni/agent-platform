@@ -241,7 +241,14 @@ class ModelGateway:
             if self.cli is None or binding.model_id != self.config.model.model_id:
                 raise DomainError("CLI_CONFIG", "CLI 装配或模型绑定无效", 409)
             model = (BudgetedCliChat if managed else CliChat)(disable_streaming=True, cache=False)
-            model.configure(CliEndpoint(runtime=self.cli, binding=binding, key=str(secret["api_key"]),
+            async def live_credential() -> str:
+                # 物理调用前沿用快照和当前权限交集，不将长期凭据捕获在模型对象中。
+                current = await self.access.credential(
+                    self.config.model.connection_id, "model", capability=binding.model_id
+                )
+                return str(current.get(binding.auth_mode.value) or "")
+
+            model.configure(CliEndpoint(runtime=self.cli, binding=binding, key=live_credential,
                 max_tokens=self.config.model.max_tokens))
             return model
         if connection.get("provider") == "anthropic":

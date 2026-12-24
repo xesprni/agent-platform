@@ -4,19 +4,19 @@
 
 ## 输入与节点
 
-使用可信请求字段或上游数据节点的布尔风险信号，不依赖已下线的名单功能。完整示例见 [条件短路](../examples/branching-policy.json) 与 [嵌套条件](../examples/branching-nested-policy.json)。其中 `matched` 与 `needs_review` 是示意条件；真实风控条件应来自可信业务数据，不能允许不可信请求自行决定是否审核。
+使用可信请求字段或上游数据节点的布尔业务信号，不依赖已下线的名单功能。完整示例见 [条件短路](../examples/branching-policy.json) 与 [嵌套条件](../examples/branching-nested-policy.json)。其中 `matched` 与 `needs_review` 是示意条件；真实决策条件应来自可信业务数据，不能允许不可信请求自行决定是否审核。
 
 示例输入：`{"merchant_id":"example-merchant","device_id":"example-device","matched":true,"needs_review":false}`。
 
 1. `precheck` 读取 `request.matched`。
-2. `risk_branch` 将 `matched` 绑定到 `nodes.precheck.matched`，配置条件出口 `blocked` 和默认出口 `continue`。
-3. 命中时进入 `reject` 生成 REJECT/RISK_SIGNAL；未命中时访问 `signals`，再进入 `normal_result`。
-4. `result_merge` 对应 `risk_branch`，各出口映射相同的 `decision` 与 `reason` 字段，再送往输出。
+2. `eligibility_branch` 将 `matched` 绑定到 `nodes.precheck.matched`，配置条件出口 `blocked` 和默认出口 `continue`。
+3. 命中时进入 `reject` 生成 REJECT/REVIEW_SIGNAL；未命中时访问 `signals`，再进入 `normal_result`。
+4. `result_merge` 对应 `eligibility_branch`，各出口映射相同的 `decision` 与 `reason` 字段，再送往输出。
 
 业务图声明 `control_flow_version:1`。控制边含 `source_case`，不能只按起点、终点识别不同出口：
 
 ```json
-{"source":"risk_branch","target":"signals","source_case":"continue"}
+{"source":"eligibility_branch","target":"signals","source_case":"continue"}
 ```
 
 每个汇合的 `branch_ref` 指向配对分支，`case_id` 必须完整覆盖所有条件和默认出口；字段只能来自本路径或合法公共上游。嵌套汇合先完成内层，外层未选时整个内层跳过。条件必须返回布尔值，求值错误不能当作 false。

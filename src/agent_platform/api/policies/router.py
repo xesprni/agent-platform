@@ -71,7 +71,7 @@ from agent_platform.modules.policies.traffic import (
 )
 from agent_platform.modules.workflows.composition import WorkflowCompositionReader, WorkflowEntries
 
-router = APIRouter(prefix="/admin/riskcenter", tags=["策略与审核"])
+router = APIRouter(prefix="/admin/platform", tags=["策略与审核"])
 
 
 @router.get("/policies/{policy_id}/entrypoints", response_model=WorkflowEntries)

@@ -10,7 +10,7 @@ from agent_platform.modules.kafka_triggers.message_routing import (
 from agent_platform.modules.kafka_triggers.schemas import UpdateKafkaTriggerCommand
 
 
-def rule(operator="EQ", value="withdrawal", pointer="/data/type", mode="ALL"):
+def rule(operator="EQ", value="approval", pointer="/data/type", mode="ALL"):
     return MessageRoutingRule.model_validate(
         {"mode": mode, "conditions": [{"pointer": pointer, "operator": operator, "value": value}]}
     )
@@ -31,7 +31,7 @@ def rule(operator="EQ", value="withdrawal", pointer="/data/type", mode="ALL"):
         ("GTE", 5, 5, True),
         ("LT", 5, 4, True),
         ("LTE", 5, 5, True),
-        ("CONTAINS", "with", "withdrawal", True),
+        ("CONTAINS", "app", "approval", True),
         ("CONTAINS", 3, [2, 3], True),
         ("CONTAINS", 1, [True], False),
         ("EXISTS", True, None, True),

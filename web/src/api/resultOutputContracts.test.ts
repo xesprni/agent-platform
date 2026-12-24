@@ -21,10 +21,10 @@ it("精简输出配置补齐后端默认值，不把null固定值误判为空映
 
 it("字段和模板只接受受限路径，拒绝代码或残缺占位符", () => {
   expect(
-    outputTemplateSchema.safeParse("risk:{source.items[0].id}:{result.score}")
+    outputTemplateSchema.safeParse("workflow:{source.items[0].id}:{result.score}")
       .success,
   ).toBe(true);
-  expect(outputTemplateSchema.safeParse("risk:{result.score").success).toBe(
+  expect(outputTemplateSchema.safeParse("workflow:{result.score").success).toBe(
     false,
   );
   expect(outputValueSchema.safeParse({ path: "result.score()" }).success).toBe(

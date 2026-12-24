@@ -18,7 +18,7 @@ from agent_platform.modules.deliveries.destination_schemas import (
 )
 from agent_platform.modules.deliveries.destinations import DeliveryDestinationService
 
-router = APIRouter(prefix="/admin/riskcenter/delivery-destinations", tags=["独立投递目标"])
+router = APIRouter(prefix="/admin/platform/delivery-destinations", tags=["独立投递目标"])
 
 
 @router.get("", response_model=PageResponse[DestinationResponse])

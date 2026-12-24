@@ -72,9 +72,9 @@ class ConnectorProbe:
 @pytest.fixture
 def harness():
     """只使用合成身份和连接配置，无数据库及网络访问。"""
-    binding = DorisBinding(connection_id="warehouse", revision=1, database="risk", tables=["orders"], max_rows=5, timeout_ms=1000)
+    binding = DorisBinding(connection_id="warehouse", revision=1, database="review", tables=["orders"], max_rows=5, timeout_ms=1000)
     connection = ConnectionSnapshot.model_validate({"id": "warehouse", "revision": 1, "kind": "doris",
-        "config": {"host": "warehouse.test", "database": "risk"}})
+        "config": {"host": "warehouse.test", "database": "review"}})
     context = DorisToolContext(tool_call_id="call-1", bindings=(binding,), execution=ExecutionContext(
         tenant_id="test", actor_id="test", run_id="test", attempt_token="test", workload="agent.analysis",
         deadline=datetime.now(UTC) + timedelta(seconds=30), as_of_time=datetime.now(UTC)))
@@ -86,7 +86,7 @@ def harness():
 
 async def test_empty_result_is_successful_and_resume_reuses_evidence(harness) -> None:
     service, connector, evidence, context = harness
-    command = DorisQueryCommand(connection_id="warehouse", database="risk", sql="SELECT amount FROM orders")
+    command = DorisQueryCommand(connection_id="warehouse", database="review", sql="SELECT amount FROM orders")
     result = await service.query(command, context)
     assert result["status"] == "SUCCEEDED" and result["rows"] == []
     assert result["columns"] == [{"name": "amount", "type": "decimal"}]
@@ -105,11 +105,11 @@ async def test_midflight_column_revocation_prevents_return_and_snapshot(harness,
     connector.revoke = True
     with pytest.raises(DomainError) as error:
         if operation == "query":
-            await service.query(DorisQueryCommand(connection_id="warehouse", database="risk", sql="SELECT amount FROM orders"), context)
+            await service.query(DorisQueryCommand(connection_id="warehouse", database="review", sql="SELECT amount FROM orders"), context)
         elif operation == "list":
-            await service.list_tables(ListDorisTablesQuery(connection_id="warehouse", database="risk"), context)
+            await service.list_tables(ListDorisTablesQuery(connection_id="warehouse", database="review"), context)
         else:
-            await service.describe_table(DescribeDorisTableQuery(connection_id="warehouse", database="risk", table="orders"), context)
+            await service.describe_table(DescribeDorisTableQuery(connection_id="warehouse", database="review", table="orders"), context)
     assert error.value.code == "DORIS_ACCESS_DENIED"
     assert evidence.items == {}
 
@@ -117,7 +117,7 @@ async def test_midflight_column_revocation_prevents_return_and_snapshot(harness,
 async def test_truncation_is_preserved_and_failure_is_not_empty_success(harness) -> None:
     service, connector, evidence, context = harness
     connector.result = ConnectorResult(value={"rows": [{"amount": "1.10"}], "columns": ["amount"]}, truncated=True)
-    command = DorisQueryCommand(connection_id="warehouse", database="risk", sql="SELECT amount FROM orders")
+    command = DorisQueryCommand(connection_id="warehouse", database="review", sql="SELECT amount FROM orders")
     result = await service.query(command, context)
     assert result["truncated"] is True and result["returned_rows"] == 1
     connector.error = DomainError("QUERY_TIMEOUT", "internal diagnostics")
@@ -146,7 +146,7 @@ async def test_real_connector_failure_policy_preserves_only_explicit_source_reje
             yield
     service.connector = SQLConnector(FailingPools())
     with pytest.raises(DomainError) as caught:
-        await service.query(DorisQueryCommand(connection_id="warehouse", database="risk", sql="SELECT amount FROM orders"), context)
+        await service.query(DorisQueryCommand(connection_id="warehouse", database="review", sql="SELECT amount FROM orders"), context)
     assert caught.value.code == "DORIS_QUERY_FAILED"
     assert isinstance(caught.value, ToolFeedbackError) is recoverable
     assert (RecoverableToolErrors.message(caught.value, name="doris_query", tool_call_id="exact") is not None) is recoverable
@@ -161,5 +161,5 @@ async def test_source_rejection_never_masks_post_query_grant_revocation(harness)
         raise ToolFeedbackError("SQL_SOURCE_REJECTED", "源端明确拒绝")
     connector.query = rejected
     with pytest.raises(DomainError) as caught:
-        await service.query(DorisQueryCommand(connection_id="warehouse", database="risk", sql="SELECT amount FROM orders"), context)
+        await service.query(DorisQueryCommand(connection_id="warehouse", database="review", sql="SELECT amount FROM orders"), context)
     assert type(caught.value) is DomainError and caught.value.code == "DORIS_ACCESS_DENIED"

@@ -13,7 +13,7 @@ it("失败回放与原兜底相同仍显示失败和不可比较", async () => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      expect(url).toBe("/admin/riskcenter/replays/replay-a");
+      expect(url).toBe("/admin/platform/replays/replay-a");
       return Response.json({
         run_id: "replay-a",
         source_run_id: "source-a",

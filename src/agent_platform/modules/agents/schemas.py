@@ -99,7 +99,7 @@ class StructuredPromptOptions(StrictModel):
     """显式协议2验证用户值；与历史封装 schema 的目标对象不同。"""
 
     protocol_version: Literal[2] = 2
-    system_prompt: str = Field(default="你是风控规则分析助手。基于证据分析，所有规则变更必须人工审核。", max_length=32000)
+    system_prompt: str = Field(default="你是企业协作助手。基于证据分析，所有规则变更必须人工审核。", max_length=32000)
     task_template: str = Field(default="{input}", max_length=16000)
     input_schema: JsonObject = Field(default_factory=dict)
     output_schema: JsonObject | None = None

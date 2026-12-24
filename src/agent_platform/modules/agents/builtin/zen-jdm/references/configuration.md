@@ -9,7 +9,7 @@
 ## 三个可验证示例
 
 1. 将 `examples/expression.jdm.json` 保存为规则文件 `expression.jdm.json`。输入 `{"value":23}` 返回 `{"copy":23}`，用于验证字段传递。
-2. 将 `examples/table.jdm.json` 保存为 `table.jdm.json`。`hitPolicy="first"` 按顺序选择首个命中行；输入列 `field="value"`，单元格条件 `"< 0"` 检查该输入；空条件作为兜底行。输入 `-3` 输出 `{"category":"NEGATIVE"}`，输入 `0` 输出 `{"category":"NON_NEGATIVE"}`。输出单元格是表达式，字符串必须保留内部双引号。符号分类仅用于演示，没有风控阈值含义。
+2. 将 `examples/table.jdm.json` 保存为 `table.jdm.json`。`hitPolicy="first"` 按顺序选择首个命中行；输入列 `field="value"`，单元格条件 `"< 0"` 检查该输入；空条件作为兜底行。输入 `-3` 输出 `{"category":"NEGATIVE"}`，输入 `0` 输出 `{"category":"NON_NEGATIVE"}`。输出单元格是表达式，字符串必须保留内部双引号。符号分类仅用于演示，没有决策阈值含义。
 3. 同时保存 `nested.jdm.json` 与 `expression.jdm.json`。前者 `decisionNode.content.key="expression.jdm.json"` 引用后者。输入 `{"value":47}` 返回 `{"copy":47}`。仅保存父规则而遗漏子文件会被检查拒绝。
 
 ## 连接到业务编排

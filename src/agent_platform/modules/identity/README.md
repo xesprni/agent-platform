@@ -7,7 +7,7 @@ HTTP、MCP和后台入口复用 `IdentityService` 及统一权威授权读取。
 
 ## 个人主题
 
-管理台使用当前人工会话的 Bearer 令牌访问 `/admin/riskcenter/auth/me/theme`。GET 返回 `revision` 和完整的 `preferences`。首次读取和旧账号均使用修订零的系统默认主题。PUT 带上次读取的 `expected_revision`，例如以下首次保存请求。
+管理台使用当前人工会话的 Bearer 令牌访问 `/admin/platform/auth/me/theme`。GET 返回 `revision` 和完整的 `preferences`。首次读取和旧账号均使用修订零的系统默认主题。PUT 带上次读取的 `expected_revision`，例如以下首次保存请求。
 
 ```json
 {

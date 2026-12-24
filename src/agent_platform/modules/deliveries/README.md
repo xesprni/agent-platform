@@ -10,9 +10,9 @@
 
 终态事务先固定最终的键和正文，再交给 worker 投递，重试复用相同字节。字段缺失、无匹配分支或违反消息 Schema 分别记录 `OUTPUT_FIELD_MISSING`、`OUTPUT_CASE_MISSING`、`OUTPUT_SCHEMA_MISMATCH`；只影响本目标。消息键独立于正文，支持按消费方的分区契约选取。
 
-### 钱包提现 v1.0
+### 历史订单 v1.0
 
-提现目标使用 `wallet_withdraw_risk_result_event`。钱包读取必填字符串 `payload.withdraw_order_id` 关联原订单；该映射把同一订单号写入 `payload.order_id`、顶层 `idempotency_key` 和 Kafka 消息键。`payload.riskResult` 与模块信号同时把 `PASS` 转为 `REVIEW`，拒绝仍为 `REJECT`，评分和命中原因来自本次执行或策略兜底。提现策略可将 `fallback.business_id_field` 设为 `withdraw_order_id`，使失败及超时的已持久化兜底结果也携带原订单号。
+该版本使用 `wallet_withdraw_risk_result_event`。钱包读取必填字符串 `payload.withdraw_order_id` 关联原订单；该映射把同一订单号写入 `payload.order_id`、顶层 `idempotency_key` 和 Kafka 消息键。`payload.riskResult` 与模块信号同时把 `PASS` 转为 `REVIEW`，拒绝仍为 `REJECT`，评分和命中原因来自本次执行或策略兜底。历史策略可将 `fallback.business_id_field` 设为 `withdraw_order_id`，使失败及超时的已持久化兜底结果也携带原订单号。
 
 已发布的 `wallet_withdraw_v1_environment` 版本使用冻结的 v1.0 资源展开其消息契约，保留历史错误码和投递键。新草稿可显式复制当前格式，再编辑和发布独立映射。兼容资源只解释这一历史版本。参见[消息映射](wallet_withdraw_v1.json)、[完整 JSON Schema](wallet_withdraw_v1.schema.json) 和 [Kafka 序列化与重试测试](../../../../tests/unit/test_wallet_withdraw_kafka.py)。
 
@@ -22,12 +22,12 @@
 
 ```json
 {
-  "id": "risk-cache",
+  "id": "workflow-cache",
   "kind": "redis",
   "connection_ref": "cache",
   "redis": {
     "data_type": "hash",
-    "key_template": "risk:{source.subject_id}",
+    "key_template": "workflow:{source.subject_id}",
     "fields": {
       "score": {"path": "result.score"},
       "run_id": {"path": "event.run_id"}
@@ -37,7 +37,7 @@
 }
 ```
 
-`kind` 为 kafka/redis/mysql。Kafka/Redis 必须引用对应的受管连接；Kafka 配置 `topic`。MySQL 不填写 `connection_ref`，直接写应用库的固定结果表；配置示意为 `{"id":"risk-record","kind":"mysql"}`。`sources` 空数组表示所有正式来源，支持 UNKNOWN/HTTP/KAFKA/SCHEDULE/REPROCESS；`statuses` 默认成功、失败、超时和取消。SIMULATION、REPLAY 及 Agent 派生模式不外发。新配置不扫描或补发历史终态。
+`kind` 为 kafka/redis/mysql。Kafka/Redis 必须引用对应的受管连接；Kafka 配置 `topic`。MySQL 不填写 `connection_ref`，直接写应用库的固定结果表；配置示意为 `{"id":"workflow-record","kind":"mysql"}`。`sources` 空数组表示所有正式来源，支持 UNKNOWN/HTTP/KAFKA/SCHEDULE/REPROCESS；`statuses` 默认成功、失败、超时和取消。SIMULATION、REPLAY 及 Agent 派生模式不外发。新配置不扫描或补发历史终态。
 
 组合容器默认启动 `result_delivery`，会领取符合条件的待投递事件。拆分时在组合容器中设置 `AGENT_PLATFORM_DELIVERY_ENABLED=false`。以下独立命令仍可直接运行。
 
@@ -79,10 +79,10 @@ MySQL sink 注入应用 Database.sessions，使用独立短事务；与平台配
 
 ## 回执、权限与恢复
 
-- GET `/admin/riskcenter/deliveries`：按策略/运行/类型/状态分页，小字段投影，不下载payload。
-- GET `/admin/riskcenter/deliveries/{id}`：固定载荷、目标配置及Redis命令，要求 read + data.read。
-- GET `/admin/riskcenter/deliveries/{id}/attempts`：逐次状态、错误码和安全目标确认元信息，不返回token。
-- POST `/admin/riskcenter/deliveries/{id}/retry`：`idempotency_key/reason`，要求 read + execute；只重试固定目标，不创建策略run。同键返回第一次接受回执；已发送、已过期、仍活动及不可核验的Redis预留拒绝。
+- GET `/admin/platform/deliveries`：按策略/运行/类型/状态分页，小字段投影，不下载payload。
+- GET `/admin/platform/deliveries/{id}`：固定载荷、目标配置及Redis命令，要求 read + data.read。
+- GET `/admin/platform/deliveries/{id}/attempts`：逐次状态、错误码和安全目标确认元信息，不返回token。
+- POST `/admin/platform/deliveries/{id}/retry`：`idempotency_key/reason`，要求 read + execute；只重试固定目标，不创建策略run。同键返回第一次接受回执；已发送、已过期、仍活动及不可核验的Redis预留拒绝。
 
 状态为 PENDING/SENDING/RETRY_WAIT/SENT/FAILED/UNKNOWN/EXPIRED。未知网络结果仅在幂等协议保护下有限恢复；Redis RESERVED 未知禁止人工盲目补试，需核对目标后按业务选择重新处理。自动重试受固定max_attempts/deadline约束，人工补投新建一次有限预算但不延长Redis原到期时间。领取、结束及过期恢复使用数据库时钟，迟到token不能覆盖新尝试。
 
@@ -106,7 +106,7 @@ Kafka保持至少一次，event_id=`risk-result:<run_id>`、平台默认消息�
 
 控制台“结果投递与通知”的 Kafka、HTTP、WebSocket 页面独立创建、编辑、启停、软删除/恢复投递目标，提供名称检索、分页、操作日志及目标投递记录。直接配置 Broker/安全协议/SASL/Topic，或完整 HTTP(S)/WS(S) 地址及 none/Basic/Bearer/自定义认证头；不选择数据库连接，不跳回 Workflow 配置。认证只写入加密凭据，不回显或进入浏览器持久存储。读取需 read，管理需 edit+connections.manage。
 
-GET/POST `/admin/riskcenter/delivery-destinations`；GET/PATCH `/{id}`；POST `/{id}/enabled|delete|restore`；GET `/{id}/history`。管理以 revision CAS，配置修改生成不可变 active_version 和新专属连接。客户端保存未知结果按 operation_id 读取核验，不重发；启停/删除同样只读核对预期状态。通用连接目录排除目标专属连接，通用修改入口拒绝变更，避免覆盖历史凭据。
+GET/POST `/admin/platform/delivery-destinations`；GET/PATCH `/{id}`；POST `/{id}/enabled|delete|restore`；GET `/{id}/history`。管理以 revision CAS，配置修改生成不可变 active_version 和新专属连接。客户端保存未知结果按 operation_id 读取核验，不重发；启停/删除同样只读核对预期状态。通用连接目录排除目标专属连接，通用修改入口拒绝变更，避免覆盖历史凭据。
 
 Workflow 新外部输出只保存 `destination_id` 与 kind、运行来源/终态条件；目标地址、认证和重试预算在目标页面维护。发布时校验目标租户、类型和可用状态，接受运行的同一事务内锁定目标并冻结配置到 `run.delivery_snapshot`，不改写编排包及摘要。修改目标后不需重新发布 Workflow；新接受运行使用新版，已接受/待投递/补投使用原版。停用或删除后，新运行主流程继续执行，对应投递意图记录 FAILED/DESTINATION_DISABLED；旧接受事实照常投递。旧内嵌连接配置、Redis/应用库 MySQL 输出保持兼容，可在草稿显式转换独立目标引用。旧 `/deliveries/channels` 汇总接口暂留兼容，不是新管理页的数据源。
 

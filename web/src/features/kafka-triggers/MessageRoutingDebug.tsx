@@ -20,7 +20,7 @@ export function MessageRoutingDebug({
   ready: boolean;
 }) {
   const [sample, setSample] = useState(
-    '{\n  "data": {\n    "event_type": "withdrawal",\n    "amount": 100\n  }\n}',
+    '{\n  "data": {\n    "event_type": "approval",\n    "amount": 100\n  }\n}',
   );
   const [result, setResult] = useState<{
     fingerprint: string;

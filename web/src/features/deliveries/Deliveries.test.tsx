@@ -25,7 +25,7 @@ const item = {
   run_id: "run-1",
   policy_id: "policy-1",
   policy_version: 2,
-  output_id: "cache-risk",
+  output_id: "cache-review",
   kind: "redis",
   event_id: "risk-result:run-1",
   status: "UNKNOWN",
@@ -81,7 +81,7 @@ beforeEach(() => {
         status: deliveryStatus,
         next_attempt_at: nextAttempt,
         payload: { result: { score: 9 } },
-        target: { id: "cache-risk" },
+        target: { id: "cache-review" },
         redis_command: { key: "customer:9" },
         payload_digest: "digest",
       });
@@ -107,14 +107,14 @@ async function retryAction() {
   await waitFor(() =>
     expect(
       screen.queryByRole("button", { name: /^(补投结果|重试投递)$/ }) ||
-        screen.queryByRole("button", { name: "投递操作 cache-risk" }),
+        screen.queryByRole("button", { name: "投递操作 cache-review" }),
     ).not.toBeNull(),
   );
   const direct = screen.queryByRole("button", {
     name: /^(补投结果|重试投递)$/,
   });
   if (direct) return direct;
-  fireEvent.click(screen.getByRole("button", { name: "投递操作 cache-risk" }));
+  fireEvent.click(screen.getByRole("button", { name: "投递操作 cache-review" }));
   return screen.findByRole("menuitem", { name: /^(补投结果|重试投递)$/ });
 }
 it("没有data.read仍能查看摘要，但不会请求固定目标明细", async () => {

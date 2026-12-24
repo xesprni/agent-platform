@@ -1,6 +1,6 @@
 ---
 name: zen-jdm-configuration
-description: 在 AGENT-PLATFORM 配置策略画布的条件分支、分支汇合、Kafka 输入、原生 ZEN JDM 和执行兜底，通过可验证示例检查查询短路与规则结果。
+description: 在 Agent Platform 配置策略画布的条件分支、分支汇合、Kafka 输入、原生 ZEN JDM 和执行兜底，通过可验证示例检查查询短路与规则结果。
 ---
 # 如何配置 ZEN 和 JDM
 
@@ -10,8 +10,8 @@ description: 在 AGENT-PLATFORM 配置策略画布的条件分支、分支汇合
 
 1. **明确两个图的边界**。业务编排图使用 `kind`，通过 `bindings` 获取数据；规则文件是原生 JDM，节点使用 `type`，顶层为 `nodes` 和 `edges`。不要把平铺 `rules` 数组或业务图当作 JDM。见 [平台边界](references/platform.md)。
 2. **读取真实对象与版本**。用授权工具发现策略、候选、规则文件和数据操作，核对 `change_id` 与 `expected_revision`，同时确认候选是否可编辑。会话绑定已有候选时，不能用 `rules.create_draft` 新建并切换目标；已发布或归档候选只能按授权读取，需要新草稿时请用户在页面创建或选择可编辑草稿并进入对应会话。只修改目标组件；修订冲突时重读并重新评估，不盲目覆盖或重复创建。
-3. **先确定输入输出，再选择规则节点**。Kafka 输入先在触发器定义消息 Schema，再按 [Kafka 输入指南](references/kafka-input.md) 在画布选择字段并预览映射。纯字段映射从 [表达式示例](examples/expression.jdm.json) 开始；条件行选择从 [决策表示例](examples/table.jdm.json) 开始；同包复用参考 [嵌套决策示例](examples/nested.jdm.json)。这些都是格式示意，不是可直接发布的风控策略。
-4. **需要按结果决定是否取数时，配置外层分支**。使用“条件分支”`branch` 按顺序首次命中，默认出口承接未命中路径；配对“分支汇合”`merge` 只读取选中路径的结果。把需要省略的查询放在分支内部，不能只在原生 JDM 使用 `switchNode`。风险条件短路、嵌套、字段映射和工具步骤见 [条件分支与分支汇合](references/branching.md)。
+3. **先确定输入输出，再选择规则节点**。Kafka 输入先在触发器定义消息 Schema，再按 [Kafka 输入指南](references/kafka-input.md) 在画布选择字段并预览映射。纯字段映射从 [表达式示例](examples/expression.jdm.json) 开始；条件行选择从 [决策表示例](examples/table.jdm.json) 开始；同包复用参考 [嵌套决策示例](examples/nested.jdm.json)。这些都是格式示意，不是可直接发布的审批策略。
+4. **需要按结果决定是否取数时，配置外层分支**。使用“条件分支”`branch` 按顺序首次命中，默认出口承接未命中路径；配对“分支汇合”`merge` 只读取选中路径的结果。把需要省略的查询放在分支内部，不能只在原生 JDM 使用 `switchNode`。分支条件短路、嵌套、字段映射和工具步骤见 [条件分支与分支汇合](references/branching.md)。
 5. **配置规则文件及业务绑定**。将 JDM 保存在候选 `rules` 字典，业务 `ruleset` 节点的 `config.rule_ref` 精确匹配文件键；通过 `bindings` 给 JDM 传入所需字段，并把输出绑定到后续节点。用户需要执行兜底时，配置策略级静态结果并核对外部目标的失败/超时筛选；不以决策表默认行替代执行异常处理，也不自行填默认放行值。详细步骤见 [配置指南](references/configuration.md)。
 6. **执行时需要模型时使用主画布 LLM 节点**。按 [LLM 卡片](references/llm.md) 固定模型和 Skill 修订，选择无需审批工具及确切资源范围；普通 JDM 内不增加网络节点。
 7. **分层验证**。Kafka 映射预览只校验输入，`NOT_RUN` 不代表执行过策略。保存候选后，静态检查数据操作，再执行完整规则检查；按允许的已发布取数基线模拟。新数据库分析 SQL 不会自动变成策略数据操作或模拟证据。模拟使用规范化输入并明确业务编号，记录输入、输出和检查修订。分支策略同时验证命中、默认和多条件同时命中；查看跳过轨迹并以实际来源调用次数证明未选路径零查询。

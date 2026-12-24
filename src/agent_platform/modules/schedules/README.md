@@ -1,6 +1,6 @@
 # 持久化计划与扫描
 
-`ScheduleService` 负责计划 CRUD、预览、定时/手动触发、历史；`ScheduleClock` 只计算逻辑时刻；`DataScanRunner` 执行有界扫描。API 挂在 `/admin/riskcenter/schedules`，持久化统一使用 SQLAlchemy ORM。依赖 `RunService`、规则发布服务、连接注册表与 Agent 会话服务，不持有模型客户端。
+`ScheduleService` 负责计划 CRUD、预览、定时/手动触发、历史；`ScheduleClock` 只计算逻辑时刻；`DataScanRunner` 执行有界扫描。API 挂在 `/admin/platform/schedules`，持久化统一使用 SQLAlchemy ORM。依赖 `RunService`、规则发布服务、连接注册表与 Agent 会话服务，不持有模型客户端。
 
 
 ## 标识与固定关联
@@ -40,11 +40,11 @@ AGENT_ANALYSIS 每次创建独立分析会话并固定 Profile，服务身份与
 
 ## 分析报告与人工处理
 
-`GET /admin/riskcenter/schedules/{schedule_id}/triggers/{trigger_id}/report` 是计划管理者查看定时分析的专用入口，必须同时具有当前租户的 `read`、`edit` 和 `data.read`。管理权限沿用现有计划编辑规则，不能只凭 `run_id` 读取：服务会验证该触发属于指定计划、运行属于计划独立服务身份且为 `AGENT/ANALYSIS`。跨租户、混用触发 ID、无运行记录或非分析目标统一返回 `SCHEDULE_REPORT_NOT_FOUND`（404）；缺权限返回 403。
+`GET /admin/platform/schedules/{schedule_id}/triggers/{trigger_id}/report` 是计划管理者查看定时分析的专用入口，必须同时具有当前租户的 `read`、`edit` 和 `data.read`。管理权限沿用现有计划编辑规则，不能只凭 `run_id` 读取：服务会验证该触发属于指定计划、运行属于计划独立服务身份且为 `AGENT/ANALYSIS`。跨租户、混用触发 ID、无运行记录或非分析目标统一返回 `SCHEDULE_REPORT_NOT_FOUND`（404）；缺权限返回 403。
 
 响应字段为 `schedule_id`、`trigger_id`、`schedule_revision`、`run_id`、`status`、`result`、`error_code`、`drafts` 与 `drafts_truncated`。`result` 是 Agent 最终报告，未完成时为 `null`；不会把待审批或失败写成已有报告。`drafts` 从该运行持久化工具回执关联草稿，只返回当前 `id/policy_id/revision/status`，按创建顺序最多 100 条，超限显式标记。管理者通过正常草稿/审核/发布入口完成后续操作；报告读取不产生批准，也不恢复 Agent 发布。
 
-每次成功读取在同一事务记录 `schedule.report.read`，包含操作者、计划、触发和运行 ID，不复制报告内容。此入口不开放原始输入、工具 trace、快照、聊天消息、checkpoint 或失败详情；通用 `/admin/riskcenter/runs` 和会话入口继续按照原服务身份隔离。计划后续修改不改变历史触发的归属，旧分析报告仍可通过原触发查看。
+每次成功读取在同一事务记录 `schedule.report.read`，包含操作者、计划、触发和运行 ID，不复制报告内容。此入口不开放原始输入、工具 trace、快照、聊天消息、checkpoint 或失败详情；通用 `/admin/platform/runs` 和会话入口继续按照原服务身份隔离。计划后续修改不改变历史触发的归属，旧分析报告仍可通过原触发查看。
 
 ## 验证
 

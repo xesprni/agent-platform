@@ -10,14 +10,14 @@ Kafka消费触发器沿用`/kafka-triggers`、Topic订阅、消息台账和Kafka
 
 ## HTTP和入站WebSocket
 
-本模块新增两个实例目录：`/http-triggers`和`/websocket-triggers`，管理接口共用`/admin/riskcenter/workflow-triggers`，通过kind=HTTP或WEBSOCKET分页。实例固定一个Workflow和一个接入应用，配置只保存公开引用，不签发或复制应用秘密。更换绑定需创建新实例，原运行归属不转移。
+本模块新增两个实例目录：`/http-triggers`和`/websocket-triggers`，管理接口共用`/admin/platform/workflow-triggers`，通过kind=HTTP或WEBSOCKET分页。实例固定一个Workflow和一个接入应用，配置只保存公开引用，不签发或复制应用秘密。更换绑定需创建新实例，原运行归属不转移。
 
 创建需要applications.manage，使用operation_id按租户及操作者幂等；同标识不同正文409。资料/启停修改使用expected_revision。新实例默认暂停，启用要求Workflow已发布且未暂停、接入应用启用。管理目录/详情和触发历史使用原read权限；运行详情与逐节点证据继续走原运行权限。
 
 调用地址：
 
-- HTTP：POST `/rpc-api/riskcenter/workflow-triggers/{id}/invoke`
-- WebSocket：连接`/rpc-api/riskcenter/workflow-triggers/{id}/ws`
+- HTTP：POST `/rpc-api/platform/workflow-triggers/{id}/invoke`
+- WebSocket：连接`/rpc-api/platform/workflow-triggers/{id}/ws`
 
 均使用接入应用的长期Bearer凭据。HTTP必须提供Authorization和JSON正文。WebSocket支持Authorization请求头；浏览器不能设置该头时，连接后5秒内发送：
 
@@ -37,7 +37,7 @@ Kafka消费触发器沿用`/kafka-triggers`、Topic订阅、消息台账和Kafka
 }
 ```
 
-事件字段沿用ExternalEvaluationCommand，data提供Workflow的业务输入。HTTP返回202运行摘要和Location；WebSocket返回type=accepted及同一运行摘要。两者表示已持久接受，最终结果通过原/rpc-api/riskcenter/evaluations/{run_id}查询；管理后台使用/runs/{run_id}查看逐节点追踪。WebSocket不持有事务等待整个Workflow结束，断开不会取消已接受运行。
+事件字段沿用ExternalEvaluationCommand，data提供Workflow的业务输入。HTTP返回202运行摘要和Location；WebSocket返回type=accepted及同一运行摘要。两者表示已持久接受，最终结果通过原/rpc-api/platform/evaluations/{run_id}查询；管理后台使用/runs/{run_id}查看逐节点追踪。WebSocket不持有事务等待整个Workflow结束，断开不会取消已接受运行。
 
 单个WS会话最多100条事件，空闲60秒关闭；每帧重新认证并扣除原应用/租户/全入口共享预算，凭据禁用后下一帧即拒绝。文本大小沿应用预算，认证帧1024字节；单进程最多32个连接，等待额度0.25秒。重连后使用原request_id核验或幂等重试。
 
@@ -53,4 +53,4 @@ HTTP和WS共用原应用结果投影及后台发送前复验，不重新引入sc
 
 新表为workflow_trigger与workflow_trigger_run，模型已登记bootstrap.models。完整schema.sql及manifest.json来自当前ORM，升级后运行结构检查。API及Worker需使用同一代码版本。
 
-Vite的/rpc-api/riskcenter代理已开启WS升级；部署反代需转发Upgrade/Connection并设置匹配的读取超时，见docs/deployment-guide.md。测试包括前端TriggerPages.test.tsx、真实MySQL的tests/integration/test_workflow_triggers.py，及现有Kafka/计划/应用接入回归。WS集成通过真实ASGI协议及独立生命周期数据库池验证；本地还通过真实Vite→API网络升级验证认证拒绝。Kafka测试注入标准化接入记录，不将其描述为新建现场Broker的验收。
+Vite的/rpc-api/platform代理已开启WS升级；部署反代需转发Upgrade/Connection并设置匹配的读取超时，见docs/deployment-guide.md。测试包括前端TriggerPages.test.tsx、真实MySQL的tests/integration/test_workflow_triggers.py，及现有Kafka/计划/应用接入回归。WS集成通过真实ASGI协议及独立生命周期数据库池验证；本地还通过真实Vite→API网络升级验证认证拒绝。Kafka测试注入标准化接入记录，不将其描述为新建现场Broker的验收。

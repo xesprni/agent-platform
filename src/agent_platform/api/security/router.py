@@ -14,7 +14,7 @@ from agent_platform.modules.identity.access_schemas import SecurityPolicyView, U
 from agent_platform.modules.identity.access_service import SecurityPolicyService
 from agent_platform.modules.identity.schemas import Permission
 
-router = APIRouter(prefix="/admin/riskcenter/security", tags=["安全"])
+router = APIRouter(prefix="/admin/platform/security", tags=["安全"])
 
 
 @router.get("/policy", response_model=SecurityPolicyView)

@@ -1,4 +1,4 @@
-# 将示例地址替换为 Prometheus 可直达的 API 实例内网地址，每个实例单独列为抓取目标。
+# Agent Platform 的 /metrics 独立于管理 API 前缀。将示例地址替换为 Prometheus 可直达的 API 实例内网地址，每个实例单独列为抓取目标。
 scrape_configs:
   - job_name: agent-platform
     scrape_interval: 15s

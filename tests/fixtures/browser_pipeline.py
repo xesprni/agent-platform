@@ -50,7 +50,7 @@ class BrowserSourceEvidence:
 
 def bundle(connections: dict) -> dict:
     """SQL与HTTP并行读取固定合成数据，声明每个消费字段的类型、单位和来源时间。"""
-    rule = json.loads(Path("tests/fixtures/policy_bundle.json").read_text())["rules"]["risk.json"]
+    rule = json.loads(Path("tests/fixtures/policy_bundle.json").read_text())["rules"]["review.json"]
     typed_score = {"type": "integer", "x-feature-unit": "score"}
     nodes = [
         {"id": "warehouse", "kind": "data", "config": {"operation_ref": "orders"}},

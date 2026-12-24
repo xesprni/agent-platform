@@ -2,9 +2,14 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 
-from agent_platform.api.dependencies import ActorDep, SessionDep, SettingsDep
+from agent_platform.api.dependencies import (
+    ActorDep,
+    SessionDep,
+    SettingsDep,
+    login_revocation_handler,
+)
 from agent_platform.modules.identity.access_schemas import (
     AccountAction,
     AccountCreated,
@@ -19,7 +24,7 @@ from agent_platform.modules.identity.access_schemas import (
 from agent_platform.modules.identity.account_reader import AccountQuery, AccountReader
 from agent_platform.modules.identity.account_service import AccountService
 
-router = APIRouter(prefix="/admin/riskcenter/accounts", tags=["账户"])
+router = APIRouter(prefix="/admin/platform/accounts", tags=["账户"])
 
 
 @router.get("", response_model=AccountPage)
@@ -53,82 +58,80 @@ async def account(account_id: str, session: SessionDep, actor: ActorDep) -> Acco
     return await AccountReader(session).get(account_id, actor)
 
 
+def account_service(request: Request, session: SessionDep, settings: SettingsDep) -> AccountService:
+    """账号管理与本人登出均使用当前进程的登录回收入口。"""
+    return AccountService(session, settings, on_revoke=login_revocation_handler(request))
+
+
+AccountServiceDep = Annotated[AccountService, Depends(account_service)]
+
+
 @router.post("", response_model=AccountCreated, status_code=201)
 async def create_account(
     command: CreateAccount,
-    session: SessionDep,
-    settings: SettingsDep,
+    service: AccountServiceDep,
     actor: ActorDep,
     response: Response,
 ) -> AccountCreated:
     """开通待激活账号，一次秘密响应禁止缓存。"""
     response.headers["Cache-Control"] = "no-store"
-    return await AccountService(session, settings).create(command, actor)
+    return await service.create(command, actor)
 
 
 @router.patch("/{account_id}", response_model=AccountView)
 async def update_account(
     account_id: str,
     command: UpdateAccount,
-    session: SessionDep,
-    settings: SettingsDep,
+    service: AccountServiceDep,
     actor: ActorDep,
 ) -> AccountView:
     """以期望修订修改资料与可选账号类型。"""
-    return await AccountService(session, settings).update(account_id, command, actor)
+    return await service.update(account_id, command, actor)
 
 
 @router.post("/{account_id}/disable", response_model=AccountView)
 async def disable_account(
     account_id: str,
     command: AccountAction,
-    session: SessionDep,
-    settings: SettingsDep,
+    service: AccountServiceDep,
     actor: ActorDep,
 ) -> AccountView:
     """停用并使旧认证代数失效。"""
-    return await AccountService(session, settings).set_enabled(
-        account_id, command, actor, enabled=False
-    )
+    return await service.set_enabled(account_id, command, actor, enabled=False)
 
 
 @router.post("/{account_id}/enable", response_model=AccountView)
 async def enable_account(
     account_id: str,
     command: AccountAction,
-    session: SessionDep,
-    settings: SettingsDep,
+    service: AccountServiceDep,
     actor: ActorDep,
 ) -> AccountView:
     """启用时不恢复任何旧认证状态。"""
-    return await AccountService(session, settings).set_enabled(
-        account_id, command, actor, enabled=True
-    )
+    return await service.set_enabled(account_id, command, actor, enabled=True)
 
 
 @router.post("/{account_id}/reset-password", response_model=AccountReset)
 async def reset_password(
     account_id: str,
     command: ResetAccountPassword,
-    session: SessionDep,
-    settings: SettingsDep,
+    service: AccountServiceDep,
     actor: ActorDep,
     response: Response,
 ) -> AccountReset:
     """管理员仅拿到受限恢复凭证，不能取得目标JWT。"""
     response.headers["Cache-Control"] = "no-store"
-    return await AccountService(session, settings).reset_password(account_id, command, actor)
+    return await service.reset_password(account_id, command, actor)
 
 
 @router.post("/{account_id}/recover-mfa", response_model=AccountMfaRecovery)
 async def recover_mfa(
     account_id: str,
     command: ResetAccountPassword,
-    session: SessionDep,
-    settings: SettingsDep,
+    service: AccountServiceDep,
     actor: ActorDep,
     response: Response,
 ) -> AccountMfaRecovery:
     """仅签发受限凭据；目标需当前密码消费，不向管理员返回目标JWT。"""
     response.headers.update({"Cache-Control": "no-store", "Pragma": "no-cache"})
-    return await AccountService(session, settings).recover_mfa(account_id, command, actor)
+    return await service.recover_mfa(account_id, command, actor)

@@ -3,32 +3,32 @@
   "graph": {
     "nodes": [
       {
-        "id": "risk",
+        "id": "review",
         "kind": "ruleset",
         "bindings": {
           "amount": "request.amount"
         },
         "config": {
-          "rule_ref": "risk.json"
+          "rule_ref": "review.json"
         }
       },
       {
         "id": "result",
         "kind": "output",
         "bindings": {
-          "decision": "nodes.risk.decision"
+          "decision": "nodes.review.decision"
         }
       }
     ],
     "edges": [
       {
-        "source": "risk",
+        "source": "review",
         "target": "result"
       }
     ]
   },
   "rules": {
-    "risk.json": {
+    "review.json": {
       "nodes": [
         {
           "id": "input",

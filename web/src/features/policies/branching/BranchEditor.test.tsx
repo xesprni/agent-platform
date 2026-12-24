@@ -43,7 +43,7 @@ it("新增条件、调整顺序、选择出口均写同一草稿，默认始终�
   ).toBe("true");
   await chooseSelect("条件 1 · 目标节点", "result_merge");
   expect(current.graph.edges).toContainEqual({
-    source: "risk_branch",
+    source: "eligibility_branch",
     source_case: "case_1",
     target: "result_merge",
   });
@@ -52,7 +52,7 @@ it("新增条件、调整顺序、选择出口均写同一草稿，默认始终�
 });
 it("汇合来源建议按路径隔离，仍保留字段原文编辑", async () => {
   render(<Editor kind="merge" />);
-  const region = screen.getByRole("region", { name: "汇合路径 风险条件命中" });
+  const region = screen.getByRole("region", { name: "汇合路径 分支条件命中" });
   await userEvent.click(
     within(region).getByRole("combobox", { name: "decision · 来源快捷选择" }),
   );

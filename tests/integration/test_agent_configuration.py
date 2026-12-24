@@ -63,7 +63,7 @@ async def configured(environment):
             name="测试模型",
             base_url="https://model.invalid/v1", model_ids=["test-model"], credential=ModelCredential(api_key="secret-test-value")), actor)
         config = AgentConfig(model=RequestModelSelection(connection_id=model["id"], model_id="test-model"))
-        profile = await AgentProfileService(session, settings).create(CreateAgentCommand(name="风控助手", config=config), actor)
+        profile = await AgentProfileService(session, settings).create(CreateAgentCommand(name="决策助手", config=config), actor)
         await AgentProfileService(session, settings).publish(profile["id"], 1, actor)
         return profile, model, config
 

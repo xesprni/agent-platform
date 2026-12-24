@@ -22,7 +22,7 @@ from agent_platform.modules.connections.doris_schemas import DorisGrantCommand
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.contracts import DomainError
 
-router = APIRouter(prefix="/admin/riskcenter", tags=["Agent 资产"])
+router = APIRouter(prefix="/admin/platform", tags=["Agent 资产"])
 
 
 @router.put("/connections/{connection_id}/doris-grants")

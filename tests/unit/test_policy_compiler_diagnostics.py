@@ -19,8 +19,8 @@ def test_real_zen_error_identifies_exact_node_and_field_without_expression(field
     config = value["graph"]["nodes"][0]["config"]
     invalid = "private_source_value + ("
     if field == "expressions":
-        config[field]["risk_score"] = invalid
-        path = 'graph.nodes["agg"].config.expressions["risk_score"]'
+        config[field]["priority_score"] = invalid
+        path = 'graph.nodes["agg"].config.expressions["priority_score"]'
     else:
         config[field] = invalid
         path = 'graph.nodes["agg"].config.when'
@@ -41,11 +41,11 @@ def test_real_zen_error_identifies_exact_node_and_field_without_expression(field
 ])
 def test_ruleset_rejections_identify_requested_rule_with_real_zen_loader(rule, suffix, code):
     value = document()
-    value["rules"] = {"withdrawal.jdm": rule}
+    value["rules"] = {"approval.jdm": rule}
     with pytest.raises(InputRejectedError) as caught:
         PolicyCompiler().compile_snapshot(value)
     assert caught.value.code == code
-    assert f'rules["withdrawal.jdm"]{suffix}' in caught.value.message
+    assert f'rules["approval.jdm"]{suffix}' in caught.value.message
 
 
 def test_expression_location_is_bounded_and_escapes_control_characters():

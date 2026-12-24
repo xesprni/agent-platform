@@ -275,8 +275,8 @@ export function DataOperationEditor({
                     value={operation.query ?? ""}
                     placeholder={
                       connection?.kind === "clickhouse"
-                        ? "SELECT account_id, score FROM risk_scores WHERE account_id = {account_id:String}"
-                        : "SELECT account_id, score FROM risk_scores WHERE account_id = :account_id"
+                        ? "SELECT account_id, score FROM review_scores WHERE account_id = {account_id:String}"
+                        : "SELECT account_id, score FROM review_scores WHERE account_id = :account_id"
                     }
                     onChange={(event) =>
                       update({ ...operation, query: event.target.value })

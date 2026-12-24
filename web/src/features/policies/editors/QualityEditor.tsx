@@ -1,4 +1,4 @@
-/** 质量状态和风险结论分离；这里仅编辑后端已有的必需性、新鲜度和水位契约。 */
+/** 质量状态和决策结论分离；这里仅编辑后端已有的必需性、新鲜度和水位契约。 */
 import { type QualityPolicy } from "../../../api/contracts";
 import {
   Disclosure,

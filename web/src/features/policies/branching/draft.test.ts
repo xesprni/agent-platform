@@ -11,17 +11,17 @@ it("调整一个出口保持同源其他出口及汇合映射", () => {
   const original = branchBundle();
   const result = setBranchTarget(
     original,
-    "risk_branch",
+    "eligibility_branch",
     "blocked",
     "result_merge",
   );
   expect(result.graph.edges).toContainEqual({
-    source: "risk_branch",
+    source: "eligibility_branch",
     source_case: "continue",
     target: "signals",
   });
   expect(result.graph.edges).toContainEqual({
-    source: "risk_branch",
+    source: "eligibility_branch",
     source_case: "blocked",
     target: "result_merge",
   });
@@ -29,7 +29,7 @@ it("调整一个出口保持同源其他出口及汇合映射", () => {
 });
 it("添加/删除条件同步结果映射，保留既有字段及默认出口", () => {
   const original = branchBundle();
-  const node = original.graph.nodes.find((item) => item.id === "risk_branch");
+  const node = original.graph.nodes.find((item) => item.id === "eligibility_branch");
   if (!node?.config.branch) throw new Error("fixture 缺少分支");
   const added = updateBranch(original, node, {
     ...node.config.branch,
@@ -61,7 +61,7 @@ it("添加/删除条件同步结果映射，保留既有字段及默认出口", 
 });
 it("重命名同时维护配对、普通映射、路径映射与出口", () => {
   const original = branchBundle().graph;
-  const renamed = renamePolicyNode(original, "risk_branch", "gate");
+  const renamed = renamePolicyNode(original, "eligibility_branch", "gate");
   expect(
     renamed.nodes.find((node) => node.kind === "merge")?.config.merge
       ?.branch_ref,
@@ -84,18 +84,18 @@ it("来源选择仅暴露当前路径与公共祖先", () => {
   const rejected = mergeSourceNodes(
     graph,
     "result_merge",
-    "risk_branch",
+    "eligibility_branch",
     "blocked",
   ).map((node) => node.id);
   expect(rejected).toEqual(
-    expect.arrayContaining(["precheck", "risk_branch", "reject"]),
+    expect.arrayContaining(["precheck", "eligibility_branch", "reject"]),
   );
   expect(rejected).not.toContain("signals");
   expect(rejected).not.toContain("normal_result");
   const continued = mergeSourceNodes(
     graph,
     "result_merge",
-    "risk_branch",
+    "eligibility_branch",
     "continue",
   ).map((node) => node.id);
   expect(continued).toContain("normal_result");
@@ -117,7 +117,7 @@ it("外层路径来源不暴露内层互斥路径输出", () => {
   expect(allowed.map((node) => node.id)).toEqual(
     expect.arrayContaining([
       "precheck",
-      "risk_branch",
+      "eligibility_branch",
       "review_branch",
       "review_merge",
     ]),

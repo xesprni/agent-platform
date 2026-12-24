@@ -59,7 +59,7 @@ beforeEach(() => {
       {
         name: "lists_create",
         description: "创建名单",
-        args: { name: "提现黑名单" },
+        args: { name: "申请黑名单" },
       },
     ],
   };
@@ -68,7 +68,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string, options?: RequestInit) => {
-      const path = String(input).replace("/admin/riskcenter", "");
+      const path = String(input).replace("/admin/platform", "");
       requests.push({
         path,
         method: options?.method || "GET",
@@ -181,7 +181,7 @@ it("重新打开会话后直接在消息区确认当前操作，一次点击恢�
   const card = await screen.findByRole("region", { name: "等待人工确认" });
   expect(card.closest(".messages")).toBeInTheDocument();
   expect(card).toHaveTextContent("创建名单");
-  expect(card).toHaveTextContent("提现黑名单");
+  expect(card).toHaveTextContent("申请黑名单");
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "查看待确认操作" }));
   expect(card).toHaveFocus();
@@ -275,7 +275,7 @@ it("旧批次决定冲突后只刷新同一运行的最新操作，由用户重�
   fireEvent.click(refresh);
   await screen.findByText("rules_publish");
   const next = screen.getByRole("region", { name: "等待人工确认" });
-  expect(next).not.toHaveTextContent("提现黑名单");
+  expect(next).not.toHaveTextContent("申请黑名单");
   expect(approvalRequests()).toHaveLength(1);
   fireEvent.click(within(next).getByRole("button", { name: "拒绝执行" }));
   await screen.findByText("排队中");

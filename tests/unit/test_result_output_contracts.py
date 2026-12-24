@@ -13,7 +13,7 @@ from agent_platform.shared.contracts import DomainError
 def test_mapping_roundtrip_and_source_result_fields():
     config = RedisOutput(
         data_type="hash",
-        key_template="risk:{source.customer.id}",
+        key_template="workflow:{source.customer.id}",
         fields={
             "decision-{result.code}": OutputValue(path="result.score"),
             "constant": OutputValue(literal=None),
@@ -26,7 +26,7 @@ def test_mapping_roundtrip_and_source_result_fields():
         {"source": {"customer": {"id": "c1"}}, "result": {"code": "ok", "score": 90}, "event": {}},
     ) == {
         "data_type": "hash",
-        "key": "risk:c1",
+        "key": "workflow:c1",
         "fields": {"decision-ok": "90", "constant": "null"},
     }
 

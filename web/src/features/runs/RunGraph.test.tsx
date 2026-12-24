@@ -87,7 +87,7 @@ it("读取固定图并选择对应节点证据，不访问当前策略或草稿"
   fireEvent.click(await screen.findByRole("button", { name: "展开 output" }));
   expect(await screen.findByText(/REVIEW/)).toBeInTheDocument();
   expect(fetch).toHaveBeenCalledTimes(1);
-  expect(fetch.mock.calls[0]?.[0]).toBe("/admin/riskcenter/runs/historical-run/graph");
+  expect(fetch.mock.calls[0]?.[0]).toBe("/admin/platform/runs/historical-run/graph");
   fireEvent.click(
     screen.getByRole("button", { name: "查看节点 output 的执行证据" }),
   );

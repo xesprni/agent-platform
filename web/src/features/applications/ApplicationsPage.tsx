@@ -160,7 +160,7 @@ function Create() {
               onChange={(e) => setDescription(e.target.value)}
             />
           </Field>
-          <p>登记后即可颁发与此应用绑定的长期凭证，仅用于 /rpc-api/riskcenter 接口。</p>
+          <p>登记后即可颁发与此应用绑定的长期凭证，仅用于 /rpc-api/platform 接口。</p>
         </ManagedForm>
         {created && (
           <Link

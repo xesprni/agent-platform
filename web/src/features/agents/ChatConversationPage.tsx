@@ -55,7 +55,7 @@ function ChatConversation({
   const agent = query.data;
   return (
     <TaskPage
-      title="Chat 聊天"
+      title="Agent 对话"
       description={agent?.name}
       backLabel="返回会话列表"
       backTo={backTo}

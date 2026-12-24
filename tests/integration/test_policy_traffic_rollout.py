@@ -70,7 +70,7 @@ def subject_in(tenant, policy, version, low, high):
 
 async def test_external_application_uses_same_subject_cohort(application_qa):
     _, settings, client, admin, uid = application_qa
-    policy_path = f"/admin/riskcenter/policies/{uid}"
+    policy_path = f"/admin/platform/policies/{uid}"
     policy = (await client.get(policy_path, headers=admin)).json()
     change = (
         await client.post(
@@ -82,7 +82,7 @@ async def test_external_application_uses_same_subject_cohort(application_qa):
             },
         )
     ).json()
-    change_path = f"/admin/riskcenter/changes/{change['id']}"
+    change_path = f"/admin/platform/changes/{change['id']}"
     for step in ("check", "submit-review", "approve"):
         response = await client.post(
             f"{change_path}/{step}", headers=admin, json={"expected_revision": 1}
@@ -102,16 +102,16 @@ async def test_external_application_uses_same_subject_cohort(application_qa):
     headers = await bearer(application_qa, credential)
     body = {**business(), "subject_id": subject_in(settings.bootstrap_tenant_id, uid, 2, 0, 5000)}
     external = await client.post(
-        f"/rpc-api/riskcenter/policies/{uid}/evaluations", headers=headers, json=body
+        f"/rpc-api/platform/policies/{uid}/evaluations", headers=headers, json=body
     )
     assert external.status_code == 202, external.text
     internal = await client.post(
-        "/admin/riskcenter/risk/evaluations",
+        "/admin/platform/evaluations",
         headers=admin,
         json={**body, "scenario": policy["scenario"]},
     )
     evidence = await client.get(
-        f"/admin/riskcenter/runs/{external.json()['run_id']}", headers=admin
+        f"/admin/platform/runs/{external.json()['run_id']}", headers=admin
     )
     assert internal.json()["policy_version"] == evidence.json()["policy_version"] == 2
     assert internal.json()["rollout"] == evidence.json()["rollout"]
@@ -138,9 +138,9 @@ async def test_rollout_end_to_end(identity_core, finish):
     app.state.database = db
     app.dependency_overrides[get_actor] = lambda: actor
     app.dependency_overrides[get_metrics] = NullMetrics
-    base = "/admin/riskcenter"
+    base = "/admin/platform"
     start_url, manage = f"{base}/changes/{second}/rollout", f"{base}/policies/{uid}/rollout"
-    evaluation = f"{base}/risk/evaluations"
+    evaluation = f"{base}/evaluations"
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
     ) as client:

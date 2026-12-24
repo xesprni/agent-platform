@@ -84,7 +84,7 @@ function mockConversation(status: string, finalReply: string | null) {
     "fetch",
     vi.fn(async (input: string, options?: RequestInit) => {
       const url = new URL(String(input), "http://localhost");
-      const path = url.pathname.replace("/admin/riskcenter", "");
+      const path = url.pathname.replace("/admin/platform", "");
       if (options?.method === "POST") posts.push(path);
       if (path === "/agents/profile")
         return Response.json({ active_revision: 1 });

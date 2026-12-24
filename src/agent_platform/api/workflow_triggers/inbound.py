@@ -21,7 +21,7 @@ from agent_platform.modules.workflow_triggers.schemas import TriggerLimits
 from agent_platform.modules.workflow_triggers.service import WorkflowEventService
 from agent_platform.shared.contracts import DomainError
 
-router = APIRouter(prefix="/rpc-api/riskcenter/workflow-triggers", tags=["Workflow入站事件"])
+router = APIRouter(prefix="/rpc-api/platform/workflow-triggers", tags=["Workflow入站事件"])
 
 
 @router.post("/{uid}/invoke", response_model=EvaluationSummary, status_code=202, openapi_extra={"security": [{"ApplicationBearer": []}], "requestBody": {"required": True, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/ExternalEvaluationCommand"}}}}})

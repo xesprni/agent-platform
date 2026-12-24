@@ -4,6 +4,6 @@ import { ProductBrand } from "./branding";
 
 describe("ProductBrand", () => {
   it("uses the fixed display name for every frontend build", () => {
-    expect(ProductBrand.NAME).toBe("AGENT-PLATFORM");
+    expect(ProductBrand.NAME).toBe("Agent Platform");
   });
 });

@@ -11,7 +11,7 @@ from agent_platform.bootstrap.database import Base, new_id, utcnow
 from agent_platform.bootstrap.identifiers import PublicUUID, internal_id_type
 
 
-class RiskList(Base):
+class ManagedList(Base):
     """名单行锁串行化修改与 data_revision；元数据修订独立于成员修改。"""
 
     __tablename__ = "risk_list"
@@ -69,7 +69,7 @@ class RiskList(Base):
     )
 
 
-class RiskListRevision(Base):
+class ManagedListRevision(Base):
     """精确定义修订与摘要在业务事务中保存，不能用当前定义冒充历史。"""
 
     __tablename__ = "risk_list_revision"
@@ -105,7 +105,7 @@ class RiskListRevision(Base):
     )
 
 
-class RiskListEntry(Base):
+class ManagedListEntry(Base):
     """未删除成员占据唯一键；软删除释放占位但保留原键、正文和修订。"""
 
     __tablename__ = "risk_list_entry"

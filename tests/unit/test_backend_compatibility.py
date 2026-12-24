@@ -226,7 +226,7 @@ async def test_authenticated_rate_rejection_fits_index_and_keeps_safe_evidence(t
     database.sessions.begin.return_value.__aenter__ = AsyncMock(return_value=session)
     database.sessions.begin.return_value.__aexit__ = AsyncMock(return_value=False)
     actor = SimpleNamespace(tenant_id="t", internal_id=42)
-    path = "/rpc-api/riskcenter/policies/0197a213-82c1-49ee-ac7b-bd1c22f57c11/evaluations"
+    path = "/rpc-api/platform/policies/0197a213-82c1-49ee-ac7b-bd1c22f57c11/evaluations"
     request = SimpleNamespace(
         app=SimpleNamespace(state=SimpleNamespace(database=database)),
         state=SimpleNamespace(authenticated_actor=actor),
@@ -270,7 +270,7 @@ async def test_confirmed_rollback_and_uncertain_commit_audit(monkeypatch, phase)
         method="POST",
         app=SimpleNamespace(state=SimpleNamespace(database=audit_database)),
         state=SimpleNamespace(authenticated_actor=actor, trace_id="trace"),
-        url=SimpleNamespace(path="/rpc-api/riskcenter/policies/p/evaluations"),
+        url=SimpleNamespace(path="/rpc-api/platform/policies/p/evaluations"),
     )
     access = SimpleNamespace(proof=SimpleNamespace(application_uid="application"))
     log = Mock()

@@ -156,6 +156,6 @@ it("超过一百修订仍可按已发布分页选择，切页不丢待采用目�
     },
   ]);
   expect(paths).toContain(
-    `/admin/riskcenter/agents/profile/versions?published=true&offset=${ApiDefaults.pageSize}&limit=${ApiDefaults.pageSize}`,
+    `/admin/platform/agents/profile/versions?published=true&offset=${ApiDefaults.pageSize}&limit=${ApiDefaults.pageSize}`,
   );
 });

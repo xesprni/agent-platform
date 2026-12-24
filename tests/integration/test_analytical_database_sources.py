@@ -49,13 +49,13 @@ async def test_real_analytical_probe_and_workflow(core, analytical_sources, kind
     app.state.database = database
     app.dependency_overrides[get_actor] = lambda: actor
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
-        created = await client.post("/admin/riskcenter/connections", json={
+        created = await client.post("/admin/platform/connections", json={
             "name": f"真实{kind}隔离验收", "kind": kind,
             "config": source["config"], "credential": source["credential"],
         })
         assert created.status_code == 201, created.text
         connection_id = created.json()["id"]
-        probe = await client.post(f"/admin/riskcenter/connections/{connection_id}/test")
+        probe = await client.post(f"/admin/platform/connections/{connection_id}/test")
         assert probe.status_code == 200, probe.text
         assert probe.json()["status"] == "PASSED", probe.text
     async with database.sessions() as session:
@@ -115,7 +115,7 @@ async def test_real_analytical_probe_rejects_wrong_password(core, analytical_sou
     app.state.database = database
     app.dependency_overrides[get_actor] = lambda: actor
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
-        response = await client.post("/admin/riskcenter/connections/test", json={
+        response = await client.post("/admin/platform/connections/test", json={
             "kind": kind, "config": source["config"],
             "credential": {**source["credential"], "password": new_id()},
         })
@@ -135,7 +135,7 @@ async def test_real_clickhouse_to_starrocks_workflow(core, analytical_sources):
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
         for kind in ("clickhouse", "starrocks"):
             source = analytical_sources[kind]
-            response = await client.post("/admin/riskcenter/connections", json={
+            response = await client.post("/admin/platform/connections", json={
                 "name": f"真实跨库串联{kind}", "kind": kind,
                 "config": source["config"], "credential": source["credential"],
             })

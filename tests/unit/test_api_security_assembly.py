@@ -32,7 +32,7 @@ async def test_cookie_cors_requires_exact_origin_and_csrf_header() -> None:
             ("https://other.example", False),
         ]:
             response = await client.options(
-                "/admin/riskcenter/auth/refresh",
+                "/admin/platform/auth/refresh",
                 headers={
                     "Origin": origin,
                     "Access-Control-Request-Method": "POST",
@@ -131,19 +131,19 @@ def test_simplified_management_only_exposes_direct_openapi_credentials() -> None
     """取消角色、OAuth及旧前缀，不能只在导航中隐藏仍可调用的入口。"""
     schema = configured_app().openapi()
     paths = schema["paths"]
-    assert {path for path in paths if path.startswith("/rpc-api/riskcenter/")} == {
-        "/rpc-api/riskcenter/policies/{policy_id}/evaluations",
-        "/rpc-api/riskcenter/evaluations",
-        "/rpc-api/riskcenter/evaluations/{run_id}",
-        "/rpc-api/riskcenter/workflow-triggers/{uid}/invoke",
+    assert {path for path in paths if path.startswith("/rpc-api/platform/")} == {
+        "/rpc-api/platform/policies/{policy_id}/evaluations",
+        "/rpc-api/platform/evaluations",
+        "/rpc-api/platform/evaluations/{run_id}",
+        "/rpc-api/platform/workflow-triggers/{uid}/invoke",
     }
     assert not any(path.startswith(("/v1/roles", "/v1/permissions", "/open/v1")) for path in paths)
     assert "/oauth/token" not in paths
-    assert "/admin/riskcenter/accounts/{account_id}/roles" not in paths
+    assert "/admin/platform/accounts/{account_id}/roles" not in paths
     assert not any(
         path.endswith(("/grants", "/budgets", "/rotate"))
         for path in paths
-        if path.startswith("/admin/riskcenter/applications")
+        if path.startswith("/admin/platform/applications")
     )
     schemes = schema["components"]["securitySchemes"]
     assert "ApplicationBasic" not in schemes

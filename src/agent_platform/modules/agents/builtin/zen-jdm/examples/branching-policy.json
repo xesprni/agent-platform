@@ -25,14 +25,14 @@
         }
       },
       {
-        "id": "risk_branch",
+        "id": "eligibility_branch",
         "kind": "branch",
         "config": {
           "branch": {
             "cases": [
               {
                 "id": "blocked",
-                "label": "风险条件命中",
+                "label": "分支条件命中",
                 "condition": "matched"
               }
             ],
@@ -63,7 +63,7 @@
         "config": {
           "expressions": {
             "decision": "\"REJECT\"",
-            "reason": "\"RISK_SIGNAL\""
+            "reason": "\"REVIEW_SIGNAL\""
           },
           "output_schema": {
             "type": "object",
@@ -151,7 +151,7 @@
         "kind": "merge",
         "config": {
           "merge": {
-            "branch_ref": "risk_branch",
+            "branch_ref": "eligibility_branch",
             "cases": [
               {
                 "case_id": "blocked",
@@ -204,12 +204,12 @@
     ],
     "edges": [
       {
-        "source": "risk_branch",
+        "source": "eligibility_branch",
         "target": "reject",
         "source_case": "blocked"
       },
       {
-        "source": "risk_branch",
+        "source": "eligibility_branch",
         "target": "signals",
         "source_case": "continue"
       },

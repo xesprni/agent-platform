@@ -182,6 +182,7 @@ class Runtime:
 
     async def close(self) -> None:
         """等待宿主排空任务后关闭数据源池，最后输出该进程的部分观测。"""
+        await self.cli.logins.close()
         await self.notifications.close()
         if self._workflow_persistence is not None:
             await self._workflow_persistence.close()

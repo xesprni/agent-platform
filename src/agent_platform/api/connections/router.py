@@ -23,7 +23,7 @@ from agent_platform.modules.connections.schemas import (
 from agent_platform.modules.connections.service import ConnectionService
 from agent_platform.modules.identity.schemas import Permission
 
-router = APIRouter(prefix="/admin/riskcenter/connections", tags=["数据连接"])
+router = APIRouter(prefix="/admin/platform/connections", tags=["数据连接"])
 
 
 class ConnectionStateCommand(BaseModel):

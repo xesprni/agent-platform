@@ -19,8 +19,8 @@ from agent_platform.shared.contracts import DomainError
 
 
 def large_history(count=18):
-    candidate = {"graph": {"nodes": [{"id": "risk", "description": "完整业务候选" * 18000}]}, "revision": 34}
-    result = [HumanMessage(content="原始目标：账户资金和行为风控，不发布不重发SQL", id="original-goal")]
+    candidate = {"graph": {"nodes": [{"id": "review", "description": "完整业务候选" * 18000}]}, "revision": 34}
+    result = [HumanMessage(content="原始目标：账户资金和行为决策，不发布不重发SQL", id="original-goal")]
     for index in range(count):
         call = f"saved-{index}"
         result.extend([

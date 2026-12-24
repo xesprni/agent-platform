@@ -399,3 +399,9 @@
     min-height: var(--touch-target);
   }
 }
+
+.navigation-footer {
+  border-top: 1px solid var(--border);
+  margin-top: auto;
+  padding-top: 8px;
+}

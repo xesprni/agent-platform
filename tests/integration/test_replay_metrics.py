@@ -64,12 +64,12 @@ async def test_replay_lifecycle_and_nodes_use_actual_runtime_recorder(
                 transport=httpx.ASGITransport(app=app), base_url="http://test"
             ) as client:
                 command = {"source_run_id": source.uid, "idempotency_key": new_id()}
-                response = await client.post("/admin/riskcenter/replays", json=command)
+                response = await client.post("/admin/platform/replays", json=command)
                 assert response.status_code == 200
                 assert response.json()["status"] == "SUCCEEDED" and response.json()["result"] == {
                     "amount": 17
                 }
-                assert (await client.post("/admin/riskcenter/replays", json=command)).status_code == 200
+                assert (await client.post("/admin/platform/replays", json=command)).status_code == 200
             snapshot = app.state.runtime.metrics.snapshot()
     nodes = [entry for entry in snapshot.series if entry.name == MetricName.NODE_QUALITY]
     assert sum(entry.total for entry in nodes) == 2

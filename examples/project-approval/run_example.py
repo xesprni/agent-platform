@@ -1,4 +1,4 @@
-"""验证并安装自包含提现风控示例；只创建草稿与模拟证据，不执行审核发布。"""
+"""验证并安装自包含项目预算审批示例；只创建草稿与模拟证据，不执行审核发布。"""
 
 from __future__ import annotations
 
@@ -27,8 +27,8 @@ class ExamplePaths:
     """示例路径与本机API边界；文件夹不保存登录凭据。"""
 
     SOURCE: Final = Path(__file__).resolve().parent
-    RECEIPT: Final = SOURCE.parents[1] / "artifacts/withdrawal-risk-example/install.json"
-    API: Final = "http://127.0.0.1:8080/admin/riskcenter"
+    RECEIPT: Final = SOURCE.parents[1] / "artifacts/project-approval-example/install.json"
+    API: Final = "http://127.0.0.1:8080/admin/platform"
     CONSOLE: Final = "http://127.0.0.1:5173"
     PAGE_SIZE: Final = 100
     MAX_POLICIES: Final = 1000
@@ -44,7 +44,7 @@ class FixedSample(BaseModel):
 
 
 class InvalidSample(BaseModel):
-    """输入契约错误不是风控业务拒绝，必须得到明确错误码。"""
+    """输入契约错误不是审批拒绝，必须得到明确错误码。"""
 
     id: str
     inputs: JsonObject
@@ -131,7 +131,7 @@ def load_object(name: str) -> JsonObject:
     )
 
 
-class WithdrawalExample:
+class ApprovalExample:
     """复用平台编译与执行能力，离线验证和在线安装使用同一固定包。"""
 
     def __init__(self) -> None:
@@ -400,10 +400,10 @@ class WithdrawalExample:
 
 async def main() -> None:
     """离线检查默认无副作用；安装必须显式选择。"""
-    parser = argparse.ArgumentParser(description="提现风控完整示例验证/本机草稿安装")
+    parser = argparse.ArgumentParser(description="项目预算审批完整示例验证/本机草稿安装")
     parser.add_argument("--install", action="store_true", help="同时创建本机草稿及模拟证据")
     options = parser.parse_args()
-    example = WithdrawalExample()
+    example = ApprovalExample()
     await example.verify()
     if options.install:
         await example.install()

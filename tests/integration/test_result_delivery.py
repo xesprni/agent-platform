@@ -82,7 +82,7 @@ def redis_request(data_type="list", *, key=None, expires=None):
         "request_id": new_id(),
         "execution_status": "SUCCEEDED",
         "completed_at": datetime.now(UTC).isoformat(),
-        "result": {"value": "risk", "score": 9},
+        "result": {"value": "review", "score": 9},
     }
     command = freeze_redis(
         config, {"source": {"id": "customer"}, "result": payload["result"], "event": payload}
@@ -116,15 +116,15 @@ async def test_real_redis_six_types_ack_loss_deduplicates(redis_client, kind):
     key = request.redis_command["key"]
     assert await redis_client.type(key) == kind.encode()
     if kind == "string":
-        assert await redis_client.get(key) == b"risk"
+        assert await redis_client.get(key) == b"review"
     elif kind == "hash":
-        assert await redis_client.hgetall(key) == {b"field-customer": b"risk"}
+        assert await redis_client.hgetall(key) == {b"field-customer": b"review"}
     elif kind == "list":
-        assert await redis_client.lrange(key, 0, -1) == [b"risk"]
+        assert await redis_client.lrange(key, 0, -1) == [b"review"]
     elif kind == "set":
-        assert await redis_client.smembers(key) == {b"risk"}
+        assert await redis_client.smembers(key) == {b"review"}
     elif kind == "zset":
-        assert await redis_client.zrange(key, 0, -1, withscores=True) == [(b"risk", 9.0)]
+        assert await redis_client.zrange(key, 0, -1, withscores=True) == [(b"review", 9.0)]
     else:
         assert await redis_client.xlen(key) == 1
     assert (
@@ -170,7 +170,7 @@ async def test_redis_script_error_after_append_preserves_unknown_no_reappend(
     monkeypatch.setattr(sinks, "REDIS_DELIVERY_SCRIPT", original)
     with pytest.raises(SinkUncertain):
         await RedisResultSink().send(request, PoolResource(redis=redis_client))
-    assert await redis_client.lrange(request.redis_command["key"], 0, -1) == [b"risk"]
+    assert await redis_client.lrange(request.redis_command["key"], 0, -1) == [b"review"]
 
 
 async def test_redis_string_new_event_shortens_ttl_but_retry_never_extends(redis_client):

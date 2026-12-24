@@ -4,7 +4,7 @@
 
 `IdentityService` 是 HTTP、MCP 和后台入口的认证门面。新人工登录委托 `SessionService`，人工授权统一由 `AuthorizationReader` 按当前is_admin读取固定能力，服务旧权限仍由其明确legacy/roles来源读取。所有主体公开身份仍为 UUID，同库关联为数字键。
 
-认证入口以服务端 `bootstrap_tenant_id` 固定部署范围。现代Console JWT、显式启用的旧JWT和内部bzk都只定位本部署身份；即使两个部署共用数据库和签名配置，也不能交换凭据访问`/admin/riskcenter`、MCP或需要重新认证的部署命令。登录、refresh、MFA登录挑战及激活/密码重置消费同样限定部署；外部署凭据不能旋转或撤销原会话、提升epoch、消耗挑战或因子。已接受运行的Worker仍按其持久化可信租户上下文复核`AuthorizationReader`，不把部署认证范围套到接受快照上。
+认证入口以服务端 `bootstrap_tenant_id` 固定部署范围。现代Console JWT、显式启用的旧JWT和内部bzk都只定位本部署身份；即使两个部署共用数据库和签名配置，也不能交换凭据访问`/admin/platform`、MCP或需要重新认证的部署命令。登录、refresh、MFA登录挑战及激活/密码重置消费同样限定部署；外部署凭据不能旋转或撤销原会话、提升epoch、消耗挑战或因子。已接受运行的Worker仍按其持久化可信租户上下文复核`AuthorizationReader`，不把部署认证范围套到接受快照上。
 
 ## 主要入口与数据流
 
@@ -59,9 +59,9 @@ API 生命周期启动会先解析唯一私钥来源，再核对当前 `kid` 的
 
 生产 `AGENT_PLATFORM_AUTH_COOKIE_SECURE=true`，refresh 为 `__Host-ap-refresh`、Secure、HttpOnly、SameSite=Strict、Path=/、无Domain。仅明确本机HTTP测试可设false，Cookie名称改为 `ap-refresh-dev`。
 
-`AGENT_PLATFORM_AUTH_TRUSTED_ORIGINS` 必须配置完整可信本源；部署CORS/TLS/代理同源由宿主装配。`GET /admin/riskcenter/auth/csrf` 取得绑定当前刷新Cookie或登录引导的签名值。浏览器认证写操作要求精确Origin、Cookie与 `X-CSRF-Token`；登录/刷新成功更换绑定，响应返回新 `csrf_token`，前端只存内存。有效引导读取会复用，避免多标签GET彼此覆盖；跨标签刷新必须使其他标签清除CSRF缓存，并与认证写操作共享互斥。秘密响应禁缓存。
+`AGENT_PLATFORM_AUTH_TRUSTED_ORIGINS` 必须配置完整可信本源；部署CORS/TLS/代理同源由宿主装配。`GET /admin/platform/auth/csrf` 取得绑定当前刷新Cookie或登录引导的签名值。浏览器认证写操作要求精确Origin、Cookie与 `X-CSRF-Token`；登录/刷新成功更换绑定，响应返回新 `csrf_token`，前端只存内存。有效引导读取会复用，避免多标签GET彼此覆盖；跨标签刷新必须使其他标签清除CSRF缓存，并与认证写操作共享互斥。秘密响应禁缓存。
 
-当前 `POST /admin/riskcenter/auth/logout` 是受限撤销入口：浏览器先验证精确Origin和当前Cookie绑定的CSRF，再仅按本部署租户内该refresh摘要撤销其所属会话，access过期也可退出。这个分支不建立Actor、不信任请求正文的sid/tenant，不返回JWT；其他Bearer也不能改变Cookie所属目标。仅未消费且未过期的当前refresh代可撤销；未知、已过期、已撤销或迟到的已消费旧代幂等返回204并清Cookie，不改变其他会话或轮换后的新认证状态。有效撤销与 `auth.logout` 审计原子提交，提交未知仍返回受控错误，不假称已退出。
+当前 `POST /admin/platform/auth/logout` 是受限撤销入口：浏览器先验证精确Origin和当前Cookie绑定的CSRF，再仅按本部署租户内该refresh摘要撤销其所属会话，access过期也可退出。这个分支不建立Actor、不信任请求正文的sid/tenant，不返回JWT；其他Bearer也不能改变Cookie所属目标。仅未消费且未过期的当前refresh代可撤销；未知、已过期、已撤销或迟到的已消费旧代幂等返回204并清Cookie，不改变其他会话或轮换后的新认证状态。有效撤销与 `auth.logout` 审计原子提交，提交未知仍返回受控错误，不假称已退出。
 
 无Cookie时，严格JSON CLI仍须有效人工Bearer并经原会话校验才能退出；浏览器无Cookie使用Bearer也仍需正常来源与CSRF。`/logout-all` 及其他认证动作继续经过完整Actor链，不接受过期或应用JWT。OpenAPI仅对当前logout标注Bearer可选；路径、请求正文（无）、204空响应均未改变。
 
@@ -69,7 +69,7 @@ API 生命周期启动会先解析唯一私钥来源，再核对当前 `kid` 的
 
 无Origin、Fetch Metadata或Cookie的严格JSON CLI登录可得到仅access的兼容响应，不发refresh Cookie，绑定与业务访问沿用相同的认证要求。HS256 旧票据没有 sid 和第二因素记录，即使开启旧签名解析也不能取得人工管理或绑定权限。
 
-旧 `agp_` 内部服务密钥只存摘要，`AGENT_PLATFORM_LEGACY_API_KEYS_ENABLED` 控制兼容；仅可用于仍支持内部服务身份的入口。管理台 /admin/riskcenter/ 要求人工身份。新应用身份和专用secret必须走独立外部token流程，不能经此旁路。
+旧 `agp_` 内部服务密钥只存摘要，`AGENT_PLATFORM_LEGACY_API_KEYS_ENABLED` 控制兼容；仅可用于仍支持内部服务身份的入口。管理台 /admin/platform/ 要求人工身份。新应用身份和专用secret必须走独立外部token流程，不能经此旁路。
 
 ## 预算、错误与回收
 
@@ -89,11 +89,11 @@ API 生命周期启动会先解析唯一私钥来源，再核对当前 `kid` 的
 
 ## 全部因子遗失后的受限恢复
 
-`POST /admin/riskcenter/accounts/{id}/recover-mfa` 复用 `ResetAccountPassword` 的期望修订、原因和一次操作标识。人工管理员须持有有效的完整会话，服务端复核当前 `is_admin=true`。目标须为同租户其他有效 READY 人工账号，恢复操作保留目标账号类型。
+`POST /admin/platform/accounts/{id}/recover-mfa` 复用 `ResetAccountPassword` 的期望修订、原因和一次操作标识。人工管理员须持有有效的完整会话，服务端复核当前 `is_admin=true`。目标须为同租户其他有效 READY 人工账号，恢复操作保留目标账号类型。
 
 签发一次返回 `AccountMfaRecovery {recovery_token,expires_at}`，有效期固定300秒；数据库仍只保存摘要，审计标记 `source=management`。签发撤销目标旧会话、挑战并提升epoch，但不关闭MFA，不更改密码，也不给管理员目标JWT或恢复码。
 
-目标在 `POST /admin/riskcenter/auth/mfa/recover` 提交 `RecoverMfaCommand {token,password}`，需专用未消费凭据和本人当前密码。服务端复验部署租户、身份、用途、epoch、固定期限和最多三次尝试，错误密码扣次数但不消费凭据。成功原子关闭旧因子、清除旧恢复码、消费挑战、提升 epoch 并撤销旧会话，仅返回 `{completed:true}`。目标须重新登录，按账号类型和部署模式完成后续绑定。
+目标在 `POST /admin/platform/auth/mfa/recover` 提交 `RecoverMfaCommand {token,password}`，需专用未消费凭据和本人当前密码。服务端复验部署租户、身份、用途、epoch、固定期限和最多三次尝试，错误密码扣次数但不消费凭据。成功原子关闭旧因子、清除旧恢复码、消费挑战、提升 epoch 并撤销旧会话，仅返回 `{completed:true}`。目标须重新登录，按账号类型和部署模式完成后续绑定。
 
 若唯一有效管理员无法验证当前密码，又无有效的密码重置凭证，产品内没有自助重设密码的路径。部署 MFA 恢复仍需当前密码。应由对应环境负责人核验账号归属、保全审计和入口日志，并按组织授权的流程处理账号恢复。密码与一次性凭证均不应进入工单正文或聊天。
 

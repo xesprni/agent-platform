@@ -5,7 +5,7 @@ from fastapi import APIRouter
 from agent_platform.api.dependencies import ActorDep, SessionDep
 from agent_platform.modules.agents.model_providers import ModelProviderList, list_model_providers
 
-router = APIRouter(prefix="/admin/riskcenter", tags=["Agent 资产"])
+router = APIRouter(prefix="/admin/platform", tags=["Agent 资产"])
 
 
 @router.get("/model-providers")

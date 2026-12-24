@@ -392,7 +392,7 @@ export const outputContractDefaults = {
   redis: {
     data_type: "string",
     fields: {},
-    key_template: "risk:{event.tenant_id}:{event.policy_id}:{event.run_id}",
+    key_template: "workflow:{event.tenant_id}:{event.policy_id}:{event.run_id}",
     score: null,
     ttl_seconds: 604800,
     value: { path: "result" },

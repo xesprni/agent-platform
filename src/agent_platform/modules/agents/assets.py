@@ -12,15 +12,17 @@ from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
+from agent_platform.adapters.agent_cli.registry import CliRegistry
 from agent_platform.adapters.policy_llm.anthropic_messages import auth_headers
 from agent_platform.adapters.policy_llm.model import HttpModelTransport
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import aware, new_id, utcnow
 from agent_platform.bootstrap.identifiers import parse_public_uid
 from agent_platform.modules.agent_cli.contracts import (
+    AuthMode,
     CliBinding,
-    CliConnect,
     CliLimits,
+    CliSecret,
     CliToggle,
     CliUpgrade,
     version_key,
@@ -77,7 +79,11 @@ class AgentAssetService:
     连接测试提取配置后结束事务再做网络调用，不能复用为长事务入口。
     """
 
-    def __init__(self, session: AsyncSession, settings: Settings, *, autocommit: bool = True) -> None:
+    def __init__(
+        self, session: AsyncSession, settings: Settings, *, autocommit: bool = True,
+        cli_registry: CliRegistry | None = None,
+    ) -> None:
+        self.cli_registry = cli_registry or CliRegistry()
         self.session, self.settings = session, settings
         self.autocommit = autocommit
         self.cipher = Fernet(settings.credential_key.get_secret_value().encode())
@@ -190,19 +196,58 @@ class AgentAssetService:
         ModelCatalog.validate(config)
         return await self._create(AssetKinds.MODEL, command.name, "", config, command.credential.model_dump(), actor)
 
-    async def create_cli(self, command: CliConnect, binding: CliBinding, actor: Actor) -> JsonObject:
+    def _check_cli_auth(self, binding: CliBinding, secret: CliSecret | None = None) -> None:
+        """复核厂商与授权，避免验证结束到持锁提交之间发生撤权或目标变更。"""
+        if secret and secret.cli != binding.cli:
+            raise DomainError("CLI_AUTH", "凭据已失效，请重新认证", 409)
+        if binding.auth_mode == AuthMode.DEVICE and not self.cli_registry.device_available(
+            self.settings.agent_cli, binding.cli, binding.release, binding.model_id
+        ):
+            raise DomainError("CLI_LOGIN_UNAVAILABLE", "镜像或模型的官方登录审批已失效", 409)
+
+    async def create_cli(self, name: str, binding: CliBinding, actor: Actor, *, secret: CliSecret) -> JsonObject:
         """仅供受管接入用例调用，凭据同模型连接加密，独立类型隔离 HTTP 和策略 LLM。"""
         actor.require(Permission.CONNECTION_MANAGE)
+        if binding.auth_mode != secret.mode:
+            raise DomainError("CLI_AUTH", "凭据已失效，请重新认证", 409)
+        self._check_cli_auth(binding, secret)
+        if secret.mode == AuthMode.DEVICE:
+            binding = binding.model_copy(update={"device_owner_uid": actor.id})
         config: JsonObject = {
             "provider": CliLimits.PROVIDER, "base_url": f"cli://{binding.cli.value}",
             "model_ids": [binding.model_id], "binding": binding.model_dump(mode="json"),
             "capabilities": ModelCapabilities.unverified().model_dump(mode="json"),
         }
-        return await self._create(AssetKinds.CLI, command.name, "", config,
-            {"api_key": command.api_key.get_secret_value()}, actor)
+        uid = new_id()
+        return await self._create(AssetKinds.CLI, name, "", config,
+            dict(secret.envelope(actor.tenant_id, uid, actor.internal_id)), actor, asset_uid=uid)
 
-    async def revise_cli(self, asset_id: str, command: CliToggle | CliUpgrade, actor: Actor) -> JsonObject:
-        """行锁内重新定位已批准目标。只允许升级本连接或启停，不覆盖旧修订。"""
+    @staticmethod
+    def require_reactivation_owner(binding: CliBinding, actor: Actor) -> None:
+        """停用后不再有密文可复核。旧版未留归属的停用账号须另建连接，不能由首个请求认领。"""
+        if binding.auth_mode == AuthMode.DEVICE and (
+            actor.kind != "human" or binding.device_owner_uid != actor.id
+        ):
+            raise DomainError("CLI_OWNER", "仅原授权本人可重新认证，归属未知时请新建连接", 403)
+
+    async def _authorize_cli_revision(
+        self, asset: AgentAsset, binding: CliBinding, actor: Actor, *, emergency: bool
+    ) -> None:
+        """锁内复核所有写入。管理员仅显式应急吊销时可跳过解密，不获得使用权。"""
+        if emergency:
+            actor.require(Permission.SECURITY_MANAGE)
+            if actor.kind != "human" or not actor.is_admin or binding.auth_mode != AuthMode.DEVICE:
+                raise DomainError("CLI_REVOKE_DENIED", "仅管理员可应急吊销官方账号连接", 403)
+            return
+        if binding.auth_mode != AuthMode.DEVICE:
+            return
+        if asset.enabled or asset.encrypted_credential:
+            await self.credential(asset.uid, AssetKinds.CLI, actor)
+        else:
+            self.require_reactivation_owner(binding, actor)
+
+    async def revise_cli(self, asset_id: str, command: CliToggle | CliUpgrade | CliSecret, actor: Actor) -> JsonObject:
+        """行锁内重新定位已批准目标。只替换当前密文，认证变更提高代数，旧快照不能获得新凭据。"""
         actor.require(Permission.CONNECTION_MANAGE)
         asset = await self.get(asset_id, AssetKinds.CLI, actor, lock=True)
         self.assert_mutable(asset)
@@ -210,19 +255,46 @@ class AgentAssetService:
             raise DomainError("REVISION_CONFLICT", "CLI 连接已修改，请刷新后再确认", 409)
         config = dict((await self.revision(asset)).config)
         binding = CliBinding.model_validate(config["binding"])
+        emergency = isinstance(command, CliToggle) and command.emergency_revoke
         if isinstance(command, CliToggle):
+            if command.enabled == asset.enabled:
+                raise DomainError("CLI_STATE_UNCHANGED", "连接已处于该状态，无需重复操作", 409)
+            if emergency and command.enabled:
+                raise DomainError("CLI_REVOKE_DENIED", "应急吊销不能用于启用连接", 403)
+        await self._authorize_cli_revision(asset, binding, actor, emergency=emergency)
+        if isinstance(command, CliSecret):
+            binding = binding.model_copy(update={
+                "auth_mode": command.mode, "credential_generation": asset.revision + 1,
+                "device_owner_uid": actor.id if command.mode == AuthMode.DEVICE else None,
+            })
+            self._check_cli_auth(binding, command)
+            envelope = command.envelope(actor.tenant_id, asset.uid, actor.internal_id)
+            asset.encrypted_credential = self._encrypt_credential(AssetKinds.CLI, dict(envelope))
+            asset.enabled = True
+        elif isinstance(command, CliToggle):
+            if command.enabled and not asset.encrypted_credential:
+                raise DomainError("CLI_REAUTH_REQUIRED", "凭据已清除，请重新认证以启用", 409)
+            if not command.enabled:
+                # 本人停用时顺带补齐早期没有公开归属的修订，紧急吊销不能改写归属。
+                if binding.auth_mode == AuthMode.DEVICE and not emergency:
+                    binding = binding.model_copy(update={"device_owner_uid": actor.id})
+                asset.encrypted_credential = None
+                binding = binding.model_copy(update={"credential_generation": asset.revision + 1})
             asset.enabled = command.enabled
         else:
             target = self.settings.agent_cli.target(binding.cli, command.target_version)
             if not asset.enabled or version_key(target.version) <= version_key(binding.release.version):
                 raise DomainError("CLI_UPDATE_INVALID", "连接已停用或没有可升级版本", 409)
             binding = binding.model_copy(update={"release": target})
-            config["binding"] = binding.model_dump(mode="json")
+            self._check_cli_auth(binding)
+        config["binding"] = binding.model_dump(mode="json")
         asset.revision += 1
         self.session.add(AgentAssetRevision(asset_id=asset.id, revision=asset.revision,
             config=config, digest=digest(config)))
-        record_audit(self.session, actor, AuditEvent(action="agent_asset.cli.update", resource_id=asset.uid,
-            payload={"revision": asset.revision, "enabled": asset.enabled, "version": binding.release.version}))
+        action = "agent_asset.cli.emergency_revoke" if emergency else "agent_asset.cli.update"
+        record_audit(self.session, actor, AuditEvent(action=action, resource_id=asset.uid,
+            payload={"revision": asset.revision, "enabled": asset.enabled, "version": binding.release.version,
+                     "auth_mode": binding.auth_mode.value, "credential_rotated": isinstance(command, CliSecret)}))
         await self._finish()
         return await self.describe(asset)
 
@@ -261,10 +333,17 @@ class AgentAssetService:
         else:
             await self.session.flush()
 
+    def _encrypt_credential(self, kind: str, credential: JsonObject) -> str:
+        """按实际 Fernet 密文大小校验，覆盖封装转义和加密膨胀，避免数据库截断或报错。"""
+        encrypted = self.cipher.encrypt(canonical_json(credential).encode())
+        if kind == AssetKinds.CLI and len(encrypted) > CliLimits.MAX_ENCRYPTED_BYTES:
+            raise DomainError("CLI_CREDENTIAL_LIMIT", "认证文件加密后超出存储上限", 422)
+        return encrypted.decode()
+
     async def _create(self, kind: str, name: str, description: str, config: JsonObject,
                       credential: JsonObject | None, actor: Actor, *, asset_uid: str | None = None) -> JsonObject:
         asset = AgentAsset(uid=asset_uid or new_id(), tenant_id=actor.tenant_id, kind=kind, name=name, description=description,
-            revision=1, enabled=True, encrypted_credential=self.cipher.encrypt(canonical_json(credential).encode()).decode() if credential else None)
+            revision=1, enabled=True, encrypted_credential=self._encrypt_credential(kind, credential) if credential else None)
         self.session.add(asset)
         await self.session.flush()
         self.session.add(AgentAssetRevision(asset_id=asset.id, revision=1, config=config, digest=digest(config)))
@@ -420,7 +499,21 @@ class AgentAssetService:
             allowed = STRING_LIST_ADAPTER.validate_python(current.config.get(capability_key, []))
             if capability not in allowed:
                 raise DomainError("ASSET_CAPABILITY_REVOKED", "连接能力已被撤销", 403)
-        return json.loads(self.cipher.decrypt(asset.encrypted_credential.encode())) if asset.encrypted_credential else {}
+        secret: JsonObject = json.loads(self.cipher.decrypt(asset.encrypted_credential.encode())) if asset.encrypted_credential else {}
+        if asset.kind == AssetKinds.CLI:
+            binding = CliBinding.model_validate((await self.revision(asset)).config["binding"])
+            # 未绑定厂商的历史密文无法证明归属，禁止经任何适配器继续发送。
+            if (
+                secret.get("cli") != binding.cli.value or binding.auth_mode.value not in secret
+                or secret.get("tenant") != actor.tenant_id or secret.get("asset") != asset.uid
+                or secret.get("generation") != binding.credential_generation
+            ):
+                raise DomainError("CLI_AUTH", "凭据已失效，请重新认证", 409)
+            if binding.auth_mode == AuthMode.DEVICE and (
+                actor.kind != "human" or secret.get("owner") != actor.internal_id
+            ):
+                raise DomainError("CLI_OWNER", "官方账号连接仅允许授权本人使用", 403)
+        return secret
 
     async def test_model(self, asset_id: str, actor: Actor, *, model_id: str | None = None) -> JsonObject:
         """释放数据库事务后使用当前凭据测试。指定模型时只发一条固定消息，仅返回回执摘要。"""

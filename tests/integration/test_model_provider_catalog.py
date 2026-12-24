@@ -8,8 +8,8 @@ from test_model_capability_http import model_api as model_api
 from agent_platform.modules.agents.model_providers import list_model_providers
 
 pytestmark = pytest.mark.integration
-BASE = "/admin/riskcenter/model-connections"
-PROVIDERS = "/admin/riskcenter/model-providers"
+BASE = "/admin/platform/model-connections"
+PROVIDERS = "/admin/platform/model-providers"
 
 
 async def test_model_provider_metadata_is_counted_once_per_live_asset(model_api):

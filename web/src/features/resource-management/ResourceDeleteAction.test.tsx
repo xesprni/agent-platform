@@ -21,7 +21,7 @@ vi.mock("../auth/AuthProvider", () => ({
 }));
 let sequence = 0;
 function setup() {
-  const target = { id: `asset-${++sequence}`, name: "风控模型", version: "r7" };
+  const target = { id: `asset-${++sequence}`, name: "决策模型", version: "r7" };
   const receipt = { id: target.id, deleted_at: "2026-10-27T11:00:00Z" };
   const remove = vi.fn<(reason: string) => Promise<DeletionReceipt>>(
     async () => receipt,
@@ -44,7 +44,7 @@ function setup() {
   );
   const open = () =>
     fireEvent.click(
-      screen.getByRole("button", { name: "删除模型连接 风控模型" }),
+      screen.getByRole("button", { name: "删除模型连接 决策模型" }),
     );
   const reason = () =>
     fireEvent.change(screen.getByLabelText("删除原因"), {
@@ -70,7 +70,7 @@ afterEach(() => {
 it("打开只确认所见对象与版本，原因就地校验，取消零写入", () => {
   const state = setup();
   state.open();
-  expect(screen.getByRole("alertdialog")).toHaveTextContent("风控模型");
+  expect(screen.getByRole("alertdialog")).toHaveTextContent("决策模型");
   expect(screen.getByRole("alertdialog")).toHaveTextContent("r7");
   expect(screen.getByRole("button", { name: "确认删除" })).toBeDisabled();
   fireEvent.change(screen.getByLabelText("删除原因"), {

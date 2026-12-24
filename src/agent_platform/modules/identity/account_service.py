@@ -41,6 +41,7 @@ from agent_platform.modules.identity.constants import (
 from agent_platform.modules.identity.models import Identity
 from agent_platform.modules.identity.passwords import PasswordAuthenticator
 from agent_platform.modules.identity.schemas import Actor, Permission
+from agent_platform.modules.identity.session_contracts import RevocationHandler, SessionRevocation
 from agent_platform.modules.identity.session_models import MfaFactor
 from agent_platform.modules.identity.session_service import SessionService
 from agent_platform.shared.contracts import DomainError
@@ -49,7 +50,14 @@ from agent_platform.shared.contracts import DomainError
 class AccountService:
     """写用例只面向人工账号；service不能通过此模块获得人工认证能力。"""
 
-    def __init__(self, session: AsyncSession, settings: Settings) -> None:
+    def __init__(
+        self,
+        session: AsyncSession,
+        settings: Settings,
+        *,
+        on_revoke: RevocationHandler | None = None,
+    ) -> None:
+        self._on_revoke = on_revoke
         self.session = session
         self.settings = settings
         self.guard = AccessGuard(session, local_dev_skip_mfa=settings.local_dev_skip_mfa)
@@ -195,7 +203,7 @@ class AccountService:
                 payload={"reason": command.reason},
             ),
         )
-        await self.session.commit()
+        await self._commit_revocation(identity)
         return AccountReset(reset_token=challenge.token, expires_at=challenge.expires_at)
 
     async def recover_mfa(
@@ -322,7 +330,7 @@ class AccountService:
                 resource_id=identity.uid,
             )
         )
-        sessions = SessionService(self.session, self.settings)
+        sessions = SessionService(self.session, self.settings, on_revoke=self._on_revoke)
         await sessions.revoke_all(identity, await database_now(self.session))
         identity.revision += 1
         challenge = await ChallengeService(self.session, self.settings).issue(
@@ -368,5 +376,19 @@ class AccountService:
         )
         await self.session.flush()
         view = (await AccountReader(self.session).views([identity]))[0]
-        await self.session.commit()
+        if action in {
+            AccountAuditAction.TYPE_CHANGED,
+            AccountAuditAction.ENABLED,
+            AccountAuditAction.DISABLED,
+        }:
+            await self._commit_revocation(identity)
+        else:
+            await self.session.commit()
         return view
+
+    async def _commit_revocation(self, identity: Identity) -> None:
+        """账号类型、启停、密码重置均改变凭据代数，提交后仅通知目标账号。"""
+        target = SessionRevocation(identity.tenant_id, identity.id, None)
+        await self.session.commit()
+        if self._on_revoke:
+            await self._on_revoke(target)

@@ -38,15 +38,15 @@ async def test_http_run_keeps_first_server_trace_and_audit(core, caplog):
         ) as client,
     ):
         payload = evaluation(policy.scenario).model_dump(mode="json")
-        first = await client.post("/admin/riskcenter/risk/evaluations", json=payload)
-        second = await client.post("/admin/riskcenter/risk/evaluations", json=payload)
+        first = await client.post("/admin/platform/evaluations", json=payload)
+        second = await client.post("/admin/platform/evaluations", json=payload)
         assert first.status_code == second.status_code == 202
         assert first.json()["id"] == second.json()["id"]
         accepted_trace = first.headers["x-trace-id"]
         assert first.json()["request_trace_id"] == accepted_trace
         assert second.json()["request_trace_id"] == accepted_trace
         assert second.headers["x-trace-id"] != accepted_trace
-        detail = await client.get(f"/admin/riskcenter/runs/{first.json()['id']}")
+        detail = await client.get(f"/admin/platform/runs/{first.json()['id']}")
         assert detail.json()["request_trace_id"] == accepted_trace
     async with database.sessions() as session:
         audits = (

@@ -64,7 +64,7 @@ function ChatListSession() {
         label="聊天会话列表"
         header={
           <PageHeader
-            title="Chat 聊天"
+            title="Agent 对话"
             description="每一条记录都是一段独立聊天，选择会话继续交流，或开启新的对话。"
             actions={
               <>

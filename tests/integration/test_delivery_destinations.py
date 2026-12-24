@@ -130,11 +130,11 @@ async def test_target_crud_credentials_cas_and_tenant_scope(trigger_context):
         headers={"Authorization": f"Bearer {access_token}"},
     ) as client:
         response = await client.get(
-            "/admin/riskcenter/delivery-destinations", params={"kind": "http"}
+            "/admin/platform/delivery-destinations", params={"kind": "http"}
         )
         assert response.status_code == 200, response.text
         assert response.json()["total"] == 1
-        history = await client.get(f"/admin/riskcenter/delivery-destinations/{row.id}/history")
+        history = await client.get(f"/admin/platform/delivery-destinations/{row.id}/history")
         assert history.status_code == 200 and history.json()["total"] == 4
         assert "fixture-secret" not in history.text
         entries = history.json()["items"]
@@ -147,10 +147,10 @@ async def test_target_crud_credentials_cas_and_tenant_scope(trigger_context):
             "delivery.destination.create",
         ]
         first_page = await client.get(
-            f"/admin/riskcenter/delivery-destinations/{row.id}/history?limit=2"
+            f"/admin/platform/delivery-destinations/{row.id}/history?limit=2"
         )
         second_page = await client.get(
-            f"/admin/riskcenter/delivery-destinations/{row.id}/history?limit=2&offset=2"
+            f"/admin/platform/delivery-destinations/{row.id}/history?limit=2&offset=2"
         )
         assert [
             entry["id"] for entry in first_page.json()["items"] + second_page.json()["items"]
@@ -159,7 +159,7 @@ async def test_target_crud_credentials_cas_and_tenant_scope(trigger_context):
             update={"tenant_id": "foreign"}
         )
         assert (
-            await client.get(f"/admin/riskcenter/delivery-destinations/{row.id}/history")
+            await client.get(f"/admin/platform/delivery-destinations/{row.id}/history")
         ).status_code == 404
 
 

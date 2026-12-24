@@ -116,7 +116,7 @@ function Editor({
               ...options,
               expected_revision: revision,
               reason,
-            } satisfies RequestBody<"/admin/riskcenter/security/policy", "put">,
+            } satisfies RequestBody<"/admin/platform/security/policy", "put">,
           });
         }}
         verify={reload}

@@ -22,7 +22,7 @@ afterEach(() => {
   access.publish = true;
 });
 const props = {
-  policy: { id: "p", name: "提现策略", active_version: 4 },
+  policy: { id: "p", name: "申请策略", active_version: 4 },
   refreshing: false,
   dirty: false,
   onDirtyChange: () => {},

@@ -11,7 +11,7 @@
 - `models.py` / `repository.py`：SQLAlchemy ORM 与租户限定、行锁、有界投影。
 - `ListService(session, autocommit=True)`：CRUD、精确历史、校验、原文匹配及审计。`autocommit=False` 只 flush，由 Agent 用例和工具回执共同提交或回滚。
 - `ListQueryService(database, cache)`：独立查询与可选缓存。HTTP 调用 `match(list_id, query, actor)`；策略调用 `lookup(binding, values, context)`。
-- `api/lists/router.py`：`/admin/riskcenter/lists` 的 HTTP 适配。Agent 和 Runner 依赖业务服务，不反向调用路由。
+- `api/lists/router.py`：`/admin/platform/lists` 的 HTTP 适配。Agent 和 Runner 依赖业务服务，不反向调用路由。
 
 依赖由装配层注入，业务方法不创建数据库/Redis 客户端。Runtime 拥有缓存连接和查询服务，在同一进程/事件循环中关闭。
 
@@ -27,7 +27,7 @@
   "fields": [
     {"name":"merchant_id","label":"商户编号","type":"string","required":true},
     {"name":"device_id","label":"设备编号","type":"string","required":true},
-    {"name":"risk_level","label":"风险等级","type":"integer","required":false}
+    {"name":"priority_level","label":"优先级","type":"integer","required":false}
   ],
   "match_fields": ["merchant_id","device_id"]
 }
@@ -43,7 +43,7 @@
 
 元数据/定义读取需要 `read`；成员原文和匹配结果需要 `read + data.read`；相应修改额外需要 `edit`。正式策略查询基于已审核固定绑定与可信 `execute` 上下文，不能使用模型自填租户。Agent 授权范围由网关额外验证，业务服务本身不推断 Profile 权限。
 
-写入先锁定该租户名单行，CAS 检查定义/成员 revision，单调增加 `data_revision`。业务修改、不可变定义修订及审计同事务；调用者模式可将 AgentToolReceipt 纳入相同事务。禁止持有事务等待 Redis/模型。名单软删除不擦除历史运行证据。通用 `/admin/riskcenter/audits` 通过 AuditReader 在数据库投影阶段隐藏无 DATA_READ 身份的名单成员前后正文，仅返回事件元数据及 redacted 标志；拥有 DATA_READ 才读取完整审计原文，持久事实不改写。
+写入先锁定该租户名单行，CAS 检查定义/成员 revision，单调增加 `data_revision`。业务修改、不可变定义修订及审计同事务；调用者模式可将 AgentToolReceipt 纳入相同事务。禁止持有事务等待 Redis/模型。名单软删除不擦除历史运行证据。通用 `/admin/platform/audits` 通过 AuditReader 在数据库投影阶段隐藏无 DATA_READ 身份的名单成员前后正文，仅返回事件元数据及 redacted 标志；拥有 DATA_READ 才读取完整审计原文，持久事实不改写。
 
 匹配使用短名单锁，使 READ COMMITTED 下的名单修订与成员正文一致。真正未命中返回 `matched=false` 与空成员字段，不等于数据源错误；停用、删除和契约不兼容均明确失败。
 
@@ -73,12 +73,12 @@ AGENT_PLATFORM_LIST_CACHE_MAX_ENTRY_BYTES=32768
 
 `ListErrorCode` 统一名单错误码，包括字段/缺键、重复成员、定义在用、契约不兼容、停用/不存在及响应预算。CAS 复用 `REVISION_CONFLICT`。错误不返回成员原文或底层数据库/Redis异常。
 
-GET `/admin/riskcenter/lists/{id}?revision=N` 精确读取定义历史，包括软删除后，不能把当前名称冒充旧名称。策略固定字段/匹配契约，实际成员集合实时读取。Runner 先持久化实际命中证据再消费，恢复/回放使用原快照，不访问当前名单补造历史事实。
+GET `/admin/platform/lists/{id}?revision=N` 精确读取定义历史，包括软删除后，不能把当前名称冒充旧名称。策略固定字段/匹配契约，实际成员集合实时读取。Runner 先持久化实际命中证据再消费，恢复/回放使用原快照，不访问当前名单补造历史事实。
 
 ## 验证
 
 - `tests/unit/test_list_keys.py`：联合键、严格标量、零/false、时区、可选字段兼容和容量边界。
-- `tests/integration/test_risk_lists.py`：真实本机 MySQL 的 CRUD、租户、CAS、并发唯一、NULL 软删除语义、回滚、定义兼容与到期。
+- `tests/integration/test_managed_lists.py`：真实本机 MySQL 的 CRUD、租户、CAS、并发唯一、NULL 软删除语义、回滚、定义兼容与到期。
 - `tests/integration/test_list_cache.py`：真实 Redis 的正/负缓存、修改/停用/删除后可见、到期、旧读回填与故障回源。
 - `tests/integration/test_list_http.py`：真实 MySQL + ASGI 的协议、动态字段错误与权限。
 

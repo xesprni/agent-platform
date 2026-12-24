@@ -58,7 +58,7 @@ class Settings(MigrationOptions):
         return None if isinstance(value, str) and not value.strip() else value
 
     database_dsn: str | None = Field(default=None, repr=False)
-    database_url: str = Field(default="mysql+asyncmy://risk:risk@127.0.0.1:3306/risk", repr=False)
+    database_url: str = Field(default="mysql+asyncmy://platform:platform@127.0.0.1:3306/platform", repr=False)
     environment: DeploymentEnvironment = DeploymentEnvironment.TEST
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
     agent_notify_timeout_seconds: float = Field(default=0.2, gt=0, le=2)

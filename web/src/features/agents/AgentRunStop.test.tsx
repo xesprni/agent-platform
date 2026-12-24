@@ -37,7 +37,7 @@ it("一次点击直接取消，受理后保持停止中直到父级确认停写"
   fireEvent.click(screen.getByRole("button", { name: "停止中…" }));
   expect(fetcher).toHaveBeenCalledTimes(1);
   expect(fetcher).toHaveBeenCalledWith(
-    "/admin/riskcenter/agent-runs/run-a/cancel",
+    "/admin/platform/agent-runs/run-a/cancel",
     expect.objectContaining({ method: "POST" }),
   );
   release(Response.json({ id: "run-a", status: "CANCELLED" }));

@@ -9,27 +9,27 @@
           "business_no": "request.business_no",
           "currency": "request.currency",
           "amount_cents": "request.amount_cents",
-          "available_balance_cents": "request.available_balance_cents",
-          "account_status": "request.account_status",
-          "kyc_status": "request.kyc_status",
-          "is_blacklisted": "request.is_blacklisted",
-          "card_name_matches": "request.card_name_matches",
+          "remaining_budget_cents": "request.remaining_budget_cents",
+          "project_status": "request.project_status",
+          "approval_status": "request.approval_status",
+          "is_suspended": "request.is_suspended",
+          "owner_matches": "request.owner_matches",
           "profile_age_seconds": "request.profile_age_seconds",
-          "account_age_days": "request.account_age_days",
-          "password_changed_hours": "request.password_changed_hours",
-          "card_bound_hours": "request.card_bound_hours",
-          "login_failures_24h": "request.login_failures_24h",
-          "is_new_device": "request.is_new_device",
-          "is_new_payee": "request.is_new_payee",
-          "device_blacklisted": "request.device_blacklisted",
-          "is_rooted_device": "request.is_rooted_device",
-          "is_proxy_ip": "request.is_proxy_ip",
-          "geo_velocity_kmh": "request.geo_velocity_kmh",
-          "withdrawals_10m": "request.withdrawals_10m",
-          "withdrawals_1h": "request.withdrawals_1h",
-          "withdrawal_amount_24h_cents": "request.withdrawal_amount_24h_cents",
-          "device_accounts_24h": "request.device_accounts_24h",
-          "average_withdrawal_30d_cents": "request.average_withdrawal_30d_cents"
+          "project_age_days": "request.project_age_days",
+          "scope_changed_hours": "request.scope_changed_hours",
+          "owner_assigned_hours": "request.owner_assigned_hours",
+          "returns_24h": "request.returns_24h",
+          "is_new_supplier": "request.is_new_supplier",
+          "is_new_team": "request.is_new_team",
+          "supplier_suspended": "request.supplier_suspended",
+          "is_delayed_supplier": "request.is_delayed_supplier",
+          "is_outsourced": "request.is_outsourced",
+          "pending_tasks": "request.pending_tasks",
+          "requests_10m": "request.requests_10m",
+          "requests_1h": "request.requests_1h",
+          "request_amount_24h_cents": "request.request_amount_24h_cents",
+          "supplier_projects_24h": "request.supplier_projects_24h",
+          "average_request_30d_cents": "request.average_request_30d_cents"
         },
         "config": {
           "input_schema": {
@@ -39,31 +39,31 @@
               "business_no",
               "currency",
               "amount_cents",
-              "available_balance_cents",
-              "account_status",
-              "kyc_status",
-              "is_blacklisted",
-              "card_name_matches",
+              "remaining_budget_cents",
+              "project_status",
+              "approval_status",
+              "is_suspended",
+              "owner_matches",
               "profile_age_seconds",
-              "account_age_days",
-              "password_changed_hours",
-              "card_bound_hours",
-              "login_failures_24h",
-              "is_new_device",
-              "is_new_payee",
-              "device_blacklisted",
-              "is_rooted_device",
-              "is_proxy_ip",
-              "geo_velocity_kmh",
-              "withdrawals_10m",
-              "withdrawals_1h",
-              "withdrawal_amount_24h_cents",
-              "device_accounts_24h",
-              "average_withdrawal_30d_cents"
+              "project_age_days",
+              "scope_changed_hours",
+              "owner_assigned_hours",
+              "returns_24h",
+              "is_new_supplier",
+              "is_new_team",
+              "supplier_suspended",
+              "is_delayed_supplier",
+              "is_outsourced",
+              "pending_tasks",
+              "requests_10m",
+              "requests_1h",
+              "request_amount_24h_cents",
+              "supplier_projects_24h",
+              "average_request_30d_cents"
             ],
             "properties": {
               "business_no": {
-                "description": "合成提现单号",
+                "description": "合成申请单号",
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 80
@@ -83,14 +83,14 @@
                 "minimum": 1,
                 "maximum": 1000000000000
               },
-              "available_balance_cents": {
-                "description": "本次提现前可用余额，分",
+              "remaining_budget_cents": {
+                "description": "本次申请前可用预算，分",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "account_status": {
-                "description": "账户状态",
+              "project_status": {
+                "description": "项目状态",
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 80,
@@ -100,8 +100,8 @@
                   "CLOSED"
                 ]
               },
-              "kyc_status": {
-                "description": "实名状态",
+              "approval_status": {
+                "description": "审批状态",
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 80,
@@ -111,96 +111,96 @@
                   "REJECTED"
                 ]
               },
-              "is_blacklisted": {
-                "description": "账户命中风险名单",
+              "is_suspended": {
+                "description": "项目命中暂停合作名单",
                 "type": "boolean"
               },
-              "card_name_matches": {
-                "description": "收款卡实名一致",
+              "owner_matches": {
+                "description": "负责人信息一致",
                 "type": "boolean"
               },
               "profile_age_seconds": {
-                "description": "输入风险资料的最大数据年龄，秒",
+                "description": "输入审批资料的最大数据年龄，秒",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "account_age_days": {
-                "description": "开户时长，完整天数",
+              "project_age_days": {
+                "description": "立项时长，完整天数",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "password_changed_hours": {
-                "description": "距最近改密的完整小时数",
+              "scope_changed_hours": {
+                "description": "距最近变更范围的完整小时数",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "card_bound_hours": {
-                "description": "距绑卡的完整小时数",
+              "owner_assigned_hours": {
+                "description": "距指派负责人的完整小时数",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "login_failures_24h": {
-                "description": "过去24小时失败登录次数",
+              "returns_24h": {
+                "description": "过去24小时申请退回次数",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "is_new_device": {
-                "description": "当前设备是否为新设备",
+              "is_new_supplier": {
+                "description": "当前供应商是否为新供应商",
                 "type": "boolean"
               },
-              "is_new_payee": {
-                "description": "是否首次向该收款人提现",
+              "is_new_team": {
+                "description": "是否首次与该团队合作",
                 "type": "boolean"
               },
-              "device_blacklisted": {
-                "description": "设备命中风险名单",
+              "supplier_suspended": {
+                "description": "供应商命中暂停合作名单",
                 "type": "boolean"
               },
-              "is_rooted_device": {
-                "description": "设备存在Root或越狱风险",
+              "is_delayed_supplier": {
+                "description": "供应商存在交付延期",
                 "type": "boolean"
               },
-              "is_proxy_ip": {
-                "description": "IP存在代理风险",
+              "is_outsourced": {
+                "description": "IP需要外部审批",
                 "type": "boolean"
               },
-              "geo_velocity_kmh": {
-                "description": "可信上游计算的异地移动速度，千米/小时",
+              "pending_tasks": {
+                "description": "可信上游计算的积压任务数，项",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "withdrawals_10m": {
-                "description": "此前10分钟提现次数，不含本次",
+              "requests_10m": {
+                "description": "此前10分钟申请次数，不含本次",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "withdrawals_1h": {
-                "description": "此前1小时提现次数，不含本次",
+              "requests_1h": {
+                "description": "此前1小时申请次数，不含本次",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "withdrawal_amount_24h_cents": {
-                "description": "此前24小时提现累计金额，分，不含本次",
+              "request_amount_24h_cents": {
+                "description": "此前24小时申请累计金额，分，不含本次",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "device_accounts_24h": {
-                "description": "设备24小时关联账户数，含本账户",
+              "supplier_projects_24h": {
+                "description": "供应商24小时关联项目数，含本项目",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "average_withdrawal_30d_cents": {
-                "description": "此前30日单笔提现均值，分，无历史填0",
+              "average_request_30d_cents": {
+                "description": "此前30日单笔申请均值，分，无历史填0",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
@@ -214,31 +214,31 @@
               "business_no",
               "currency",
               "amount_cents",
-              "available_balance_cents",
-              "account_status",
-              "kyc_status",
-              "is_blacklisted",
-              "card_name_matches",
+              "remaining_budget_cents",
+              "project_status",
+              "approval_status",
+              "is_suspended",
+              "owner_matches",
               "profile_age_seconds",
-              "account_age_days",
-              "password_changed_hours",
-              "card_bound_hours",
-              "login_failures_24h",
-              "is_new_device",
-              "is_new_payee",
-              "device_blacklisted",
-              "is_rooted_device",
-              "is_proxy_ip",
-              "geo_velocity_kmh",
-              "withdrawals_10m",
-              "withdrawals_1h",
-              "withdrawal_amount_24h_cents",
-              "device_accounts_24h",
-              "average_withdrawal_30d_cents"
+              "project_age_days",
+              "scope_changed_hours",
+              "owner_assigned_hours",
+              "returns_24h",
+              "is_new_supplier",
+              "is_new_team",
+              "supplier_suspended",
+              "is_delayed_supplier",
+              "is_outsourced",
+              "pending_tasks",
+              "requests_10m",
+              "requests_1h",
+              "request_amount_24h_cents",
+              "supplier_projects_24h",
+              "average_request_30d_cents"
             ],
             "properties": {
               "business_no": {
-                "description": "合成提现单号",
+                "description": "合成申请单号",
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 80
@@ -258,14 +258,14 @@
                 "minimum": 1,
                 "maximum": 1000000000000
               },
-              "available_balance_cents": {
-                "description": "本次提现前可用余额，分",
+              "remaining_budget_cents": {
+                "description": "本次申请前可用预算，分",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "account_status": {
-                "description": "账户状态",
+              "project_status": {
+                "description": "项目状态",
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 80,
@@ -275,8 +275,8 @@
                   "CLOSED"
                 ]
               },
-              "kyc_status": {
-                "description": "实名状态",
+              "approval_status": {
+                "description": "审批状态",
                 "type": "string",
                 "minLength": 1,
                 "maxLength": 80,
@@ -286,96 +286,96 @@
                   "REJECTED"
                 ]
               },
-              "is_blacklisted": {
-                "description": "账户命中风险名单",
+              "is_suspended": {
+                "description": "项目命中暂停合作名单",
                 "type": "boolean"
               },
-              "card_name_matches": {
-                "description": "收款卡实名一致",
+              "owner_matches": {
+                "description": "负责人信息一致",
                 "type": "boolean"
               },
               "profile_age_seconds": {
-                "description": "输入风险资料的最大数据年龄，秒",
+                "description": "输入审批资料的最大数据年龄，秒",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "account_age_days": {
-                "description": "开户时长，完整天数",
+              "project_age_days": {
+                "description": "立项时长，完整天数",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "password_changed_hours": {
-                "description": "距最近改密的完整小时数",
+              "scope_changed_hours": {
+                "description": "距最近变更范围的完整小时数",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "card_bound_hours": {
-                "description": "距绑卡的完整小时数",
+              "owner_assigned_hours": {
+                "description": "距指派负责人的完整小时数",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "login_failures_24h": {
-                "description": "过去24小时失败登录次数",
+              "returns_24h": {
+                "description": "过去24小时申请退回次数",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "is_new_device": {
-                "description": "当前设备是否为新设备",
+              "is_new_supplier": {
+                "description": "当前供应商是否为新供应商",
                 "type": "boolean"
               },
-              "is_new_payee": {
-                "description": "是否首次向该收款人提现",
+              "is_new_team": {
+                "description": "是否首次与该团队合作",
                 "type": "boolean"
               },
-              "device_blacklisted": {
-                "description": "设备命中风险名单",
+              "supplier_suspended": {
+                "description": "供应商命中暂停合作名单",
                 "type": "boolean"
               },
-              "is_rooted_device": {
-                "description": "设备存在Root或越狱风险",
+              "is_delayed_supplier": {
+                "description": "供应商存在交付延期",
                 "type": "boolean"
               },
-              "is_proxy_ip": {
-                "description": "IP存在代理风险",
+              "is_outsourced": {
+                "description": "IP需要外部审批",
                 "type": "boolean"
               },
-              "geo_velocity_kmh": {
-                "description": "可信上游计算的异地移动速度，千米/小时",
+              "pending_tasks": {
+                "description": "可信上游计算的积压任务数，项",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "withdrawals_10m": {
-                "description": "此前10分钟提现次数，不含本次",
+              "requests_10m": {
+                "description": "此前10分钟申请次数，不含本次",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "withdrawals_1h": {
-                "description": "此前1小时提现次数，不含本次",
+              "requests_1h": {
+                "description": "此前1小时申请次数，不含本次",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "withdrawal_amount_24h_cents": {
-                "description": "此前24小时提现累计金额，分，不含本次",
+              "request_amount_24h_cents": {
+                "description": "此前24小时申请累计金额，分，不含本次",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "device_accounts_24h": {
-                "description": "设备24小时关联账户数，含本账户",
+              "supplier_projects_24h": {
+                "description": "供应商24小时关联项目数，含本项目",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
               },
-              "average_withdrawal_30d_cents": {
-                "description": "此前30日单笔提现均值，分，无历史填0",
+              "average_request_30d_cents": {
+                "description": "此前30日单笔申请均值，分，无历史填0",
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 1000000000000
@@ -391,106 +391,106 @@
           "business_no": "nodes.context.business_no",
           "currency": "nodes.context.currency",
           "amount_cents": "nodes.context.amount_cents",
-          "available_balance_cents": "nodes.context.available_balance_cents",
-          "account_status": "nodes.context.account_status",
-          "kyc_status": "nodes.context.kyc_status",
-          "is_blacklisted": "nodes.context.is_blacklisted",
-          "card_name_matches": "nodes.context.card_name_matches",
+          "remaining_budget_cents": "nodes.context.remaining_budget_cents",
+          "project_status": "nodes.context.project_status",
+          "approval_status": "nodes.context.approval_status",
+          "is_suspended": "nodes.context.is_suspended",
+          "owner_matches": "nodes.context.owner_matches",
           "profile_age_seconds": "nodes.context.profile_age_seconds",
-          "account_age_days": "nodes.context.account_age_days",
-          "password_changed_hours": "nodes.context.password_changed_hours",
-          "card_bound_hours": "nodes.context.card_bound_hours",
-          "login_failures_24h": "nodes.context.login_failures_24h",
-          "is_new_device": "nodes.context.is_new_device",
-          "is_new_payee": "nodes.context.is_new_payee",
-          "device_blacklisted": "nodes.context.device_blacklisted",
-          "is_rooted_device": "nodes.context.is_rooted_device",
-          "is_proxy_ip": "nodes.context.is_proxy_ip",
-          "geo_velocity_kmh": "nodes.context.geo_velocity_kmh",
-          "withdrawals_10m": "nodes.context.withdrawals_10m",
-          "withdrawals_1h": "nodes.context.withdrawals_1h",
-          "withdrawal_amount_24h_cents": "nodes.context.withdrawal_amount_24h_cents",
-          "device_accounts_24h": "nodes.context.device_accounts_24h",
-          "average_withdrawal_30d_cents": "nodes.context.average_withdrawal_30d_cents"
+          "project_age_days": "nodes.context.project_age_days",
+          "scope_changed_hours": "nodes.context.scope_changed_hours",
+          "owner_assigned_hours": "nodes.context.owner_assigned_hours",
+          "returns_24h": "nodes.context.returns_24h",
+          "is_new_supplier": "nodes.context.is_new_supplier",
+          "is_new_team": "nodes.context.is_new_team",
+          "supplier_suspended": "nodes.context.supplier_suspended",
+          "is_delayed_supplier": "nodes.context.is_delayed_supplier",
+          "is_outsourced": "nodes.context.is_outsourced",
+          "pending_tasks": "nodes.context.pending_tasks",
+          "requests_10m": "nodes.context.requests_10m",
+          "requests_1h": "nodes.context.requests_1h",
+          "request_amount_24h_cents": "nodes.context.request_amount_24h_cents",
+          "supplier_projects_24h": "nodes.context.supplier_projects_24h",
+          "average_request_30d_cents": "nodes.context.average_request_30d_cents"
         },
         "config": {
           "expressions": {
-            "insufficient_balance": "amount_cents > available_balance_cents",
-            "recent_password_new_device": "password_changed_hours < 24 and is_new_device",
-            "recent_card_large_amount": "card_bound_hours < 2 and amount_cents >= 500000",
-            "new_account_large_amount": "account_age_days < 7 and amount_cents >= 500000",
-            "impossible_travel_new_device": "geo_velocity_kmh >= 900 and is_new_device",
-            "rooted_new_device": "is_rooted_device and is_new_device",
-            "proxy_new_device": "is_proxy_ip and is_new_device",
-            "total_24h_cents": "withdrawal_amount_24h_cents + amount_cents",
-            "new_payee_large_amount": "is_new_payee and amount_cents >= 1000000",
-            "abnormal_amount": "average_withdrawal_30d_cents > 0 and amount_cents >= 500000 and amount_cents >= average_withdrawal_30d_cents * 5",
-            "near_balance_cashout": "amount_cents >= 1000000 and amount_cents * 10 >= available_balance_cents * 9",
-            "new_device_payee_large_amount": "is_new_device and is_new_payee and amount_cents >= 1000000",
-            "new_account_card_large_amount": "account_age_days < 7 and card_bound_hours < 24 and amount_cents >= 500000",
-            "proxy_failed_logins": "is_proxy_ip and login_failures_24h >= 3",
-            "frequent_large_amount": "withdrawals_1h >= 2 and amount_cents >= 1000000"
+            "insufficient_budget": "amount_cents > remaining_budget_cents",
+            "recent_scope_new_supplier": "scope_changed_hours < 24 and is_new_supplier",
+            "recent_owner_large_amount": "owner_assigned_hours < 2 and amount_cents >= 500000",
+            "new_project_large_amount": "project_age_days < 7 and amount_cents >= 500000",
+            "backlog_new_supplier": "pending_tasks >= 900 and is_new_supplier",
+            "delayed_new_supplier": "is_delayed_supplier and is_new_supplier",
+            "outsourced_new_supplier": "is_outsourced and is_new_supplier",
+            "total_24h_cents": "request_amount_24h_cents + amount_cents",
+            "new_team_large_amount": "is_new_team and amount_cents >= 1000000",
+            "abnormal_amount": "average_request_30d_cents > 0 and amount_cents >= 500000 and amount_cents >= average_request_30d_cents * 5",
+            "near_budget_cashout": "amount_cents >= 1000000 and amount_cents * 10 >= remaining_budget_cents * 9",
+            "new_supplier_team_large_amount": "is_new_supplier and is_new_team and amount_cents >= 1000000",
+            "new_project_owner_large_amount": "project_age_days < 7 and owner_assigned_hours < 24 and amount_cents >= 500000",
+            "outsourced_failed_submissions": "is_outsourced and returns_24h >= 3",
+            "frequent_large_amount": "requests_1h >= 2 and amount_cents >= 1000000"
           },
           "output_schema": {
             "type": "object",
             "required": [
-              "insufficient_balance",
-              "recent_password_new_device",
-              "recent_card_large_amount",
-              "new_account_large_amount",
-              "impossible_travel_new_device",
-              "rooted_new_device",
-              "proxy_new_device",
+              "insufficient_budget",
+              "recent_scope_new_supplier",
+              "recent_owner_large_amount",
+              "new_project_large_amount",
+              "backlog_new_supplier",
+              "delayed_new_supplier",
+              "outsourced_new_supplier",
               "total_24h_cents",
-              "new_payee_large_amount",
+              "new_team_large_amount",
               "abnormal_amount",
-              "near_balance_cashout",
-              "new_device_payee_large_amount",
-              "new_account_card_large_amount",
-              "proxy_failed_logins",
+              "near_budget_cashout",
+              "new_supplier_team_large_amount",
+              "new_project_owner_large_amount",
+              "outsourced_failed_submissions",
               "frequent_large_amount"
             ],
             "properties": {
-              "insufficient_balance": {
+              "insufficient_budget": {
                 "type": "boolean"
               },
-              "recent_password_new_device": {
+              "recent_scope_new_supplier": {
                 "type": "boolean"
               },
-              "recent_card_large_amount": {
+              "recent_owner_large_amount": {
                 "type": "boolean"
               },
-              "new_account_large_amount": {
+              "new_project_large_amount": {
                 "type": "boolean"
               },
-              "impossible_travel_new_device": {
+              "backlog_new_supplier": {
                 "type": "boolean"
               },
-              "rooted_new_device": {
+              "delayed_new_supplier": {
                 "type": "boolean"
               },
-              "proxy_new_device": {
+              "outsourced_new_supplier": {
                 "type": "boolean"
               },
               "total_24h_cents": {
                 "type": "integer"
               },
-              "new_payee_large_amount": {
+              "new_team_large_amount": {
                 "type": "boolean"
               },
               "abnormal_amount": {
                 "type": "boolean"
               },
-              "near_balance_cashout": {
+              "near_budget_cashout": {
                 "type": "boolean"
               },
-              "new_device_payee_large_amount": {
+              "new_supplier_team_large_amount": {
                 "type": "boolean"
               },
-              "new_account_card_large_amount": {
+              "new_project_owner_large_amount": {
                 "type": "boolean"
               },
-              "proxy_failed_logins": {
+              "outsourced_failed_submissions": {
                 "type": "boolean"
               },
               "frequent_large_amount": {
@@ -505,12 +505,12 @@
         "id": "eligibility",
         "kind": "ruleset",
         "bindings": {
-          "is_blacklisted": "nodes.context.is_blacklisted",
-          "account_status": "nodes.context.account_status",
-          "kyc_status": "nodes.context.kyc_status",
-          "card_name_matches": "nodes.context.card_name_matches",
+          "is_suspended": "nodes.context.is_suspended",
+          "project_status": "nodes.context.project_status",
+          "approval_status": "nodes.context.approval_status",
+          "owner_matches": "nodes.context.owner_matches",
           "amount_cents": "nodes.context.amount_cents",
-          "insufficient_balance": "nodes.features.insufficient_balance",
+          "insufficient_budget": "nodes.features.insufficient_budget",
           "profile_age_seconds": "nodes.context.profile_age_seconds"
         },
         "config": {
@@ -548,16 +548,16 @@
         }
       },
       {
-        "id": "account",
+        "id": "project",
         "kind": "ruleset",
         "bindings": {
-          "recent_password_new_device": "nodes.features.recent_password_new_device",
-          "recent_card_large_amount": "nodes.features.recent_card_large_amount",
-          "new_account_large_amount": "nodes.features.new_account_large_amount",
-          "login_failures_24h": "nodes.context.login_failures_24h"
+          "recent_scope_new_supplier": "nodes.features.recent_scope_new_supplier",
+          "recent_owner_large_amount": "nodes.features.recent_owner_large_amount",
+          "new_project_large_amount": "nodes.features.new_project_large_amount",
+          "returns_24h": "nodes.context.returns_24h"
         },
         "config": {
-          "rule_ref": "account.json",
+          "rule_ref": "project.json",
           "output_schema": {
             "type": "object",
             "additionalProperties": false,
@@ -591,16 +591,16 @@
         }
       },
       {
-        "id": "device",
+        "id": "supplier",
         "kind": "ruleset",
         "bindings": {
-          "device_blacklisted": "nodes.context.device_blacklisted",
-          "impossible_travel_new_device": "nodes.features.impossible_travel_new_device",
-          "rooted_new_device": "nodes.features.rooted_new_device",
-          "proxy_new_device": "nodes.features.proxy_new_device"
+          "supplier_suspended": "nodes.context.supplier_suspended",
+          "backlog_new_supplier": "nodes.features.backlog_new_supplier",
+          "delayed_new_supplier": "nodes.features.delayed_new_supplier",
+          "outsourced_new_supplier": "nodes.features.outsourced_new_supplier"
         },
         "config": {
-          "rule_ref": "device.json",
+          "rule_ref": "supplier.json",
           "output_schema": {
             "type": "object",
             "additionalProperties": false,
@@ -637,10 +637,10 @@
         "id": "velocity",
         "kind": "ruleset",
         "bindings": {
-          "withdrawals_10m": "nodes.context.withdrawals_10m",
+          "requests_10m": "nodes.context.requests_10m",
           "total_24h_cents": "nodes.features.total_24h_cents",
-          "withdrawals_1h": "nodes.context.withdrawals_1h",
-          "device_accounts_24h": "nodes.context.device_accounts_24h"
+          "requests_1h": "nodes.context.requests_1h",
+          "supplier_projects_24h": "nodes.context.supplier_projects_24h"
         },
         "config": {
           "rule_ref": "velocity.json",
@@ -681,9 +681,9 @@
         "kind": "ruleset",
         "bindings": {
           "amount_cents": "nodes.context.amount_cents",
-          "new_payee_large_amount": "nodes.features.new_payee_large_amount",
+          "new_team_large_amount": "nodes.features.new_team_large_amount",
           "abnormal_amount": "nodes.features.abnormal_amount",
-          "near_balance_cashout": "nodes.features.near_balance_cashout"
+          "near_budget_cashout": "nodes.features.near_budget_cashout"
         },
         "config": {
           "rule_ref": "amount.json",
@@ -723,9 +723,9 @@
         "id": "compound",
         "kind": "ruleset",
         "bindings": {
-          "new_device_payee_large_amount": "nodes.features.new_device_payee_large_amount",
-          "new_account_card_large_amount": "nodes.features.new_account_card_large_amount",
-          "proxy_failed_logins": "nodes.features.proxy_failed_logins",
+          "new_supplier_team_large_amount": "nodes.features.new_supplier_team_large_amount",
+          "new_project_owner_large_amount": "nodes.features.new_project_owner_large_amount",
+          "outsourced_failed_submissions": "nodes.features.outsourced_failed_submissions",
           "frequent_large_amount": "nodes.features.frequent_large_amount"
         },
         "config": {
@@ -767,8 +767,8 @@
         "kind": "aggregate",
         "bindings": {
           "eligibility": "nodes.eligibility",
-          "account": "nodes.account",
-          "device": "nodes.device",
+          "project": "nodes.project",
+          "supplier": "nodes.supplier",
           "velocity": "nodes.velocity",
           "amount": "nodes.amount",
           "compound": "nodes.compound",
@@ -777,9 +777,9 @@
         },
         "config": {
           "expressions": {
-            "decision": "(eligibility.decision == \"REJECT\" or account.decision == \"REJECT\" or device.decision == \"REJECT\" or velocity.decision == \"REJECT\" or amount.decision == \"REJECT\" or compound.decision == \"REJECT\") ? \"REJECT\" : ((eligibility.decision == \"REVIEW\" or account.decision == \"REVIEW\" or device.decision == \"REVIEW\" or velocity.decision == \"REVIEW\" or amount.decision == \"REVIEW\" or compound.decision == \"REVIEW\") or (eligibility.score + account.score + device.score + velocity.score + amount.score + compound.score) >= 60) ? \"REVIEW\" : \"PASS\"",
-            "risk_score": "min([100, eligibility.score + account.score + device.score + velocity.score + amount.score + compound.score])",
-            "rule_sets": "{eligibility: eligibility, account: account, device: device, velocity: velocity, amount: amount, compound: compound}",
+            "decision": "(eligibility.decision == \"REJECT\" or project.decision == \"REJECT\" or supplier.decision == \"REJECT\" or velocity.decision == \"REJECT\" or amount.decision == \"REJECT\" or compound.decision == \"REJECT\") ? \"REJECT\" : ((eligibility.decision == \"REVIEW\" or project.decision == \"REVIEW\" or supplier.decision == \"REVIEW\" or velocity.decision == \"REVIEW\" or amount.decision == \"REVIEW\" or compound.decision == \"REVIEW\") or (eligibility.score + project.score + supplier.score + velocity.score + amount.score + compound.score) >= 60) ? \"REVIEW\" : \"PASS\"",
+            "review_score": "min([100, eligibility.score + project.score + supplier.score + velocity.score + amount.score + compound.score])",
+            "rule_sets": "{eligibility: eligibility, project: project, supplier: supplier, velocity: velocity, amount: amount, compound: compound}",
             "business_no": "business_no",
             "total_24h_cents": "total_24h_cents"
           },
@@ -788,7 +788,7 @@
             "additionalProperties": false,
             "required": [
               "decision",
-              "risk_score",
+              "review_score",
               "rule_sets",
               "business_no",
               "total_24h_cents"
@@ -801,7 +801,7 @@
                   "REJECT"
                 ]
               },
-              "risk_score": {
+              "review_score": {
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 100
@@ -811,8 +811,8 @@
                 "additionalProperties": false,
                 "required": [
                   "eligibility",
-                  "account",
-                  "device",
+                  "project",
+                  "supplier",
                   "velocity",
                   "amount",
                   "compound"
@@ -848,7 +848,7 @@
                       }
                     }
                   },
-                  "account": {
+                  "project": {
                     "type": "object",
                     "additionalProperties": false,
                     "required": [
@@ -878,7 +878,7 @@
                       }
                     }
                   },
-                  "device": {
+                  "supplier": {
                     "type": "object",
                     "additionalProperties": false,
                     "required": [
@@ -1016,7 +1016,7 @@
         "kind": "output",
         "bindings": {
           "decision": "nodes.aggregate.decision",
-          "risk_score": "nodes.aggregate.risk_score",
+          "review_score": "nodes.aggregate.review_score",
           "rule_sets": "nodes.aggregate.rule_sets",
           "business_no": "nodes.aggregate.business_no",
           "total_24h_cents": "nodes.aggregate.total_24h_cents"
@@ -1034,11 +1034,11 @@
       },
       {
         "source": "features",
-        "target": "account"
+        "target": "project"
       },
       {
         "source": "features",
-        "target": "device"
+        "target": "supplier"
       },
       {
         "source": "features",
@@ -1057,11 +1057,11 @@
         "target": "aggregate"
       },
       {
-        "source": "account",
+        "source": "project",
         "target": "aggregate"
       },
       {
-        "source": "device",
+        "source": "supplier",
         "target": "aggregate"
       },
       {
@@ -1104,68 +1104,68 @@
             "rules": [
               {
                 "_id": "E01",
-                "is_blacklisted": "true",
-                "account_status": "",
-                "kyc_status": "",
-                "card_name_matches": "",
+                "is_suspended": "true",
+                "project_status": "",
+                "approval_status": "",
+                "owner_matches": "",
                 "amount_cents": "",
-                "insufficient_balance": "",
+                "insufficient_budget": "",
                 "profile_age_seconds": "",
                 "rule_code": "\"E01\"",
                 "decision": "\"REJECT\"",
                 "score": "100",
-                "reason": "\"账户命中风险名单\""
+                "reason": "\"项目命中暂停合作名单\""
               },
               {
                 "_id": "E02",
-                "is_blacklisted": "",
-                "account_status": "!= \"ACTIVE\"",
-                "kyc_status": "",
-                "card_name_matches": "",
+                "is_suspended": "",
+                "project_status": "!= \"ACTIVE\"",
+                "approval_status": "",
+                "owner_matches": "",
                 "amount_cents": "",
-                "insufficient_balance": "",
+                "insufficient_budget": "",
                 "profile_age_seconds": "",
                 "rule_code": "\"E02\"",
                 "decision": "\"REJECT\"",
                 "score": "100",
-                "reason": "\"账户不可提现\""
+                "reason": "\"项目不可申请\""
               },
               {
                 "_id": "E03",
-                "is_blacklisted": "",
-                "account_status": "",
-                "kyc_status": "!= \"VERIFIED\"",
-                "card_name_matches": "",
+                "is_suspended": "",
+                "project_status": "",
+                "approval_status": "!= \"VERIFIED\"",
+                "owner_matches": "",
                 "amount_cents": "",
-                "insufficient_balance": "",
+                "insufficient_budget": "",
                 "profile_age_seconds": "",
                 "rule_code": "\"E03\"",
                 "decision": "\"REJECT\"",
                 "score": "100",
-                "reason": "\"实名认证未通过\""
+                "reason": "\"立项审批未通过\""
               },
               {
                 "_id": "E04",
-                "is_blacklisted": "",
-                "account_status": "",
-                "kyc_status": "",
-                "card_name_matches": "false",
+                "is_suspended": "",
+                "project_status": "",
+                "approval_status": "",
+                "owner_matches": "false",
                 "amount_cents": "",
-                "insufficient_balance": "",
+                "insufficient_budget": "",
                 "profile_age_seconds": "",
                 "rule_code": "\"E04\"",
                 "decision": "\"REJECT\"",
                 "score": "100",
-                "reason": "\"收款卡实名不一致\""
+                "reason": "\"负责人信息不一致\""
               },
               {
                 "_id": "E05",
-                "is_blacklisted": "",
-                "account_status": "",
-                "kyc_status": "",
-                "card_name_matches": "",
+                "is_suspended": "",
+                "project_status": "",
+                "approval_status": "",
+                "owner_matches": "",
                 "amount_cents": "> 10000000",
-                "insufficient_balance": "",
+                "insufficient_budget": "",
                 "profile_age_seconds": "",
                 "rule_code": "\"E05\"",
                 "decision": "\"REJECT\"",
@@ -1174,67 +1174,67 @@
               },
               {
                 "_id": "E06",
-                "is_blacklisted": "",
-                "account_status": "",
-                "kyc_status": "",
-                "card_name_matches": "",
+                "is_suspended": "",
+                "project_status": "",
+                "approval_status": "",
+                "owner_matches": "",
                 "amount_cents": "",
-                "insufficient_balance": "true",
+                "insufficient_budget": "true",
                 "profile_age_seconds": "",
                 "rule_code": "\"E06\"",
                 "decision": "\"REJECT\"",
                 "score": "100",
-                "reason": "\"提现金额超过可用余额\""
+                "reason": "\"申请金额超过可用预算\""
               },
               {
                 "_id": "E07",
-                "is_blacklisted": "",
-                "account_status": "",
-                "kyc_status": "",
-                "card_name_matches": "",
+                "is_suspended": "",
+                "project_status": "",
+                "approval_status": "",
+                "owner_matches": "",
                 "amount_cents": "",
-                "insufficient_balance": "",
+                "insufficient_budget": "",
                 "profile_age_seconds": "> 300",
                 "rule_code": "\"E07\"",
                 "decision": "\"REVIEW\"",
                 "score": "60",
-                "reason": "\"风险资料超过5分钟需刷新核验\""
+                "reason": "\"审批资料超过5分钟需刷新核验\""
               },
               {
                 "_id": "ELIGIBILITY_PASS",
-                "is_blacklisted": "",
-                "account_status": "",
-                "kyc_status": "",
-                "card_name_matches": "",
+                "is_suspended": "",
+                "project_status": "",
+                "approval_status": "",
+                "owner_matches": "",
                 "amount_cents": "",
-                "insufficient_balance": "",
+                "insufficient_budget": "",
                 "profile_age_seconds": "",
                 "rule_code": "\"ELIGIBILITY_PASS\"",
                 "decision": "\"PASS\"",
                 "score": "0",
-                "reason": "\"基础准入未命中风险条件\""
+                "reason": "\"基础准入未命中复核条件\""
               }
             ],
             "inputs": [
               {
-                "id": "is_blacklisted",
-                "name": "账户命中风险名单",
-                "field": "is_blacklisted"
+                "id": "is_suspended",
+                "name": "项目命中暂停合作名单",
+                "field": "is_suspended"
               },
               {
-                "id": "account_status",
-                "name": "账户状态",
-                "field": "account_status"
+                "id": "project_status",
+                "name": "项目状态",
+                "field": "project_status"
               },
               {
-                "id": "kyc_status",
-                "name": "实名状态",
-                "field": "kyc_status"
+                "id": "approval_status",
+                "name": "审批状态",
+                "field": "approval_status"
               },
               {
-                "id": "card_name_matches",
-                "name": "收款卡实名一致",
-                "field": "card_name_matches"
+                "id": "owner_matches",
+                "name": "负责人信息一致",
+                "field": "owner_matches"
               },
               {
                 "id": "amount_cents",
@@ -1242,13 +1242,13 @@
                 "field": "amount_cents"
               },
               {
-                "id": "insufficient_balance",
-                "name": "insufficient_balance",
-                "field": "insufficient_balance"
+                "id": "insufficient_budget",
+                "name": "insufficient_budget",
+                "field": "insufficient_budget"
               },
               {
                 "id": "profile_age_seconds",
-                "name": "输入风险资料的最大数据年龄，秒",
+                "name": "输入审批资料的最大数据年龄，秒",
                 "field": "profile_age_seconds"
               }
             ],
@@ -1265,7 +1265,7 @@
               },
               {
                 "id": "score",
-                "name": "风险分",
+                "name": "复核分",
                 "field": "score"
               },
               {
@@ -1314,7 +1314,7 @@
         }
       ]
     },
-    "account.json": {
+    "project.json": {
       "nodes": [
         {
           "type": "inputNode",
@@ -1335,80 +1335,80 @@
             "rules": [
               {
                 "_id": "A01",
-                "recent_password_new_device": "true",
-                "recent_card_large_amount": "",
-                "new_account_large_amount": "",
-                "login_failures_24h": "",
+                "recent_scope_new_supplier": "true",
+                "recent_owner_large_amount": "",
+                "new_project_large_amount": "",
+                "returns_24h": "",
                 "rule_code": "\"A01\"",
                 "decision": "\"REJECT\"",
                 "score": "80",
-                "reason": "\"改密不足24小时且使用新设备\""
+                "reason": "\"变更范围不足24小时且使用新供应商\""
               },
               {
                 "_id": "A02",
-                "recent_password_new_device": "",
-                "recent_card_large_amount": "true",
-                "new_account_large_amount": "",
-                "login_failures_24h": "",
+                "recent_scope_new_supplier": "",
+                "recent_owner_large_amount": "true",
+                "new_project_large_amount": "",
+                "returns_24h": "",
                 "rule_code": "\"A02\"",
                 "decision": "\"REVIEW\"",
                 "score": "55",
-                "reason": "\"绑卡不足2小时且提现不少于5000元\""
+                "reason": "\"指派负责人不足2小时且申请不少于5000元\""
               },
               {
                 "_id": "A03",
-                "recent_password_new_device": "",
-                "recent_card_large_amount": "",
-                "new_account_large_amount": "true",
-                "login_failures_24h": "",
+                "recent_scope_new_supplier": "",
+                "recent_owner_large_amount": "",
+                "new_project_large_amount": "true",
+                "returns_24h": "",
                 "rule_code": "\"A03\"",
                 "decision": "\"REVIEW\"",
                 "score": "45",
-                "reason": "\"开户不足7天且提现不少于5000元\""
+                "reason": "\"立项不足7天且申请不少于5000元\""
               },
               {
                 "_id": "A04",
-                "recent_password_new_device": "",
-                "recent_card_large_amount": "",
-                "new_account_large_amount": "",
-                "login_failures_24h": ">= 5",
+                "recent_scope_new_supplier": "",
+                "recent_owner_large_amount": "",
+                "new_project_large_amount": "",
+                "returns_24h": ">= 5",
                 "rule_code": "\"A04\"",
                 "decision": "\"REVIEW\"",
                 "score": "40",
-                "reason": "\"24小时失败登录不少于5次\""
+                "reason": "\"24小时申请退回不少于5次\""
               },
               {
-                "_id": "ACCOUNT_PASS",
-                "recent_password_new_device": "",
-                "recent_card_large_amount": "",
-                "new_account_large_amount": "",
-                "login_failures_24h": "",
-                "rule_code": "\"ACCOUNT_PASS\"",
+                "_id": "PROJECT_PASS",
+                "recent_scope_new_supplier": "",
+                "recent_owner_large_amount": "",
+                "new_project_large_amount": "",
+                "returns_24h": "",
+                "rule_code": "\"PROJECT_PASS\"",
                 "decision": "\"PASS\"",
                 "score": "0",
-                "reason": "\"账户安全未命中风险条件\""
+                "reason": "\"项目状态未命中复核条件\""
               }
             ],
             "inputs": [
               {
-                "id": "recent_password_new_device",
-                "name": "recent_password_new_device",
-                "field": "recent_password_new_device"
+                "id": "recent_scope_new_supplier",
+                "name": "recent_scope_new_supplier",
+                "field": "recent_scope_new_supplier"
               },
               {
-                "id": "recent_card_large_amount",
-                "name": "recent_card_large_amount",
-                "field": "recent_card_large_amount"
+                "id": "recent_owner_large_amount",
+                "name": "recent_owner_large_amount",
+                "field": "recent_owner_large_amount"
               },
               {
-                "id": "new_account_large_amount",
-                "name": "new_account_large_amount",
-                "field": "new_account_large_amount"
+                "id": "new_project_large_amount",
+                "name": "new_project_large_amount",
+                "field": "new_project_large_amount"
               },
               {
-                "id": "login_failures_24h",
-                "name": "过去24小时失败登录次数",
-                "field": "login_failures_24h"
+                "id": "returns_24h",
+                "name": "过去24小时申请退回次数",
+                "field": "returns_24h"
               }
             ],
             "outputs": [
@@ -1424,7 +1424,7 @@
               },
               {
                 "id": "score",
-                "name": "风险分",
+                "name": "复核分",
                 "field": "score"
               },
               {
@@ -1439,7 +1439,7 @@
             "executionMode": "single"
           },
           "id": "table",
-          "name": "账户安全（按行优先命中）",
+          "name": "项目状态（按行优先命中）",
           "position": {
             "x": 340,
             "y": 100
@@ -1473,7 +1473,7 @@
         }
       ]
     },
-    "device.json": {
+    "supplier.json": {
       "nodes": [
         {
           "type": "inputNode",
@@ -1494,80 +1494,80 @@
             "rules": [
               {
                 "_id": "D01",
-                "device_blacklisted": "true",
-                "impossible_travel_new_device": "",
-                "rooted_new_device": "",
-                "proxy_new_device": "",
+                "supplier_suspended": "true",
+                "backlog_new_supplier": "",
+                "delayed_new_supplier": "",
+                "outsourced_new_supplier": "",
                 "rule_code": "\"D01\"",
                 "decision": "\"REJECT\"",
                 "score": "100",
-                "reason": "\"设备命中风险名单\""
+                "reason": "\"供应商命中暂停合作名单\""
               },
               {
                 "_id": "D02",
-                "device_blacklisted": "",
-                "impossible_travel_new_device": "true",
-                "rooted_new_device": "",
-                "proxy_new_device": "",
+                "supplier_suspended": "",
+                "backlog_new_supplier": "true",
+                "delayed_new_supplier": "",
+                "outsourced_new_supplier": "",
                 "rule_code": "\"D02\"",
                 "decision": "\"REJECT\"",
                 "score": "85",
-                "reason": "\"新设备且异地移动速度不少于900千米/小时\""
+                "reason": "\"新供应商且积压任务数不少于900项\""
               },
               {
                 "_id": "D03",
-                "device_blacklisted": "",
-                "impossible_travel_new_device": "",
-                "rooted_new_device": "true",
-                "proxy_new_device": "",
+                "supplier_suspended": "",
+                "backlog_new_supplier": "",
+                "delayed_new_supplier": "true",
+                "outsourced_new_supplier": "",
                 "rule_code": "\"D03\"",
                 "decision": "\"REVIEW\"",
                 "score": "55",
-                "reason": "\"新设备且存在Root或越狱风险\""
+                "reason": "\"新供应商且存在交付延期\""
               },
               {
                 "_id": "D04",
-                "device_blacklisted": "",
-                "impossible_travel_new_device": "",
-                "rooted_new_device": "",
-                "proxy_new_device": "true",
+                "supplier_suspended": "",
+                "backlog_new_supplier": "",
+                "delayed_new_supplier": "",
+                "outsourced_new_supplier": "true",
                 "rule_code": "\"D04\"",
                 "decision": "\"REVIEW\"",
                 "score": "35",
-                "reason": "\"新设备且IP存在代理风险\""
+                "reason": "\"新供应商且IP需要外部审批\""
               },
               {
-                "_id": "DEVICE_PASS",
-                "device_blacklisted": "",
-                "impossible_travel_new_device": "",
-                "rooted_new_device": "",
-                "proxy_new_device": "",
-                "rule_code": "\"DEVICE_PASS\"",
+                "_id": "SUPPLIER_PASS",
+                "supplier_suspended": "",
+                "backlog_new_supplier": "",
+                "delayed_new_supplier": "",
+                "outsourced_new_supplier": "",
+                "rule_code": "\"SUPPLIER_PASS\"",
                 "decision": "\"PASS\"",
                 "score": "0",
-                "reason": "\"设备环境未命中风险条件\""
+                "reason": "\"供应商未命中复核条件\""
               }
             ],
             "inputs": [
               {
-                "id": "device_blacklisted",
-                "name": "设备命中风险名单",
-                "field": "device_blacklisted"
+                "id": "supplier_suspended",
+                "name": "供应商命中暂停合作名单",
+                "field": "supplier_suspended"
               },
               {
-                "id": "impossible_travel_new_device",
-                "name": "impossible_travel_new_device",
-                "field": "impossible_travel_new_device"
+                "id": "backlog_new_supplier",
+                "name": "backlog_new_supplier",
+                "field": "backlog_new_supplier"
               },
               {
-                "id": "rooted_new_device",
-                "name": "rooted_new_device",
-                "field": "rooted_new_device"
+                "id": "delayed_new_supplier",
+                "name": "delayed_new_supplier",
+                "field": "delayed_new_supplier"
               },
               {
-                "id": "proxy_new_device",
-                "name": "proxy_new_device",
-                "field": "proxy_new_device"
+                "id": "outsourced_new_supplier",
+                "name": "outsourced_new_supplier",
+                "field": "outsourced_new_supplier"
               }
             ],
             "outputs": [
@@ -1583,7 +1583,7 @@
               },
               {
                 "id": "score",
-                "name": "风险分",
+                "name": "复核分",
                 "field": "score"
               },
               {
@@ -1598,7 +1598,7 @@
             "executionMode": "single"
           },
           "id": "table",
-          "name": "设备环境（按行优先命中）",
+          "name": "供应商（按行优先命中）",
           "position": {
             "x": 340,
             "y": 100
@@ -1653,65 +1653,65 @@
             "rules": [
               {
                 "_id": "V01",
-                "withdrawals_10m": ">= 5",
+                "requests_10m": ">= 5",
                 "total_24h_cents": "",
-                "withdrawals_1h": "",
-                "device_accounts_24h": "",
+                "requests_1h": "",
+                "supplier_projects_24h": "",
                 "rule_code": "\"V01\"",
                 "decision": "\"REJECT\"",
                 "score": "80",
-                "reason": "\"此前10分钟已提现不少于5次\""
+                "reason": "\"此前10分钟已申请不少于5次\""
               },
               {
                 "_id": "V02",
-                "withdrawals_10m": "",
+                "requests_10m": "",
                 "total_24h_cents": ">= 20000000",
-                "withdrawals_1h": "",
-                "device_accounts_24h": "",
+                "requests_1h": "",
+                "supplier_projects_24h": "",
                 "rule_code": "\"V02\"",
                 "decision": "\"REJECT\"",
                 "score": "80",
-                "reason": "\"含本次24小时提现达到20万元\""
+                "reason": "\"含本次24小时申请达到20万元\""
               },
               {
                 "_id": "V03",
-                "withdrawals_10m": "",
+                "requests_10m": "",
                 "total_24h_cents": "",
-                "withdrawals_1h": ">= 3",
-                "device_accounts_24h": "",
+                "requests_1h": ">= 3",
+                "supplier_projects_24h": "",
                 "rule_code": "\"V03\"",
                 "decision": "\"REVIEW\"",
                 "score": "45",
-                "reason": "\"此前1小时已提现不少于3次\""
+                "reason": "\"此前1小时已申请不少于3次\""
               },
               {
                 "_id": "V04",
-                "withdrawals_10m": "",
+                "requests_10m": "",
                 "total_24h_cents": "",
-                "withdrawals_1h": "",
-                "device_accounts_24h": ">= 4",
+                "requests_1h": "",
+                "supplier_projects_24h": ">= 4",
                 "rule_code": "\"V04\"",
                 "decision": "\"REVIEW\"",
                 "score": "45",
-                "reason": "\"设备24小时关联不少于4个账户\""
+                "reason": "\"供应商24小时关联不少于4个项目\""
               },
               {
                 "_id": "VELOCITY_PASS",
-                "withdrawals_10m": "",
+                "requests_10m": "",
                 "total_24h_cents": "",
-                "withdrawals_1h": "",
-                "device_accounts_24h": "",
+                "requests_1h": "",
+                "supplier_projects_24h": "",
                 "rule_code": "\"VELOCITY_PASS\"",
                 "decision": "\"PASS\"",
                 "score": "0",
-                "reason": "\"提现频次未命中风险条件\""
+                "reason": "\"申请频次未命中复核条件\""
               }
             ],
             "inputs": [
               {
-                "id": "withdrawals_10m",
-                "name": "此前10分钟提现次数，不含本次",
-                "field": "withdrawals_10m"
+                "id": "requests_10m",
+                "name": "此前10分钟申请次数，不含本次",
+                "field": "requests_10m"
               },
               {
                 "id": "total_24h_cents",
@@ -1719,14 +1719,14 @@
                 "field": "total_24h_cents"
               },
               {
-                "id": "withdrawals_1h",
-                "name": "此前1小时提现次数，不含本次",
-                "field": "withdrawals_1h"
+                "id": "requests_1h",
+                "name": "此前1小时申请次数，不含本次",
+                "field": "requests_1h"
               },
               {
-                "id": "device_accounts_24h",
-                "name": "设备24小时关联账户数，含本账户",
-                "field": "device_accounts_24h"
+                "id": "supplier_projects_24h",
+                "name": "供应商24小时关联项目数，含本项目",
+                "field": "supplier_projects_24h"
               }
             ],
             "outputs": [
@@ -1742,7 +1742,7 @@
               },
               {
                 "id": "score",
-                "name": "风险分",
+                "name": "复核分",
                 "field": "score"
               },
               {
@@ -1757,7 +1757,7 @@
             "executionMode": "single"
           },
           "id": "table",
-          "name": "提现频次（按行优先命中）",
+          "name": "申请频次（按行优先命中）",
           "position": {
             "x": 340,
             "y": 100
@@ -1813,57 +1813,57 @@
               {
                 "_id": "M01",
                 "amount_cents": ">= 5000000",
-                "new_payee_large_amount": "",
+                "new_team_large_amount": "",
                 "abnormal_amount": "",
-                "near_balance_cashout": "",
+                "near_budget_cashout": "",
                 "rule_code": "\"M01\"",
                 "decision": "\"REVIEW\"",
                 "score": "50",
-                "reason": "\"单笔提现不少于5万元\""
+                "reason": "\"单笔申请不少于5万元\""
               },
               {
                 "_id": "M02",
                 "amount_cents": "",
-                "new_payee_large_amount": "true",
+                "new_team_large_amount": "true",
                 "abnormal_amount": "",
-                "near_balance_cashout": "",
+                "near_budget_cashout": "",
                 "rule_code": "\"M02\"",
                 "decision": "\"REVIEW\"",
                 "score": "40",
-                "reason": "\"新收款人且提现不少于1万元\""
+                "reason": "\"新团队且申请不少于1万元\""
               },
               {
                 "_id": "M03",
                 "amount_cents": "",
-                "new_payee_large_amount": "",
+                "new_team_large_amount": "",
                 "abnormal_amount": "true",
-                "near_balance_cashout": "",
+                "near_budget_cashout": "",
                 "rule_code": "\"M03\"",
                 "decision": "\"REVIEW\"",
                 "score": "35",
-                "reason": "\"提现不少于5000元且达到历史均值5倍\""
+                "reason": "\"申请不少于5000元且达到历史均值5倍\""
               },
               {
                 "_id": "M04",
                 "amount_cents": "",
-                "new_payee_large_amount": "",
+                "new_team_large_amount": "",
                 "abnormal_amount": "",
-                "near_balance_cashout": "true",
+                "near_budget_cashout": "true",
                 "rule_code": "\"M04\"",
                 "decision": "\"REVIEW\"",
                 "score": "30",
-                "reason": "\"提现不少于1万元且占可用余额90%以上\""
+                "reason": "\"申请不少于1万元且占可用预算90%以上\""
               },
               {
                 "_id": "AMOUNT_PASS",
                 "amount_cents": "",
-                "new_payee_large_amount": "",
+                "new_team_large_amount": "",
                 "abnormal_amount": "",
-                "near_balance_cashout": "",
+                "near_budget_cashout": "",
                 "rule_code": "\"AMOUNT_PASS\"",
                 "decision": "\"PASS\"",
                 "score": "0",
-                "reason": "\"金额风险未命中风险条件\""
+                "reason": "\"预算检查未命中复核条件\""
               }
             ],
             "inputs": [
@@ -1873,9 +1873,9 @@
                 "field": "amount_cents"
               },
               {
-                "id": "new_payee_large_amount",
-                "name": "new_payee_large_amount",
-                "field": "new_payee_large_amount"
+                "id": "new_team_large_amount",
+                "name": "new_team_large_amount",
+                "field": "new_team_large_amount"
               },
               {
                 "id": "abnormal_amount",
@@ -1883,9 +1883,9 @@
                 "field": "abnormal_amount"
               },
               {
-                "id": "near_balance_cashout",
-                "name": "near_balance_cashout",
-                "field": "near_balance_cashout"
+                "id": "near_budget_cashout",
+                "name": "near_budget_cashout",
+                "field": "near_budget_cashout"
               }
             ],
             "outputs": [
@@ -1901,7 +1901,7 @@
               },
               {
                 "id": "score",
-                "name": "风险分",
+                "name": "复核分",
                 "field": "score"
               },
               {
@@ -1916,7 +1916,7 @@
             "executionMode": "single"
           },
           "id": "table",
-          "name": "金额风险（按行优先命中）",
+          "name": "预算检查（按行优先命中）",
           "position": {
             "x": 340,
             "y": 100
@@ -1971,75 +1971,75 @@
             "rules": [
               {
                 "_id": "C01",
-                "new_device_payee_large_amount": "true",
-                "new_account_card_large_amount": "",
-                "proxy_failed_logins": "",
+                "new_supplier_team_large_amount": "true",
+                "new_project_owner_large_amount": "",
+                "outsourced_failed_submissions": "",
                 "frequent_large_amount": "",
                 "rule_code": "\"C01\"",
                 "decision": "\"REJECT\"",
                 "score": "90",
-                "reason": "\"新设备、新收款人且提现不少于1万元\""
+                "reason": "\"新供应商、新团队且申请不少于1万元\""
               },
               {
                 "_id": "C02",
-                "new_device_payee_large_amount": "",
-                "new_account_card_large_amount": "true",
-                "proxy_failed_logins": "",
+                "new_supplier_team_large_amount": "",
+                "new_project_owner_large_amount": "true",
+                "outsourced_failed_submissions": "",
                 "frequent_large_amount": "",
                 "rule_code": "\"C02\"",
                 "decision": "\"REVIEW\"",
                 "score": "60",
-                "reason": "\"新账户、新绑卡且提现不少于5000元\""
+                "reason": "\"新项目、新负责人且申请不少于5000元\""
               },
               {
                 "_id": "C03",
-                "new_device_payee_large_amount": "",
-                "new_account_card_large_amount": "",
-                "proxy_failed_logins": "true",
+                "new_supplier_team_large_amount": "",
+                "new_project_owner_large_amount": "",
+                "outsourced_failed_submissions": "true",
                 "frequent_large_amount": "",
                 "rule_code": "\"C03\"",
                 "decision": "\"REVIEW\"",
                 "score": "45",
-                "reason": "\"代理IP且24小时失败登录不少于3次\""
+                "reason": "\"外包且24小时申请退回不少于3次\""
               },
               {
                 "_id": "C04",
-                "new_device_payee_large_amount": "",
-                "new_account_card_large_amount": "",
-                "proxy_failed_logins": "",
+                "new_supplier_team_large_amount": "",
+                "new_project_owner_large_amount": "",
+                "outsourced_failed_submissions": "",
                 "frequent_large_amount": "true",
                 "rule_code": "\"C04\"",
                 "decision": "\"REVIEW\"",
                 "score": "40",
-                "reason": "\"此前1小时已提现不少于2次且本次不少于1万元\""
+                "reason": "\"此前1小时已申请不少于2次且本次不少于1万元\""
               },
               {
                 "_id": "COMPOUND_PASS",
-                "new_device_payee_large_amount": "",
-                "new_account_card_large_amount": "",
-                "proxy_failed_logins": "",
+                "new_supplier_team_large_amount": "",
+                "new_project_owner_large_amount": "",
+                "outsourced_failed_submissions": "",
                 "frequent_large_amount": "",
                 "rule_code": "\"COMPOUND_PASS\"",
                 "decision": "\"PASS\"",
                 "score": "0",
-                "reason": "\"组合风险未命中风险条件\""
+                "reason": "\"组合条件未命中复核条件\""
               }
             ],
             "inputs": [
               {
-                "id": "new_device_payee_large_amount",
-                "name": "new_device_payee_large_amount",
-                "field": "new_device_payee_large_amount"
+                "id": "new_supplier_team_large_amount",
+                "name": "new_supplier_team_large_amount",
+                "field": "new_supplier_team_large_amount"
               },
               {
-                "id": "new_account_card_large_amount",
-                "name": "new_account_card_large_amount",
-                "field": "new_account_card_large_amount"
+                "id": "new_project_owner_large_amount",
+                "name": "new_project_owner_large_amount",
+                "field": "new_project_owner_large_amount"
               },
               {
-                "id": "proxy_failed_logins",
-                "name": "proxy_failed_logins",
-                "field": "proxy_failed_logins"
+                "id": "outsourced_failed_submissions",
+                "name": "outsourced_failed_submissions",
+                "field": "outsourced_failed_submissions"
               },
               {
                 "id": "frequent_large_amount",
@@ -2060,7 +2060,7 @@
               },
               {
                 "id": "score",
-                "name": "风险分",
+                "name": "复核分",
                 "field": "score"
               },
               {
@@ -2075,7 +2075,7 @@
             "executionMode": "single"
           },
           "id": "table",
-          "name": "组合风险（按行优先命中）",
+          "name": "组合条件（按行优先命中）",
           "position": {
             "x": 340,
             "y": 100
@@ -2119,32 +2119,32 @@
       "business_no",
       "currency",
       "amount_cents",
-      "available_balance_cents",
-      "account_status",
-      "kyc_status",
-      "is_blacklisted",
-      "card_name_matches",
+      "remaining_budget_cents",
+      "project_status",
+      "approval_status",
+      "is_suspended",
+      "owner_matches",
       "profile_age_seconds",
-      "account_age_days",
-      "password_changed_hours",
-      "card_bound_hours",
-      "login_failures_24h",
-      "is_new_device",
-      "is_new_payee",
-      "device_blacklisted",
-      "is_rooted_device",
-      "is_proxy_ip",
-      "geo_velocity_kmh",
-      "withdrawals_10m",
-      "withdrawals_1h",
-      "withdrawal_amount_24h_cents",
-      "device_accounts_24h",
-      "average_withdrawal_30d_cents",
+      "project_age_days",
+      "scope_changed_hours",
+      "owner_assigned_hours",
+      "returns_24h",
+      "is_new_supplier",
+      "is_new_team",
+      "supplier_suspended",
+      "is_delayed_supplier",
+      "is_outsourced",
+      "pending_tasks",
+      "requests_10m",
+      "requests_1h",
+      "request_amount_24h_cents",
+      "supplier_projects_24h",
+      "average_request_30d_cents",
       "business_id"
     ],
     "properties": {
       "business_no": {
-        "description": "合成提现单号",
+        "description": "合成申请单号",
         "type": "string",
         "minLength": 1,
         "maxLength": 80
@@ -2164,14 +2164,14 @@
         "minimum": 1,
         "maximum": 1000000000000
       },
-      "available_balance_cents": {
-        "description": "本次提现前可用余额，分",
+      "remaining_budget_cents": {
+        "description": "本次申请前可用预算，分",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "account_status": {
-        "description": "账户状态",
+      "project_status": {
+        "description": "项目状态",
         "type": "string",
         "minLength": 1,
         "maxLength": 80,
@@ -2181,8 +2181,8 @@
           "CLOSED"
         ]
       },
-      "kyc_status": {
-        "description": "实名状态",
+      "approval_status": {
+        "description": "审批状态",
         "type": "string",
         "minLength": 1,
         "maxLength": 80,
@@ -2192,96 +2192,96 @@
           "REJECTED"
         ]
       },
-      "is_blacklisted": {
-        "description": "账户命中风险名单",
+      "is_suspended": {
+        "description": "项目命中暂停合作名单",
         "type": "boolean"
       },
-      "card_name_matches": {
-        "description": "收款卡实名一致",
+      "owner_matches": {
+        "description": "负责人信息一致",
         "type": "boolean"
       },
       "profile_age_seconds": {
-        "description": "输入风险资料的最大数据年龄，秒",
+        "description": "输入审批资料的最大数据年龄，秒",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "account_age_days": {
-        "description": "开户时长，完整天数",
+      "project_age_days": {
+        "description": "立项时长，完整天数",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "password_changed_hours": {
-        "description": "距最近改密的完整小时数",
+      "scope_changed_hours": {
+        "description": "距最近变更范围的完整小时数",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "card_bound_hours": {
-        "description": "距绑卡的完整小时数",
+      "owner_assigned_hours": {
+        "description": "距指派负责人的完整小时数",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "login_failures_24h": {
-        "description": "过去24小时失败登录次数",
+      "returns_24h": {
+        "description": "过去24小时申请退回次数",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "is_new_device": {
-        "description": "当前设备是否为新设备",
+      "is_new_supplier": {
+        "description": "当前供应商是否为新供应商",
         "type": "boolean"
       },
-      "is_new_payee": {
-        "description": "是否首次向该收款人提现",
+      "is_new_team": {
+        "description": "是否首次与该团队合作",
         "type": "boolean"
       },
-      "device_blacklisted": {
-        "description": "设备命中风险名单",
+      "supplier_suspended": {
+        "description": "供应商命中暂停合作名单",
         "type": "boolean"
       },
-      "is_rooted_device": {
-        "description": "设备存在Root或越狱风险",
+      "is_delayed_supplier": {
+        "description": "供应商存在交付延期",
         "type": "boolean"
       },
-      "is_proxy_ip": {
-        "description": "IP存在代理风险",
+      "is_outsourced": {
+        "description": "IP需要外部审批",
         "type": "boolean"
       },
-      "geo_velocity_kmh": {
-        "description": "可信上游计算的异地移动速度，千米/小时",
+      "pending_tasks": {
+        "description": "可信上游计算的积压任务数，项",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "withdrawals_10m": {
-        "description": "此前10分钟提现次数，不含本次",
+      "requests_10m": {
+        "description": "此前10分钟申请次数，不含本次",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "withdrawals_1h": {
-        "description": "此前1小时提现次数，不含本次",
+      "requests_1h": {
+        "description": "此前1小时申请次数，不含本次",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "withdrawal_amount_24h_cents": {
-        "description": "此前24小时提现累计金额，分，不含本次",
+      "request_amount_24h_cents": {
+        "description": "此前24小时申请累计金额，分，不含本次",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "device_accounts_24h": {
-        "description": "设备24小时关联账户数，含本账户",
+      "supplier_projects_24h": {
+        "description": "供应商24小时关联项目数，含本项目",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
       },
-      "average_withdrawal_30d_cents": {
-        "description": "此前30日单笔提现均值，分，无历史填0",
+      "average_request_30d_cents": {
+        "description": "此前30日单笔申请均值，分，无历史填0",
         "type": "integer",
         "minimum": 0,
         "maximum": 1000000000000
@@ -2298,7 +2298,7 @@
     "additionalProperties": false,
     "required": [
       "decision",
-      "risk_score",
+      "review_score",
       "rule_sets",
       "business_no",
       "total_24h_cents"
@@ -2311,7 +2311,7 @@
           "REJECT"
         ]
       },
-      "risk_score": {
+      "review_score": {
         "type": "integer",
         "minimum": 0,
         "maximum": 100
@@ -2321,8 +2321,8 @@
         "additionalProperties": false,
         "required": [
           "eligibility",
-          "account",
-          "device",
+          "project",
+          "supplier",
           "velocity",
           "amount",
           "compound"
@@ -2358,7 +2358,7 @@
               }
             }
           },
-          "account": {
+          "project": {
             "type": "object",
             "additionalProperties": false,
             "required": [
@@ -2388,7 +2388,7 @@
               }
             }
           },
-          "device": {
+          "supplier": {
             "type": "object",
             "additionalProperties": false,
             "required": [

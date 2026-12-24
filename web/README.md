@@ -1,6 +1,6 @@
 # Agent Platform 管理台
 
-React 18 + TypeScript + Vite，使用真实 JDM Editor 1.52.0。管理台直接调用 `/admin/riskcenter` API，不包含假登录、成功兜底或演示数据。
+React 18 + TypeScript + Vite，使用真实 JDM Editor 1.52.0。管理台直接调用 `/admin/platform` API，不包含假登录、成功兜底或演示数据。
 
 ## 启动与验证
 
@@ -13,7 +13,7 @@ pnpm test
 pnpm build
 ```
 
-开发服务器通过 `VITE_API_TARGET` 可覆盖代理目标，默认将 `/admin/riskcenter`、`/api/riskcenter` 和 `/rpc-api/riskcenter` 代理到 `http://127.0.0.1:8080`。跨域部署时通过 `VITE_API_BASE_URL` 指定管理 API 的完整前缀并配置后端允许源。生产静态服务需支持 SPA 回退，并为 WASM 设置 `Cross-Origin-Opener-Policy: same-origin` 与 `Cross-Origin-Embedder-Policy: require-corp`。不得把服务密钥写入 Vite 环境变量。
+开发服务器通过 `VITE_API_TARGET` 可覆盖代理目标，默认将 `/admin/platform` 和 `/rpc-api/platform` 代理到 `http://127.0.0.1:8080`。跨域部署时通过 `VITE_API_BASE_URL` 指定管理 API 的完整前缀并配置后端允许源。生产静态服务需支持 SPA 回退，并为 WASM 设置 `Cross-Origin-Opener-Policy: same-origin` 与 `Cross-Origin-Embedder-Policy: require-corp`。不得把服务密钥写入 Vite 环境变量。
 
 ### 在独立挂载卷上开发
 

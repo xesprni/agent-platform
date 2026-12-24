@@ -4,7 +4,7 @@
 
 支持多个 Kafka、Redis 或 MySQL 目标，分别配置正式运行来源、终态和重试预算。MySQL 使用固定专用结果表。无 `outputs` 的历史策略保持无输出，不新增字段改变旧摘要。输出默认值和类型由 `scripts/export_openapi.py` 生成到 `api/generated/outputDefaults.ts`，运行 `npm run api:generate` 同步，`api:check` 验证。
 
-Redis 支持 String、Hash、List、Set、Sorted Set、Stream；Key 与 Hash/Stream 字段名支持模板，值/成员/分数支持字段路径或固定 JSON 值。例如 Key `risk:{source.customer.id}`、值 `result.score`。路径只可引用 `source`、`result`、`event` 和数字下标，不允许表达式代码。模板与字段路径错误就地显示；未应用 JSON 文本和未完成映射阻止保存。Hash/Stream 至少一项映射，Sorted Set 必须有分数；TTL 默认 7 天，从投递意图生成时起算。
+Redis 支持 String、Hash、List、Set、Sorted Set、Stream；Key 与 Hash/Stream 字段名支持模板，值/成员/分数支持字段路径或固定 JSON 值。例如 Key `workflow:{source.customer.id}`、值 `result.score`。路径只可引用 `source`、`result`、`event` 和数字下标，不允许表达式代码。模板与字段路径错误就地显示；未应用 JSON 文本和未完成映射阻止保存。Hash/Stream 至少一项映射，Sorted Set 必须有分数；TTL 默认 7 天，从投递意图生成时起算。
 
 `RedisOutputFields` 管理类型相关映射，`OutputValueEditor` 管理路径/常量切换。业务校验最终由后端负责，缺失字段、错误类型和连接冲突返回明确拒绝，不静默写到替代 key。
 

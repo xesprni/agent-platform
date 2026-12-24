@@ -5,7 +5,7 @@ from agent_platform.modules.policies.schemas import ConnectionConfig
 
 
 def test_connection_credential_endpoint_changes_when_remote_host_changes() -> None:
-    original = ConnectionConfig(host="db.internal", port=5432, database="risk")
+    original = ConnectionConfig(host="db.internal", port=5432, database="review")
     moved = original.model_copy(update={"host": "db.attacker.invalid"})
 
     assert ConnectionService._credential_endpoint("postgresql", original) != ConnectionService._credential_endpoint(

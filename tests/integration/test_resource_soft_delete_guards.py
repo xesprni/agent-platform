@@ -121,23 +121,23 @@ async def test_delete_http_permissions_private_scope_kind_and_repeat_receipt(cor
     app.dependency_overrides[get_actor] = lambda: current
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://test") as client:
         for path, cas in (
-            (f"/admin/riskcenter/agents/{profile['id']}", {"expected_revision": 2}),
-            (f"/admin/riskcenter/model-connections/{model['id']}", {"expected_revision": 1}),
-            (f"/admin/riskcenter/policies/{policy.uid}", {"expected_active_version": 1}),
+            (f"/admin/platform/agents/{profile['id']}", {"expected_revision": 2}),
+            (f"/admin/platform/model-connections/{model['id']}", {"expected_revision": 1}),
+            (f"/admin/platform/policies/{policy.uid}", {"expected_active_version": 1}),
         ):
             response = await client.request("DELETE", path, json={**cas, "reason": "无管理权限隔离测试"})
             assert response.status_code == 403
         current = await persisted_actor(
             database, ActorFixtureOptions(tenant_id=actor.tenant_id, username="other-owner")
         )
-        response = await client.request("DELETE", f"/admin/riskcenter/agents/{profile['id']}",
+        response = await client.request("DELETE", f"/admin/platform/agents/{profile['id']}",
             json={"expected_revision": 2, "reason": "非拥有者私有资源测试"})
         assert response.status_code == 404
         current = actor
-        wrong_kind = await client.request("DELETE", f"/admin/riskcenter/mcp-connections/{model['id']}",
+        wrong_kind = await client.request("DELETE", f"/admin/platform/mcp-connections/{model['id']}",
             json={"expected_revision": 1, "reason": "错误资产类型隔离测试"})
         assert wrong_kind.status_code == 404
-        path = f"/admin/riskcenter/agents/{profile['id']}"
+        path = f"/admin/platform/agents/{profile['id']}"
         command = {"expected_revision": 2, "reason": "确认删除私有Agent测试"}
         first = await client.request("DELETE", path, json=command)
         second = await client.request("DELETE", path, json=command)

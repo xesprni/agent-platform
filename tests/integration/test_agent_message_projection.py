@@ -35,7 +35,7 @@ async def test_messages_preserve_distinct_runs_with_identical_content_and_owner(
     app.state.database = database
     app.dependency_overrides[get_actor] = lambda: actor
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.get(f"/admin/riskcenter/agent-threads/{thread['id']}/messages")
+        response = await client.get(f"/admin/platform/agent-threads/{thread['id']}/messages")
         assert response.status_code == 200
         page = response.json()
         assistants = [item for item in page["items"] if item["role"] == "assistant"]
@@ -43,10 +43,10 @@ async def test_messages_preserve_distinct_runs_with_identical_content_and_owner(
         assert {item["run_id"] for item in assistants} == {first["id"], second["id"]}
         assert len({item["id"] for item in assistants}) == 2
         assert all(item["run_id"] in {first["id"], second["id"]} for item in page["items"])
-        paged = await client.get(f"/admin/riskcenter/agent-threads/{thread['id']}/messages", params={"offset": 1, "limit": 1})
+        paged = await client.get(f"/admin/platform/agent-threads/{thread['id']}/messages", params={"offset": 1, "limit": 1})
         assert paged.status_code == 200 and paged.json()["total"] == page["total"]
         assert len(paged.json()["items"]) == 1 and paged.json()["items"][0]["run_id"] in {first["id"], second["id"]}
         app.dependency_overrides[get_actor] = lambda: other
-        assert (await client.get(f"/admin/riskcenter/agent-threads/{thread['id']}/messages")).status_code == 404
+        assert (await client.get(f"/admin/platform/agent-threads/{thread['id']}/messages")).status_code == 404
         app.dependency_overrides[get_actor] = lambda: actor.model_copy(update={"tenant_id": "different-tenant"})
-        assert (await client.get(f"/admin/riskcenter/agent-threads/{thread['id']}/messages")).status_code == 404
+        assert (await client.get(f"/admin/platform/agent-threads/{thread['id']}/messages")).status_code == 404

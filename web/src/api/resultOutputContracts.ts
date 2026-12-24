@@ -196,7 +196,7 @@ function validateOutputMappings(
     context.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["sources"],
-      message: "钱包提现结果只支持 Kafka 来源和 Kafka 目标。",
+      message: "历史订单结果只支持 Kafka 来源和 Kafka 目标。",
     });
   if ((output.kind === "kafka") !== (output.topic != null))
     context.addIssue({

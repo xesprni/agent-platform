@@ -432,7 +432,7 @@ async def test_http_probe_uses_shared_service_and_preserves_public_response(conn
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
-        response = await client.post(f"/admin/riskcenter/connections/{case.http_id}/test")
+        response = await client.post(f"/admin/platform/connections/{case.http_id}/test")
         assert response.status_code == 200
         assert set(response.json()) == {"status", "elapsed_ms"}
         assert response.json()["status"] == "PASSED"
@@ -447,7 +447,7 @@ async def test_http_probe_uses_shared_service_and_preserves_public_response(conn
                 permissions=frozenset({Permission.READ}),
             ),
         )
-        denied = await client.post(f"/admin/riskcenter/connections/{case.http_id}/test")
+        denied = await client.post(f"/admin/platform/connections/{case.http_id}/test")
         assert denied.status_code == 403 and len(case.requests) == 1
 
 

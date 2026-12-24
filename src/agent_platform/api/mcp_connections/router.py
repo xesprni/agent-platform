@@ -24,7 +24,7 @@ from agent_platform.modules.identity.schemas import Permission
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JSON_OBJECT_LIST_ADAPTER
 
-router = APIRouter(prefix="/admin/riskcenter", tags=["Agent 资产"])
+router = APIRouter(prefix="/admin/platform", tags=["Agent 资产"])
 
 
 @router.get("/mcp-connections")

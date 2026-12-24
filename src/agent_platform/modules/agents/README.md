@@ -29,9 +29,9 @@ Profile、资产、会话及消息分别使用数字 `id` 关联和公开 `uid` 
 
 ## 目录软删与只读历史
 
-`DELETE /admin/riskcenter/agents/{id}` 要求 READ/EDIT、租户与private可见性；模型/MCP删除要求
+`DELETE /admin/platform/agents/{id}` 要求 READ/EDIT、租户与private可见性；模型/MCP删除要求
 READ/`connections.manage`，Skill要求READ/EDIT。资产共用 `AgentAssetService.delete`，
-对应入口为 `/admin/riskcenter/model-connections/{id}`、`/admin/riskcenter/mcp-connections/{id}`、`/admin/riskcenter/skills/{id}`。
+对应入口为 `/admin/platform/model-connections/{id}`、`/admin/platform/mcp-connections/{id}`、`/admin/platform/skills/{id}`。
 五类资源均由界面二次确认，Agent/资产传 `{expected_revision,reason}`，原因5–2000字符。
 后端行锁检查CAS，首次仅写deleted_at、enabled=false和一条审计；相同CAS重复删除
 返回原公开详情，不重复审计，不递增revision或切换active_revision。
@@ -59,15 +59,15 @@ READ/`connections.manage`，Skill要求READ/EDIT。资产共用 `AgentAssetServi
 
 规则配置工具回执与其平台副作用同事务保存，同一 tool_call_id 重放不会重做保存。外部数据库执行采用下述预发送回执，不能与源端提交合成同一事务。幂等摘要包含当前完整输入与上下文，不为历史缺字段构造新执行语义。人工中断发生在工具默认参数补全之前，因此 publish 恢复只从固定 run inputs 解析缺省目标；仍必须查到当前修订/摘要/报告/基线对应的真实人工 APPROVE Review。Agent 永远不能自行批准。
 
-处于 `WAITING_APPROVAL` 时，`GET /admin/riskcenter/agent-runs/{run_id}` 为会话所有者返回 `pending_approval`，包含 `attempt` 和本批次所有 `actions`。每项提供工具名、参数预览及可用的工具说明。参数预览沿用运行事件的脱敏与大小限制，截断时标记 `args_truncated`。历史载荷缺少可解读的操作时，动作数组为空。仅当执行器已停写且用户有执行权限时可提交决定。
+处于 `WAITING_APPROVAL` 时，`GET /admin/platform/agent-runs/{run_id}` 为会话所有者返回 `pending_approval`，包含 `attempt` 和本批次所有 `actions`。每项提供工具名、参数预览及可用的工具说明。参数预览沿用运行事件的脱敏与大小限制，截断时标记 `args_truncated`。历史载荷缺少可解读的操作时，动作数组为空。仅当执行器已停写且用户有执行权限时可提交决定。
 
-对话卡片向 `POST /admin/riskcenter/agent-runs/{run_id}/resume` 提交例如 `{"decision":"approve","expected_attempt":2}`。决定为 `approve` 或 `reject`，作用于本批次所有动作；服务端在重新排队的同一事务中核对用户所见的 attempt。后续批次即使动作和参数相同，也会拒绝旧决定并返回 HTTP 409（`APPROVAL_ATTEMPT_CONFLICT`）。未传 `expected_attempt` 的旧客户端继续使用原恢复协议。
+对话卡片向 `POST /admin/platform/agent-runs/{run_id}/resume` 提交例如 `{"decision":"approve","expected_attempt":2}`。决定为 `approve` 或 `reject`，作用于本批次所有动作；服务端在重新排队的同一事务中核对用户所见的 attempt。后续批次即使动作和参数相同，也会拒绝旧决定并返回 HTTP 409（`APPROVAL_ATTEMPT_CONFLICT`）。未传 `expected_attempt` 的旧客户端继续使用原恢复协议。
 
-最终回复随成功结果在同一事务保存。文本模式只接受图末尾助手消息中的公开正文，纯工具结束可没有助手消息。结构化模式保存经固定输出 Schema 验证的 JSON。已结束的轮次若没有有效最终答复，`GET /admin/riskcenter/agent-threads/{thread_id}/messages/page` 会在 `reply_previews` 中按运行公开 ID 返回该轮的过程输出。正文来自按序保存的 `message.delta`，最多 128 个片段和 8192 个字符，超过任一上限时标记 `truncated`。无公开文本时该轮只有运行记录。补读时会同时检查 `after` 锚点所属运行，即使新页没有消息，也可恢复该轮结束前生成的文字。此投影保留历史消息和分页游标。
+最终回复随成功结果在同一事务保存。文本模式只接受图末尾助手消息中的公开正文，纯工具结束可没有助手消息。结构化模式保存经固定输出 Schema 验证的 JSON。已结束的轮次若没有有效最终答复，`GET /admin/platform/agent-threads/{thread_id}/messages/page` 会在 `reply_previews` 中按运行公开 ID 返回该轮的过程输出。正文来自按序保存的 `message.delta`，最多 128 个片段和 8192 个字符，超过任一上限时标记 `truncated`。无公开文本时该轮只有运行记录。补读时会同时检查 `after` 锚点所属运行，即使新页没有消息，也可恢复该轮结束前生成的文字。此投影保留历史消息和分页游标。
 
 ### 翻阅历史运行
 
-`GET /admin/riskcenter/agent-runs/{run_id}/events/page` 读取当前用户在该会话下可见的历史事件。缺省 `kind=trace` 读取调用链证据，过滤回复增量。传 `kind=reply` 可逐页读取已保存的全部 `message.delta` 公开正文分片，按序拼接 `payload.content`。
+`GET /admin/platform/agent-runs/{run_id}/events/page` 读取当前用户在该会话下可见的历史事件。缺省 `kind=trace` 读取调用链证据，过滤回复增量。传 `kind=reply` 可逐页读取已保存的全部 `message.delta` 公开正文分片，按序拼接 `payload.content`。
 
 从 `after=0` 开始，`limit` 默认 30，最多 100。返回 `run_id`、读取时的 `status`、升序 `items`、`has_more` 和 `next_after`。还有下一页时，在同一运行、同一类型上使用 `after=next_after`。服务按条数和约 1 MiB 的单页体积择页，较大事件单独成页，原始载荷超过 16 MiB 时返回 `EVENT_PAYLOAD_TOO_LARGE`（HTTP 413）。翻页始终重新校验会话所有权、Profile 可见性和清理状态。
 
@@ -75,7 +75,7 @@ READ/`connections.manage`，Skill要求READ/EDIT。资产共用 `AgentAssetServi
 
 `database.execute` 通过显式 `tools.database_connections` 绑定现有 SQL/MySQL 协议或 Doris 连接：`{binding_protocol_version:1,access_mode:"database_account",connection_id,revision,max_rows,timeout_ms}`。两项模式标记必填，只固定连接修订和返回/时间预算；默认数据库可以为空，也不限制跨库引用。不填写表列矩阵，不依赖旧 DorisGrant，新建表无需预登记。源端账号决定 DQL/DML/DDL 权限；平台保留身份、租户、停用、凭据修订兼容和运行预算校验。
 
-账号执行是局部绑定协议，不升级整个 Profile。保存产生新修订，发布后由新会话或明确采用配置生效；旧 `doris.query`、`tools.doris_connections`、Grant 和历史运行保持原只读语义。连接选择接口为 `GET /admin/riskcenter/agent-resources/database`，仅投影固定修订、类型、启停、默认数据库和当前入口权限，不暴露地址或凭据。
+账号执行是局部绑定协议，不升级整个 Profile。保存产生新修订，发布后由新会话或明确采用配置生效；旧 `doris.query`、`tools.doris_connections`、Grant 和历史运行保持原只读语义。连接选择接口为 `GET /admin/platform/agent-resources/database`，仅投影固定修订、类型、启停、默认数据库和当前入口权限，不暴露地址或凭据。
 
 新工具声明 `side_effect=true`，SDK 名为 `database_execute`，入口要求 READ/EXECUTE，`data.read` 不代表源端账号权限。ANALYSIS 模式也可调用显式选中的账号执行，规则发布与自定义 MCP 继续受原模式限制。v4 可自行增加该工具中断，不强制逐条 DDL 审批。
 
@@ -90,7 +90,7 @@ READ/`connections.manage`，Skill要求READ/EDIT。资产共用 `AgentAssetServi
 采用已发布配置通过：
 
 ```json
-POST /admin/riskcenter/agent-threads/{thread_id}/profile-revision
+POST /admin/platform/agent-threads/{thread_id}/profile-revision
 {
   "expected_profile_revision": 1,
   "revision": 2,
@@ -132,7 +132,7 @@ Profile的owner_id只读，由服务端创建身份确定。visibility为tenant�
 
 ## 完整历史与显式采用
 
-`GET /admin/riskcenter/agents/{id}/versions?offset=0&limit=30&published=true` 在数据库按发布事实过滤后分页，total为全部匹配数；limit范围1–100。省略published可查看全部修订；`GET /admin/riskcenter/agents/{id}/versions/{revision}`读取指定原始版本。前端历史与会话采用支持翻页，选择可以跨页保留；曾发布、固定依赖有效、当前权限和CAS仍在采用时重新校验。不能因为历史可达就采用未发布或缺依赖清单的旧版本。
+`GET /admin/platform/agents/{id}/versions?offset=0&limit=30&published=true` 在数据库按发布事实过滤后分页，total为全部匹配数；limit范围1–100。省略published可查看全部修订；`GET /admin/platform/agents/{id}/versions/{revision}`读取指定原始版本。前端历史与会话采用支持翻页，选择可以跨页保留；曾发布、固定依赖有效、当前权限和CAS仍在采用时重新校验。不能因为历史可达就采用未发布或缺依赖清单的旧版本。
 
 新增验证：`test_agent_basic_access.py`覆盖实际MySQL、HTTP/Bearer、默认上下文/场景/幂等、live收紧、残缺关联拒绝、最新版真实SDK中断恢复及旧格式拒绝及114个修订的分页采用；`test_agent_config_loader.py`验证原始事实隔离。前端AgentBasicFields/AgentVersionHistory/ThreadProfileRevision测试覆盖只读owner、权限、固定prompt模式与跨页确认。
 
@@ -140,7 +140,7 @@ Profile的owner_id只读，由服务端创建身份确定。visibility为tenant�
 
 在「连接与资源 → 大模型管理」选择厂商，填写该账号获准使用的模型 ID 和 API Key，保存后即可在 Agent 或 Workflow 的模型配置中引用。Azure 使用部署名称，Bedrock 使用区域端点和已授权的模型 ID。其他兼容网关可以通过「自定义」登记。
 
-`GET /admin/riskcenter/model-providers` 返回接入模板和本租户创建的连接数。OpenRouter 表单的「从官方目录选择模型」读取公开对话模型列表，实际可用范围由账号授权决定。在连接的「测试连接」操作中选择模型后，管理台会通过当前修订的端点发送一条固定的简短消息，凭据在服务端解密。带 `model_id` 的 `POST /admin/riskcenter/model-connections/{id}/test` 验证一次推理并返回耗时，省略请求体时沿用供应商模型列表探测。
+`GET /admin/platform/model-providers` 返回接入模板和本租户创建的连接数。OpenRouter 表单的「从官方目录选择模型」读取公开对话模型列表，实际可用范围由账号授权决定。在连接的「测试连接」操作中选择模型后，管理台会通过当前修订的端点发送一条固定的简短消息，凭据在服务端解密。带 `model_id` 的 `POST /admin/platform/model-connections/{id}/test` 验证一次推理并返回耗时，省略请求体时沿用供应商模型列表探测。
 
 新配置固定v4/prompt2；显式旧配置或缺标记被拒绝。新建运行预算与历史默认的区别见上方“新建运行默认与历史预算”，既有修订不回写。模型 `request_timeout_seconds` 显式null表示取消单请求时限，新建默认null；历史缺字段仍解释为30秒，显式有限值保留1–300秒兼容。模型还提供 `retry:{max_retries,backoff_seconds}`（重试0–2次，不含首次；等待0–5秒）。部署可用 `AGENT_PLATFORM_AGENT_MODEL_REQUEST_TIMEOUT_MAX_SECONDS`、`AGENT_PLATFORM_AGENT_MODEL_RETRY_MAX_RETRIES` 收紧显式有限值及重试；null不受单请求部署时限限制。`ModelRequestLimits`在发布/接受与运行装配共用校验，既有快照超额会明确失败，不静默改写。
 
@@ -152,11 +152,11 @@ Profile的owner_id只读，由服务端创建身份确定。visibility为tenant�
 
 模型预留和退避前容量检查在现有 Run 行锁/事务中使用数据库时间校验 `AgentRun.budget_deadline`；有限配置缺失活动期限，或有限活动期限到期时返回 `AGENT_TIME_BUDGET`，不发请求、不增加调用和 token 预留。固定配置与父运行均明确无限时允许空活动期限，其余预算照常校验。Run fencing 继续先处理取消、attempt 与总期限，本地计时只负责及时取消，不能替代持久权威期限。
 
-模型管理的 `GET /admin/riskcenter/model-providers` 同时返回厂商的官方文档、密钥申请入口、协议、地域说明及本租户的连接数量。连接数量统计当前修订且排除已删除资产，包含停用资产。可选的 `preset_id` 存入公开配置修订，历史连接按协议和已知官方地址归类。模型 ID 或部署名称由当前账号填写，各模板的适配范围和模型权限以所选厂商文档为准。Azure、Bedrock 等需要资源名或区域的服务在配置时填写实际基址。
+模型管理的 `GET /admin/platform/model-providers` 同时返回厂商的官方文档、密钥申请入口、协议、地域说明及本租户的连接数量。连接数量统计当前修订且排除已删除资产，包含停用资产。可选的 `preset_id` 存入公开配置修订，历史连接按协议和已知官方地址归类。模型 ID 或部署名称由当前账号填写，各模板的适配范围和模型权限以所选厂商文档为准。Azure、Bedrock 等需要资源名或区域的服务在配置时填写实际基址。
 
 `provider` 控制实际调用协议。`openai` 和 `openai-compatible` 使用 Chat Completions，`anthropic` 使用 Messages，后者的 API 基址以 `/v1` 结尾。修改带密钥连接的协议、协议方案、主机或端口，必须同次提交新目标的密钥。相同目的端允许单独轮换密钥。登记状态、模型探测和实际生成测试是分开的结果。
 
-模型连接可登记 `model_capabilities:{model_id:{streaming,structured_output,temperature,top_p}}`。单模型覆盖优先，未覆盖模型使用原连接默认能力；覆盖键必须属于登记的 model_ids。`GET /admin/riskcenter/model-connections/{id}/catalog?revision=&offset=0&limit=30`返回固定公开修订、provider/base_url、能力来源和真实total，不解密凭据、不探测供应商。Profile固定能力与当前live能力均校验，当前能力放宽不改变旧快照。表单保留失效选择并提示核对，不静默更换模型。
+模型连接可登记 `model_capabilities:{model_id:{streaming,structured_output,temperature,top_p}}`。单模型覆盖优先，未覆盖模型使用原连接默认能力；覆盖键必须属于登记的 model_ids。`GET /admin/platform/model-connections/{id}/catalog?revision=&offset=0&limit=30`返回固定公开修订、provider/base_url、能力来源和真实total，不解密凭据、不探测供应商。Profile固定能力与当前live能力均校验，当前能力放宽不改变旧快照。表单保留失效选择并提示核对，不静默更换模型。
 
 新建及显式更新能力使用`ModelCapabilityDeclaration`，四项未知值全部false；raw部分声明和逐模型部分声明同样保守补齐，完整已声明布尔按原值保存。省略整组更新仍保留既有配置；显式声明落库必须完整保存false，不能递归exclude_unset剥掉默认再让历史读取补回true。`ModelCapabilities`继续用于历史读取，不因新默认改写旧修订。前端`modelCapabilityDefaults`与Agent默认均由离线api:generate从后端工厂导出，api:check同时检查漂移。
 
@@ -186,7 +186,7 @@ ConversationService和本机AgentRecoveryService接受可选MetricsRecorder，�
 
 当前结构固定物理模型请求预算及prompt2用户值语义。`tools`使用具名 `mcp_connections:[{connection_id,allowed_tools,timeout_seconds}]`，`execution.interrupt_tools`和`workspace:{mode}`明确提供。mode为thread_draft或read_only，后者从SDK目录和真实入口同时禁止写文件/编辑文件。额外中断只接受已选内置工具，不能削弱rules.publish及全部MCP强制人工确认。
 
-不再接受protocol_migration。保存、发布和会话采用是独立业务步骤。`POST /admin/riskcenter/agents/{id}/runtime-preview`接受expected_revision/config，返回Skill目录、固定/草稿MCP来源、经验、中断以及skill_budget整数事实；不访问模型/远端、不保存依赖。预算中的remaining_initial_state_bytes表示仅初始固定技能后余量，已有会话工作区和未来工具参数还会消耗额度；发布和运行接受仍核验完整固定快照/请求。
+不再接受protocol_migration。保存、发布和会话采用是独立业务步骤。`POST /admin/platform/agents/{id}/runtime-preview`接受expected_revision/config，返回Skill目录、固定/草稿MCP来源、经验、中断以及skill_budget整数事实；不访问模型/远端、不保存依赖。预算中的remaining_initial_state_bytes表示仅初始固定技能后余量，已有会话工作区和未来工具参数还会消耗额度；发布和运行接受仍核验完整固定快照/请求。
 
 `SkillPresentationPlan` 是 SDK 的输入适配器：按启用绑定顺序提供 `/skills/<asset-id>/` 来源，每个来源包含 `<runtime-name>/SKILL.md`及该固定包的references/scripts等文本文件。安全 frontmatter 保留；无 frontmatter 时仅运行投影补头部，不改资产正文/摘要。YAML 有字节/token/深度上限，禁止别名、锚点和非 JSON 标量；同名技能拒绝。新 turn 清除旧 Skill 文件及发现 metadata 后按固定修订重建；中断恢复沿原 checkpoint，不执行这一步。Skill 是参考内容，不能授权工具。
 
@@ -196,12 +196,12 @@ ConversationService和本机AgentRecoveryService接受可选MetricsRecorder，�
 
 | 入口 | 用途与边界 |
 | --- | --- |
-| `GET /admin/riskcenter/agent-tools` | 真实内置工具注册表，包含输入 Schema、权限提示、强制中断和分析模式约束；目录不是授权 |
-| `GET /admin/riskcenter/<skills或model-connections或mcp-connections>/{id}?metadata_only=true` | 离页绑定的当前元数据：仅 id/name/description/revision/enabled；单次窄列查询，不加载版本正文或凭据 |
-| `GET /admin/riskcenter/<skills或model-connections或mcp-connections>/{id}/version-options?offset=0&limit=30` | 完整历史元数据分页与真实 total，不带大正文；limit 最大100 |
-| `GET /admin/riskcenter/<同上>/{id}/versions/{revision}` | 按需读取精确修订正文/非秘密配置 |
-| `GET /admin/riskcenter/mcp-connections/{id}/catalog?revision=1&offset=0&limit=30` | 已登记白名单，明确 `schema_discovery:runtime`，不伪称已握手 Schema |
-| `GET /admin/riskcenter/agent-resources/doris?connection_id=<id>&revision=1` | 当前租户、固定或活动修订、现时 Grant 交集；只投影库表列授权，不暴露端点/凭据 |
+| `GET /admin/platform/agent-tools` | 真实内置工具注册表，包含输入 Schema、权限提示、强制中断和分析模式约束；目录不是授权 |
+| `GET /admin/platform/<skills或model-connections或mcp-connections>/{id}?metadata_only=true` | 离页绑定的当前元数据：仅 id/name/description/revision/enabled；单次窄列查询，不加载版本正文或凭据 |
+| `GET /admin/platform/<skills或model-connections或mcp-connections>/{id}/version-options?offset=0&limit=30` | 完整历史元数据分页与真实 total，不带大正文；limit 最大100 |
+| `GET /admin/platform/<同上>/{id}/versions/{revision}` | 按需读取精确修订正文/非秘密配置 |
+| `GET /admin/platform/mcp-connections/{id}/catalog?revision=1&offset=0&limit=30` | 已登记白名单，明确 `schema_discovery:runtime`，不伪称已握手 Schema |
+| `GET /admin/platform/agent-resources/doris?connection_id=<id>&revision=1` | 当前租户、固定或活动修订、现时 Grant 交集；只投影库表列授权，不暴露端点/凭据 |
 
 旧 `/versions` 最近100项接口保持兼容，新选择器使用 metadata 分页再按需正文。Doris 资源目录要求 READ/EDIT，`can_analyze` 另提示 DATA_READ/EXECUTE 与启停；真正查询仍由 Doris 工具现时授权。MCP 管理测试会握手并返回 Schema/稳定 wire 名；该结果只用于展示，运行仍自行冻结并复验目录。
 
@@ -211,17 +211,17 @@ ConversationService和本机AgentRecoveryService接受可选MetricsRecorder，�
 
 ## A11 管理与用量
 
-`AgentManagementService` 使用现有 Profile 行锁及 revision CAS，不另造启停状态机。`POST /admin/riskcenter/agents/{id}/copies` 必须指定 `source_revision`、`expected_source_digest`、`name`；可选 visibility 默认为 private。新资源属于当前身份，停用、未发布、active_revision为空。来源必须为最新格式；复制其原始 JSON、schema_version 及已存在依赖清单，不补默认字段、不升级协议，不复制资产凭据、会话、消息、审核或发布事实；来源修订与摘要进入审计。缺少历史依赖仍保持缺失，由随后发布重新校验。此 POST 不隐式幂等，网络结果未知时先核对列表。
+`AgentManagementService` 使用现有 Profile 行锁及 revision CAS，不另造启停状态机。`POST /admin/platform/agents/{id}/copies` 必须指定 `source_revision`、`expected_source_digest`、`name`；可选 visibility 默认为 private。新资源属于当前身份，停用、未发布、active_revision为空。来源必须为最新格式；复制其原始 JSON、schema_version 及已存在依赖清单，不补默认字段、不升级协议，不复制资产凭据、会话、消息、审核或发布事实；来源修订与摘要进入审计。缺少历史依赖仍保持缺失，由随后发布重新校验。此 POST 不隐式幂等，网络结果未知时先核对列表。
 
-`POST /admin/riskcenter/agents/{id}/enabled` 接受 `{expected_revision,enabled,reason}`。状态变化 raw-clone 当前配置及依赖为新未发布修订，active_revision不变；相同状态且CAS匹配则无副作用。停用实时阻止新运行、恢复及后续受控模型/工具操作，不宣称撤回已在途外部请求。重新启用不重新启动失败运行，也不自动发布当前草稿。
+`POST /admin/platform/agents/{id}/enabled` 接受 `{expected_revision,enabled,reason}`。状态变化 raw-clone 当前配置及依赖为新未发布修订，active_revision不变；相同状态且CAS匹配则无副作用。停用实时阻止新运行、恢复及后续受控模型/工具操作，不宣称撤回已在途外部请求。重新启用不重新启动失败运行，也不自动发布当前草稿。
 
-`GET /admin/riskcenter/agents/{id}/diff?from_revision=1&to_revision=2` 按明确修订比较 config 和 dependency_bindings，返回 JSON Pointer、add/remove/replace、before/after 的 exists/value/truncated/digest。数组保持顺序，缺失与null不同，布尔值与数字不同。最多遍历4000节点、200条差异，返回预算128KiB；单侧叶值超过4096字节只提供摘要和截断标记，可通过版本详情按需读取原文。名称/可见性/启停不是历史配置事实，不能由此diff推测，需查审计。
+`GET /admin/platform/agents/{id}/diff?from_revision=1&to_revision=2` 按明确修订比较 config 和 dependency_bindings，返回 JSON Pointer、add/remove/replace、before/after 的 exists/value/truncated/digest。数组保持顺序，缺失与null不同，布尔值与数字不同。最多遍历4000节点、200条差异，返回预算128KiB；单侧叶值超过4096字节只提供摘要和截断标记，可通过版本详情按需读取原文。名称/可见性/启停不是历史配置事实，不能由此diff推测，需查审计。
 
-`GET /admin/riskcenter/agents/{id}/runs` 支持 offset/limit（最多100）、status、profile_revision，count同条件、created_at/id稳定排序。只返回本人tenant+actor且live Profile可见的运行元数据与用量摘要；tenant共享Profile不意味着共享聊天。查询不包含输入/结果/事件正文，账本按本页run_id一次完整ORM分组聚合，最多返回100个聚合结果，不加载每run的全部明细，避免N+1与大页内存累积。旧证据内容入口仍沿用独立权限要求。
+`GET /admin/platform/agents/{id}/runs` 支持 offset/limit（最多100）、status、profile_revision，count同条件、created_at/id稳定排序。只返回本人tenant+actor且live Profile可见的运行元数据与用量摘要；tenant共享Profile不意味着共享聊天。查询不包含输入/结果/事件正文，账本按本页run_id一次完整ORM分组聚合，最多返回100个聚合结果，不加载每run的全部明细，避免N+1与大页内存累积。旧证据内容入口仍沿用独立权限要求。
 
 用量列表/详情对 Run 与 AgentRun 按实际使用字段执行 `load_only(..., raiseload=True)`，不为计数读取 `tool_catalog` 或 `resume_payload`；等待统计只投影 RunAttempt 的 attempt/status，不读取 token、environment 或 failure_evidence。分页有界仍必须限制每行载荷，避免大目录/诊断在一页中累积。
 
-`GET /admin/riskcenter/agent-runs/{run_id}/usage` 的类型契约位于 `usage_contracts.py`。`model_reservations/tool_reservations` 是持久预留次数；`budget_tokens` 是预算计数，包含未知请求预留及已结算报告值，不能称实际计费token。`reported_*` 只汇总明确供应商报告，无报告时为null，明确报告0则保留0。coverage的complete/partial/unknown只表示call_index账本覆盖，不表示每次均有usage。`instrumentation:not_instrumented` 标识旧逻辑预留；旧历史不回填。
+`GET /admin/platform/agent-runs/{run_id}/usage` 的类型契约位于 `usage_contracts.py`。`model_reservations/tool_reservations` 是持久预留次数；`budget_tokens` 是预算计数，包含未知请求预留及已结算报告值，不能称实际计费token。`reported_*` 只汇总明确供应商报告，无报告时为null，明确报告0则保留0。coverage的complete/partial/unknown只表示call_index账本覆盖，不表示每次均有usage。`instrumentation:not_instrumented` 标识旧逻辑预留；旧历史不回填。
 
 同一usage入口支持`offset>=0`与`limit=1..100`，无参数默认首100条，明细按call_index升序。
 响应`attempts_total/attempts_offset/attempts_limit`明确完整账本行数与当前页；`attempts`只是该页，
@@ -250,7 +250,7 @@ Skill目录以两条ORM查询投影元数据、file_count和total_bytes，不把
 
 ## 策略协作候选目录
 
-`AgentProfileService.list(actor, AgentListQuery(offset=0, limit=30, policy_id=None))` 统一目录入口。HTTP `GET /admin/riskcenter/agents` 可传可选 `policy_id`（1–36字符）；不传时保持普通目录与草稿信息。指定策略时，在已有租户和私有可见性条件上，联接生效修订并要求Agent启用、修订已发布、协议标记受支持、已固定依赖且selected维护权限精确包含该策略，或明确授予tenant维护范围。只保存新草稿不改变协作候选的生效授权。active_policy_ids及active_policy_scope共同投影生效范围，不能只用当前草稿重新过滤。
+`AgentProfileService.list(actor, AgentListQuery(offset=0, limit=30, policy_id=None))` 统一目录入口。HTTP `GET /admin/platform/agents` 可传可选 `policy_id`（1–36字符）；不传时保持普通目录与草稿信息。指定策略时，在已有租户和私有可见性条件上，联接生效修订并要求Agent启用、修订已发布、协议标记受支持、已固定依赖且selected维护权限精确包含该策略，或明确授予tenant维护范围。只保存新草稿不改变协作候选的生效授权。active_policy_ids及active_policy_scope共同投影生效范围，不能只用当前草稿重新过滤。
 
 列表与total共用SQLAlchemy ORM过滤条件，先筛选再分页；不读取全部配置在Python分页，不向外部模型/数据库发请求。目录中的config、schema_version、execution_available等原有字段仍描述当前草稿，协作候选资格由生效修订判定，前端不能再次用草稿标记剔除已获准候选。运行时仍重新核验权限和依赖，不把目录展示视作执行授权。
 

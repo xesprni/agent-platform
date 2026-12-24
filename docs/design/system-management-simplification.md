@@ -14,7 +14,7 @@
 
 - 凭证直接`Authorization: Bearer <credential>`，绑定一个应用，无OAuth换票/外部JWT/用户可配期限。新凭证`expires_at=null`，保留hash-only与一次展示，禁用立即拒绝后续调用。
 - `ApplicationCredential`新增可空`legacy_expires_at`保存切换前的截止历史，`expires_at`改可空；迁移在清空当前截止前禁用原本已到期的凭证及对应ApiKey，不恢复过期/撤销/禁用凭证。
-- 首期仅`POST /rpc-api/riskcenter/policies/{policy_id}/evaluations`、`GET /rpc-api/riskcenter/evaluations`、`GET /rpc-api/riskcenter/evaluations/{run_id}`。关闭`/oauth/token`及旧`/open/v1`路径；凭证不能认证`/admin/riskcenter`后台、MCP/Agent或人工会话。
+- 首期仅`POST /rpc-api/platform/policies/{policy_id}/evaluations`、`GET /rpc-api/platform/evaluations`、`GET /rpc-api/platform/evaluations/{run_id}`。关闭`/oauth/token`及旧`/open/v1`路径；凭证不能认证`/admin/platform`后台、MCP/Agent或人工会话。
 - 移除应用scope、逐策略/字段授权、预算和轮换宽限的管理入口及页面；平台仍按内部默认值控制速率、并发、正文、结果与deadline。新调用可执行同租户已发布策略，只读取本应用正式运行。
 - 新接受运行在既有`RunAccessContext.fixed_projection`内使用明确的简化业务结果模式，记录仍与Run同事务；只返回业务result，禁止输入、trace、bundle及原始证据，大小受接受/当前较小预算约束。既有运行继续遵守原接受字段上限，不能因切换鉴权扩大旧结果。
 - Worker复核当前应用/服务身份/策略与接受快照，池等待后的发送前复验保留；普通凭证禁用阻止新请求，已发副作用不声称回滚。
@@ -27,4 +27,4 @@
 - 验证管理员/普通账号边界、自授与最后管理员竞态、服务身份隔离、长期凭证禁用与应用/租户隔离、旧前缀关闭、历史截止及接受上限、界面去角色/去复杂授权/中文动作和已修复筛选间距。
 - 先用独立QA做迁移与回归，最后备份并更新当前5173专用预览库；原13306旧库不转换、不清空数据。运行日志/PID/缓存和所有私密配置均不提交。
 
-已实施并完成隔离QA、SQL安装及5173预览复验，实际结果见[验证记录](../validation/system-management-simplification.md)。应用两章采用独立草稿/提交生命周期，临时凭证表单使用本地清空；不再用未提交输入互相锁定章节。
+应用两章采用独立草稿/提交生命周期，临时凭证表单使用本地清空；不再用未提交输入互相锁定章节。

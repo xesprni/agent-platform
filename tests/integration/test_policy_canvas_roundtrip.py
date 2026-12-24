@@ -62,11 +62,11 @@ async def test_deleted_canvas_edge_and_binding_stay_empty_after_http_save_and_re
         headers={"Authorization": f"Bearer {token}"},
     ) as client:
         policy = await client.post(
-            "/admin/riskcenter/policies", json={"name": "画布删除连线验收", "scenario": new_id()}
+            "/admin/platform/policies", json={"name": "画布删除连线验收", "scenario": new_id()}
         )
         assert policy.status_code == 201
         created = await client.post(
-            f"/admin/riskcenter/policies/{policy.json()['id']}/changes",
+            f"/admin/platform/policies/{policy.json()['id']}/changes",
             json={"bundle": canvas_seed().model_dump(mode="json")},
         )
         assert created.status_code == 201
@@ -80,11 +80,11 @@ async def test_deleted_canvas_edge_and_binding_stay_empty_after_http_save_and_re
         bundle.graph.edges.clear()
         output.bindings.clear()
         saved = await client.patch(
-            f"/admin/riskcenter/changes/{original['id']}",
+            f"/admin/platform/changes/{original['id']}",
             json={"expected_revision": original["revision"], "bundle": bundle.model_dump(mode="json")},
         )
         assert saved.status_code == 200
-        reread = await client.get(f"/admin/riskcenter/changes/{original['id']}")
+        reread = await client.get(f"/admin/platform/changes/{original['id']}")
         assert reread.status_code == 200
         assert saved.json()["revision"] == reread.json()["revision"] == original["revision"] + 1
         assert saved.json()["content_digest"] == reread.json()["content_digest"]

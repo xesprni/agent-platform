@@ -167,9 +167,9 @@ async def test_bearer_credentials_are_bound_to_deployment(
                 session.add(ApiKey(identity_id=machine.id, token_hash=opaque_digest(token)))
         headers = {"Authorization": f"Bearer {token}"}
         async with client_for(qa.database, other.settings) as client:
-            assert (await client.get("/admin/riskcenter/policies", headers=headers)).status_code == 401
+            assert (await client.get("/admin/platform/policies", headers=headers)).status_code == 401
         async with client_for(qa.database, own.settings) as client:
-            own_response = await client.get("/admin/riskcenter/policies", headers=headers)
+            own_response = await client.get("/admin/platform/policies", headers=headers)
             if kind == "modern":
                 assert own_response.status_code == 200
             else:
@@ -179,9 +179,9 @@ async def test_bearer_credentials_are_bound_to_deployment(
 
 async def refresh_request(client: AsyncClient) -> int:
     """通过真实Cookie和有效本源CSRF到达刷新用例。"""
-    csrf = (await client.get("/admin/riskcenter/auth/csrf")).json()["csrf_token"]
+    csrf = (await client.get("/admin/platform/auth/csrf")).json()["csrf_token"]
     response = await client.post(
-        "/admin/riskcenter/auth/refresh", headers={"Origin": ORIGIN, "X-CSRF-Token": csrf}
+        "/admin/platform/auth/refresh", headers={"Origin": ORIGIN, "X-CSRF-Token": csrf}
     )
     return response.status_code
 
@@ -221,7 +221,7 @@ async def test_cross_deployment_refresh_cannot_rotate_or_revoke_foreign_session(
             assert await refresh_request(foreign) == 401
             assert (
                 await own.get(
-                    "/admin/riskcenter/auth/me",
+                    "/admin/platform/auth/me",
                     headers={"Authorization": f"Bearer {grant.response.access_token}"},
                 )
             ).status_code == 200
@@ -271,7 +271,7 @@ async def test_mfa_login_challenge_cannot_cross_deployments(
     )
     command = {"challenge_token": challenge.challenge_token, "code": code}
     async with client_for(qa.database, qa.second.settings) as foreign:
-        assert (await foreign.post("/admin/riskcenter/auth/mfa/verify", json=command)).status_code == 401
+        assert (await foreign.post("/admin/platform/auth/mfa/verify", json=command)).status_code == 401
     async with qa.database.sessions() as session:
         row = await session.scalar(
             select(IdentityChallenge).where(
@@ -294,7 +294,7 @@ async def test_mfa_login_challenge_cannot_cross_deployments(
             == 0
         )
     async with client_for(qa.database, qa.first.settings) as own:
-        assert (await own.post("/admin/riskcenter/auth/mfa/verify", json=command)).status_code == 200
+        assert (await own.post("/admin/platform/auth/mfa/verify", json=command)).status_code == 200
 
 
 @pytest.mark.parametrize("purpose", [ChallengePurpose.ACTIVATION, ChallengePurpose.PASSWORD_RESET])
@@ -315,7 +315,7 @@ async def test_password_challenge_consumption_is_bound_to_deployment(
         )
         issued = await ChallengeService(session, qa.first.settings).issue(identity, purpose)
     path = (
-        "/admin/riskcenter/auth/activate" if purpose == ChallengePurpose.ACTIVATION else "/admin/riskcenter/auth/reset-password"
+        "/admin/platform/auth/activate" if purpose == ChallengePurpose.ACTIVATION else "/admin/platform/auth/reset-password"
     )
     command = {"token": issued.token, "new_password": PASSWORD + "-changed"}
     async with client_for(qa.database, qa.second.settings) as foreign:

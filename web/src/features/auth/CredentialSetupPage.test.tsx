@@ -50,7 +50,7 @@ it("受限MFA恢复仅发送token和当前密码，成功后要求正常重登",
   expect(await screen.findByRole("status")).toHaveTextContent("请正常重新登录");
   expect(requests).toEqual([
     {
-      url: "/admin/riskcenter/auth/mfa/recover",
+      url: "/admin/platform/auth/mfa/recover",
       body: {
         token: "synthetic-recovery-token",
         password: "existing-synthetic-password",

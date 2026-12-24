@@ -24,10 +24,10 @@ vi.mock("../features/agents/ChatListPage", () => ({
   ChatListPage: () => <h1>聊天会话目录</h1>,
 }));
 vi.mock("../features/agents/AgentsPage", () => ({
-  AgentsPage: () => <h1>Agent管理目录</h1>,
+  AgentsPage: () => <h1>Agent 管理目录</h1>,
 }));
 vi.mock("../features/agents/AgentEditPage", () => ({
-  AgentEditPage: () => <h1>Agent管理编辑</h1>,
+  AgentEditPage: () => <h1>Agent 管理编辑</h1>,
 }));
 vi.mock("../features/schedules/SchedulePages", () => ({
   ScheduleCreatePage: () => <h1>计划创建任务</h1>,
@@ -135,8 +135,8 @@ const routes: [string, string][] = [
   ["/connections/connection-a", "连接只读详情"],
   ["/connections/connection-a/edit", "连接编辑任务"],
   ["/connections/connection-a/doris-grants", "Doris授权任务"],
-  ["/agents/agent-a/edit", "Agent管理编辑"],
-  ["/agents/manage", "Agent管理目录"],
+  ["/agents/agent-a/edit", "Agent 管理编辑"],
+  ["/agents/manage", "Agent 管理目录"],
   ["/agent-cli", "Agent CLI 接入"],
   ["/schedules/new", "计划创建任务"],
   ["/schedules/schedule-a", "计划只读详情"],

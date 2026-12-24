@@ -29,7 +29,7 @@ from agent_platform.modules.identity.session_models import AuthSession
 
 pytestmark = pytest.mark.integration
 ORIGIN = "http://127.0.0.1:5173"
-API = "/admin/riskcenter"
+API = "/admin/platform"
 
 
 def local_settings(fixture: AccountsFixture, *, local_password: bool) -> Settings:

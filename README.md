@@ -1,125 +1,96 @@
 # Agent Platform
 
-**Visual Risk Decision Engine & AI Agent Governance Platform**
+面向企业团队的 Agent 编排、对话与工作流平台。团队可以把模型、技能、知识库和数据源装配成 Agent，在同一管理台编排规则、审核变更、发布版本并追踪每次执行。先用[项目审批示例](examples/project-approval/README.md)试跑一条从输入校验到决策输出的流程，全部使用合成数据。
 
-Agent Platform 是一个融合**可视化规则引擎（ZEN / JDM）**、**受治理 AI 智能体（Deep Agents）**与**多源数据取证**的一体化风控与决策编排平台。通过统一管理台集中管理策略画布、数据连接、变更审核与发布、流量灰度、运行 Trace、Agent 会话、计划任务和结果投递。
+## 运行架构
 
-## 核心特性
-
-- **可视化决策编排（DAG + ZEN/JDM）**：支持上下文、多源取数、特征聚合、条件分支/汇合、并行 JDM 决策表、受控 LLM 节点、固定版本策略调用与已发布 Agent 节点；前端内置真实 `@gorules/jdm-editor` 可视化决策表编辑器。
-- **受治理 AI 智能体（Deep Agents）**：支持多模型供应（OpenAI / Anthropic / OpenAI-Compatible 等）、固定版本 Skill、MCP 工具白名单、数据库账号执行工具（`database.execute`）、人工审批中断与恢复（`WAITING_APPROVAL`），所有工具调用留存持久回执。
-- **[Agent CLI 快速接入](docs/agent-cli.md)** 支持在隔离环境探测 CLI、验证模型、保存私有草稿，以及显式更新受管连接。
-- **多源连接与取证**：内置 MySQL、PostgreSQL、Apache Doris（2.x / 4.x）、ClickHouse、StarRocks、SQL Server、HTTP、Kafka 与 MCP 连接器，配置版本与加密凭据（Fernet）严格分离，执行过程保留不可变取数快照。
-- **完整的审核发布与运行治理**：配置与历史统一保存在选定的应用库（SQLAlchemy 2.x Async ORM），支持草稿修订 CAS、固定样例检查门禁、历史快照回放、人工审批、按比例流量灰度（Rollout）以及完整节点级 Trace。
-- **企业级安全与鉴权**：RS256 JWT + HttpOnly Refresh Cookie + CSRF + TOTP MFA + 失败锁定 + 对外应用 Bearer 凭证（`/rpc-api/riskcenter`）+ 脱敏访问日志与 Prometheus 指标（`GET /metrics`）。
-- **开箱即用的离线示例**：内置纯合成的 [`examples/withdrawal-risk/`](examples/withdrawal-risk/README.md) 提现风控演示（6 个 JDM 规则集、27 条规则、40 个正向/边界样例与 7 个错误样例），支持离线验证与一键安装到本地管理台。
-
-## 技术栈
-
-| 层级 | 主要技术 |
+| 入口与组件 | 职责 |
 | --- | --- |
-| **后端 API 与服务** | Python 3.12、FastAPI、SQLAlchemy 2.x Async ORM（MySQL 8.0.19+ / 8.4 或 SQL Server 2022）、Pydantic v2 |
-| **异步执行与消息** | Celery、Redis / Valkey Cluster、aiokafka、Supervisor（组合容器模式） |
-| **规则引擎与 Agent** | `zen-engine`、`deepagents`、`langgraph-checkpoint-mysql`、MCP (`mcp`)、`sqlglot` |
-| **前端控制台** | React 18、TypeScript、Vite、Tailwind CSS、shadcn/ui、`@gorules/jdm-editor`、CodeMirror 6 |
+| React 管理台与 FastAPI | 管理接口使用 `/admin/platform`，应用接入使用 `/rpc-api/platform`。在 `/about` 查看能力与构建信息 |
+| Agent 与对话 | Deep Agents 使用固定的模型、技能和知识库绑定，按权限调用 MCP 与数据库工具。支持人工审批、继续执行与工具回执 |
+| [Agent CLI](docs/agent-cli.md) | 在 `/agent-cli` 按地区查看 11 个预设。Qwen Code、Kimi Code CLI、腾讯 CodeBuddy 和四款国际 CLI 支持独立 API Key，获准的 Kimi 与 Codex 支持本人设备码登录、续登和切换。iFlow、TRAE、Cursor CLI、Aider 仅验版。升级先验版、验证模型，再显式提交 |
+| 工作流与规则引擎 | 数据集合、取数、特征、分支与 ZEN 决策表共享画布。支持 API、定时扫描和 Kafka 触发、运行回放与结果投递。历史名单保留存储和快照读取兼容 |
+| 执行与存储 | Celery 通过 Redis 调度 rule、agent、control 队列。MySQL 或 SQL Server 保存版本、运行、审计、结果和 Agent 状态。外部数据源独立配置 |
 
-## 5 分钟本地快速启动
+## 本地快速启动
 
-### 前置依赖
-
-- Python 3.12 + [`uv`](https://docs.astral.sh/uv/)
-- Node.js `^22.22.2 || ^24.15.0 || >=26.0.0`（本地推荐版本见 [.node-version](.node-version)） + [`pnpm`](https://pnpm.io/)
-- Docker（用于本地 MySQL 8.4 与 Redis 7）
-
-### 1. 安装依赖与启动基础服务
+需要 Python 3.12、uv、[项目指定的 Node.js](.node-version)、pnpm 和 Docker Compose。以下命令从仓库根目录执行。Compose 启动数据库与 Redis。API、Worker 和管理台在本机启动，便于独立调试。
 
 ```sh
 uv sync --locked
 pnpm --dir web install --frozen-lockfile
-docker compose -f deploy/compose.services.yml up -d --wait
-cp env.example .env
+test -f .env || cp env.example .env
+chmod 600 .env
 ```
 
-### 2. 生成密钥并初始化数据库
+### 1. 选择一组服务
 
-生成 `AGENT_PLATFORM_SECRET_KEY` 和 `AGENT_PLATFORM_CREDENTIAL_KEY` 填入 `.env`：
+**MySQL 8.4** 使用 [env.example](env.example) 的本地连接设置，默认端口为 13306，Redis 为 16379。
+
+```sh
+docker compose -f deploy/compose.services.yml up -d --wait
+```
+
+**SQL Server 2022** 需要本机安装 Microsoft ODBC Driver 18 for SQL Server。通过受控环境提供 `MSSQL_SA_PASSWORD`。下面的辅助服务为首次安装创建目标库，默认端口 11433。Redis 也使用 16379，两组服务请择一启动。
+
+```sh
+docker compose -f deploy/compose.sqlserver.yml up -d --wait sqlserver redis
+docker compose -f deploy/compose.sqlserver.yml run --rm create-database
+```
+
+在 `.env` 设置 `AGENT_PLATFORM_DATABASE_ENGINE=sqlserver` 和 `AGENT_PLATFORM_DATABASE_URL=mssql+aioodbc://sa:PASSWORD@127.0.0.1:11433/agent_platform?Encrypt=yes&TrustServerCertificate=yes`。用百分号编码后的本机密码替换占位符。仅本机开发使用测试证书和管理员账号。
+
+两种引擎都无需手工执行 SQL。保留 `AGENT_PLATFORM_DATABASE_AUTO_MIGRATE=true` 时，服务在就绪前加锁、初始化选定库的表和 SDK 状态，按版本升级已有库。生产升级前备份整库。受限权限、证书与显式 DBA 模式见[应用库部署](sql/README.md)。
+
+### 2. 配置身份与密钥
+
+首次安装在私密终端生成两个独立随机值，依次填入 `.env` 的 `AGENT_PLATFORM_SECRET_KEY` 和 `AGENT_PLATFORM_CREDENTIAL_KEY`。各服务使用同一组密钥，妥善备份。已部署实例保留原值，否则既有凭据可能无法解密。
 
 ```sh
 uv run python -c 'import secrets; print(secrets.token_urlsafe(48))'
 uv run python -c 'from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())'
-chmod 600 .env
-```
-
-生成 RS256 签名密钥。服务首次启动会自动初始化应用库。
-
-```sh
 install -d -m 700 var/auth-keys
 uv run python -m agent_platform.entrypoints.signing_key_init \
   --private-file var/auth-keys/private.pem --public-file var/auth-keys/public.pem
 ```
 
-> 默认使用 MySQL，可通过 `AGENT_PLATFORM_DATABASE_ENGINE=sqlserver` 和相应连接地址切换 SQL Server 2022。自动升级、历史回填、DBA 模式和本机示例详见 [SQL 安装说明](sql/README.md)。
+首次在回环地址临时设置 `AGENT_PLATFORM_WEB_SETUP_ENABLED=true`，从网页创建管理员并完成 MFA 设置。成功后关闭该开关并重启 API。无人值守安装参见[部署指南](docs/deployment-guide.md)。
 
-### 3. 启动服务与前端控制台
-
-如需使用网页首次设置管理员账号，请在 `.env` 中临时开启 `AGENT_PLATFORM_WEB_SETUP_ENABLED=true`（并在设置完成后关闭）；本地开发可按需设置 `AGENT_PLATFORM_LOCAL_DEV_SKIP_MFA=true` 以在回环地址跳过 MFA。
+### 3. 分终端启动
 
 ```sh
-# 终端 1：API
 uv run uvicorn agent_platform.api.app:create_app --factory --host 127.0.0.1 --port 8080 --loop asyncio --no-access-log
 
-# 终端 2：Celery Worker
 uv run celery -A agent_platform.entrypoints.worker.celery_app:app worker --pool=prefork --concurrency=2 -Q rule,agent,control
 
-# 终端 3：Celery Beat
 uv run celery -A agent_platform.entrypoints.worker.celery_app:app beat
 
-# 终端 4：前端开发服务器
 pnpm --dir web dev
 ```
 
-打开 `http://127.0.0.1:5173` 访问管理台。设置 `AGENT_PLATFORM_API_DOCS_ENABLED=true` 后可在 `http://127.0.0.1:8080/docs` 查看交互式 OpenAPI 文档。
+访问 [管理台](http://127.0.0.1:5173)。如需本地交互文档，配置 `AGENT_PLATFORM_API_DOCS_ENABLED=true`，重启后访问 [OpenAPI](http://127.0.0.1:8080/docs)。Kafka 接入、结果投递及组合镜像运行方式见[部署指南](docs/deployment-guide.md)。
 
-### 4. 运行离线提现风控示例
+## 开发验证与隔离
 
-无需数据库或外部服务即可离线验证 6 个 JDM 决策表与 47 个合成样例：
-
-```sh
-uv run python examples/withdrawal-risk/run_example.py
-```
-
-启动本地管理台后，可将其安装为草稿并在画布/决策表编辑器中查看和模拟：
+先在本地离线运行项目审批示例。它包含六个规则集、40 个正向与边界样例及 7 个拒绝样例。后续可按示例说明将草稿安装到专用开发租户。
 
 ```sh
-uv run python examples/withdrawal-risk/run_example.py --install
-```
-
-## 常用开发与校验命令
-
-```sh
-# 后端代码检查、类型检查、Schema 一致性与单元测试
+uv run python examples/project-approval/run_example.py
+uv lock --check
 uv run ruff check src tests tools
-uv run mypy src/agent_platform
+uv run mypy src/agent_platform tests/conftest.py
 uv run python -m tools.schema_export --check
 uv run pytest tests/unit -q
-
-# 前端契约校验、类型检查、Lint、单测与生产构建
+pnpm --dir web api:generate
 pnpm --dir web api:check
 pnpm --dir web typecheck
 pnpm --dir web lint
-pnpm --dir web test
+pnpm --dir web test --maxWorkers=4
 pnpm --dir web build
+uv build
+docker build -t agent-platform:local .
 ```
 
-## 文档导航
+集成测试只使用专用空库、隔离的 Redis 和合成凭据。生产环境启用 HTTPS、Secure Cookie、受信来源、MFA 和最小权限，限制外部源及模型网络出口。凭据与配置版本分开保存，禁止向前端、审计或日志输出密钥。CLI 默认没有获准镜像，需另外部署 Linux rootless Podman。[接入指南](docs/agent-cli.md)列出镜像审批、认证范围、回收与过期处理。
 
-- [项目架构规划](docs/project-architecture.md)
-- [数据库表结构设计](docs/database-design.md)
-- [生产部署指南](docs/deployment-guide.md)
-- [SQL 建表与初始化说明](sql/README.md)
-- [提现风控完整示例](examples/withdrawal-risk/README.md)
-- [前端设计规范](DESIGN.md)与[产品上下文](PRODUCT.md)
-
-## 开源协议
-
-本项目基于 [MIT License](LICENSE) 开源。
+继续阅读[文档索引](docs/README.md)、[前端规范](DESIGN.md)和[开发约定](AGENTS.md)。本项目采用 [MIT License](LICENSE)。

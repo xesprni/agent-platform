@@ -4,27 +4,27 @@
 
 所有新正式评估必须提供顶层 `business_id`，表示订单、申请等业务对象编号。它是1—160字符的字符串，保留大小写与前导零，拒绝空白、首尾空白及控制/不可见字符。`subject_id` 继续表达用户或账户；`request_id` 继续负责一次请求的幂等。
 
-接口为 `POST /admin/riskcenter/risk/evaluations`，继续使用现有 Bearer 身份和 execute 权限。以下仅是协议示意，场景、事件时间和 data 必须替换为实际已发布策略要求的输入：
+接口为 `POST /admin/platform/evaluations`，继续使用现有 Bearer 身份和 execute 权限。以下仅是协议示意，场景、事件时间和 data 必须替换为实际已发布策略要求的输入：
 
 ```json
 {
   "request_id": "evaluation-order-0001-attempt-1",
   "business_id": "ORDER-0001",
-  "scenario": "withdrawal_risk",
+  "scenario": "project_approval",
   "subject_id": "customer-001",
   "event_time": "2026-10-27T11:00:00Z",
   "data": {"amount": 1000}
 }
 ```
 
-返回202表示运行已受理，不能当作风控计算成功。普通运行响应包含 `business_id`、运行 ID、请求编号、场景、固定策略和版本、状态、结果/错误及时间。
+返回202表示运行已受理，不能当作决策计算成功。普通运行响应包含 `business_id`、运行 ID、请求编号、场景、固定策略和版本、状态、结果/错误及时间。
 
 重复传输同一次请求保持相同 request_id 和完整输入，返回原运行。对同一订单重新评估使用相同 business_id 和新的 request_id，产生独立记录。同 request_id 更换业务 ID 返回409幂等冲突。
 
 ## 最新执行详情
 
 ```http
-GET /admin/riskcenter/risk/evaluations/latest?scenario=withdrawal_risk&business_id=ORDER-0001
+GET /admin/platform/evaluations/latest?scenario=project_approval&business_id=ORDER-0001
 Authorization: Bearer <既有访问令牌>
 ```
 
@@ -33,7 +33,7 @@ Authorization: Bearer <既有访问令牌>
 ## 执行历史
 
 ```http
-GET /admin/riskcenter/risk/evaluations?scenario=withdrawal_risk&business_id=ORDER-0001&limit=30&offset=0
+GET /admin/platform/evaluations?scenario=project_approval&business_id=ORDER-0001&limit=30&offset=0
 Authorization: Bearer <既有访问令牌>
 ```
 
@@ -60,4 +60,4 @@ Authorization: Bearer <既有访问令牌>
 | 最新查询无可见正式执行 | 404/EVALUATION_NOT_FOUND |
 | 缺少读取或执行权限 | 403/FORBIDDEN |
 
-本轮验证环境按用户授权直接升级了已发布配置和样例；这不是开放给业务系统的发布版本编辑能力。实际验证记录见[业务 ID 验收](validation/policy-business-id.md)。
+已发布的配置和样例受版本管理。变更须通过草稿、审核与发布流程，业务接口不提供直接编辑已发布版本的能力。

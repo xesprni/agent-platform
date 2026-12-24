@@ -13,7 +13,7 @@ from agent_platform.modules.connections.execution_schemas import (
     ListDatabaseExecutionReceiptsQuery,
 )
 
-router = APIRouter(prefix="/admin/riskcenter/database-executions", tags=["数据库执行"])
+router = APIRouter(prefix="/admin/platform/database-executions", tags=["数据库执行"])
 
 
 @router.get("")

@@ -14,32 +14,32 @@
         }
       },
       {
-        "id": "risk",
+        "id": "review",
         "kind": "ruleset",
         "bindings": {
           "matched": "nodes.membership.matched"
         },
         "config": {
-          "rule_ref": "risk.json"
+          "rule_ref": "review.json"
         }
       },
       {
         "id": "result",
         "kind": "output",
         "bindings": {
-          "decision": "nodes.risk.decision"
+          "decision": "nodes.review.decision"
         }
       }
     ],
     "edges": [
       {
-        "source": "risk",
+        "source": "review",
         "target": "result"
       }
     ]
   },
   "rules": {
-    "risk.json": {
+    "review.json": {
       "nodes": [
         {
           "id": "input",
@@ -139,8 +139,8 @@
           "required": true
         },
         {
-          "name": "risk_level",
-          "label": "风险等级",
+          "name": "priority_level",
+          "label": "优先级",
           "type": "integer",
           "required": false
         }

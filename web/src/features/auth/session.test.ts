@@ -184,3 +184,12 @@ it("排队的旧身份安全动作在注销后不取得新Bearer发送", async (
   expect(fetcher).not.toHaveBeenCalled();
   expect(api.token).toBe("new-identity");
 });
+
+it("新访客未携带续期 Cookie 时不发出注定被拒的刷新", async () => {
+  const request = vi.fn(async () =>
+    Response.json({ csrf_token: "bootstrap", has_refresh_cookie: false }),
+  );
+  vi.stubGlobal("fetch", request);
+  await expect(refreshSession()).rejects.toMatchObject({ status: 401 });
+  expect(request).toHaveBeenCalledOnce();
+});

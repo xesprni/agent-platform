@@ -1,4 +1,5 @@
 /** CLI 工作区。执行节点预设与租户已保存连接独立读取，切换身份丢弃旧状态。 */
+import { cliConstraints } from "../../api/generated/cliConstraints";
 import { RefreshCw } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Link } from "react-router-dom";
@@ -41,6 +42,7 @@ export default function CliPage() {
 }
 
 function Directory({ editable }: { editable: boolean }) {
+  const { can } = useAuth();
   const { page, pageSize, setPage, setPageSize } = useListPagination();
   const presets = useRequest(cliApi.presets);
   const saved = useRequest(
@@ -50,7 +52,8 @@ function Directory({ editable }: { editable: boolean }) {
       [page, pageSize],
     ),
   );
-  const [selected, setSelected] = useState<Preset>();
+  const [selectedCli, setSelected] = useState<Preset["cli"]>();
+  const selected = presets.data?.find((item) => item.cli === selectedCli);
   const [receipt, setReceipt] = useState<Receipt>();
   const [epoch, setEpoch] = useState(0);
   const toast = useToast();
@@ -127,33 +130,11 @@ function Directory({ editable }: { editable: boolean }) {
         {!editable && <p role="status">创建私有草稿还需要编辑权限。</p>}
         <Loading {...presets} retry={presets.reload} />
         {presets.data && !presets.loading && !presets.error && (
-          <div className="cli-presets">
-            {presets.data.map((item) => (
-              <article key={item.cli} className="cli-preset">
-                <div className="cli-heading">
-                  <strong>{item.name}</strong>
-                  <CliStatus state={item.state} />
-                </div>
-                <code>
-                  {item.executable}
-                  {item.version && ` · ${item.version}`}
-                </code>
-                <small>{item.guidance}</small>
-                {item.connectable ? (
-                  <Button
-                    disabled={
-                      !editable || !item.version || item.state !== "installed"
-                    }
-                    onClick={() => setSelected(item)}
-                  >
-                    快速接入
-                  </Button>
-                ) : (
-                  <span className="muted">仅检测</span>
-                )}
-              </article>
-            ))}
-          </div>
+          <PresetList
+            presets={presets.data}
+            editable={editable}
+            onSelect={(item) => setSelected(item.cli)}
+          />
         )}
       </Panel>
       <Panel title="已保存的连接">
@@ -180,6 +161,8 @@ function Directory({ editable }: { editable: boolean }) {
               <ConnectionRow
                 key={`${item.id}:${item.revision}:${epoch}`}
                 item={item}
+                canRevoke={can("security.manage")}
+                preset={presets.data?.find((preset) => preset.cli === item.cli)}
                 locked={saved.loading || Boolean(saved.error)}
                 initialHealth={
                   receipt?.connection.id === item.id &&
@@ -202,6 +185,12 @@ function Directory({ editable }: { editable: boolean }) {
       </Panel>
       {selected && (
         <ConnectDialog
+          key={JSON.stringify([
+            selected.cli,
+            selected.version,
+            selected.device_available,
+          ])}
+          cli={selected.cli}
           preset={selected}
           onClose={() => setSelected(undefined)}
           onSaved={changed}
@@ -209,4 +198,61 @@ function Directory({ editable }: { editable: boolean }) {
       )}
     </WorkspaceFrame>
   );
+}
+
+interface PresetListProps {
+  presets: Preset[];
+  editable: boolean;
+  onSelect: (item: Preset) => void;
+}
+
+function PresetList({ presets, editable, onSelect }: PresetListProps) {
+  return cliConstraints.regions.map((region) => {
+    const items = presets.filter((item) => item.region === region);
+    if (!items.length) return null;
+    return (
+      <section key={region} aria-label={region}>
+        <h3 className="cli-region">{region}</h3>
+        <div className="cli-presets">
+          {items.map((item) => (
+            <article
+              key={item.cli}
+              className="cli-preset"
+              aria-label={item.name}
+            >
+              <div className="cli-heading">
+                <strong>{item.name}</strong>
+                <CliStatus state={item.state} />
+              </div>
+              <code>
+                {item.executable}
+                {item.version && ` · ${item.version}`}
+              </code>
+              {item.supported_versions.length > 0 && (
+                <small>支持版本 {item.supported_versions.join("、")}</small>
+              )}
+              <small>
+                {item.device_available && item.state === "installed"
+                  ? "API Key · 官方设备码"
+                  : item.guidance}
+              </small>
+              <small>{item.login_hint}</small>
+              {item.connectable ? (
+                <Button
+                  disabled={
+                    !editable || !item.version || item.state !== "installed"
+                  }
+                  onClick={() => onSelect(item)}
+                >
+                  快速接入
+                </Button>
+              ) : (
+                <span className="muted">仅检测</span>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+    );
+  });
 }

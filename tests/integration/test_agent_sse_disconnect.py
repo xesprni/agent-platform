@@ -59,7 +59,7 @@ async def test_real_sse_disconnect_keeps_worker_and_reconnects_same_run(environm
                 await asyncio.sleep(0.01)
             assert server.started
         headers = {"Authorization": f"Bearer {token}"}
-        path = f"/admin/riskcenter/agent-runs/{accepted['id']}/events"
+        path = f"/admin/platform/agent-runs/{accepted['id']}/events"
         async with httpx.AsyncClient(base_url=endpoint, headers=headers, timeout=10, trust_env=False) as client:
             cursor = None
             async with client.stream("GET", path) as response:

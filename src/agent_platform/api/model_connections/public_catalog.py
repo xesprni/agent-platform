@@ -6,7 +6,7 @@ from agent_platform.adapters.openrouter_catalog import OpenRouterCatalog, Public
 from agent_platform.api.dependencies import ActorDep, SessionDep
 from agent_platform.modules.identity.schemas import Permission
 
-router = APIRouter(prefix="/admin/riskcenter/model-providers", tags=["Agent 资产"])
+router = APIRouter(prefix="/admin/platform/model-providers", tags=["Agent 资产"])
 
 
 @router.get("/openrouter/models")

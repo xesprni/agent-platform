@@ -39,7 +39,7 @@ it("展开后才读取策略限定审计并展示真实回滚原因", async () =
   ).toBeInTheDocument();
   expect(screen.getByText("operator")).toBeInTheDocument();
   expect(fetch.mock.calls[0]?.[0]).toBe(
-    `/admin/riskcenter/audits?resource_id=policy&offset=0&limit=${ApiDefaults.pageSize}`,
+    `/admin/platform/audits?resource_id=policy&offset=0&limit=${ApiDefaults.pageSize}`,
   );
   fireEvent.click(screen.getByRole("button", { name: "收起操作记录" }));
   expect(screen.queryByText("operator")).not.toBeInTheDocument();

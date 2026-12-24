@@ -39,7 +39,7 @@ def test_enabled_mcp_requires_explicit_resource_url():
     with pytest.raises(ValidationError):
         MCPSettings(_env_file=None, enabled=True)
     with pytest.raises(ValidationError):
-        MCPSettings(_env_file=None, enabled=True, public_url="https://risk.example.com/anything")
+        MCPSettings(_env_file=None, enabled=True, public_url="https://review.example.com/anything")
     assert MCPSettings(
-        _env_file=None, enabled=True, public_url="https://risk.example.com/mcp"
+        _env_file=None, enabled=True, public_url="https://review.example.com/mcp"
     ).enabled

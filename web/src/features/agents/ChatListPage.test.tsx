@@ -30,7 +30,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string, options?: RequestInit) => {
-      const path = String(input).replace("/admin/riskcenter", "");
+      const path = String(input).replace("/admin/platform", "");
       if (path === "/agent-threads" && options?.method === "POST") {
         bodies.push(JSON.parse(String(options.body)));
         if (failFirst && bodies.length === 1)
@@ -58,7 +58,7 @@ beforeEach(() => {
               id: "two",
               profile_id: "p",
               profile_name: agent.name,
-              title: "提款分析",
+              title: "任务分析",
             },
           ],
           total: 2,

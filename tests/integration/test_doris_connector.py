@@ -98,7 +98,7 @@ async def doris() -> AsyncIterator[tuple[ConnectionSnapshot, TestCredentials]]:
         raise
     suffix = secrets.token_hex(8)
     database_name, username, password = (
-        f"risk_test_{suffix}",
+        f"platform_test_{suffix}",
         f"reader_{suffix}",
         secrets.token_hex(24),
     )
@@ -110,7 +110,7 @@ async def doris() -> AsyncIterator[tuple[ConnectionSnapshot, TestCredentials]]:
                 f"CREATE TABLE `{database_name}`.orders (event_id BIGINT, amount DECIMAL(12,2), note VARCHAR(200), event_time DATETIME) DUPLICATE KEY(event_id) DISTRIBUTED BY HASH(event_id) BUCKETS 1 PROPERTIES ('replication_num'='1')"
             )
             await cursor.execute(
-                f"INSERT INTO `{database_name}`.orders VALUES (1,123.45,'normal','2026-10-23 08:00:00'),(2,999.00,'risk','2026-10-23 09:00:00'),(3,10.00,'中文风控🙂','2026-10-23 10:00:00')"
+                f"INSERT INTO `{database_name}`.orders VALUES (1,123.45,'normal','2026-10-23 08:00:00'),(2,999.00,'review','2026-10-23 09:00:00'),(3,10.00,'中文决策🙂','2026-10-23 10:00:00')"
             )
             await cursor.execute(f"CREATE USER '{username}' IDENTIFIED BY '{password}'")
             await cursor.execute(f"GRANT SELECT_PRIV ON `{database_name}`.* TO '{username}'")
@@ -188,7 +188,7 @@ async def test_actual_doris_metadata_binding_limits_and_readonly_account(doris) 
             QueryRequest(sql="SELECT note FROM orders WHERE event_id=:id", parameters={"id": 3}),
             context,
         )
-        assert unicode_result.value["rows"] == [{"note": "中文风控🙂"}]
+        assert unicode_result.value["rows"] == [{"note": "中文决策🙂"}]
         injection = await connector.query(
             connection,
             QueryRequest(

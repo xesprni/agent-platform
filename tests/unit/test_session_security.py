@@ -406,8 +406,8 @@ def test_only_current_logout_documents_optional_bearer(security_settings):
     from agent_platform.api.app import create_app
 
     paths = create_app(security_settings).openapi()["paths"]
-    current = paths["/admin/riskcenter/auth/logout"]["post"]
-    logout_all = paths["/admin/riskcenter/auth/logout-all"]["post"]
+    current = paths["/admin/platform/auth/logout"]["post"]
+    logout_all = paths["/admin/platform/auth/logout-all"]["post"]
     assert current["security"] == [{"HTTPBearer": []}, {}]
     assert {} not in logout_all["security"]
     assert "204" in current["responses"] and "requestBody" not in current

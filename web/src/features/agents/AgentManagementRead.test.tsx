@@ -154,8 +154,8 @@ it("版本差异保留比较方向、数组索引、缺失与null及裁剪提示
   expect(screen.queryByText("r2 → r3")).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole("button", { name: "比较所选修订" }));
   await screen.findByText("r3 → r2");
-  expect(paths).toContain("/admin/riskcenter/agents/p/diff?from_revision=2&to_revision=3");
-  expect(paths).toContain("/admin/riskcenter/agents/p/diff?from_revision=3&to_revision=2");
+  expect(paths).toContain("/admin/platform/agents/p/diff?from_revision=2&to_revision=3");
+  expect(paths).toContain("/admin/platform/agents/p/diff?from_revision=3&to_revision=2");
 });
 
 it("未知用量不是零，墙钟减活动不被显示成人工等待", async () => {
@@ -242,7 +242,7 @@ it("本人运行历史真实分页和固定修订筛选，用量仅按需读取"
   expect(paths).toHaveLength(1);
   fireEvent.click(screen.getByRole("button", { name: "下一页" }));
   await waitFor(() =>
-    expect(paths).toContain("/admin/riskcenter/agents/p/runs?offset=25&limit=25"),
+    expect(paths).toContain("/admin/platform/agents/p/runs?offset=25&limit=25"),
   );
   await chooseSelect(screen.getByLabelText("运行状态"), "失败");
   fireEvent.change(screen.getByLabelText("固定配置修订"), {
@@ -251,7 +251,7 @@ it("本人运行历史真实分页和固定修订筛选，用量仅按需读取"
   fireEvent.click(screen.getByRole("button", { name: "应用筛选" }));
   await waitFor(() =>
     expect(paths).toContain(
-      "/admin/riskcenter/agents/p/runs?offset=0&limit=25&status=FAILED&profile_revision=7",
+      "/admin/platform/agents/p/runs?offset=0&limit=25&status=FAILED&profile_revision=7",
     ),
   );
   const usageTrigger = screen.getByRole("button", { name: "查看用量" });
@@ -259,7 +259,7 @@ it("本人运行历史真实分页和固定修订筛选，用量仅按需读取"
   fireEvent.click(usageTrigger);
   await screen.findByText("服务端真实观测");
   expect(paths).toContain(
-    "/admin/riskcenter/agent-runs/run-selected/usage?offset=0&limit=25",
+    "/admin/platform/agent-runs/run-selected/usage?offset=0&limit=25",
   );
   expect(
     screen.getByRole("dialog", { name: "所选运行用量" }),

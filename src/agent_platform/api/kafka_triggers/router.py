@@ -44,7 +44,7 @@ from agent_platform.modules.messages.schemas import (
     MessageReprocessCommand,
 )
 
-router = APIRouter(prefix="/admin/riskcenter/kafka", tags=["Kafka触发器"])
+router = APIRouter(prefix="/admin/platform/kafka", tags=["Kafka触发器"])
 TriggerQueryDep = Annotated[KafkaTriggerQuery, Query()]
 RouteQueryDep = Annotated[MessageQuery, Query()]
 

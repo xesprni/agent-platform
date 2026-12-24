@@ -10,13 +10,13 @@
 - `ApplicationEvaluationService` 复用 `RunService.accept_evaluation` 和可信路径目标，固定同租户已发布版本。Run、应用归属、显式结果模式、内部预算、固定deadline、派发意图与审计同事务接受。
 - `ApplicationExecutionGuard` 在Worker领取后及外部来源实际借用前复验当前应用、service、未删除且仍有发布版本的策略、接受快照和deadline。`PoolRegistry` 在来源门禁与池名额等待之后、交付资源之前再次检查；拒绝会归还已取得的门禁。
 
-凭证只能访问以下三个业务入口，不能成为 `/admin/riskcenter` 后台、MCP、Agent或人工会话身份：
+凭证只能访问以下三个业务入口，不能成为 `/admin/platform` 后台、MCP、Agent或人工会话身份：
 
 | 方法与路径 | 行为 |
 | --- | --- |
-| `POST /rpc-api/riskcenter/policies/{policy_id}/evaluations` | 仅接受同租户已发布策略，202与Location表示持久接受，幂等重取仍不返回result |
-| `GET /rpc-api/riskcenter/evaluations` | 分页查询本应用正式RULE/ONLINE运行摘要，过滤/计数使用同一租户及归属条件 |
-| `GET /rpc-api/riskcenter/evaluations/{run_id}` | 仅本应用固定归属，返回状态和业务结果，失败只给稳定分类 |
+| `POST /rpc-api/platform/policies/{policy_id}/evaluations` | 仅接受同租户已发布策略，202与Location表示持久接受，幂等重取仍不返回result |
+| `GET /rpc-api/platform/evaluations` | 分页查询本应用正式RULE/ONLINE运行摘要，过滤/计数使用同一租户及归属条件 |
+| `GET /rpc-api/platform/evaluations/{run_id}` | 仅本应用固定归属，返回状态和业务结果，失败只给稳定分类 |
 
 旧 `/oauth/token` 和 `/open/v1` 路径不再登记；应用 `grants`、`budgets`、`policy-options` 的公开管理入口已移除。历史表、JWT结构、scope和有限投影解释器保留，避免改写历史事实。
 

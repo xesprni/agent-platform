@@ -3,7 +3,7 @@ import { z } from "zod";
 import { consoleSessionErrors } from "./generated/accessDefaults";
 export class ApiDefaults {
   static readonly baseUrl =
-    import.meta.env.VITE_API_BASE_URL || "/admin/riskcenter";
+    import.meta.env.VITE_API_BASE_URL || "/admin/platform";
   static readonly pageSize = 25;
   static readonly timeoutMs = 30000;
   static readonly tokenKey = "agent-platform.access-token";

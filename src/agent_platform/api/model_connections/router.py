@@ -20,7 +20,7 @@ from agent_platform.modules.agents.schemas import (
 )
 from agent_platform.modules.policies.schemas import JsonObject
 
-router = APIRouter(prefix="/admin/riskcenter", tags=["Agent 资产"])
+router = APIRouter(prefix="/admin/platform", tags=["Agent 资产"])
 
 
 @router.get("/model-connections/{asset_id}/catalog")

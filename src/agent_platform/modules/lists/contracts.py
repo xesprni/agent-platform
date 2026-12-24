@@ -41,7 +41,7 @@ class ListErrorCode(StrEnum):
 
 
 class ListKind(StrEnum):
-    """名单类型只表达事实，最终风控结论由策略决定。"""
+    """名单类型只表达事实，最终决策结论由策略决定。"""
 
     BLACK = "black"
     WHITE = "white"

@@ -123,7 +123,7 @@ def data_bundle() -> dict:
                 "id": "warehouse",
                 "revision": 1,
                 "kind": "doris",
-                "config": {"host": "warehouse.test", "database": "risk"},
+                "config": {"host": "warehouse.test", "database": "review"},
             }
         },
     }
@@ -216,7 +216,7 @@ async def test_quality_is_not_false_negative(value: dict, expected: str) -> None
     "mutation,code",
     [
         (
-            lambda b: b["graph"]["edges"].append({"source": "result", "target": "risk"}),
+            lambda b: b["graph"]["edges"].append({"source": "result", "target": "review"}),
             "CYCLIC_GRAPH",
         ),
         (
@@ -224,7 +224,7 @@ async def test_quality_is_not_false_negative(value: dict, expected: str) -> None
             "INVALID_BINDING",
         ),
         (
-            lambda b: b["rules"]["risk.json"]["nodes"][1].update({"type": "functionNode"}),
+            lambda b: b["rules"]["review.json"]["nodes"][1].update({"type": "functionNode"}),
             "UNSAFE_RULE_NODE",
         ),
         (
@@ -426,7 +426,7 @@ async def test_rule_executor_protocol_does_not_require_expression_methods() -> N
         plan, {"amount": 120}, execution_context(), MemorySnapshots()
     )
     assert outcome.result == {"decision": "PASS"}
-    assert rules.references == ["risk.json"]
+    assert rules.references == ["review.json"]
     assert outcome.trace[0]["engine_trace"] == {"backend": "test"}
 
 
@@ -518,7 +518,7 @@ async def test_ruleset_inherit_or_map_preceding_output(inherit: bool) -> None:
         }
     plan = PolicyCompiler().compile(PolicyBundle.model_validate(raw))
     expected_sources = {"previous"} if inherit else {"previous", "profile", "payment"}
-    assert set(dict(plan.dependencies)["risk"]) == expected_sources
+    assert set(dict(plan.dependencies)["review"]) == expected_sources
     outcome = await PolicyRunner().evaluate(
         plan, {"amount": 120, "limit": 20, "extra": {"active": True}},
         execution_context(), MemorySnapshots(),

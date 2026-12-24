@@ -5,7 +5,7 @@ import type { components } from "../../api/generated/openapi";
 import type { RequestBody } from "../../api/requests";
 
 export type AgentSteeringInput = RequestBody<
-  "/admin/riskcenter/agent-runs/{run_id}/steering",
+  "/admin/platform/agent-runs/{run_id}/steering",
   "post"
 >;
 export const agentSteeringSchema = z.object({

@@ -110,12 +110,12 @@ async def test_real_pinned_knowledge_lookup_and_revocation(core):
 async def test_http_application_executes_only_workflow_bound_knowledge(application_qa):
     db, settings, client, admin, policy_id = application_qa
     base = await client.post(
-        "/admin/riskcenter/knowledge-bases", headers=admin, json={"name": "HTTP 触发测试知识库"}
+        "/admin/platform/knowledge-bases", headers=admin, json={"name": "HTTP 触发测试知识库"}
     )
     assert base.status_code == 201, base.text
     base_id = base.json()["id"]
     create = await client.post(
-        f"/admin/riskcenter/knowledge-bases/{base_id}/articles",
+        f"/admin/platform/knowledge-bases/{base_id}/articles",
         headers=admin,
         json={
             "question": "如何查看已有工单？",
@@ -125,7 +125,7 @@ async def test_http_application_executes_only_workflow_bound_knowledge(applicati
     )
     assert create.status_code == 201, create.text
     change = await client.post(
-        f"/admin/riskcenter/policies/{policy_id}/changes",
+        f"/admin/platform/policies/{policy_id}/changes",
         headers=admin,
         json={"base_version": 1, "bundle": knowledge_bundle(base_id)},
     )
@@ -133,7 +133,7 @@ async def test_http_application_executes_only_workflow_bound_knowledge(applicati
     change_id = change.json()["id"]
     for operation in ["check", "submit-review", "approve"]:
         response = await client.post(
-            f"/admin/riskcenter/changes/{change_id}/{operation}",
+            f"/admin/platform/changes/{change_id}/{operation}",
             headers=admin,
             json={"expected_revision": 1},
         )
@@ -151,7 +151,7 @@ async def test_http_application_executes_only_workflow_bound_knowledge(applicati
     app, credential = await registered(application_qa)
     trigger, _ = await create_trigger(application_qa, app)
     auth = {"Authorization": f"Bearer {credential['client_secret']}"}
-    directory = await client.get("/admin/riskcenter/knowledge-bases", headers=auth)
+    directory = await client.get("/admin/platform/knowledge-bases", headers=auth)
     assert directory.status_code in {401, 403}
     source = await client.post(
         trigger["endpoint"],

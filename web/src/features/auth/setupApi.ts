@@ -14,7 +14,7 @@ export function readSetupStatus(signal?: AbortSignal) {
 }
 
 export function createAdministrator(
-  command: RequestBody<"/admin/riskcenter/auth/setup", "post">,
+  command: RequestBody<"/admin/platform/auth/setup", "post">,
 ) {
   return authRequest(
     "/auth/setup",

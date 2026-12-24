@@ -162,6 +162,9 @@ else:
         (CliId.CLAUDE, "--bare", "ANTHROPIC_API_KEY"),
         (CliId.GEMINI, "--output-format", "GEMINI_API_KEY"),
         (CliId.OPENCODE, "openai/demo", "OPENAI_API_KEY"),
+        (CliId.QWEN, "--core-tools", "OPENAI_API_KEY"),
+        (CliId.KIMI, "--agent-file", "KIMI_MODEL_API_KEY"),
+        (CliId.CODEBUDDY, "--tools", "CODEBUDDY_API_KEY"),
     ],
 )
 async def test_fixed_entry_argv_and_isolated_environment(cli, expected, key, fake_podman):
@@ -183,7 +186,40 @@ async def test_fixed_entry_argv_and_isolated_environment(cli, expected, key, fak
     )
     for mount in ("/tmp", "/home/agent"):
         assert f"--tmpfs={mount}:rw,nosuid,nodev,noexec,size=128m,mode=1777" in argv
+    for name in PodmanProcess.UNSET_ENV:
+        assert argv.index(f"--unsetenv={name}") < argv.index(f"--env={key}")
+    assert "--unsetenv-all" in argv and "--http-proxy=false" in argv
+    if cli == CliId.QWEN:
+        assert "--disabled-slash-commands" in argv
+        assert argv[argv.index("--core-tools") + 1] == "NoTools"
+        assert "--safe-mode" not in argv and "--allowed-mcp-server-names" in argv
+        assert "--env=OPENAI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1" in argv
+        assert (
+            f"--mount=type=bind,src={PodmanProcess.QWEN_POLICY},dst=/etc/agent-qwen,ro=true" in argv
+        )
+    if cli == CliId.KIMI:
+        assert {
+            "--stdin",
+            "--prompt",
+            "--env=KIMI_MODEL_NAME=demo",
+            "/etc/agent-kimi/answer.md",
+        } <= set(argv)
+        assert "--env=KIMI_MODEL_BASE_URL=https://api.moonshot.cn/v1" in argv
+        assert (
+            f"--mount=type=bind,src={PodmanProcess.KIMI_POLICY},dst=/etc/agent-kimi,ro=true" in argv
+        )
+    if cli == CliId.CODEBUDDY:
+        assert {
+            "--env=CODEBUDDY_INTERNET_ENVIRONMENT=internal",
+            "--strict-mcp-config",
+            "--disallowedTools",
+            "--verbose",
+            "stream-json",
+        } <= set(argv)
+        assert argv[argv.index("--tools") + 1] == ""
+        assert json.loads(argv[argv.index("--mcp-config") + 1]) == {"mcpServers": {}}
     if cli == CliId.GEMINI:
+        assert "--env=GEMINI_CLI_TRUST_WORKSPACE=true" in argv
         assert "--env=GEMINI_CLI_SYSTEM_SETTINGS_PATH=/etc/gemini-cli/settings.json" in argv
         assert (
             f"--mount=type=bind,src={PodmanProcess.GEMINI_POLICY},dst=/etc/gemini-cli,ro=true"
@@ -323,6 +359,9 @@ async def test_missing_gemini_policy_blocks_startup(fake_podman, tmp_path, monke
 @pytest.mark.parametrize(
     ("entry", "mode"),
     [
+        (".", 0o777),
+        ("policies", 0o775),
+        ("policies/deny.toml", 0o664),
         (".", 0o754),
         (".", 0o751),
         ("policies", 0o754),
@@ -334,7 +373,7 @@ async def test_missing_gemini_policy_blocks_startup(fake_podman, tmp_path, monke
 async def test_gemini_policy_requires_container_access(
     fake_podman, tmp_path, monkeypatch, entry, mode
 ):
-    """只在策略副本上撤去 other 读或遍历位，宿主进程仍有读权限。"""
+    """仅在副本撤去读取或遍历位，或加入组、其他用户写权限，宿主进程仍可读。"""
     import shutil
     from unittest.mock import AsyncMock
 
@@ -446,7 +485,7 @@ async def test_directory_does_not_compete_with_connection_check(monkeypatch):
 
 @pytest.mark.parametrize("code", ["CLI_BUSY", "CLI_TIMEOUT", "CLI_RUNTIME", "CLI_VERSION"])
 async def test_directory_error_shared_only_in_flight(monkeypatch, code):
-    """错误只返回给本轮并发调用者，保留已过期的正常快照，下一次立即重试。"""
+    """错误只返回给本轮并发调用者，已过期的正常快照不再复用，下一次立即重试。"""
     from types import SimpleNamespace
     from unittest.mock import Mock
 
@@ -466,17 +505,17 @@ async def test_directory_error_shared_only_in_flight(monkeypatch, code):
 
     runtime = CliRuntime(CliDeployment(releases={CliId.CODEX: [RELEASE]}), process=Mock(run=run))
     expected = await runtime.presets()
-    snapshot, deadline = runtime._preset_cache, runtime._cache_deadline
+    deadline = runtime._preset_cache[CliId.CODEX].deadline
     clock = deadline
     failed = await asyncio.gather(*(runtime.presets() for _ in range(4)))
     assert all(
         next(item for item in page if item.cli == CliId.CODEX).state == CliState.ERROR
         for page in failed
     )
-    assert runtime._preset_cache is snapshot and runtime._cache_deadline == deadline
+    assert CliId.CODEX not in runtime._preset_cache
     assert len(calls) == 2
     recovered = await runtime.presets()
-    assert recovered == expected and runtime._cache_deadline > deadline
+    assert recovered == expected and runtime._preset_cache[CliId.CODEX].deadline > deadline
     assert await runtime.presets() == recovered and len(calls) == 3
 
 
@@ -702,3 +741,108 @@ async def test_connect_checks_current_permissions_after_verify(monkeypatch, miss
     assert process.run.await_count == 2
     operator.assert_awaited_once_with(actor)
     create.assert_not_called()
+
+
+@pytest.mark.parametrize("cancel_source", ["task", "timeout"])
+async def test_podman_cleanup_survives_outer_cancellation(fake_podman, monkeypatch, cancel_source):
+    """真实替身进程已启动 rm 后再次取消，断言两次 wait 均已完成才交还调用方。"""
+    spawn = asyncio.create_subprocess_exec
+    cleaning = asyncio.Event()
+    release = asyncio.Event()
+    started = asyncio.Event()
+    finished = set()
+
+    async def observe(*args, **kwargs):
+        process = await spawn(*args, **kwargs)
+        original = process.wait
+
+        async def wait():
+            if args[1] == "rm":
+                cleaning.set()
+                await release.wait()
+            result = await original()
+            finished.add(args[1])
+            return result
+
+        process.wait = wait
+        return process
+
+    async def blocked(self, process, prompt):
+        started.set()
+        await asyncio.Event().wait()
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", observe)
+    monkeypatch.setattr(PodmanProcess, "_exchange", blocked)
+    invocation = Invocation(
+        adapter=CliRegistry().require(CliId.CODEX),
+        release=RELEASE,
+        model="test",
+        key="temporary-key",
+        prompt=b"timeout",
+        seconds=5,
+    )
+    outer = asyncio.timeout(None)
+
+    async def invoke():
+        async with outer:
+            await PodmanProcess().run(invocation)
+
+    async with asyncio.timeout(4):
+        task = asyncio.create_task(invoke())
+        await started.wait()
+        task.cancel()
+        await cleaning.wait()
+        if cancel_source == "task":
+            task.cancel()
+            await asyncio.sleep(0)
+            task.cancel()
+        else:
+            outer.reschedule(asyncio.get_running_loop().time())
+        await asyncio.sleep(0.03)
+        assert not task.done() and "rm" not in finished
+        release.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    assert finished == {"run", "rm"}
+    assert "rm" in fake_podman.with_suffix(".rm").read_text()
+
+
+@pytest.mark.parametrize("concurrency", [1, 3, 8])
+async def test_directory_bounded_order_and_isolated_recovery(concurrency):
+    from collections import Counter
+
+    class Probe:
+        def __init__(self):
+            self.calls = Counter()
+            self.active = self.peak = 0
+
+        async def run(self, call):
+            cli = call.adapter.cli
+            self.calls[cli] += 1
+            self.active += 1
+            self.peak = max(self.active, self.peak)
+            try:
+                await asyncio.sleep(0)
+                if cli == CliId.KIMI and self.calls[cli] == 1:
+                    raise DomainError("CLI_TIMEOUT", "探测超时", 504)
+                return call.adapter.version_outputs(call.release.version)[0]
+            finally:
+                self.active -= 1
+
+    releases = {
+        adapter.cli: [
+            CliRelease(version=(adapter.supported_versions or ("1.0.0",))[-1], image_id=f"{i:064x}")
+        ]
+        for i, adapter in enumerate(BUILTINS)
+    }
+    process = Probe()
+    runtime = CliRuntime(CliDeployment(releases=releases, concurrency=concurrency), process=process)
+    first = await runtime.presets()
+    assert [row.cli for row in first] == list(releases)
+    assert [row.cli for row in first if row.state != CliState.INSTALLED] == [CliId.KIMI]
+    assert process.peak == min(4, concurrency) and process.active == 0
+    assert all(row.state == CliState.INSTALLED for row in await runtime.presets())
+    assert process.calls == Counter([*releases, CliId.KIMI])
+    runtime.deployment.device_images[CliId.CODEX] = [releases[CliId.CODEX][0].image_id]
+    assert [row.cli for row in await runtime.presets() if row.device_available] == [CliId.CODEX]
+    assert process.calls == Counter([*releases, CliId.KIMI, CliId.CODEX])

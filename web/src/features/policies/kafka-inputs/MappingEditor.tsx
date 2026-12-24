@@ -137,7 +137,7 @@ export function MappingEditor({
           </Button>
         </div>
       )}
-      <Disclosure title="钱包提现订单 PO">
+      <Disclosure title="历史订单 PO">
         <Field
           label="订单站点 siteId"
           help="填写后按 CashierWithdrawOrderPO 接入，只接受此站点。请在空白映射中启用。"

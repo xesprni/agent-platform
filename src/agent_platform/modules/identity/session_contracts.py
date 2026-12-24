@@ -1,5 +1,6 @@
 """会话协议的具名输入输出；秘密不参与对象日志表示。"""
 
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from datetime import datetime
 from enum import StrEnum
@@ -11,6 +12,18 @@ from agent_platform.bootstrap.database import aware
 from agent_platform.modules.identity.schemas import Actor
 
 UtcDatetime = Annotated[datetime, AfterValidator(aware)]
+
+
+@dataclass(frozen=True, slots=True)
+class SessionRevocation:
+    """仅从加锁的身份及会话构造。会话为空表示撤销此账号的全部会话。"""
+
+    tenant_id: str
+    operator: int
+    session_id: str | None = field(repr=False)
+
+
+RevocationHandler = Callable[[SessionRevocation], Awaitable[None]]
 
 
 class AuthLimits:
