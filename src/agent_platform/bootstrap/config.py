@@ -1,6 +1,7 @@
 """类型化运行配置；密钥由部署环境注入，不写入数据库或版本快照。"""
 
-from typing import Final, Self
+from pathlib import Path
+from typing import Final, Literal, Self
 from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, field_validator, model_validator
@@ -46,6 +47,18 @@ class Settings(MigrationOptions):
     model_config = SettingsConfigDict(
         env_prefix="AGENT_PLATFORM_", env_file=".env", extra="ignore", hide_input_in_errors=True
     )
+    log_dir: Path = Path("var/logs")
+    log_max_bytes: int = Field(default=20 << 20, ge=1024, le=1 << 30)
+    log_backup_count: int = Field(default=10, ge=1, le=99)
+    log_level: Literal["DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"] = "INFO"
+    update_server_url: str = ""
+    update_signing_public_key: str = ""
+    update_allowed_image_prefixes: tuple[str, ...] = ()
+    update_test_private_ips: tuple[str, ...] = ()
+    update_executor_socket: Path | None = None
+    update_executor_token: SecretStr | None = Field(default=None, repr=False, min_length=32)
+    update_timeout_seconds: float = Field(default=10, gt=0, le=30)
+
     database_engine: DatabaseEngine = DatabaseEngine.MYSQL
     database_driver: str | None = None
     state_statement_timeout_seconds: int = Field(default=30, ge=1, le=600)

@@ -11,10 +11,12 @@ from starlette.routing import Mount
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
+from agent_platform.bootstrap.file_logging import configure_logging
 from agent_platform.bootstrap.runtime import Runtime
 from agent_platform.entrypoints.mcp.auth import PlatformTokenVerifier
 from agent_platform.entrypoints.mcp.config import MCPSettings
 from agent_platform.entrypoints.mcp.tools import MCPRuleTools
+from agent_platform.modules.diagnostics.logs import LogRole
 from agent_platform.modules.identity.schemas import Permission
 from agent_platform.orchestration.policy_runner import PolicyRunner
 from agent_platform.shared.branding import ProductBrand
@@ -87,6 +89,7 @@ def create_app() -> Starlette:
     @asynccontextmanager
     async def lifespan(app: Starlette) -> AsyncGenerator[None, None]:
         runtime.start_metrics()
+        configure_logging(settings, LogRole.MCP)
         try:
             await database.prepare()
             async with endpoint.lifespan():

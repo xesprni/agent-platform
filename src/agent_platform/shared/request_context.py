@@ -11,4 +11,8 @@ def write_event(
     logger: logging.Logger, event: str, fields: dict[str, str | int | float | None]
 ) -> None:
     """只序列化调用方允许清单的安全字段，不接收异常正文或任意业务对象。"""
-    logger.info(json.dumps({"event": event, **fields}, ensure_ascii=False, separators=(",", ":")))
+    payload = {"event": event, **fields}
+    logger.info(
+        json.dumps(payload, ensure_ascii=False, separators=(",", ":")),
+        extra={"platform_event": payload},
+    )

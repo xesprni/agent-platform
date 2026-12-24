@@ -1,0 +1,27 @@
+# Linux 示例。安装目录由管理员维护，宿主账号单独授权 Docker 与批准的项目。
+[Unit]
+Description=Agent Platform 宿主更新执行器
+Requires=docker.service
+After=docker.service
+
+[Service]
+Type=simple
+User=platform-updater
+Group=agent-update
+SupplementaryGroups=docker
+WorkingDirectory=/opt/agent-platform
+EnvironmentFile=/etc/agent-updater.env
+RuntimeDirectory=agent-updater
+RuntimeDirectoryMode=0750
+RuntimeDirectoryPreserve=yes
+UMask=0077
+ExecStart=/opt/agent-platform/.venv/bin/python -m deploy.updater
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ReadWritePaths=/srv/agent-platform /run/agent-updater
+
+[Install]
+WantedBy=multi-user.target

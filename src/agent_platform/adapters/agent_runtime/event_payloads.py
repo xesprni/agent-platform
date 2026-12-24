@@ -14,6 +14,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, Tool
 from pydantic import JsonValue
 
 from agent_platform.modules.policies.schemas import JsonObject
+from agent_platform.shared.credential_text import redact_credential_text
 from agent_platform.shared.json import canonical_json
 
 
@@ -35,11 +36,7 @@ class EventPayloadLimits:
         "reasoning", "reasoningcontent", "reasoningdetails", "thinking", "signature",
     })
     PRIVATE_BLOCKS: Final = frozenset({"reasoning", "thinking", "redacted_thinking"})
-    AUTH_TEXT: Final = re.compile(r"(?i)\b(Bearer|Basic)\s+[^\s\"'<>]+")
-    KEY_TEXT: Final = re.compile(
-        r"(?i)(\b(?:api[_-]?key|password|passwd|access[_-]?token|secret)[\"']?\s*[:=]\s*)"
-        r"(?:\"(?:\\.|[^\"\\])*(?:\"|$)|'(?:\\.|[^'\\])*(?:'|$)|[^\s,;]+)"
-    )
+
 
 
 @dataclass
@@ -59,8 +56,7 @@ class _Projection:
             return value if math.isfinite(value) else None
         if isinstance(value, str):
             # 先脱敏再裁剪，避免留下被裁断的认证串前缀。
-            clean = EventPayloadLimits.AUTH_TEXT.sub(r"\1 [REDACTED]", value)
-            clean = EventPayloadLimits.KEY_TEXT.sub(r"\1[REDACTED]", clean)
+            clean = redact_credential_text(value)
             self.redacted |= clean != value
             self.truncated |= len(clean) > EventPayloadLimits.MAX_STRING
             prefix = clean[:EventPayloadLimits.MAX_STRING]

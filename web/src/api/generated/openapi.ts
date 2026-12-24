@@ -2140,6 +2140,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/platform/diagnostics/logs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Logs
+     * @description 列出授权目录的当前及历史角色日志。
+     */
+    get: operations["list_logs_admin_platform_diagnostics_logs_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/diagnostics/logs/download": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Download Log
+     * @description 打开后才构造文件名响应头，不重开用户可替换的路径。
+     */
+    get: operations["download_log_admin_platform_diagnostics_logs_download_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/diagnostics/logs/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Search Logs
+     * @description 按字节游标从新向旧检索。
+     */
+    get: operations["search_logs_admin_platform_diagnostics_logs_search_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/platform/evaluations": {
     parameters: {
       query?: never;
@@ -4136,6 +4196,70 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/platform/system/updates/apply": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Apply Update
+     * @description 清单复验后再次锁定会话、提交批准审计，再发送一次指令。回执丢失只能核验。
+     */
+    post: operations["apply_update_admin_platform_system_updates_apply_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/system/updates/check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Check Update
+     * @description 用户显式请求才检查更新。
+     */
+    get: operations["check_update_admin_platform_system_updates_check_get"];
+    put?: never;
+    /**
+     * Check Update
+     * @description 用户显式请求才检查更新。
+     */
+    post: operations["check_update_admin_platform_system_updates_check_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/system/updates/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Update Status
+     * @description 只查询本机进度，不访问发布站。
+     */
+    get: operations["update_status_admin_platform_system_updates_status_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/platform/workflow-triggers": {
     parameters: {
       query?: never;
@@ -4682,6 +4806,8 @@ export interface components {
       pending_approval?: components["schemas"]["PendingAgentApproval"] | null;
       /** Profile Revision */
       profile_revision: number;
+      /** Request Trace Id */
+      request_trace_id?: string | null;
       /** Result */
       result: {
         [key: string]: components["schemas"]["JsonValue"];
@@ -4950,6 +5076,21 @@ export interface components {
       scopes: components["schemas"]["ApplicationScope"][];
       /** Service Identity Id */
       service_identity_id: string;
+    };
+    /**
+     * ApplyUpdate
+     * @description 人机确认时绑定版本、完整摘要以及检查时的执行器代号。
+     */
+    ApplyUpdate: {
+      /** Digest */
+      digest: string;
+      /**
+       * Generation
+       * Format: uuid
+       */
+      generation: string;
+      /** Version */
+      version: string;
     };
     /**
      * AuthMode
@@ -7729,6 +7870,16 @@ export interface components {
       verification_url?: components["schemas"]["VerificationUrl"] | null;
     };
     /**
+     * LogPage
+     * @description 最新记录在前，空页也可能有后续检索窗口。
+     */
+    LogPage: {
+      /** Before */
+      before: number | null;
+      /** Lines */
+      lines: string[];
+    };
+    /**
      * ManualTriggerCommand
      * @description 手动补跑独立幂等标识；显式时间窗必须完整并带原因。
      */
@@ -8551,6 +8702,20 @@ export interface components {
       | "security.manage"
       | "security.audit.read";
     /**
+     * Phase
+     * @description 执行器持久化的唯一更新状态集合。
+     * @enum {string}
+     */
+    Phase:
+      | "idle"
+      | "checking"
+      | "pulling"
+      | "restarting"
+      | "verifying"
+      | "succeeded"
+      | "rolled_back"
+      | "failed";
+    /**
      * PolicyResponse
      * @description 策略目录与当前发布指针。
      */
@@ -8651,6 +8816,30 @@ export interface components {
       routes: components["schemas"]["PreviewMessageRoute"][];
       /** Sample */
       sample: string;
+    };
+    /**
+     * Progress
+     * @description 每次受理更换代号。执行器不可达时 API 返回空进度，避免误报空闲。
+     */
+    Progress: {
+      /**
+       * Events
+       * @default []
+       */
+      events?: string[];
+      /**
+       * Generation
+       * Format: uuid
+       */
+      generation: string;
+      /**
+       * Manual Recovery
+       * @default false
+       */
+      manual_recovery?: boolean;
+      phase: components["schemas"]["Phase"];
+      /** Target */
+      target?: string | null;
     };
     /**
      * PromptExample
@@ -8826,6 +9015,29 @@ export interface components {
       expected_revision: number;
       /** Reason */
       reason: string;
+    };
+    /**
+     * Release
+     * @description 签名覆盖所有字段。日期使用 ISO 8601 日历日期。
+     */
+    Release: {
+      /** Changelog */
+      changelog: string;
+      /**
+       * Database Backward Compatible
+       * @constant
+       */
+      database_backward_compatible: true;
+      /** Image */
+      image: string;
+      /** Minimum Version */
+      minimum_version: string;
+      /** Published */
+      published: string;
+      /** Security Required */
+      security_required: boolean;
+      /** Version */
+      version: string;
     };
     /**
      * ReplayCommand
@@ -10418,6 +10630,22 @@ export interface components {
       /** Name */
       name?: string | null;
     };
+    /**
+     * UpdateCheck
+     * @description 仅返回已验签且兼容的发布内容。
+     */
+    UpdateCheck: {
+      /** Available */
+      available: boolean;
+      /** Current */
+      current: string;
+      /** Executor Configured */
+      executor_configured: boolean;
+      progress: components["schemas"]["Progress"] | null;
+      release: components["schemas"]["Release"];
+      /** Server Configured */
+      server_configured: boolean;
+    };
     /** UpdateDestinationCommand */
     UpdateDestinationCommand: {
       configuration: components["schemas"]["DestinationConfiguration"];
@@ -10656,6 +10884,19 @@ export interface components {
       expected_revision: number;
       /** Files */
       files?: components["schemas"]["SkillTextFile"][];
+    };
+    /**
+     * UpdateStatus
+     * @description 允许离线查看配置，进度缺失表示状态未知。
+     */
+    UpdateStatus: {
+      /** Current */
+      current: string;
+      /** Executor Configured */
+      executor_configured: boolean;
+      progress: components["schemas"]["Progress"] | null;
+      /** Server Configured */
+      server_configured: boolean;
     };
     /**
      * UpdateWorkflowTrigger
@@ -15194,6 +15435,91 @@ export interface operations {
       };
     };
   };
+  list_logs_admin_platform_diagnostics_logs_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": string[];
+        };
+      };
+    };
+  };
+  download_log_admin_platform_diagnostics_logs_download_get: {
+    parameters: {
+      query: {
+        file: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  search_logs_admin_platform_diagnostics_logs_search_get: {
+    parameters: {
+      query: {
+        before?: number | null;
+        file: string;
+        keyword?: string | null;
+        level?: ("DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL") | null;
+        limit?: number;
+        trace_id?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LogPage"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   evaluations_admin_platform_evaluations_get: {
     parameters: {
       query: {
@@ -19371,6 +19697,99 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["SystemComponentStatus"];
+        };
+      };
+    };
+  };
+  apply_update_admin_platform_system_updates_apply_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApplyUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Progress"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  check_update_admin_platform_system_updates_check_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UpdateCheck"];
+        };
+      };
+    };
+  };
+  check_update_admin_platform_system_updates_check_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UpdateCheck"];
+        };
+      };
+    };
+  };
+  update_status_admin_platform_system_updates_status_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UpdateStatus"];
         };
       };
     };

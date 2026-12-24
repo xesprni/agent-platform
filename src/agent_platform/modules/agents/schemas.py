@@ -554,6 +554,7 @@ class AgentRunDetail(StrictModel):
     writer_stopped: bool
     result: JsonObject | None
     error: JsonObject | None
+    request_trace_id: str | None = None
     pending_approval: PendingAgentApproval | None = None
 
 

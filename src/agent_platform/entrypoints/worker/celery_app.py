@@ -16,12 +16,14 @@ from agent_platform.adapters.valkey_cluster import ValkeyBrokerTransport
 from agent_platform.bootstrap.broker import BrokerOptions, TaskQueue
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
+from agent_platform.bootstrap.file_logging import configure_logging
 from agent_platform.bootstrap.valkey import ValkeyClusterConfig
 from agent_platform.entrypoints.worker.beat import BeatDefaults, DistributedBeatScheduler
 from agent_platform.entrypoints.worker.consumer_health import register_consumer_health
 from agent_platform.entrypoints.worker.dispatch import ControlDispatcher
 from agent_platform.entrypoints.worker.execution import ProcessWorker, WorkerExecutor
 from agent_platform.modules.agents.conversations import ConversationService
+from agent_platform.modules.diagnostics.logs import LogRole
 from agent_platform.modules.runs.queue_metrics import QueueSamplingOptions, RunQueueSampler
 from agent_platform.modules.runs.service import RunService
 from agent_platform.modules.schedules.service import ScheduleService
@@ -109,6 +111,18 @@ async def _prepare_database() -> None:
         await database.prepare()
     finally:
         await database.close()
+
+
+@signals.worker_init.connect
+def configure_worker_logs(**kwargs: object) -> None:
+    """在 prefork 前装配，文件锁在各子进程每次写入时独立获取。"""
+    configure_logging(settings, LogRole.WORKER)
+
+
+@signals.beat_init.connect
+def configure_beat_logs(**kwargs: object) -> None:
+    """调度器与执行进程使用不同的日志文件。"""
+    configure_logging(settings, LogRole.BEAT)
 
 
 @signals.worker_init.connect

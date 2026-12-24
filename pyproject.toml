@@ -1,6 +1,6 @@
 [project]
 name = "agent-platform"
-version = "0.1.0"
+version = "1.0.1"
 description = "Agent Platform"
 requires-python = ">=3.12,<3.13"
 dependencies = [
@@ -67,6 +67,7 @@ ignore = ["E501"]
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
 testpaths = ["tests"]
+pythonpath = ["."]
 markers = ["integration: 需要真实 MySQL/Redis 的集成验证", "doris: 需要实际 Doris 的验证"]
 [tool.mypy]
 plugins = ["pydantic.mypy"]

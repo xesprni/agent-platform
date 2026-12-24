@@ -5,17 +5,20 @@ import logging
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
+from agent_platform.bootstrap.file_logging import configure_logging
 from agent_platform.bootstrap.runtime import Runtime
 from agent_platform.entrypoints.async_role import run_role
 from agent_platform.entrypoints.runtime_health import Role, RolePhase, RuntimeHealth
 from agent_platform.modules.deliveries.service import DeliveryService
 from agent_platform.modules.deliveries.worker import DeliveryWorker, DeliveryWorkerSettings
+from agent_platform.modules.diagnostics.logs import LogRole
 
 
 async def serve() -> None:
     """单循环复用连接，宿主取消后关闭池；数据库错误不丢失权威待处理事实。"""
     settings, options = Settings(), DeliveryWorkerSettings()
     database = Database(settings)
+    configure_logging(settings, LogRole.DELIVERY)
     runtime = Runtime(database, settings)
     worker = DeliveryWorker(DeliveryService(database), runtime.pools, settings=options)
     slots = asyncio.Semaphore(options.concurrency)
