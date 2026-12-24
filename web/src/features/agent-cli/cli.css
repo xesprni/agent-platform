@@ -64,3 +64,29 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.cli-badge {
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: var(--font-label);
+  padding: 2px 8px;
+  display: inline-block;
+}
+.cli-steps {
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.cli-steps ol {
+  padding-left: var(--space-5);
+}
+.cli-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+.cli-code code {
+  font-size: 1.25rem;
+  letter-spacing: 0.08em;
+}

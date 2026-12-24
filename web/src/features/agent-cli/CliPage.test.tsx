@@ -26,6 +26,9 @@ vi.mock("../auth/AuthProvider", () => ({
 
 const preset: Preset = {
   name: "Codex",
+  auth_modes: ["api_key", "device_code"],
+  device_available: true,
+  login_hint: "请使用本人的官方账号",
   connectable: true,
   cli: "codex",
   version: "1.9.1",
@@ -37,6 +40,8 @@ const preset: Preset = {
 };
 const saved: Connection = {
   id: "connection",
+  device_available: true,
+  auth_mode: "api_key",
   name: "分析",
   cli: "codex",
   model_id: "gpt",
@@ -323,10 +328,12 @@ it("确认更新在 409 时只展示一处错误，打开停用不残留日志�
 it("停用和启用等待新修订，刷新期间禁重复操作并显示明确反馈", async () => {
   const disabled = { ...saved, enabled: false, revision: 2 };
   const enabled = { ...saved, revision: 3 };
-  const toggle = vi
-    .spyOn(cliApi, "toggle")
-    .mockResolvedValueOnce(disabled)
-    .mockResolvedValueOnce(enabled);
+  const toggle = vi.spyOn(cliApi, "toggle").mockResolvedValueOnce(disabled);
+  const rotate = vi.spyOn(cliApi, "rotate").mockResolvedValueOnce({
+    ...result,
+    connection: enabled,
+    guidance: "分析 已启用",
+  });
   const user = load();
   await user.click(await screen.findByRole("button", { name: "停用" }));
   expect(
@@ -350,9 +357,15 @@ it("停用和启用等待新修订，刷新期间禁重复操作并显示明确�
     screen.getByRole("alertdialog").querySelector(".danger-icon"),
   ).toBeNull();
   await user.click(screen.getByRole("button", { name: "确认启用" }));
+  await user.type(await screen.findByLabelText("API Key"), "replacement");
+  await user.click(screen.getByRole("button", { name: "验证并保存" }));
   expect(await screen.findByText(/v1.9.1 · r3/)).toBeVisible();
-  expect(screen.getByText("分析 已启用")).toBeInTheDocument();
-  expect(toggle.mock.calls.map(([item]) => item.revision)).toEqual([1, 2]);
+  expect(screen.getAllByText("分析 已启用").length).toBeGreaterThan(0);
+  expect(toggle).toHaveBeenCalledOnce();
+  expect(rotate).toHaveBeenCalledOnce();
+  expect(
+    [...toggle.mock.calls, ...rotate.mock.calls].map(([item]) => item.revision),
+  ).toEqual([1, 2]);
 });
 
 it("升级已提交但刷新失败时保留旧表，重试只读取列表并恢复提示", async () => {
@@ -455,4 +468,121 @@ it("卸载取消在途升级且不自动重发", async () => {
   cleanup();
   expect(upgrade.mock.calls[0][0].signal.aborted).toBe(true);
   expect(upgrade).toHaveBeenCalledTimes(1);
+});
+
+const waiting = {
+  phase: "waiting",
+  login_id: "a".repeat(32),
+  remaining_seconds: 480,
+  user_code: "DEMO-ONLY",
+  verification_url: "https://auth.openai.com/codex/device",
+  guidance: "请在官方页面授权",
+} as const;
+
+async function openDevice() {
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "快速接入" }));
+  await user.click(screen.getByLabelText("认证方式"));
+  await user.click(
+    await screen.findByRole("option", { name: "官方账号 · 设备码" }),
+  );
+  expect(screen.queryByLabelText("API Key")).toBeNull();
+  await user.click(screen.getByRole("button", { name: "发起登录" }));
+  return user;
+}
+
+it("只接受契约中的官方地址、用户码和状态字段", async () => {
+  const { loginView } = await import("./api");
+  expect(loginView.safeParse(waiting).success).toBe(true);
+  for (const fields of [
+    { verification_url: waiting.verification_url + "?next=other" },
+    {
+      verification_url:
+        "https://auth.openai.com@malicious.example/codex/device",
+    },
+    { phase: "verifying" },
+    { user_code: "other" },
+    { session: "private" },
+  ])
+    expect(loginView.safeParse({ ...waiting, ...fields }).success).toBe(false);
+});
+
+it("在新窗口打开官方地址，复制后取消并回收登录", async () => {
+  vi.spyOn(cliApi, "begin").mockResolvedValue(waiting);
+  const cancel = vi.spyOn(cliApi, "cancel").mockResolvedValue(null);
+  const user = await openDevice();
+  const link = await screen.findByRole("link", { name: "打开官方授权页" });
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link).toHaveAttribute("rel", "noopener noreferrer");
+  expect(link).toHaveAttribute("href", waiting.verification_url);
+  await user.click(screen.getByRole("button", { name: "复制设备码" }));
+  expect(await navigator.clipboard.readText()).toBe(waiting.user_code);
+  await user.keyboard("{Escape}");
+  await waitFor(() => expect(cancel).toHaveBeenCalledWith(waiting.login_id));
+});
+
+it("轮询通过后只提交一次并打开私有草稿", async () => {
+  vi.spyOn(cliApi, "begin").mockResolvedValue(waiting);
+  const poll = vi
+    .spyOn(cliApi, "poll")
+    .mockResolvedValue({
+      ...waiting,
+      phase: "ready",
+      user_code: null,
+      verification_url: null,
+    });
+  const finish = vi
+    .spyOn(cliApi, "finish")
+    .mockResolvedValue({ ...result, profile_id: "new-agent" });
+  await openDevice();
+  expect(
+    await screen.findByRole(
+      "link",
+      { name: "打开 Agent 草稿" },
+      { timeout: 3500 },
+    ),
+  ).toHaveAttribute("href", "/agents/new-agent/edit");
+  expect(poll).toHaveBeenCalledOnce();
+  expect(finish).toHaveBeenCalledOnce();
+});
+
+it("续登绑定已有修订，超时后重试不会提交旧结果", async () => {
+  vi.mocked(cliApi.connections).mockResolvedValue({
+    items: [{ ...saved, auth_mode: "device_code" }],
+    total: 1,
+  });
+  const begin = vi
+    .spyOn(cliApi, "begin")
+    .mockResolvedValueOnce({ ...waiting, remaining_seconds: 0 })
+    .mockResolvedValue(waiting);
+  const cancel = vi.spyOn(cliApi, "cancel").mockResolvedValue(null);
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "续登或切换" }));
+  await user.click(screen.getByRole("button", { name: "发起登录" }));
+  await user.click(await screen.findByRole("button", { name: "重新登录" }));
+  expect(begin).toHaveBeenCalledWith({
+    connection_id: saved.id,
+    expected_revision: saved.revision,
+  });
+  expect(begin).toHaveBeenCalledTimes(2);
+  expect(await screen.findByText(waiting.user_code)).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "取消登录" }));
+  await waitFor(() => expect(cancel).toHaveBeenCalledTimes(2));
+});
+
+it("卸载后收到发起回执也会回收，不再轮询", async () => {
+  let complete: (value: typeof waiting) => void = () => {};
+  vi.spyOn(cliApi, "begin").mockImplementation(
+    () =>
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+  );
+  const cancel = vi.spyOn(cliApi, "cancel").mockResolvedValue(null);
+  const poll = vi.spyOn(cliApi, "poll");
+  await openDevice();
+  cleanup();
+  complete(waiting);
+  await waitFor(() => expect(cancel).toHaveBeenCalledOnce());
+  expect(poll).not.toHaveBeenCalled();
 });

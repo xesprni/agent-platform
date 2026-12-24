@@ -1,6 +1,11 @@
 /** cookie 会话协调：同标签 single-flight，跨标签 Web Locks 串行轮换，不传播秘密。 */
 import { z } from "zod";
-import { ApiDefaults, api, type RequestOptions } from "../../api/client";
+import {
+  ApiDefaults,
+  ApiError,
+  api,
+  type RequestOptions,
+} from "../../api/client";
 import { completeSchema, type LoginComplete } from "./contracts";
 let csrfToken = "";
 let refreshFlight: Promise<LoginComplete> | undefined;
@@ -31,15 +36,21 @@ export function acceptSession(
   api.setToken(value.access_token, preserveIdentity);
   csrfToken = value.csrf_token ?? "";
 }
-export async function csrf(): Promise<string> {
+export async function csrf(forRefresh = false): Promise<string> {
   if (csrfToken) return csrfToken;
   const started = epoch;
   const value = await api.request(
     "/auth/csrf",
-    z.object({ csrf_token: z.string() }),
+    z.object({
+      csrf_token: z.string(),
+      has_refresh_cookie: z.boolean().optional(),
+    }),
     { anonymous: true },
   );
   if (started !== epoch) throw new DOMException("身份已变化", "AbortError");
+  // 旧后端没有提示字段，继续走原有轮换流程。新访客没有 Cookie 时无需发送无效请求。
+  if (forRefresh && value.has_refresh_cookie === false)
+    throw new ApiError(401, "UNAUTHENTICATED", "请登录管理台");
   csrfToken = value.csrf_token;
   return csrfToken;
 }
@@ -53,7 +64,7 @@ async function sendAuthRequest<T>(
     throw new DOMException("身份已变化", "AbortError");
   // 同一个锁内重读当前cookie绑定值，不能依赖另一标签页刷新前缓存的CSRF。
   csrfToken = "";
-  const token = await csrf();
+  const token = await csrf(path === "/auth/refresh");
   if (expectedEpoch !== epoch)
     throw new DOMException("身份已变化", "AbortError");
   return api.request(path, schema, {

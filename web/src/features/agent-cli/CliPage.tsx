@@ -138,7 +138,11 @@ function Directory({ editable }: { editable: boolean }) {
                   {item.executable}
                   {item.version && ` · ${item.version}`}
                 </code>
-                <small>{item.guidance}</small>
+                <small>
+                  {item.device_available && item.state === "installed"
+                    ? "API Key · 官方设备码"
+                    : item.guidance}
+                </small>
                 {item.connectable ? (
                   <Button
                     disabled={
@@ -180,6 +184,7 @@ function Directory({ editable }: { editable: boolean }) {
               <ConnectionRow
                 key={`${item.id}:${item.revision}:${epoch}`}
                 item={item}
+                preset={presets.data?.find((preset) => preset.cli === item.cli)}
                 locked={saved.loading || Boolean(saved.error)}
                 initialHealth={
                   receipt?.connection.id === item.id &&

@@ -15,9 +15,13 @@ export type Connection = Schema["CliConnection"];
 export type Health = Schema["CliHealth"];
 export type Receipt = Schema["CliReceipt"];
 export type Check = Schema["CliCheck"];
+export type Login = Schema["LoginView"];
+export type LoginRequest = Schema["LoginRequest"];
+export type AuthMode = Schema["AuthMode"];
 export type Connect = Schema["CliConnect"];
 
 class CliLimits {
+  static readonly logins = "/agent-cli/logins";
   static readonly root = "/agent-cli/connections";
   static readonly timeoutMs = 150000;
   static readonly streamBytes = 32768;
@@ -35,6 +39,9 @@ const preset = health.extend({
   model_id: z.string().nullable(),
   credential: z.string().nullable(),
   connectable: z.boolean(),
+  auth_modes: z.array(z.enum(cliConstraints.modes)),
+  login_hint: z.string(),
+  device_available: z.boolean(),
   model_hint: z.string().nullish(),
   version: z.string().nullable(),
 }) satisfies z.ZodType<Preset>;
@@ -46,7 +53,26 @@ const connection = z.object({
   model_id: z.string(),
   revision: z.number().int().positive(),
   enabled: z.boolean(),
+  auth_mode: z.enum(cliConstraints.modes),
+  device_available: z.boolean(),
 }) satisfies z.ZodType<Connection>;
+export const loginView = z
+  .strictObject({
+    login_id: z.string().regex(/^[a-f0-9]{32}$/),
+    phase: z.enum(cliConstraints.phases),
+    guidance: z.string(),
+    remaining_seconds: z.number().int().min(0).max(600),
+    verification_url: z.literal(cliConstraints.verificationUrl).nullish(),
+    user_code: z
+      .string()
+      .regex(new RegExp(cliConstraints.codePattern))
+      .nullish(),
+  })
+  .refine((view) =>
+    view.phase === "waiting"
+      ? Boolean(view.user_code && view.verification_url)
+      : !view.user_code && !view.verification_url,
+  ) satisfies z.ZodType<Login>;
 const receipt = health.extend({
   connection,
   profile_id: z.string().nullable(),
@@ -160,7 +186,29 @@ async function upgrade({
   }
 }
 
+function loginPath(id: string) {
+  return `${CliLimits.logins}/${encodeURIComponent(id)}`;
+}
+
 export const cliApi = {
+  begin: (body: LoginRequest) =>
+    api.request(CliLimits.logins, loginView, { method: "POST", body }),
+  poll: (id: string, signal: AbortSignal) =>
+    api.request(loginPath(id), loginView, { signal }),
+  cancel: (id: string) =>
+    api.request(loginPath(id), z.null(), { method: "DELETE" }),
+  finish: (id: string, signal: AbortSignal) =>
+    api.request(`${loginPath(id)}/finish`, receipt, { method: "POST", signal }),
+  rotate: (item: Connection, api_key: string, signal: AbortSignal) =>
+    api.request(endpoint(item, "api-key"), receipt, {
+      method: "POST",
+      body: {
+        api_key,
+        expected_revision: item.revision,
+      } satisfies Schema["CliRotateKey"],
+      signal,
+      timeoutMs: CliLimits.timeoutMs,
+    }),
   presets: (signal: AbortSignal) =>
     api.request("/agent-cli/presets", z.array(preset), {
       signal,
