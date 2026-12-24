@@ -25,8 +25,16 @@ export function KnowledgeBindings({
   return (
     <>
       <p>
-        选中后开放目录、检索和分层阅读。发布固定库范围，文档内容随索引更新。
+        最多绑定 {SpaceLimits.bindings} 个知识库，已选 {ids.length}{" "}
+        个。选中后开放目录、检索和分层阅读。发布固定库范围，文档内容随索引更新。
       </p>
+      {disabled && <p>当前配置只读，无法更改绑定。</p>}
+      {ids.length >= SpaceLimits.bindings && (
+        <p role="status">已达绑定上限，请先取消其他绑定。</p>
+      )}
+      {spaces.data?.items.some((item) => !item.enabled) && (
+        <p>停用库不能新增绑定，已绑定项可取消。</p>
+      )}
       {spaces.loading && <Loading loading />}
       {spaces.error && <p role="alert">{spaces.error}</p>}
       {spaces.data?.items.map((space) => (
@@ -43,17 +51,19 @@ export function KnowledgeBindings({
         />
       ))}
       {spaces.data?.total === 0 && <p>请先在知识库管理中新建知识库。</p>}
-      {ids
-        .filter((id) => !spaces.data?.items.some((item) => item.id === id))
-        .map((id) => (
-          <ChoiceRow
-            key={id}
-            label={`已绑定，当前页不可见 · ${id}`}
-            checked
-            disabled={disabled}
-            onChange={() => change(id, false)}
-          />
-        ))}
+      {!spaces.loading &&
+        !spaces.error &&
+        ids
+          .filter((id) => !spaces.data?.items.some((item) => item.id === id))
+          .map((id) => (
+            <ChoiceRow
+              key={id}
+              label={`已绑定，当前页不可见 · ${id}`}
+              checked
+              disabled={disabled}
+              onChange={() => change(id, false)}
+            />
+          ))}
       <div className="actions">
         {page > 0 && <Button onClick={() => setPage(page - 1)}>上一页</Button>}
         {(page + 1) * SpaceLimits.page < (spaces.data?.total ?? 0) && (

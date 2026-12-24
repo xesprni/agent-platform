@@ -8,13 +8,31 @@ import {
   Loading,
   PageHeader,
 } from "../../components/ui";
-import { useRequest } from "../../hooks/useRequest";
+import { ApiError } from "../../api/client";
+import { reloadConfirmedState, useRequest } from "../../hooks/useRequest";
 import { useAuth } from "../auth/AuthProvider";
 import { SpaceBrowser } from "./SpaceBrowser";
 import { SpaceEditor } from "./SpaceEditor";
 import { spaceApi, SpaceLimits, type Space } from "./spaceApi";
 import "./workspace.css";
 
+const actions = {
+  toggle: {
+    title: "更改知识库状态",
+    label: "确认更改",
+    message: "启停立即影响已发布 Agent 的访问权限。",
+  },
+  delete: {
+    title: "删除知识库",
+    label: "确认删除",
+    message: "撤销所有 Agent 访问并永久删除远端文档。服务离线时将先撤权。",
+  },
+  cleanup: {
+    title: "重试远端清理",
+    label: "确认清理",
+    message: "此库已撤权，将再次尝试永久删除远端文档。",
+  },
+};
 export default function KnowledgeWorkspace() {
   const { can } = useAuth();
   if (!can("read")) return <p role="status">当前账号无知识库读取权限。</p>;
@@ -25,12 +43,19 @@ function Workspace({ writable }: { writable: boolean }) {
   const health = useRequest(spaceApi.health);
   const [page, setPage] = useState(0);
   const catalog = useRequest(
-    useCallback((signal: AbortSignal) => spaceApi.spaces(page, signal), [page]),
+    useCallback(
+      (signal: AbortSignal) => spaceApi.spaces(page, signal, writable),
+      [page, writable],
+    ),
   );
   const [selection, setSelection] = useState("");
   const [creating, setCreating] = useState(false);
-  const [confirmation, setConfirmation] = useState<"delete" | "toggle">();
-  const spaces = catalog.data?.items;
+  const [confirmation, setConfirmation] = useState<keyof typeof actions>();
+  const [notice, setNotice] = useState("");
+  const [changing, setChanging] = useState(false);
+  const action = actions[confirmation ?? "toggle"];
+  const spaces =
+    catalog.loading || catalog.error ? undefined : catalog.data?.items;
   const current = spaces?.find((item) => item.id === selection) ?? spaces?.[0];
   const ready = health.data?.status === "ready";
   function created(space: Space) {
@@ -44,15 +69,42 @@ function Workspace({ writable }: { writable: boolean }) {
     catalog.reload();
   }
   async function confirm(space: Space) {
-    if (confirmation === "delete") {
-      await spaceApi.remove(space);
-      setSelection("");
-      if (spaces?.length === 1 && page > 0) {
-        setPage(page - 1);
-        return;
+    if (!confirmation) return;
+    setNotice("");
+    setChanging(true);
+    try {
+      let recovery = "";
+      try {
+        if (confirmation === "toggle") await spaceApi.toggle(space);
+        else if (confirmation === "cleanup") await spaceApi.cleanup(space);
+        else await spaceApi.remove(space);
+      } catch (cause) {
+        if (cause instanceof ApiError && cause.code === "KNOWLEDGE_CLEANUP")
+          recovery = "知识库已撤权，远端待清理。请在服务恢复后重试清理。";
+        else if (
+          cause instanceof ApiError &&
+          cause.status === 409 &&
+          cause.code === "REVISION_CONFLICT"
+        )
+          recovery = "修订冲突，已刷新最新修订。请核对后再操作。";
+        else recovery = "操作结果未确认，请核对最新目录。";
       }
-    } else await spaceApi.toggle(space);
-    catalog.reload();
+      setConfirmation(undefined);
+      // 服务状态可能在确认期间改变。撤权失败提示与恢复清理后均重新探测。
+      if (confirmation === "cleanup" || recovery) health.reload();
+      try {
+        await reloadConfirmedState(catalog.reloadAsync);
+        if (!recovery && confirmation !== "toggle") {
+          setSelection("");
+          if (spaces?.length === 1 && page > 0) setPage(page - 1);
+        }
+        setNotice(recovery);
+      } catch {
+        setNotice("目录刷新失败，请重新检查连接并核对状态，勿重复提交。");
+      }
+    } finally {
+      setChanging(false);
+    }
   }
   return (
     <div className="ov-workspace">
@@ -66,13 +118,13 @@ function Workspace({ writable }: { writable: boolean }) {
                 : health.data?.message || health.error}
             </span>
             <IconButton label="重新检查连接" onClick={refresh} variant="quiet">
-              <RefreshCw size={16} />
+              <RefreshCw size={16} aria-hidden="true" />
             </IconButton>
             {writable && (
               <Button
                 variant="primary"
                 disabled={!ready}
-                icon={<Plus size={15} />}
+                icon={<Plus size={15} aria-hidden="true" />}
                 onClick={() => setCreating(true)}
               >
                 新建知识库
@@ -93,6 +145,7 @@ function Workspace({ writable }: { writable: boolean }) {
           </p>
         </section>
       )}
+      {notice && <p role="alert">{notice}</p>}
       {catalog.error && <p role="alert">{catalog.error}</p>}
       <div className="ov-grid">
         <section className="ov-spaces" aria-label="知识库列表">
@@ -107,12 +160,14 @@ function Workspace({ writable }: { writable: boolean }) {
               variant="quiet"
               key={space.id}
               aria-pressed={current?.id === space.id}
-              icon={<BookOpen size={16} />}
+              icon={<BookOpen size={16} aria-hidden="true" />}
               onClick={() => setSelection(space.id)}
             >
               <span>
                 {space.name}
-                {!space.enabled && "（已停用）"}
+                {space.cleanup_state
+                  ? "（待清理）"
+                  : !space.enabled && "（已停用）"}
               </span>
             </Button>
           ))}
@@ -139,42 +194,64 @@ function Workspace({ writable }: { writable: boolean }) {
               )}
               {writable && (
                 <div className="ov-toolbar ov-actions">
-                  <Button
-                    variant="quiet"
-                    onClick={() => setConfirmation("toggle")}
-                  >
-                    {current.enabled ? "停用" : "启用"}
-                  </Button>
-                  <Button
-                    variant="quiet"
-                    disabled={!ready}
-                    icon={<Trash2 size={14} />}
-                    onClick={() => setConfirmation("delete")}
-                  >
-                    删除库
-                  </Button>
+                  {current.cleanup_state ? (
+                    <Button
+                      variant="quiet"
+                      onClick={() => setConfirmation("cleanup")}
+                    >
+                      重试清理
+                    </Button>
+                  ) : (
+                    <>
+                      <Button
+                        variant="quiet"
+                        onClick={() => setConfirmation("toggle")}
+                      >
+                        {current.enabled ? "停用" : "启用"}
+                      </Button>
+                      <Button
+                        variant="quiet"
+                        icon={<Trash2 size={14} aria-hidden="true" />}
+                        onClick={() => setConfirmation("delete")}
+                      >
+                        删除库
+                      </Button>
+                    </>
+                  )}
                 </div>
               )}
               <ConfirmationDialog
                 open={Boolean(confirmation)}
-                contextKey={current.id + current.revision}
+                contextKey={`${current.id}:${current.revision}:${confirmation}`}
+                tone={confirmation === "toggle" ? "primary" : "danger"}
                 onClose={() => setConfirmation(undefined)}
-                title={
-                  confirmation === "delete" ? "删除知识库" : "更改知识库状态"
+                title={action.title}
+                confirmLabel={action.label}
+                description={
+                  <span
+                    className={
+                      confirmation === "toggle" ? undefined : "ov-danger"
+                    }
+                  >
+                    「{current.name}」修订 {current.revision}。{action.message}
+                  </span>
                 }
-                confirmLabel={
-                  confirmation === "delete" ? "确认删除" : "确认更改"
-                }
-                description={`「${current.name}」修订 ${current.revision}。${confirmation === "delete" ? "撤销所有 Agent 访问并永久删除远端文档。" : "启停立即影响已发布 Agent 的访问权限。"}`}
                 onConfirm={() => confirm(current)}
               />
             </>
           )}
         </section>
-        {current && ready && current.enabled && (
-          <SpaceBrowser space={current} key={current.id} writable={writable} />
+        {current && !changing && ready && current.enabled && (
+          <SpaceBrowser
+            space={current}
+            key={current.id + ":" + current.revision}
+            writable={writable}
+          />
         )}
-        {current && !current.enabled && (
+        {current?.cleanup_state && (
+          <p className="ov-hint">此库已撤权，远端文档待清理。</p>
+        )}
+        {current && !current.enabled && !current.cleanup_state && (
           <p className="ov-hint">此库已停用，启用后可查看文档。</p>
         )}
         {ready && spaces?.length === 0 && (

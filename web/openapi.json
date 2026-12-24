@@ -1793,6 +1793,16 @@
         "title": "CheckRequirements",
         "type": "object"
       },
+      "CleanupState": {
+        "description": "只对已撤权且不可恢复的空间记录远端清理进度。",
+        "enum": [
+          "pending",
+          "failed",
+          "cleaned"
+        ],
+        "title": "CleanupState",
+        "type": "string"
+      },
       "CliCheck": {
         "additionalProperties": false,
         "description": "检查只执行无网络的版本探测。",
@@ -13141,6 +13151,8 @@
           },
           "knowledge_base_ids": {
             "items": {
+              "maxLength": 36,
+              "minLength": 1,
               "type": "string"
             },
             "maxItems": 10,
@@ -13905,6 +13917,16 @@
         "additionalProperties": false,
         "description": "平台授权目录项，根 URI 永远由平台推导。",
         "properties": {
+          "cleanup_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CleanupState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "description": {
             "default": "",
             "maxLength": 2000,
@@ -27169,6 +27191,16 @@
               "title": "Limit",
               "type": "integer"
             }
+          },
+          {
+            "in": "query",
+            "name": "include_cleanup",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Cleanup",
+              "type": "boolean"
+            }
           }
         ],
         "responses": {
@@ -27489,6 +27521,54 @@
           }
         ],
         "summary": "Browse",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/cleanup": {
+      "post": {
+        "description": "幂等清理已撤权知识库，未撤权的库不能调用。",
+        "operationId": "retry_cleanup_admin_platform_knowledge_bases_spaces__base_id__cleanup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retry Cleanup",
         "tags": [
           "知识库"
         ]

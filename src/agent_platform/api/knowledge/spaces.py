@@ -48,10 +48,16 @@ async def health(actor: ActorDep, service: Service) -> Health:
 
 @router.get("")
 async def list_spaces(
-    actor: ActorDep, service: Service, offset: Offset = 0, limit: Limit = 25
+    actor: ActorDep,
+    service: Service,
+    offset: Offset = 0,
+    limit: Limit = 25,
+    include_cleanup: bool = False,
 ) -> Spaces:
     """当前租户知识空间分页。"""
-    return await service.list_spaces(actor, offset=offset, limit=limit)
+    return await service.list_spaces(
+        actor, offset=offset, limit=limit, include_cleanup=include_cleanup
+    )
 
 
 @router.post("", status_code=201)
@@ -78,6 +84,12 @@ async def delete_space(
 ) -> Space:
     """整库撤权并删除。"""
     return await service.delete(actor, base_id, command)
+
+
+@router.post("/{base_id}/cleanup")
+async def retry_cleanup(actor: ActorDep, service: Service, base_id: str) -> Space:
+    """幂等清理已撤权知识库，未撤权的库不能调用。"""
+    return await service.retry_cleanup(actor, base_id)
 
 
 @router.post("/{base_id}/browse")

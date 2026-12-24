@@ -1,5 +1,6 @@
 """知识库目录与旧版 Workflow 问答修订的兼容契约。"""
 
+from enum import StrEnum
 from typing import Annotated
 
 from pydantic import Field, StringConstraints
@@ -76,12 +77,21 @@ class Search(StrictModel):
     revision: int | None = Field(default=None, ge=1)
 
 
+class CleanupState(StrEnum):
+    """只对已撤权且不可恢复的空间记录远端清理进度。"""
+
+    PENDING = "pending"
+    FAILED = "failed"
+    CLEANED = "cleaned"
+
+
 class Space(CreateBase):
     """平台授权目录项，根 URI 永远由平台推导。"""
 
     id: str
     revision: int
     root: str
+    cleanup_state: CleanupState | None = None
 
 
 class Spaces(StrictModel):

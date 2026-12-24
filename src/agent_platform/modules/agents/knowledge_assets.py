@@ -2,7 +2,7 @@
 
 from typing import Final
 
-from sqlalchemy import Select, func, select
+from sqlalchemy import Select, and_, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.database import utcnow
@@ -12,6 +12,7 @@ from agent_platform.modules.audit.service import AuditEvent, record_audit
 from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.modules.knowledge.resources import Library
 from agent_platform.modules.knowledge.schemas import (
+    CleanupState,
     CreateBase,
     ExpectedRevision,
     Space,
@@ -55,13 +56,14 @@ class SpaceCatalog:
         return Library(tenant_id=actor.tenant_id, actor_id=actor.id, base_id=identifier)
 
     @classmethod
-    def _info(cls, actor: Actor, asset: AgentAsset) -> Space:
+    def _info(cls, actor: Actor, asset: AgentAsset, cleanup: CleanupState | None = None) -> Space:
         return Space(
             id=asset.uid,
             revision=asset.revision,
             name=asset.name,
             description=asset.description,
             enabled=asset.enabled,
+            cleanup_state=cleanup,
             root=cls._library(actor, asset.uid).root,
         )
 
@@ -93,23 +95,63 @@ class SpaceCatalog:
         library = self._library(actor, asset.uid)
         return library
 
-    async def list_spaces(self, actor: Actor, *, offset: int, limit: int) -> Spaces:
-        """只读平台目录，避免为每个空间单独探测上游。"""
-        actor.require(Permission.READ)
-        query = self._scope(actor)
-        total = await self._session.scalar(query.with_only_columns(func.count(AgentAsset.id)))
-        rows = await self._session.scalars(
-            query.order_by(AgentAsset.id.desc()).limit(limit).offset(offset)
+    @staticmethod
+    def _with_revision() -> Select[tuple[AgentAsset, AgentAssetRevision]]:
+        return select(AgentAsset, AgentAssetRevision).join(
+            AgentAssetRevision,
+            and_(
+                AgentAssetRevision.asset_id == AgentAsset.id,
+                AgentAssetRevision.revision == AgentAsset.revision,
+            ),
         )
-        return Spaces(items=[self._info(actor, row) for row in rows], total=total or 0)
+
+    async def list_spaces(
+        self, actor: Actor, *, offset: int, limit: int, include_cleanup: bool = False
+    ) -> Spaces:
+        """普通目录不展示已撤权资源，管理员可按页查看待清理项。"""
+        actor.require(Permission.READ)
+        if include_cleanup:
+            actor.require(Permission.CONNECTION_MANAGE)
+            state = AgentAssetRevision.config["cleanup_state"].as_string()
+            query = self._with_revision().where(
+                AgentAsset.tenant_id == actor.tenant_id,
+                AgentAsset.kind == KIND,
+                or_(
+                    AgentAsset.deleted_at.is_(None),
+                    state.in_([CleanupState.PENDING, CleanupState.FAILED]),
+                ),
+            )
+            total = await self._session.scalar(query.with_only_columns(func.count(AgentAsset.id)))
+            rows = await self._session.execute(
+                query.order_by(AgentAsset.id.desc()).limit(limit).offset(offset)
+            )
+            return Spaces(
+                items=[
+                    self._info(
+                        actor,
+                        asset,
+                        CleanupState(rev.config["cleanup_state"]) if asset.deleted_at else None,
+                    )
+                    for asset, rev in rows
+                ],
+                total=total or 0,
+            )
+        active = self._scope(actor)
+        total = await self._session.scalar(active.with_only_columns(func.count(AgentAsset.id)))
+        assets = await self._session.scalars(
+            active.order_by(AgentAsset.id.desc()).limit(limit).offset(offset)
+        )
+        return Spaces(items=[self._info(actor, row) for row in assets], total=total or 0)
 
     async def detail(self, actor: Actor, identifier: str) -> Space:
         """管理员也可查看停用空间的元信息。"""
         return self._info(actor, await self._asset(actor, identifier))
 
-    async def _save(self, actor: Actor, asset: AgentAsset, action: str) -> Space:
+    async def _save(
+        self, actor: Actor, asset: AgentAsset, action: str, *, cleanup: CleanupState | None = None
+    ) -> Space:
         asset.revision += 1
-        info = self._info(actor, asset)
+        info = self._info(actor, asset, cleanup)
         config = info.model_dump(mode="json")
         self._session.add(
             AgentAssetRevision(
@@ -157,4 +199,44 @@ class SpaceCatalog:
         asset = await self._checked(actor, identifier, command)
         asset.enabled = False
         asset.deleted_at = utcnow()
-        return await self._save(actor, asset, "knowledge.space.revoke")
+        return await self._save(
+            actor, asset, "knowledge.space.revoke", cleanup=CleanupState.PENDING
+        )
+
+    async def _revoked(self, actor: Actor, identifier: str) -> tuple[AgentAsset, CleanupState]:
+        actor.require(Permission.CONNECTION_MANAGE)
+        row = (
+            await self._session.execute(
+                self._with_revision()
+                .where(
+                    AgentAsset.tenant_id == actor.tenant_id,
+                    AgentAsset.kind == KIND,
+                    AgentAsset.uid == parse_public_uid(identifier),
+                    AgentAsset.deleted_at.is_not(None),
+                    AgentAsset.enabled.is_(False),
+                )
+                .execution_options(populate_existing=True)
+                .with_for_update()
+            )
+        ).one_or_none()
+        if row is None or row[1].config.get("cleanup_state") not in tuple(CleanupState):
+            raise DomainError("KNOWLEDGE_NOT_FOUND", "不存在可清理的已撤权知识库", 404)
+        return row[0], CleanupState(row[1].config["cleanup_state"])
+
+    async def cleanup_target(self, actor: Actor, identifier: str) -> Space:
+        """仅加载已撤权的固定根，重试不能重新启用或认领其他目录。"""
+        asset, state = await self._revoked(actor, identifier)
+        return self._info(actor, asset, state)
+
+    async def finish_cleanup(self, actor: Actor, identifier: str, *, removed: bool) -> Space:
+        """按当前状态锁定提交。并发成功仅审计一次，较晚的失败不得倒退已清理状态。"""
+        asset, state = await self._revoked(actor, identifier)
+        if state == CleanupState.CLEANED:
+            return self._info(actor, asset, state)
+        if removed:
+            return await self._save(
+                actor, asset, "knowledge.space.removed", cleanup=CleanupState.CLEANED
+            )
+        return await self._save(
+            actor, asset, "knowledge.space.cleanup_failed", cleanup=CleanupState.FAILED
+        )

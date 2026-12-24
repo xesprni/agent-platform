@@ -58,12 +58,14 @@ export function SpaceBrowser({ space, writable }: Props) {
     setEditor(undefined);
     setMessage(notice);
     enter(folder);
-    refresh();
+    if (page === 0) directory.reload();
+    setVersion((value) => value + 1);
   }
   function removed() {
     setMessage("资源已删除，索引可能仍在更新。");
     enter(space.root);
-    refresh();
+    if (folder === space.root && page === 0) directory.reload();
+    setVersion((value) => value + 1);
   }
   return (
     <>
@@ -71,18 +73,18 @@ export function SpaceBrowser({ space, writable }: Props) {
         <header className="ov-toolbar">
           <h2>目录与文档</h2>
           <IconButton label="刷新目录" variant="quiet" onClick={refresh}>
-            <RefreshCw size={15} />
+            <RefreshCw size={15} aria-hidden="true" />
           </IconButton>
           {writable && (
             <>
               <Button
-                icon={<Upload size={15} />}
+                icon={<Upload size={15} aria-hidden="true" />}
                 onClick={() => setEditor("upload")}
               >
                 上传
               </Button>
               <Button
-                icon={<Plus size={15} />}
+                icon={<Plus size={15} aria-hidden="true" />}
                 onClick={() => setEditor("write")}
               >
                 新建文档
@@ -103,7 +105,7 @@ export function SpaceBrowser({ space, writable }: Props) {
               variant="quiet"
               onClick={() => enter(folder.slice(0, folder.lastIndexOf("/")))}
             >
-              <ArrowUp size={15} />
+              <ArrowUp size={15} aria-hidden="true" />
             </IconButton>
           )}
           <Button
@@ -120,7 +122,7 @@ export function SpaceBrowser({ space, writable }: Props) {
               setTree(!tree);
               setPage(0);
             }}
-            icon={<FolderTree size={15} />}
+            icon={<FolderTree size={15} aria-hidden="true" />}
           >
             目录树
           </Button>
@@ -149,9 +151,9 @@ export function SpaceBrowser({ space, writable }: Props) {
                   onClick={() => setSelected(item.uri)}
                   icon={
                     item.directory ? (
-                      <Folder size={16} />
+                      <Folder size={16} aria-hidden="true" />
                     ) : (
-                      <FileText size={16} />
+                      <FileText size={16} aria-hidden="true" />
                     )
                   }
                 >
@@ -164,7 +166,7 @@ export function SpaceBrowser({ space, writable }: Props) {
                     variant="quiet"
                     onClick={() => enter(item.uri)}
                   >
-                    <ChevronRight size={16} />
+                    <ChevronRight size={16} aria-hidden="true" />
                   </IconButton>
                 )}
               </li>

@@ -33,7 +33,7 @@
 .ov-hint,
 .ov-uri,
 .ov-list small {
-  font-size: var(--font-size-label, 12px);
+  font-size: var(--font-label);
   color: var(--muted);
 }
 .ov-status[data-ready="true"] {
@@ -47,7 +47,7 @@
   margin: var(--space-3) 0;
 }
 .ov-uri {
-  font-family: var(--font-mono);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   margin-bottom: var(--space-3);
 }
 .ov-toolbar,
@@ -67,7 +67,7 @@
   min-width: 0;
 }
 .ov-workspace h2 {
-  font-size: var(--font-size-title, 16px);
+  font-size: var(--font-title);
   font-weight: 650;
 }
 .ov-actions {
@@ -111,7 +111,8 @@
   margin-left: auto;
 }
 .ov-workspace button[aria-pressed="true"] {
-  background: var(--selected-surface);
+  background: var(--accent-subtle);
+  border-color: var(--accent-border);
   color: var(--accent-foreground);
 }
 .ov-search {
@@ -180,4 +181,9 @@
   .ov-search > :first-child {
     grid-column: 1/-1;
   }
+}
+
+.confirmation-overlay .overlay-surface:has(.ov-danger) {
+  border: 1px solid var(--danger);
+  overflow-wrap: anywhere;
 }

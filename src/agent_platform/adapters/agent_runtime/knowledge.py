@@ -1,7 +1,7 @@
 """只读知识工具。发布快照限定最大范围，当前生效修订和资源状态可进一步撤权。"""
 
+import asyncio
 import json
-from enum import StrEnum
 from typing import Final
 
 from langchain_core.tools import BaseTool, StructuredTool
@@ -9,6 +9,7 @@ from pydantic import Field, JsonValue, ValidationError
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from agent_platform.adapters.agent_runtime.budget import AgentBudget
 from agent_platform.bootstrap.database import Database
 from agent_platform.bootstrap.identifiers import parse_public_uid
 from agent_platform.modules.agents.config_loader import AgentConfigLoader
@@ -22,23 +23,18 @@ from agent_platform.modules.knowledge.resources import (
     Browse,
     Find,
     KnowledgeLimits,
+    Library,
     ReadLayer,
     ResourceStore,
 )
-from agent_platform.modules.knowledge.spaces import SpaceService
+from agent_platform.modules.knowledge.resources import (
+    KnowledgeTool as KnowledgeTool,
+)
 from agent_platform.modules.runs.schemas import RunClaim
 from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.input_validation import InputValidation
 from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject
-
-
-class KnowledgeTool(StrEnum):
-    """SDK 目录名称也用于脱敏事件识别。"""
-
-    BROWSE = "knowledge_browse"
-    SEARCH = "knowledge_search"
-    READ = "knowledge_read"
 
 
 class _Browse(Browse):
@@ -71,7 +67,27 @@ def bounded_result(payload: JsonObject) -> JsonObject:
             used += _size(item) + (len(", ") if index else 0)
             if used > maximum:
                 result["truncated"] = True
-                if "has_more" in result:
+                if not trimmed and isinstance(item, dict):
+                    # 超大首项保留定位信息，按实际 JSON 字节预算缩短文本，至少能继续翻页。
+                    compact = dict(item)
+                    fields = ("abstract", "overview", "snippet", "text")
+                    lower, upper = 0, maximum
+                    while lower < upper:
+                        middle = (lower + upper + 1) // 2
+                        for key in fields:
+                            value = item.get(key)
+                            if isinstance(value, str):
+                                compact[key] = value[:middle]
+                        if _size({**result, "items": [compact]}) <= maximum:
+                            lower = middle
+                        else:
+                            upper = middle - 1
+                    for key in fields:
+                        value = item.get(key)
+                        if isinstance(value, str):
+                            compact[key] = value[:lower]
+                    trimmed.append(compact)
+                if "has_more" in result and len(trimmed) < len(items):
                     result["has_more"] = True
                 break
             trimmed.append(item)
@@ -182,6 +198,22 @@ class KnowledgeTools:
         await require_spaces(session, actor, [base_id])
         return actor
 
+    async def _read(self, library: Library, query: _Find | _Browse | _Read) -> JsonObject:
+        """使用前置事务已确认的库，不另开会话重复查库，结束时仍须复验。"""
+        remaining = AgentBudget.remaining(self._claim.context.deadline)
+        if remaining is not None and remaining <= 0:
+            raise DomainError("AGENT_TIME_BUDGET", "Agent 活动时间预算耗尽", 409)
+        try:
+            async with asyncio.timeout(remaining):
+                if isinstance(query, _Find):
+                    hits = await self._store.search(library, query, summaries=True)
+                    return {"items": [hit.model_dump(mode="json") for hit in hits]}
+                if isinstance(query, _Browse):
+                    return (await self._store.browse(library, query)).model_dump(mode="json")
+                return (await self._store.read(library, query)).model_dump(mode="json")
+        except TimeoutError:
+            raise DomainError("AGENT_TIME_BUDGET", "Agent 活动时间预算耗尽", 409) from None
+
     async def execute(self, name: KnowledgeTool, arguments: JsonObject) -> JsonObject:
         """无写入、无命中缓存。复验后只记录库、工具、运行及截断状态。"""
         AgentExecutionPolicy.require(self._claim, name, external=True)
@@ -194,16 +226,15 @@ class KnowledgeTools:
             raise DomainError("KNOWLEDGE_SCOPE", "知识库不在运行快照内", 403)
         async with self._database.sessions.begin() as session:
             actor = await self._authorize(session, base_id)
-        async with self._database.sessions() as session:
-            service = SpaceService(session, self._store)
-            if isinstance(query, _Find):
-                hits = await service.search(actor, base_id, query, summaries=True)
-                result: JsonObject = {"items": [hit.model_dump(mode="json") for hit in hits]}
-            elif isinstance(query, _Browse):
-                result = (await service.browse(actor, base_id, query)).model_dump(mode="json")
-            else:
-                result = (await service.read(actor, base_id, query)).model_dump(mode="json")
-        output = bounded_result(result)
+        library = Library(tenant_id=actor.tenant_id, actor_id=actor.id, base_id=base_id)
+        try:
+            output = bounded_result(await self._read(library, query))
+        except DomainError as error:
+            # 错误也可能变成工具反馈，撤权、租约失效时不能继续模型会话。
+            if error.code in KnowledgeTool.recoverable_codes():
+                async with self._database.sessions.begin() as session:
+                    await self._authorize(session, base_id)
+            raise
         async with self._database.sessions.begin() as session:
             actor = await self._authorize(session, base_id)
             record_audit(

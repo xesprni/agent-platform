@@ -60,11 +60,18 @@ export function ResourceSearch({ space, choose }: Props) {
           type="submit"
           disabled={!input.trim()}
           loading={Boolean(question) && results.loading}
-          icon={<Search size={14} />}
+          icon={<Search size={14} aria-hidden="true" />}
         >
           检索
         </Button>
       </form>
+      <span className="sr-only" aria-live="polite" aria-atomic="true">
+        {question &&
+          (results.loading
+            ? "正在检索"
+            : results.error ||
+              "检索完成，共 " + (results.data?.length ?? 0) + " 条结果")}
+      </span>
       {question && (
         <section aria-label="命中结果" className="ov-results">
           <header className="ov-toolbar">

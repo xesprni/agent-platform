@@ -174,7 +174,7 @@ class ModelGateway:
         if not isinstance(managed, (BudgetedChatOpenAI, BudgetedChatAnthropic, BudgetedCliChat)):
             raise DomainError("AGENT_CONFIG_INCOMPLETE", "模型请求适配器装配失败", 409)
         managed.configure_attempts(ModelAttemptController(budget=budget, selection=self.config.model,
-            deadline=self.claim.context.deadline, build_model=build, emit=emit, window=self.window(), purpose=purpose))
+            deadline=self.claim.context.deadline, protect_knowledge=bool(self.config.tools.knowledge_base_ids), build_model=build, emit=emit, window=self.window(), purpose=purpose))
         return managed
 
     async def _pin_model_endpoint(self) -> None:
@@ -402,9 +402,10 @@ class GuardedExecution(AgentMiddleware):
         bound = (len(canonical_json(payload).encode()) + skills_bound
                  + RuntimeLimits.MESSAGE_ENVELOPE_TOKENS * (len(request.messages) + 2))
         reservation = await self.budget.reserve_model(bound)
+        private = bool(self.gateway.config.tools.knowledge_base_ids) or any(name in KnowledgeTool for name in self.allowed_tools)
         await self.conversations.append_event(self.claim, "model.attempt.started", {
             "call_index": reservation.call_index, "reserved_tokens": reservation.tokens,
-            "input": EventPayloadSnapshot.capture(payload)})
+            "input": EventPayloadSnapshot.capture(payload, private=private)})
         try:
             model = await self.gateway.model(self.budget)
             response = await handler(request.override(tools=tools, model=model))
@@ -416,7 +417,7 @@ class GuardedExecution(AgentMiddleware):
         actual = sum(item["total_tokens"] for item in usages if item is not None) if usages and all(usages) else None
         await self.budget.settle_model(reservation, actual)
         await self.conversations.append_event(self.claim, "model.attempt.completed", {
-            "call_index": reservation.call_index, "output": EventPayloadSnapshot.capture(response.result)})
+            "call_index": reservation.call_index, "output": EventPayloadSnapshot.capture(response.result, private=private)})
         return response
 
     @staticmethod

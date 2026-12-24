@@ -23,8 +23,22 @@ class KnowledgeLimits:
     PAGE: Final = 50
     HITS: Final = 10
     TOOL_BYTES: Final = 16 * 1024
+    SUMMARY: Final = 2048
     SNIPPET: Final = 300
     SUFFIXES: Final = (".md", ".txt", ".markdown")
+
+
+class KnowledgeTool(StrEnum):
+    """SDK 目录名称也用于脱敏事件识别。"""
+
+    BROWSE = "knowledge_browse"
+    SEARCH = "knowledge_search"
+    READ = "knowledge_read"
+
+    @staticmethod
+    def recoverable_codes() -> frozenset[str]:
+        """只读资源查找中，模型可以安全修正的输入或目标错误。"""
+        return frozenset({"KNOWLEDGE_PATH", "OPENVIKING_MISSING", "OPENVIKING_INVALID"})
 
 
 class Layer(StrEnum):
@@ -44,15 +58,18 @@ def account_for(tenant_id: str) -> str:
 
 def valid_segment(name: str) -> bool:
     """不进行 URL 解码，拒绝占位符、隐藏索引、保留域、兼容字符及不可见分隔。"""
-    return (
-        bool(name)
-        and len(name.encode()) <= KnowledgeLimits.SEGMENT_BYTES
-        and name == name.strip(" .")
-        and ".." not in name
-        and name.casefold() not in {"user", "agent", "session", "resources", "temp"}
-        and re.fullmatch(r"[\w .()（）-]+", name) is not None
-        and re.fullmatch(r"[\w .()-]+", unicodedata.normalize("NFKC", name)) is not None
-    )
+    normalized = unicodedata.normalize("NFKC", name)
+    for segment in (name, normalized):
+        if (
+            not segment
+            or len(segment.encode()) > KnowledgeLimits.SEGMENT_BYTES
+            or segment != segment.strip(" .")
+            or ".." in segment
+            or segment.casefold() in {"user", "agent", "session", "resources", "temp"}
+            or not re.fullmatch(r"[\w .()（）-]+", segment)
+        ):
+            return False
+    return True
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -118,9 +135,13 @@ class Document(StrictModel):
         if (
             not value.strip()
             or len(value.encode()) > KnowledgeLimits.DOCUMENT_BYTES
-            or re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|!\[|<\s*img\b", value, re.I)
+            or re.search(
+                r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]|!\[|<\s*(?:img|svg|iframe|picture|object|embed)\b|\bdata\s*:",
+                value,
+                re.I,
+            )
         ):
-            raise ValueError("请提供 256 KiB 内的纯文本，不支持内嵌图片")
+            raise ValueError("请提供 256 KiB 内的纯文本，不支持内嵌资源或 data URI")
         return value
 
 

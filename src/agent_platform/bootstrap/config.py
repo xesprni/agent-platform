@@ -1,7 +1,6 @@
 """类型化运行配置；密钥由部署环境注入，不写入数据库或版本快照。"""
 
 import re
-from ipaddress import IPv4Address
 from typing import Final, Literal, Self
 from urllib.parse import urlsplit
 
@@ -13,6 +12,8 @@ from agent_platform.modules.agent_cli.contracts import CliDeployment
 from agent_platform.modules.agents.grafana_mcp import GrafanaMCP
 from agent_platform.modules.identity.constants import SecurityDefaults
 from agent_platform.shared.branding import DeploymentEnvironment
+from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.network import validate_literal_host
 
 
 class AgentStreamDefaults:
@@ -129,10 +130,13 @@ class Settings(MigrationOptions):
     agent_mcp_timeout_max_seconds: int = Field(default=120, ge=1, le=120)
     openviking_url: str | None = None
     openviking_api_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
+    openviking_trusted_key: SecretStr | None = Field(default=None, repr=False, exclude=True)
     openviking_tenant_keys: dict[str, SecretStr] = Field(default_factory=dict, repr=False, exclude=True)
     openviking_auth_mode: Literal["api_key", "trusted"] = "api_key"
     openviking_timeout_seconds: float = Field(default=30, ge=1, le=120)
-    openviking_max_connections: int = Field(default=8, ge=1, le=64)
+    openviking_max_connections: int = Field(default=24, ge=2, le=64)
+    openviking_write_concurrency: int = Field(default=6, ge=1, le=63)
+    openviking_identity_ttl_seconds: float = Field(default=5, ge=0, le=10)
     openviking_response_bytes: int = Field(default=2 * 1024 * 1024, ge=1024, le=8 * 1024 * 1024)
 
     @field_validator("openviking_url")
@@ -147,13 +151,42 @@ class Settings(MigrationOptions):
                 or any(not label or label.startswith("-") or label.endswith("-") for label in host.split("."))
                 or url.port == 0 or (url.scheme == "http" and host not in LocalConsole.HOSTS)):
             raise ValueError("OpenViking 仅接受 HTTPS 服务源或回环 HTTP 服务源")
-        if re.fullmatch(r"(?:0x[0-9a-f]+|[0-9]+)(?:\.(?:0x[0-9a-f]+|[0-9]+)){0,3}", host):
-            address = IPv4Address(host)
-            if address.is_unspecified or address.is_multicast or address.is_link_local or address.is_reserved:
-                raise ValueError("OpenViking 不允许特殊用途目标地址")
-        if host == "metadata.google.internal" or len(host) > 253 or any(len(label) > 63 for label in host.split(".")):
+        if host in {"metadata", "metadata.google.internal", "metadata.google", "instance-data",
+                    "instance-data.ec2.internal", "metadata.azure.internal", "metadata.aws.internal",
+                    "metadata.tencentyun.com", "metadata.aliyun.com", "100.100.100.200"}:
+            raise ValueError("OpenViking 不允许元数据主机")
+        if len(host) > 253 or any(len(label) > 63 for label in host.split(".")):
             raise ValueError("无效的 OpenViking 主机名")
+        if host not in LocalConsole.HOSTS:
+            try:
+                validate_literal_host(host)
+            except DomainError:
+                raise ValueError("OpenViking 不允许特殊用途目标地址") from None
         return value.rstrip("/")
+
+    @field_validator("openviking_api_key", "openviking_trusted_key", mode="before")
+    @classmethod
+    def empty_knowledge_secret(cls, value: object) -> object:
+        """环境模板留空表示未配置，不裁剪凭据中的非法空白。"""
+        return None if value == "" else value
+
+    @model_validator(mode="after")
+    def knowledge_credentials(self) -> Self:
+        """两种身份不得混用。允许未配置以展示引导，任何已提供的凭据均须有效。"""
+        direct = self.openviking_api_key
+        trusted = self.openviking_trusted_key
+        keys = self.openviking_tenant_keys
+        if self.openviking_auth_mode == "trusted":
+            if direct is not None or keys:
+                raise ValueError("trusted 仅可配置独立的 OpenViking 受信凭据")
+        elif trusted is not None or (direct is not None and keys):
+            raise ValueError("api_key 仅可配置单一用户密钥或按租户映射的密钥")
+        if any(not tenant.strip() for tenant in keys) or any(
+            key is not None and not re.fullmatch(r"[!-~]{8,2048}", key.get_secret_value())
+            for key in (trusted, direct, *keys.values())
+        ):
+            raise ValueError("OpenViking 租户不能为空，凭据须为 8 至 2048 个非空白可打印 ASCII 字符")
+        return self
 
     grafana_mcp_url: str | None = Field(default=None)
     grafana_mcp_token: SecretStr | None = Field(default=None, repr=False, exclude=True)

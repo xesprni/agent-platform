@@ -2996,6 +2996,26 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/platform/knowledge-bases/spaces/{base_id}/cleanup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Retry Cleanup
+     * @description 幂等清理已撤权知识库，未撤权的库不能调用。
+     */
+    post: operations["retry_cleanup_admin_platform_knowledge_bases_spaces__base_id__cleanup_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/platform/knowledge-bases/spaces/{base_id}/content": {
     parameters: {
       query?: never;
@@ -5298,6 +5318,12 @@ export interface components {
        */
       minimum_replay_samples?: number;
     };
+    /**
+     * CleanupState
+     * @description 只对已撤权且不可恢复的空间记录远端清理进度。
+     * @enum {string}
+     */
+    CleanupState: "pending" | "failed" | "cleaned";
     /**
      * CliCheck
      * @description 检查只执行无网络的版本探测。
@@ -10376,6 +10402,7 @@ export interface components {
      * @description 平台授权目录项，根 URI 永远由平台推导。
      */
     Space: {
+      cleanup_state?: components["schemas"]["CleanupState"] | null;
       /**
        * Description
        * @default
@@ -17237,6 +17264,7 @@ export interface operations {
   list_spaces_admin_platform_knowledge_bases_spaces_get: {
     parameters: {
       query?: {
+        include_cleanup?: boolean;
         limit?: number;
         offset?: number;
       };
@@ -17422,6 +17450,37 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Listing"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  retry_cleanup_admin_platform_knowledge_bases_spaces__base_id__cleanup_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        base_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Space"];
         };
       };
       /** @description Validation Error */

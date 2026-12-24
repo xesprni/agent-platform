@@ -1,5 +1,5 @@
 """Agent 八页签配置契约；草稿可不完整，发布和运行执行完整校验。"""
-from typing import Final, Literal
+from typing import Annotated, Final, Literal
 
 from pydantic import Field, field_validator, model_validator
 
@@ -54,6 +54,7 @@ class AgentCreationDefaults:
 class AgentToolLimits:
     """固定配置的工具容量；不改变单次运行的调用预算。"""
 
+    MAX_KNOWLEDGE_BASES: Final = 10
     MAX_BUILTINS: Final = ToolBindingLimits.MAX_BUILTINS
 
 
@@ -137,7 +138,9 @@ class ScopedToolOptions(StrictModel):
     """v4 以具名绑定替代裸 MCP ID；旧协议不能吞掉本对象的新字段。"""
 
     builtin: list[str] = Field(default_factory=list, max_length=AgentToolLimits.MAX_BUILTINS)
-    knowledge_base_ids: list[str] = Field(default_factory=list, max_length=10)
+    knowledge_base_ids: list[Annotated[str, Field(min_length=1, max_length=36)]] = Field(
+        default_factory=list, max_length=AgentToolLimits.MAX_KNOWLEDGE_BASES
+    )
     mcp_connections: list[MCPBinding] = Field(default_factory=list, max_length=10)
     doris_connections: list[DorisBinding] = Field(default_factory=list, max_length=10)
     database_connections: list[DatabaseExecutionBinding] = Field(default_factory=list, max_length=10)

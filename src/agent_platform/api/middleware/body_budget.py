@@ -1,7 +1,9 @@
 """请求正文逐块限长并按总读取期限约束，响应流不受正文期限影响。"""
 
 import asyncio
+import re
 import time
+from typing import Final
 
 from fastapi import HTTPException
 from starlette.responses import JSONResponse
@@ -11,6 +13,9 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 class RequestBodyBudgetMiddleware:
     """不缓存正文；Content-Length只作预检，真实字节计数覆盖分块/伪造长度。"""
 
+    DOCUMENT_ROUTE: Final = re.compile(r"/admin/platform/knowledge-bases/spaces/[^/]+/documents/?")
+    DOCUMENT_BYTES: Final = 1024 * 1024
+
     def __init__(self, app: ASGIApp, max_bytes: int, timeout_seconds: float) -> None:
         self.app, self.max_bytes, self.timeout_seconds = app, max_bytes, timeout_seconds
 
@@ -18,6 +23,9 @@ class RequestBodyBudgetMiddleware:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
+        maximum = self.max_bytes
+        if self.DOCUMENT_ROUTE.fullmatch(scope.get("path", "")):
+            maximum = min(maximum, self.DOCUMENT_BYTES)
         values = [v for k, v in scope.get("headers", []) if k.lower() == b"content-length"]
         if values:
             try:
@@ -25,7 +33,7 @@ class RequestBodyBudgetMiddleware:
                 valid = len(values) == 1 and size >= 0
             except ValueError:
                 valid, size = False, 0
-            if not valid or size > self.max_bytes:
+            if not valid or size > maximum:
                 code = "REQUEST_TOO_LARGE" if valid else "INVALID_CONTENT_LENGTH"
                 response = JSONResponse(
                     {
@@ -60,7 +68,7 @@ class RequestBodyBudgetMiddleware:
                 ) from None
             if message["type"] == "http.request":
                 consumed += len(message.get("body", b""))
-                if consumed > self.max_bytes:
+                if consumed > maximum:
                     raise HTTPException(
                         413, detail={"code": "REQUEST_TOO_LARGE", "message": "请求正文超出预算"}
                     )

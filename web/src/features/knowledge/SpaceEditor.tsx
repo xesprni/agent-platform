@@ -8,6 +8,7 @@ import {
   Textarea,
   Feedback,
 } from "../../components/ui";
+import { validateDocument } from "./documentValidation";
 import { useMutation } from "../../hooks/useRequest";
 import { spaceApi, SpaceLimits, type Space } from "./spaceApi";
 
@@ -40,7 +41,6 @@ export function SpaceEditor({ target, close }: EditorProps) {
   const [name, setName] = useState("");
   const [text, setText] = useState("");
   const [file, setFile] = useState<File>();
-  const [error, setError] = useState("");
   const { run, pending, error: requestError } = useMutation();
   const form = useId();
   const title = titles[target.kind];
@@ -48,31 +48,26 @@ export function SpaceEditor({ target, close }: EditorProps) {
   const upload = target.kind === "upload";
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const filename = upload ? (file?.name ?? "") : name.trim();
-    if (!filename) return setError(upload ? "请选择文件。" : "请填写名称。");
-    if (!isSpace && !/\.(md|txt|markdown)$/i.test(filename))
-      return setError("文件名须以 .md、.markdown 或 .txt 结尾。");
-    setError("");
     void run(async () => {
+      const filename = upload ? (file?.name ?? "") : name;
+      if (!filename.trim())
+        throw new Error(upload ? "请选择文件。" : "请填写名称。");
       if (isSpace) {
         target.created(await spaceApi.create(filename, text));
         return;
       }
       const content = file ? await readText(file) : text;
-      if (
-        !content.trim() ||
-        new TextEncoder().encode(content).byteLength > SpaceLimits.bytes
-      )
-        throw new Error("请提供非空的 256 KiB 以内文本。");
+      validateDocument(filename, content);
       const result = await spaceApi.upload(target.space.id, {
         filename,
         content,
         path: target.path,
       });
+      if (result.state === "failed")
+        throw new Error("索引处理失败，已保留草稿。请先核对目录和模型配置。");
       const messages = {
         indexed: "文档已索引。打开同名目录可查看解析后的文件。",
         pending: "已接收，索引尚未确认。请稍后刷新目录。",
-        failed: "索引处理失败，请先核对目录和模型配置。",
       };
       target.imported(messages[result.state]);
     });
@@ -97,7 +92,7 @@ export function SpaceEditor({ target, close }: EditorProps) {
     >
       <form id={form} aria-label={title} noValidate onSubmit={submit}>
         {upload ? (
-          <Field label="选择文件" error={error}>
+          <Field label="选择文件">
             <Input
               type="file"
               accept=".md,.markdown,.txt"
@@ -107,7 +102,7 @@ export function SpaceEditor({ target, close }: EditorProps) {
           </Field>
         ) : (
           <>
-            <Field label={isSpace ? "知识库名称" : "文件名"} error={error}>
+            <Field label={isSpace ? "知识库名称" : "文件名"}>
               <Input
                 disabled={pending}
                 value={name}

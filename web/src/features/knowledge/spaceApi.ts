@@ -1,5 +1,6 @@
 /** OpenViking 只通过已认证管理接口访问，凭据、临时上传标识不进入浏览器。 */
 import { z } from "zod";
+import { agentToolLimits } from "../../api/generated/agentToolLimits";
 import { api, ApiDefaults } from "../../api/client";
 import type { components } from "../../api/generated/openapi";
 
@@ -12,7 +13,8 @@ export class SpaceLimits {
   static readonly page = ApiDefaults.pageSize;
   static readonly bytes = 256 * 1024;
   static readonly uploadMs = 130000;
-  static readonly bindings = 10;
+  static readonly bindings = agentToolLimits.maxKnowledgeBases;
+  static readonly segmentBytes = 200;
 }
 
 const endpoint = "/knowledge-bases/spaces";
@@ -25,6 +27,7 @@ const space = z.object({
   enabled: z.boolean(),
   description: z.string(),
   revision: z.number(),
+  cleanup_state: z.enum(["pending", "failed", "cleaned"]).nullish(),
 }) satisfies z.ZodType<Space>;
 const listing = z.object({
   items: z.array(
@@ -58,13 +61,14 @@ const health = z.object({
 export const spaceApi = {
   health: (signal: AbortSignal) =>
     api.request(endpoint + "/health", health, { signal }),
-  spaces: (page: number, signal: AbortSignal) =>
+  spaces: (page: number, signal: AbortSignal, includeCleanup = false) =>
     api.request(
       endpoint +
         "?limit=" +
         SpaceLimits.page +
         "&offset=" +
-        page * SpaceLimits.page,
+        page * SpaceLimits.page +
+        (includeCleanup ? "&include_cleanup=true" : ""),
       z.object({ items: z.array(space), total: z.number() }),
       { signal },
     ),
@@ -76,7 +80,13 @@ export const spaceApi = {
   remove: (current: Space) =>
     api.request(path(current.id), space, {
       method: "DELETE",
+      timeoutMs: SpaceLimits.uploadMs,
       body: { expected_revision: current.revision },
+    }),
+  cleanup: (current: Space) =>
+    api.request(path(current.id) + "/cleanup", space, {
+      method: "POST",
+      timeoutMs: SpaceLimits.uploadMs,
     }),
   toggle: (current: Space) =>
     api.request(path(current.id), space, {
@@ -110,6 +120,7 @@ export const spaceApi = {
   deleteEntry: (id: string, uri: string) =>
     api.request(path(id) + "/documents", z.null(), {
       method: "DELETE",
+      timeoutMs: SpaceLimits.uploadMs,
       body: { path: uri },
     }),
 };

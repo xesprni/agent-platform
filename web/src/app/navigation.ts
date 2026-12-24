@@ -146,6 +146,8 @@ export function navigationMatches(path: string, pathname: string): boolean {
     !moreSpecific &&
     (pathname === path ||
       pathname.startsWith(`${path}/`) ||
+      (path === "/knowledge" &&
+        (pathname === "/knowledge-bases" || pathname.startsWith("/knowledge-bases/"))) ||
       (path === "/kafka-triggers" &&
         (pathname === "/messages" || pathname.startsWith("/messages/"))) ||
       (path === "/runs" &&

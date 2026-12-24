@@ -1,7 +1,11 @@
 """0.5.10 实测响应、身份、路径、传输预算与工具边界的离线回归。"""
 
+import asyncio
 import json
+import socket
 from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import httpx
@@ -39,7 +43,8 @@ def settings(mode="api_key"):
         credential_key=SecretStr("test"),
         openviking_url="http://127.0.0.1:1933",
         openviking_auth_mode=mode,
-        openviking_api_key=SecretStr(KEY),
+        openviking_api_key=SecretStr(KEY) if mode == "api_key" else None,
+        openviking_trusted_key=SecretStr(KEY) if mode == "trusted" else None,
     )
 
 
@@ -73,6 +78,10 @@ def adapter(handler):
         "file:///etc/hosts",
         "http://corp.invalid",
         "https://a@b",
+        "https://0.1.2.3",
+        "https://metadata",
+        "https://instance-data.ec2.internal",
+        "https://metadata.tencentyun.com",
         "https://x/y",
         "https://x?key=1",
         "https://a#b",
@@ -105,6 +114,11 @@ def test_unsafe_origin(url):
         "／",
         "．．",
         "user/docs",
+        "ｕｓｅｒ/docs",
+        "ＡＧＥＮＴ/docs",
+        "ａ..b",
+        "．guide",
+        "docs．",
         "agent/docs",
         "viking://user/foo",
         "viking://agent/x",
@@ -132,11 +146,30 @@ def test_path_and_unsafe_sources(path):
         {"content": "x\0"},
         {"content": "字" * 100000},
         {"content": "![](file:///etc/hosts)"},
+        {"content": "[附件](data:text/html,内容)"},
+        *(
+            {"content": "<" + tag + " />"}
+            for tag in ("sVg", "iframe", "picture", "object", "embed")
+        ),
         {"content": "<IMG src='http://localhost/'>"},
         {"url": "https://example.com/"},
         {"temp_file_id": "fake"},
     ],
-    ids=["pdf", "null", "oversize", "local", "link", "url", "temp"],
+    ids=[
+        "pdf",
+        "null",
+        "oversize",
+        "local",
+        "data",
+        "svg",
+        "iframe",
+        "picture",
+        "object",
+        "embed",
+        "link",
+        "url",
+        "temp",
+    ],
 )
 def test_reject_unsupported_document(bad):
     with pytest.raises(ValidationError):
@@ -198,6 +231,7 @@ async def test_must_establish_identity(change):
 
 async def test_explicit_key_map_rejects_unbound_and_misbound():
     config = settings()
+    config.openviking_api_key = None
     config.openviking_tenant_keys = {"other": SecretStr("second-test-key")}
 
     def check(req):
@@ -290,6 +324,24 @@ async def test_cross_library_results_rejected(operation):
     ("queue", "state"),
     [
         ({}, "pending"),
+        (None, "pending"),
+        ({"Semantic": None, "Embedding": None}, "pending"),
+        *(
+            (
+                {
+                    key: {"processed": 1, "error_count": 0, **change}
+                    for key in ("Semantic", "Embedding")
+                },
+                "pending",
+            )
+            for change in (
+                {"pending": 1},
+                {"remaining": 2},
+                {"in_progress": 1},
+                {"error_count": False},
+                {"error_count": 0.0},
+            )
+        ),
         ({"Semantic": {"error_count": 1}}, "failed"),
         ({key: {"error_count": 0, "processed": 1} for key in ("Semantic", "Embedding")}, "indexed"),
     ],
@@ -402,3 +454,339 @@ async def test_search_sidecars_never_reveal_temporary_source_paths():
     assert hits[0].snippet == "目录内容"
     assert "upload_private" not in repr(hits)
     await store.close()
+
+
+@pytest.mark.parametrize(
+    "overrides",
+    [
+        {"openviking_auth_mode": "trusted", "openviking_api_key": KEY},
+        {"openviking_auth_mode": "trusted", "openviking_tenant_keys": {"a": KEY}},
+        {"openviking_trusted_key": KEY},
+        {"openviking_api_key": KEY, "openviking_tenant_keys": {"a": KEY}},
+        {"openviking_tenant_keys": {"a": "short"}},
+        {"openviking_api_key": "has space"},
+        {"openviking_api_key": "a" * 2049},
+        {"openviking_auth_mode": "trusted", "openviking_trusted_key": "中文凭据"},
+    ],
+)
+def test_mutually_exclusive_credentials(overrides):
+    with pytest.raises(ValidationError) as exc:
+        Settings(
+            _env_file=None,
+            secret_key=SecretStr("s" * 32),
+            credential_key=SecretStr("test"),
+            **overrides,
+        )
+    assert KEY not in str(exc.value)
+
+
+@pytest.mark.parametrize("bad", ["", "x" * 37])
+def test_binding_length(bad):
+    with pytest.raises(ValidationError):
+        AgentConfig.model_validate({"tools": {"knowledge_base_ids": [bad]}})
+
+
+async def test_blocked_dns_never_dials(monkeypatch):
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda *a, **kw: [
+            (socket.AF_INET, socket.SOCK_STREAM, 0, "", (host, 443))
+            for host in ("10.1.1.1", "169.254.169.254")
+        ],
+    )
+    config = settings()
+    config.openviking_url = "https://kb.invalid"
+    store = OpenViking(config, transport=httpx.MockTransport(lambda _: pytest.fail("不应拨号")))
+    with pytest.raises(DomainError, match="不可用"):
+        await store.create(LIB)
+    await store.close()
+
+
+@pytest.mark.parametrize(
+    ("status", "code", "expected"),
+    [
+        (400, "NOT_FOUND", "MISSING"),
+        (400, "ALREADY_EXISTS", "CONFLICT"),
+        (400, "PERMISSION_DENIED", "IDENTITY"),
+        (422, "RESOURCE_EXHAUSTED", "LIMIT"),
+        (503, "NOT_FOUND", "UNAVAILABLE"),
+        (400, "DEADLINE_EXCEEDED", "TIMEOUT"),
+    ],
+)
+async def test_http_error_body_classification(status, code, expected):
+    store = adapter(
+        lambda req: httpx.Response(status, json={"error": {"code": code, "message": KEY}})
+    )
+    with pytest.raises(DomainError) as failure:
+        await store.browse(LIB, Browse())
+    assert failure.value.code == "OPENVIKING_" + expected
+    assert KEY not in str(failure.value)
+    await store.close()
+
+
+async def test_encoding_and_error_limit():
+    class StreamedError(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b" " * (64 * 1024)
+            yield b"x"
+            pytest.fail("错误响应超限时应立即停止读取")
+
+    replies = iter(
+        [
+            httpx.Response(
+                200,
+                json={"status": "ok", "result": None},
+                headers={"content-encoding": " IDentity "},
+            ),
+            httpx.Response(200, stream=Stream(), headers={"content-encoding": "gzip"}),
+            httpx.Response(503, stream=StreamedError()),
+        ]
+    )
+    store = adapter(lambda req: next(replies))
+    assert not (await store.browse(LIB, Browse())).items
+    for code in ("OPENVIKING_PROTOCOL", "OPENVIKING_UNAVAILABLE"):
+        with pytest.raises(DomainError) as failure:
+            await store.browse(LIB, Browse())
+        assert failure.value.code == code
+    await store.close()
+
+
+async def test_slow_stream_total_timeout():
+    class Slow(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            for _ in range(8):
+                await asyncio.sleep(0.2)
+                yield b" "
+
+    config = settings()
+    config.openviking_timeout_seconds = 1
+    store = OpenViking(
+        config, transport=httpx.MockTransport(lambda req: httpx.Response(200, stream=Slow()))
+    )
+    with pytest.raises(DomainError) as failure:
+        await store.browse(LIB, Browse())
+    assert failure.value.code == "OPENVIKING_TIMEOUT"
+    await store.close()
+
+
+async def test_optional_null_fields_and_sidecars():
+    uri = LIB.root + "/目录"
+    replies = iter(
+        [
+            ok([{"uri": uri, "abstract": None, "isDir": True, "rel_path": None}], has_more=None),
+            ok({"uri": uri, "isDir": True}),
+            ok(None),
+            ok({"matches": None}),
+            ok({"matches": [uri + "/.abstract.md", uri + "/.overview.md", uri + "/"]}),
+            ok({"resources": None}),
+            ok(None),
+            ok(
+                {
+                    "resources": [
+                        {
+                            "level": 2,
+                            "abstract": None,
+                            "content": None,
+                            "context_type": "resource",
+                            "score": 0.7,
+                            "uri": uri,
+                        }
+                    ]
+                }
+            ),
+            ok({"matches": [LIB.root + "-evil/.overview.md"]}),
+        ]
+    )
+    store = adapter(lambda req: next(replies))
+    assert (await store.browse(LIB, Browse(tree=True))).items[0].abstract == ""
+    assert (await store.read(LIB, ReadLayer(path=uri, layer="L0"))).state == "missing"
+    query = Find(mode="path", query="目录")
+    assert await store.search(LIB, query) == []
+    assert [item.uri for item in await store.search(LIB, query)] == [uri]
+    for _ in range(2):
+        assert await store.search(LIB, Find(query="问题")) == []
+    assert (await store.search(LIB, Find(query="问题")))[0].snippet == ""
+    with pytest.raises(DomainError):
+        await store.search(LIB, query)
+    await store.close()
+
+
+async def test_identity_ttl_isolation_and_failure(monkeypatch):
+    from agent_platform.adapters.knowledge import openviking
+
+    now = [10.0]
+    monkeypatch.setattr(openviking, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    config = settings()
+    count = 0
+
+    def handle(request):
+        nonlocal count
+        if request.url.path == "/health":
+            count += 1
+            if count == 5:
+                return httpx.Response(403)
+            return httpx.Response(200, json=health())
+        return ok([], has_more=False)
+
+    store = OpenViking(config, transport=httpx.MockTransport(handle))
+    await store.browse(LIB, Browse())
+    await store.browse(LIB, Browse())
+    assert count == 1
+    await store.browse(replace(LIB, actor_id="another"), Browse())
+    assert count == 2
+    config.openviking_api_key = SecretStr("rotated-key")
+    await store.browse(LIB, Browse())
+    assert count == 3
+    now[0] += config.openviking_identity_ttl_seconds
+    await store.browse(LIB, Browse())
+    assert count == 4
+    config.openviking_api_key = None
+    config.openviking_tenant_keys = {
+        "other": SecretStr("rotated-key"),
+        "default": SecretStr("rotated-key"),
+    }
+    for _ in range(2):
+        with pytest.raises(DomainError):
+            await store.browse(replace(LIB, tenant_id="other"), Browse())
+    assert count == 6
+    await store.close()
+
+
+async def test_writes_reserve_read_capacity():
+    config = settings()
+    config.openviking_max_connections = 2
+    config.openviking_write_concurrency = 1
+    release = asyncio.Event()
+    started = asyncio.Event()
+    writes = 0
+
+    async def handle(request):
+        nonlocal writes
+        if request.url.path == "/health":
+            return httpx.Response(200, json=health())
+        if request.url.path.endswith("mkdir"):
+            writes += 1
+            started.set()
+            await release.wait()
+            return ok({"uri": LIB.root})
+        return ok([], has_more=False)
+
+    store = OpenViking(config, transport=httpx.MockTransport(handle))
+    tasks = [asyncio.create_task(store.create(LIB)) for _ in range(2)]
+    try:
+        await asyncio.wait_for(started.wait(), 1)
+        assert not (await asyncio.wait_for(store.browse(LIB, Browse()), 1)).items
+        assert writes == 1
+    finally:
+        release.set()
+        await asyncio.gather(*tasks)
+        await store.close()
+    assert writes == 2
+
+
+async def test_first_large_summary_preserves_uri_and_ceiling():
+    large = "超" * 40000
+    output = bounded_result(
+        {"items": [{"uri": LIB.root, "overview": large, "abstract": large}], "has_more": True}
+    )
+    assert output["items"][0]["uri"] == LIB.root and output["items"][0]["abstract"]
+    assert (
+        output["truncated"]
+        and len(json.dumps(output, ensure_ascii=False).encode()) <= KnowledgeLimits.TOOL_BYTES
+    )
+    store = adapter(
+        lambda req: ok(
+            [{"uri": LIB.root + "/x", "abstract": large, "isDir": False}], has_more=False
+        )
+    )
+    assert len((await store.browse(LIB, Browse())).items[0].abstract) == KnowledgeLimits.SUMMARY
+    await store.close()
+
+
+async def test_agent_read_remaining_deadline():
+    from agent_platform.adapters.agent_runtime.knowledge import _Browse
+
+    config = AgentConfig()
+    claim = SimpleNamespace(
+        bundle={"config": config.model_dump()},
+        context=SimpleNamespace(deadline=datetime.now(UTC) + timedelta(milliseconds=25)),
+    )
+    store = AsyncMock()
+
+    async def slow(*args):
+        await asyncio.sleep(5)
+
+    store.browse.side_effect = slow
+    tools = KnowledgeTools(AsyncMock(), store, claim)
+    with pytest.raises(DomainError) as failure:
+        await asyncio.wait_for(tools._read(LIB, _Browse(base_id=LIB.base_id)), 1)
+    assert failure.value.code == "AGENT_TIME_BUDGET"
+
+
+@pytest.mark.parametrize("chunked", [True, False])
+async def test_document_specific_body_budget(chunked):
+    from fastapi import HTTPException
+
+    from agent_platform.api.middleware.body_budget import RequestBodyBudgetMiddleware
+
+    maximum = 1024 * 1024
+
+    async def read(scope, receive, send):
+        while (await receive())["more_body"]:
+            pass
+
+    sink = AsyncMock()
+    middleware = RequestBodyBudgetMiddleware(read, maximum * 4, 5)
+    scope = {
+        "type": "http",
+        "headers": [] if chunked else [(b"content-length", str(maximum + 1).encode())],
+        "path": "/admin/platform/knowledge-bases/spaces/id/documents",
+    }
+    receive = AsyncMock(
+        side_effect=[
+            {"type": "http.request", "body": b"x" * maximum, "more_body": True},
+            {"type": "http.request", "body": b"y", "more_body": False},
+        ]
+    )
+    if chunked:
+        with pytest.raises(HTTPException) as exc:
+            await middleware(scope, receive, sink)
+        assert exc.value.status_code == 413
+    else:
+        await middleware(scope, receive, sink)
+        assert sink.call_args_list[0].args[0]["status"] == 413
+        receive.assert_not_called()
+
+
+async def test_missing_health_does_not_confirm_remote_deletion():
+    requests = []
+
+    def no_health(request):
+        requests.append(request.url.path)
+        return httpx.Response(404)
+
+    store = OpenViking(settings(), transport=httpx.MockTransport(no_health))
+    with pytest.raises(DomainError) as exc:
+        await store.remove(LIB, "", whole=True)
+    assert exc.value.code == "OPENVIKING_IDENTITY"
+    assert requests == ["/health"]
+    await store.close()
+
+
+async def test_no_credentials_preserve_unconfigured_guide():
+    for mode in ("trusted", "api_key"):
+        config = Settings(
+            _env_file=None,
+            secret_key=SecretStr("s" * 32),
+            credential_key=SecretStr("test"),
+            openviking_auth_mode=mode,
+            openviking_api_key="",
+            openviking_trusted_key="",
+        )
+        store = OpenViking(config)
+        assert not store.configured("default")
+        with pytest.raises(DomainError) as exc:
+            await store.health("default", "actor")
+        assert exc.value.code == "OPENVIKING_UNCONFIGURED"
+        await store.close()
