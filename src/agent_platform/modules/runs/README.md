@@ -40,11 +40,11 @@ Agent、模拟、回放和调度使用 `submit_generic(GenericRunCommand, Actor)
 
 所有新策略执行显式关联`business_id`，订单/申请编号和request_id/subject_id分别表达；相同业务ID可有多次执行，原请求键继续幂等。业务ID严格字符串1—160字符，保留大小写/前导零，拒绝空白、边界空白与控制字符。Run实列供索引和公开读取，历史null不猜测补充。
 
-`BusinessEvaluationReader`以短Session、原Run可见范围和公开投影读取正式RULE结果。GET `/admin/riskcenter/risk/evaluations?scenario=...&business_id=...`返回倒序分页历史，`/admin/riskcenter/risk/evaluations/latest`返回最新提交的真实状态，包括运行中/失败；无最新结果为404。两者不返回输入/trace，普通证据权限不变。调用示例、错误和全入口规则见[接入说明](../../../../docs/policy-business-id-api.md)。
+`BusinessEvaluationReader`以短Session、原Run可见范围和公开投影读取正式RULE结果。GET `/admin/platform/evaluations?scenario=...&business_id=...`返回倒序分页历史，`/admin/platform/evaluations/latest`返回最新提交的真实状态，包括运行中/失败；无最新结果为404。两者不返回输入/trace，普通证据权限不变。调用示例、错误和全入口规则见[接入说明](../../../../docs/policy-business-id-api.md)。
 
 ## 使用与验证
 
-先完成统一空库建表（见 [安装说明](../../../../sql/README.md)）与 `python -m agent_platform.bootstrap.initialize`，再启动 API 与 Worker。公开 HTTP 输入契约见[离线 OpenAPI](../../../../web/openapi.json)：POST `/admin/riskcenter/risk/evaluations` 接受线上评估，GET `/admin/riskcenter/runs/{id}` 查询，POST `/admin/riskcenter/replays` 执行离线回放。
+先完成统一空库建表（见 [安装说明](../../../../sql/README.md)）与 `python -m agent_platform.bootstrap.initialize`，再启动 API 与 Worker。公开 HTTP 输入契约见[离线 OpenAPI](../../../../web/openapi.json)：POST `/admin/platform/evaluations` 接受线上评估，GET `/admin/platform/runs/{id}` 查询，POST `/admin/platform/replays` 执行离线回放。
 
 `tests/integration/test_core.py` 使用隔离真实 MySQL 验证并发发布/接受/领取、迟到写入、补投、重试、取消、Agent 中断、真实 SQL 快照回放及缺失数据报告。不能用 SQLite 代替这些锁与隔离测试。运行前需要有效 `.env` 和已迁移的测试数据库。
 
@@ -67,7 +67,7 @@ control 使用 `mark_recovery_pending(limit=100)` 有界扫描 Agent 过期租�
 
 `fail` 保存该 attempt 的 `failure_evidence`，新 attempt 不覆盖旧证据。诊断优先保留完整 trace，超过 `payload_max_bytes` 后只保留节点标识、状态、错误码、证据键及耗时；响应中的 `trace_truncated` 和 `omitted_nodes` 明示降级，不能当作完整执行记录。超大证据不会阻止失败或超时收尾。所有到期终态设置 `DEADLINE_EXCEEDED` 且业务 result 为 null；普通成功和快照写入仍使用严格 fenced，超时补充诊断入口不能提交业务结果。
 
-`GET /admin/riskcenter/runs/{id}/attempts?limit=30&offset=0` 按 attempt 倒序分页（limit 上限 100），返回环境、状态、开始/结束时间与失败证据；不输出 token。`GET /admin/riskcenter/runs/{id}/graph` 返回固定 bundle.graph 和版本定位信息，只支持 RULE/SIMULATION/REPLAY，其余 kind 或没有图时 graph 为 null，绝不暴露整个 Agent 配置。以上两者与 trace 一样要求 read + data.read，并应用租户和私有 Agent 派生运行约束。标准评估 trace 别名为 `/admin/riskcenter/risk/evaluations/{id}/trace`，与 `/admin/riskcenter/runs/{id}/trace` 共用处理函数。
+`GET /admin/platform/runs/{id}/attempts?limit=30&offset=0` 按 attempt 倒序分页（limit 上限 100），返回环境、状态、开始/结束时间与失败证据；不输出 token。`GET /admin/platform/runs/{id}/graph` 返回固定 bundle.graph 和版本定位信息，只支持 RULE/SIMULATION/REPLAY，其余 kind 或没有图时 graph 为 null，绝不暴露整个 Agent 配置。以上两者与 trace 一样要求 read + data.read，并应用租户和私有 Agent 派生运行约束。标准评估 trace 别名为 `/admin/platform/evaluations/{id}/trace`，与 `/admin/platform/runs/{id}/trace` 共用处理函数。
 
 Agent 仍通过统一 claim 自动记录环境；现有 Agent Worker 没有节点 trace 时不会伪造 SDK 轨迹，其超时只保存明确错误。会话 writer 停写确认仍是独立安全前提。
 

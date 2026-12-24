@@ -120,8 +120,8 @@ function AgentsPageSession() {
                 </Button>
               )
             }
-            title="Agent管理"
-            description="管理用于 Chat 聊天与 Workflow 节点的 Agent 配置、版本和权限。"
+            title="Agent 管理"
+            description="管理用于 Agent 对话与 Workflow 节点的 Agent 配置、版本和权限。"
           />
         }
         toolbar={

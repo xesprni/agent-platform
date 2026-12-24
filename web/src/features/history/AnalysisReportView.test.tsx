@@ -43,7 +43,7 @@ it("显示固定范围和未知分母，JSON变化不冒充决策或收益", () 
   expect(screen.getByText("1/1（100.0%）")).toBeVisible();
   expect(screen.getAllByText("不可计算（0/0）").length).toBeGreaterThan(0);
   expect(
-    screen.getByText(/未指定决策字段；整体 JSON 变化不等于风险决策变化/),
+    screen.getByText(/未指定决策字段；整体 JSON 变化不等于策略决策变化/),
   ).toBeInTheDocument();
   expect(screen.getByText(/准确率与收益均不可计算/)).toBeVisible();
   fireEvent.click(screen.getByRole("tab", { name: "耗时口径" }));
@@ -119,7 +119,7 @@ it("普通报告只走本人接口，身份不匹配报错，重试能恢复", a
   fireEvent.click(screen.getByRole("button", { name: "重试" }));
   await screen.findByRole("article", { name: "确定性分析报告" });
   expect(request).toHaveBeenCalledWith(
-    "/admin/riskcenter/history/reports/report-a",
+    "/admin/platform/history/reports/report-a",
     expect.objectContaining({ signal: expect.any(AbortSignal) }),
   );
 });
@@ -157,7 +157,7 @@ it("旧计划无artifact明确不足，选择摘要才请求计划专用报告",
   fireEvent.click(screen.getByRole("button", { name: "查看报告 report-a" }));
   await screen.findByRole("article", { name: "确定性分析报告" });
   expect(request).toHaveBeenCalledWith(
-    "/admin/riskcenter/schedules/schedule-a/triggers/trigger-a/reports/report-a",
+    "/admin/platform/schedules/schedule-a/triggers/trigger-a/reports/report-a",
     expect.anything(),
   );
   expect(screen.getByText(/当前列表不完整/)).toBeInTheDocument();
@@ -256,8 +256,8 @@ it("本人运行先按需查询摘要，再独立读取指定报告；无数据�
   );
   await screen.findByRole("article", { name: "确定性分析报告" });
   expect(request.mock.calls.map(([path]) => path)).toEqual([
-    "/admin/riskcenter/history/agent-runs/parent/reports",
-    "/admin/riskcenter/history/reports/report-a",
+    "/admin/platform/history/agent-runs/parent/reports",
+    "/admin/platform/history/reports/report-a",
   ]);
   auth.allowed = false;
   view.rerender(

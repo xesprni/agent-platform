@@ -118,7 +118,7 @@ async def test_knowledge_http_contract(core):
     database, settings, actor = core
     app = create_app(settings)
     app.state.database = database
-    prefix = "/admin/riskcenter/knowledge-bases"
+    prefix = "/admin/platform/knowledge-bases"
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app), base_url="http://127.0.0.1"
     ) as client:

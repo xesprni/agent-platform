@@ -23,7 +23,7 @@ from agent_platform.modules.identity.schemas import Actor, HumanPermissions, Log
 from agent_platform.modules.identity.service import IdentityService
 
 pytestmark = pytest.mark.integration
-COMPONENTS = "/admin/riskcenter/system/components"
+COMPONENTS = "/admin/platform/system/components"
 INITIALIZE = COMPONENTS + "/agent-persistence/initialize"
 ORIGIN = "https://console.test"
 
@@ -62,7 +62,7 @@ async def test_existing_console_recovers_missing_sdk_through_http(tmp_path):
         # 模拟旧版只装好了账号。这里刻意跳过新版网页及 CLI 的 SDK 初始化。
         async with db.sessions() as session:
             await IdentityService(session, settings).bootstrap()
-        setup = await client.get("/admin/riskcenter/auth/setup")
+        setup = await client.get("/admin/platform/auth/setup")
         assert setup.json()["state"] == "complete"
         assert (await client.post(INITIALIZE)).status_code == 401
         bound = await enroll_test_account(
@@ -73,15 +73,15 @@ async def test_existing_console_recovers_missing_sdk_through_http(tmp_path):
             ),
         )
         assert bound.response.recovery_codes
-        csrf = (await client.get("/admin/riskcenter/auth/csrf")).json()["csrf_token"]
+        csrf = (await client.get("/admin/platform/auth/csrf")).json()["csrf_token"]
         login = await client.post(
-            "/admin/riskcenter/auth/login",
+            "/admin/platform/auth/login",
             headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
             json={"username": "operator", "password": password},
         )
         assert login.status_code == 200 and login.json()["next_step"] == "mfa"
         verified = await client.post(
-            "/admin/riskcenter/auth/mfa/verify",
+            "/admin/platform/auth/mfa/verify",
             headers={"Origin": ORIGIN, "X-CSRF-Token": csrf},
             json={
                 "challenge_token": login.json()["challenge_token"],

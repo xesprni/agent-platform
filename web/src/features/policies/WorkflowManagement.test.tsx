@@ -36,16 +36,16 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string, options?: RequestInit) => {
-      const path = String(input).replace("/admin/riskcenter", "");
+      const path = String(input).replace("/admin/platform", "");
       const method = options?.method ?? "GET";
       const body = options?.body ? JSON.parse(String(options.body)) : undefined;
       calls.push({ path, method, body });
       const row = {
         id: "p",
-        name: "订单风控",
+        name: "订单决策",
         scenario: "order.withdraw",
         business_domain: businessDomain,
-        description: "提现处理流程",
+        description: "申请处理流程",
         active_version: published ? 1 : null,
         paused,
         lifecycle_revision: paused ? 2 : 1,
@@ -122,7 +122,7 @@ function mount(path = "/policies") {
 }
 it("六列显示，按名称和归属业务搜索时页码归零，刷新保留筛选", async () => {
   const router = mount("/policies?page=3");
-  await screen.findByText("订单风控");
+  await screen.findByText("订单决策");
   expect(
     screen.getAllByRole("columnheader").map((item) => item.textContent),
   ).toEqual([
@@ -178,7 +178,7 @@ it("六列显示，按名称和归属业务搜索时页码归零，刷新保留�
 });
 it("暂停携带所见版本和原因，操作日志读取真实接口", async () => {
   mount();
-  await screen.findByText("订单风控");
+  await screen.findByText("订单决策");
   fireEvent.click(screen.getByRole("button", { name: "暂停" }));
   const dialog = screen.getByRole("alertdialog");
   expect(
@@ -221,7 +221,7 @@ it("未发布显示创建完成，发布只提交已审核候选", async () => {
 it("无发布权限只显示日志，不展示暂停或发布动作", async () => {
   access.publish = false;
   mount();
-  await screen.findByText("订单风控");
+  await screen.findByText("订单决策");
   expect(
     screen.queryByRole("button", { name: "暂停" }),
   ).not.toBeInTheDocument();

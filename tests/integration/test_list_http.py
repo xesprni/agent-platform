@@ -19,6 +19,6 @@ async def test_removed_list_http_returns_not_found(method: str, path: str) -> No
     app = create_app(Settings())
     # 未注册路由不依赖数据库或运行资源，因此不启动 lifespan。
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
-        response = await client.request(method, f"/admin/riskcenter{path}")
+        response = await client.request(method, f"/admin/platform{path}")
     assert response.status_code == 404
-    assert not any(path.startswith("/admin/riskcenter/lists") for path in app.openapi()["paths"])
+    assert not any(path.startswith("/admin/platform/lists") for path in app.openapi()["paths"])

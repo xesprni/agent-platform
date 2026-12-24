@@ -143,7 +143,7 @@ async def test_asset_metadata_http_is_one_narrow_authorized_query(environment):
                 ("mcp-connections", mcp),
             ]:
                 statements.clear()
-                response = await client.get(f"/admin/riskcenter/{family}/{item['id']}?metadata_only=true")
+                response = await client.get(f"/admin/platform/{family}/{item['id']}?metadata_only=true")
                 assert response.status_code == 200, response.text
                 assert response.json() == {
                     "id": item["id"],
@@ -156,12 +156,12 @@ async def test_asset_metadata_http_is_one_narrow_authorized_query(environment):
                 assert len(statements) == 1
                 assert "agent_asset_revision" not in statements[0]
                 assert "encrypted_credential" not in statements[0]
-                full = await client.get(f"/admin/riskcenter/{family}/{item['id']}")
+                full = await client.get(f"/admin/platform/{family}/{item['id']}")
                 assert full.status_code == 200
                 assert full.json().get("content") == item.get("content")
                 assert "has_credential" in full.json()
             assert (
-                await client.get(f"/admin/riskcenter/model-connections/{skill['id']}?metadata_only=true")
+                await client.get(f"/admin/platform/model-connections/{skill['id']}?metadata_only=true")
             ).status_code == 404
         finally:
             event.remove(engine, "before_cursor_execute", observe)

@@ -38,7 +38,7 @@ from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.observability.contracts import RunKind
 
-router = APIRouter(prefix="/admin/riskcenter", tags=["运行"])
+router = APIRouter(prefix="/admin/platform", tags=["运行"])
 
 
 class RunViewKinds:
@@ -47,7 +47,7 @@ class RunViewKinds:
     POLICY_GRAPH: Final[frozenset[str]] = frozenset({"RULE", "SIMULATION", "REPLAY"})
 
 
-@router.post("/risk/evaluations", response_model=RunResponse, status_code=202)
+@router.post("/evaluations", response_model=RunResponse, status_code=202)
 async def evaluate(
     command: EvaluationCommand, actor: ActorDep, database: DatabaseDep, settings: SettingsDep
 ) -> PublicRunResult:
@@ -58,7 +58,7 @@ async def evaluate(
     return await _public_result(database, row)
 
 
-@router.get("/risk/evaluations", response_model=PageResponse[RunResponse])
+@router.get("/evaluations", response_model=PageResponse[RunResponse])
 async def evaluations(
     query: Annotated[BusinessEvaluationQuery, Query()], actor: ActorDep, session: SessionDep
 ) -> dict[str, object]:
@@ -67,7 +67,7 @@ async def evaluations(
     return {"items": page.items, "total": page.total}
 
 
-@router.get("/risk/evaluations/latest", response_model=RunResponse)
+@router.get("/evaluations/latest", response_model=RunResponse)
 async def latest_evaluation(
     query: Annotated[BusinessEvaluationSelection, Query()], actor: ActorDep, session: SessionDep
 ) -> PublicRunResult:
@@ -124,7 +124,7 @@ async def runs(
 
 
 @router.get("/runs/{run_id}", response_model=RunResponse)
-@router.get("/risk/evaluations/{run_id}", response_model=RunResponse)
+@router.get("/evaluations/{run_id}", response_model=RunResponse)
 async def run(run_id: str, actor: ActorDep, database: DatabaseDep, settings: SettingsDep) -> PublicRunResult:
     """只返回公开运行结果。"""
     row = await RunService(database, settings).get(run_id, actor)
@@ -132,7 +132,7 @@ async def run(run_id: str, actor: ActorDep, database: DatabaseDep, settings: Set
 
 
 @router.get("/runs/{run_id}/trace")
-@router.get("/risk/evaluations/{run_id}/trace")
+@router.get("/evaluations/{run_id}/trace")
 async def trace(
     run_id: str, actor: ActorDep, database: DatabaseDep, settings: SettingsDep
 ) -> dict[str, object]:

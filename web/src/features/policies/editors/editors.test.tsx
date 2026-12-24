@@ -396,7 +396,7 @@ function nodeConfigSeed(kind: string) {
 it("规则集从多个上游挑选字段，合成对象并保留同名来源", async () => {
   const initial = seed();
   initial.graph.nodes = [
-    { id: "risk", kind: "ruleset", config: {}, bindings: {} },
+    { id: "review", kind: "ruleset", config: {}, bindings: {} },
     {
       id: "first",
       kind: "context",
@@ -435,7 +435,7 @@ it("规则集从多个上游挑选字段，合成对象并保留同名来源", a
   ];
   initial.graph.edges = ["first", "second", "third"].map((source) => ({
     source,
-    target: "risk",
+    target: "review",
   }));
   const changed = vi.fn();
   const user = userEvent.setup();
@@ -484,7 +484,7 @@ it("已有整对象继承由用户显式切换为字段合成", async () => {
   const initial = seed();
   initial.graph.nodes = [
     {
-      id: "risk",
+      id: "review",
       kind: "ruleset",
       bindings: { retired: "nodes.retired.amount" },
       config: {
@@ -499,7 +499,7 @@ it("已有整对象继承由用户显式切换为字段合成", async () => {
       bindings: { amount: "request.amount" },
     },
   ];
-  initial.graph.edges = [{ source: "previous", target: "risk" }];
+  initial.graph.edges = [{ source: "previous", target: "review" }];
   const changed = vi.fn();
   const user = userEvent.setup();
   render(<Editor initial={initial} changed={changed} />);

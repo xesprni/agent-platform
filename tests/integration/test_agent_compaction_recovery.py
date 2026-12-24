@@ -29,8 +29,8 @@ pytestmark = pytest.mark.integration
 
 def large_history(count):
     """构造与事故相同的多MB重复候选回执；全部用户文本保持短而完整。"""
-    candidate = {"revision": 34, "graph": {"nodes": [{"id": "risk", "description": "提现风控业务配置" * 4000}]}}
-    messages = [HumanMessage(content="完整目标：账户资金、行为风控，不发布，不重发写入", id="original-goal")]
+    candidate = {"revision": 34, "graph": {"nodes": [{"id": "review", "description": "项目审批业务配置" * 4000}]}}
+    messages = [HumanMessage(content="完整目标：账户资金、行为决策，不发布，不重发写入", id="original-goal")]
     for index in range(count):
         call_id = f"old-check-{index}"
         messages.extend([AIMessage(content="", id=f"old-ai-{index}", tool_calls=[{"name": "rules_check", "id": call_id, "args": {"bundle": candidate}}]),

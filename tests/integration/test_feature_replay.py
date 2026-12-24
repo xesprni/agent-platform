@@ -121,7 +121,7 @@ async def test_real_candidate_replay_reuses_original_feature_identity_without_fe
             )
         )
         changed = deepcopy(change.bundle)
-        changed["rules"]["risk.json"]["nodes"][1]["content"]["expressions"][0]["value"] = (
+        changed["rules"]["review.json"]["nodes"][1]["content"]["expressions"][0]["value"] = (
             'amount > 200 ? "REVIEW" : "PASS"'
         )
         candidate = await RuleService(session, settings).create(

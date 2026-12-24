@@ -140,22 +140,22 @@ async def test_api_and_mcp_publication_conflicts_use_runtime_recorder(core, monk
         ) as client:
             key = new_id()
             first_response = await client.post(
-                f"/admin/riskcenter/changes/{first}/publish", json={"idempotency_key": key}
+                f"/admin/platform/changes/{first}/publish", json={"idempotency_key": key}
             )
             assert first_response.status_code == 200
             assert (
-                await client.post(f"/admin/riskcenter/changes/{first}/publish", json={"idempotency_key": key})
+                await client.post(f"/admin/platform/changes/{first}/publish", json={"idempotency_key": key})
             ).status_code == 200
             assert not runtime.metrics.snapshot().series
             conflict = await client.post(
-                f"/admin/riskcenter/changes/{second}/publish", json={"idempotency_key": new_id()}
+                f"/admin/platform/changes/{second}/publish", json={"idempotency_key": new_id()}
             )
             assert (
                 conflict.status_code == 409
                 and conflict.json()["error"]["code"] == "BASE_VERSION_CONFLICT"
             )
             conflict = await client.post(
-                f"/admin/riskcenter/policies/{policy_id}/rollback",
+                f"/admin/platform/policies/{policy_id}/rollback",
                 json={
                     "idempotency_key": new_id(),
                     "expected_version": 2,

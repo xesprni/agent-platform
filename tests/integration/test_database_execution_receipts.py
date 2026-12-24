@@ -417,7 +417,7 @@ async def test_real_private_receipt_api_no_data_read_or_external_resend(
         async with httpx.AsyncClient(
             transport=httpx.ASGITransport(app=app), base_url="http://test"
         ) as client:
-            path = f"/admin/riskcenter/database-executions/{completed.execution_id}"
+            path = f"/admin/platform/database-executions/{completed.execution_id}"
             response = await client.get(path)
             assert response.status_code == 200
             body = response.json()
@@ -432,19 +432,19 @@ async def test_real_private_receipt_api_no_data_read_or_external_resend(
                 "parameters",
             }.intersection(body)
             listed = await client.get(
-                "/admin/riskcenter/database-executions", params={"run_id": context.execution.run_id, "limit": 1}
+                "/admin/platform/database-executions", params={"run_id": context.execution.run_id, "limit": 1}
             )
             assert listed.status_code == 200 and listed.json()["total"] == 3
             assert len(listed.json()["items"]) == 1 and "result" not in listed.json()["items"][0]
-            pending_detail = await client.get(f"/admin/riskcenter/database-executions/{pending.execution_id}")
+            pending_detail = await client.get(f"/admin/platform/database-executions/{pending.execution_id}")
             assert pending_detail.json()["status"] == "PENDING"
             assert (
                 pending_detail.json()["completion_state"] == "unknown"
                 and pending_detail.json()["result"] is None
             )
-            missing_page = await client.get("/admin/riskcenter/database-executions", params={"run_id": new_id()})
+            missing_page = await client.get("/admin/platform/database-executions", params={"run_id": new_id()})
             assert missing_page.status_code == 404
-            missing = await client.get(f"/admin/riskcenter/database-executions/{new_id()}")
+            missing = await client.get(f"/admin/platform/database-executions/{new_id()}")
             assert missing.status_code == 404
             for other in (
                 await persisted_actor(
@@ -456,7 +456,7 @@ async def test_real_private_receipt_api_no_data_read_or_external_resend(
                 response = await client.get(path)
                 assert response.status_code == 404 and response.json() == missing.json()
                 private_page = await client.get(
-                    "/admin/riskcenter/database-executions", params={"run_id": context.execution.run_id}
+                    "/admin/platform/database-executions", params={"run_id": context.execution.run_id}
                 )
                 assert (
                     private_page.status_code == 404 and private_page.json() == missing_page.json()
@@ -466,7 +466,7 @@ async def test_real_private_receipt_api_no_data_read_or_external_resend(
                 assert (await client.get(path)).status_code == 403
                 assert (
                     await client.get(
-                        "/admin/riskcenter/database-executions", params={"run_id": context.execution.run_id}
+                        "/admin/platform/database-executions", params={"run_id": context.execution.run_id}
                     )
                 ).status_code == 403
     finally:

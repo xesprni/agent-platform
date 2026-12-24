@@ -62,7 +62,7 @@ from agent_platform.modules.identity.session_service import SessionService
 from agent_platform.modules.identity.theme import SaveUserTheme, UserThemeService, UserThemeView
 from agent_platform.shared.contracts import DomainError
 
-router = APIRouter(prefix="/admin/riskcenter/auth", tags=["身份"])
+router = APIRouter(prefix="/admin/platform/auth", tags=["身份"])
 
 
 def metadata(request: Request) -> LoginMetadata:

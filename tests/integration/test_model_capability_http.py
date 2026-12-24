@@ -80,14 +80,14 @@ async def test_create_persists_only_explicit_model_capabilities(model_api, decla
         body["model_capabilities"] = {"second": {}}
         overrides = {"second": dict(expected)}
     before = deepcopy(body)
-    response = await client.post("/admin/riskcenter/model-connections", json=body)
+    response = await client.post("/admin/platform/model-connections", json=body)
     assert response.status_code == 201, response.text
     created = response.json()
     assert body == before
     assert created["capabilities"] == expected
     assert created["model_capabilities"] == overrides
     assert "credential" not in created and body["credential"]["api_key"] not in str(created)
-    catalog = await client.get(f"/admin/riskcenter/model-connections/{created['id']}/catalog")
+    catalog = await client.get(f"/admin/platform/model-connections/{created['id']}/catalog")
     assert catalog.status_code == 200, catalog.text
     assert [row["capabilities"] for row in catalog.json()["items"]] == [
         expected, overrides.get("second", expected)
@@ -117,7 +117,7 @@ async def test_update_explicit_partial_group_closes_unspecified_capabilities(mod
         "top_p": True,
     }
     response = await client.post(
-        "/admin/riskcenter/model-connections",
+        "/admin/platform/model-connections",
         json={
             "name": "显式完整声明的合成资产",
             "base_url": "https://never-contact.invalid/v1",
@@ -137,7 +137,7 @@ async def test_update_explicit_partial_group_closes_unspecified_capabilities(mod
     }
     selected = {**expected, "streaming": True, "top_p": False}
     patched = await client.patch(
-        f"/admin/riskcenter/model-connections/{identifier}",
+        f"/admin/platform/model-connections/{identifier}",
         json={
             "expected_revision": 1,
             "capabilities": {"top_p": True},
@@ -148,13 +148,13 @@ async def test_update_explicit_partial_group_closes_unspecified_capabilities(mod
     assert patched.json()["capabilities"] == expected
     assert patched.json()["model_capabilities"] == {"second": selected}
     renamed = await client.patch(
-        f"/admin/riskcenter/model-connections/{identifier}",
+        f"/admin/platform/model-connections/{identifier}",
         json={"expected_revision": 2, "name": "不修改能力的重命名"},
     )
     assert renamed.status_code == 200, renamed.text
     assert renamed.json()["capabilities"] == expected
     assert renamed.json()["model_capabilities"] == {"second": selected}
-    catalog = await client.get(f"/admin/riskcenter/model-connections/{identifier}/catalog")
+    catalog = await client.get(f"/admin/platform/model-connections/{identifier}/catalog")
     assert catalog.status_code == 200, catalog.text
     assert [row["capabilities"] for row in catalog.json()["items"]] == [expected, selected]
     async with database.sessions() as session:
@@ -199,18 +199,18 @@ async def test_historical_partial_capabilities_keep_original_reading_and_digest(
                 asset_id=asset.id, revision=1, config=original, digest=original_digest
             )
         )
-    catalog = await client.get(f"/admin/riskcenter/model-connections/{identifier}/catalog?revision=1")
+    catalog = await client.get(f"/admin/platform/model-connections/{identifier}/catalog?revision=1")
     assert catalog.status_code == 200, catalog.text
     assert [row["capabilities"] for row in catalog.json()["items"]] == [
         {"streaming": True, "structured_output": True, "temperature": True, "top_p": True},
         {"streaming": False, "structured_output": False, "temperature": True, "top_p": True},
     ]
     renamed = await client.patch(
-        f"/admin/riskcenter/model-connections/{identifier}",
+        f"/admin/platform/model-connections/{identifier}",
         json={"expected_revision": 1, "name": "保留能力的历史重命名"},
     )
     assert renamed.status_code == 200, renamed.text
-    history = await client.get(f"/admin/riskcenter/model-connections/{identifier}/versions/1")
+    history = await client.get(f"/admin/platform/model-connections/{identifier}/versions/1")
     assert history.status_code == 200, history.text
     assert history.json()["config"] == original
     assert history.json()["digest"] == original_digest

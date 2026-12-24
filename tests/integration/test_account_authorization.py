@@ -552,7 +552,7 @@ async def test_user_theme_is_private_and_revision_checked_across_sessions(accoun
     member_headers = {"Authorization": f"Bearer {member_grant.response.access_token}"}
     admin_grant = await enroll_member(fixture, fixture.actor.username)
     assert admin_grant.response.recovery_codes
-    path = "/admin/riskcenter/auth/me/theme"
+    path = "/admin/platform/auth/me/theme"
     defaults = DEFAULT_THEME.model_dump(mode="json")
     initial = {"revision": 0, "preferences": defaults}
     app = create_app(fixture.settings)
@@ -564,12 +564,12 @@ async def test_user_theme_is_private_and_revision_checked_across_sessions(accoun
         sessions = []
         for recovery_code in admin_grant.response.recovery_codes[:2]:
             login = await client.post(
-                "/admin/riskcenter/auth/login",
+                "/admin/platform/auth/login",
                 json={"username": "administrator", "password": PASSWORD},
             )
             assert login.status_code == 200 and login.json()["next_step"] == "mfa"
             verified = await client.post(
-                "/admin/riskcenter/auth/mfa/verify",
+                "/admin/platform/auth/mfa/verify",
                 json={
                     "challenge_token": login.json()["challenge_token"],
                     "recovery_code": recovery_code,
@@ -633,31 +633,31 @@ async def test_real_asgi_exposes_fixed_type_and_closes_legacy_role_routes(accoun
             transport=httpx.ASGITransport(app=app), base_url="https://test"
         ) as client:
             headers = {"Authorization": f"Bearer {token}"}
-            me = await client.get("/admin/riskcenter/auth/me", headers=headers)
+            me = await client.get("/admin/platform/auth/me", headers=headers)
             assert (
                 me.status_code == 200 and me.json()["is_admin"] is True and me.json()["roles"] == []
             )
-            page = await client.get("/admin/riskcenter/accounts?is_admin=false", headers=headers)
+            page = await client.get("/admin/platform/accounts?is_admin=false", headers=headers)
             assert page.status_code == 200 and page.json()["total"] == 1
             assert page.json()["items"][0]["is_admin"] is False
             assert "internal_id" not in page.json()["items"][0]
             assert (
                 await client.get(
-                    "/admin/riskcenter/accounts", headers={"Authorization": f"Bearer {ordinary_token}"}
+                    "/admin/platform/accounts", headers={"Authorization": f"Bearer {ordinary_token}"}
                 )
             ).status_code == 403
-            assert (await client.get("/admin/riskcenter/accounts")).status_code == 401
-            for path in ("/admin/riskcenter/roles", "/admin/riskcenter/permissions"):
+            assert (await client.get("/admin/platform/accounts")).status_code == 401
+            for path in ("/admin/platform/roles", "/admin/platform/permissions"):
                 assert (await client.get(path, headers=headers)).status_code == 404
             assert (
                 await client.put(
-                    f"/admin/riskcenter/accounts/{fixture.actor.id}/roles",
+                    f"/admin/platform/accounts/{fixture.actor.id}/roles",
                     json={"role_ids": [], "expected_revision": 1},
                     headers=headers,
                 )
             ).status_code == 404
             invalid = await client.post(
-                "/admin/riskcenter/accounts",
+                "/admin/platform/accounts",
                 json={
                     "username": "old-contract",
                     "display_name": "旧角色输入",

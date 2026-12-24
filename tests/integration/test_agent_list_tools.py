@@ -24,7 +24,7 @@ from agent_platform.modules.audit.models import AuditRecord
 from agent_platform.modules.identity.models import Identity
 from agent_platform.modules.identity.schemas import Actor
 from agent_platform.modules.lists.contracts import CreateListCommand, ListQuery
-from agent_platform.modules.lists.models import RiskListEntry
+from agent_platform.modules.lists.models import ManagedListEntry
 from agent_platform.modules.lists.service import ListService
 from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.modules.runs.schemas import RunClaim
@@ -210,8 +210,8 @@ async def test_receipt_failure_rolls_back_member_and_audit(list_gateway_case, mo
         assert (
             await session.scalar(
                 select(func.count())
-                .select_from(RiskListEntry)
-                .where(RiskListEntry.tenant_id == case.actor.tenant_id)
+                .select_from(ManagedListEntry)
+                .where(ManagedListEntry.tenant_id == case.actor.tenant_id)
             )
             == 0
         )

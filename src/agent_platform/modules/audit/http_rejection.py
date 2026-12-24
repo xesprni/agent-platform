@@ -25,7 +25,7 @@ async def record_acceptance_rollback(request: Request, application_uid: str) -> 
         "tenant_id": actor.tenant_id,
         "actor_id": actor.id,
         "application_id": application_uid,
-        "resource_id": safe_request_path(request.url.path)[: AuditLimits.REJECTION_PATH_CHARS],
+        "resource_id": _rejection_resource(request, safe_request_path(request.url.path)),
         "method": request.method,
         "status": 503,
         "error_code": "ACCEPTANCE_UNAVAILABLE",
@@ -60,7 +60,7 @@ async def record_http_rejection(
             and "RESULT_UNKNOWN" not in code
             and not request.headers.get("authorization") and not request.cookies):
         write_event(logger, "security.http.rejected", {
-            **fields, "method": request.method, "resource_id": path,
+            **fields, "method": request.method, "resource_id": _rejection_resource(request, path),
         })
         return
     if database is None:

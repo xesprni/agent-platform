@@ -33,48 +33,48 @@ afterEach(() => {
 it.each([
   {
     route: "policies",
-    endpoint: "/admin/riskcenter/policies",
+    endpoint: "/admin/platform/policies",
     element: <PolicyList />,
   },
   {
     route: "agents",
-    endpoint: "/admin/riskcenter/agents",
+    endpoint: "/admin/platform/agents",
     element: <AgentsPage />,
   },
   {
     route: "connections",
-    endpoint: "/admin/riskcenter/connections",
+    endpoint: "/admin/platform/connections",
     element: <ConnectionsPage />,
   },
   {
     route: "model-connections",
-    endpoint: "/admin/riskcenter/model-connections",
+    endpoint: "/admin/platform/model-connections",
     element: <ResourcesPage kind="model-connections" />,
   },
   {
     route: "mcp-connections",
-    endpoint: "/admin/riskcenter/mcp-connections",
+    endpoint: "/admin/platform/mcp-connections",
     element: <ResourcesPage kind="mcp-connections" />,
   },
   {
     route: "skills",
-    endpoint: "/admin/riskcenter/skills",
+    endpoint: "/admin/platform/skills",
     element: <ResourcesPage kind="skills" />,
   },
-  { route: "runs", endpoint: "/admin/riskcenter/runs", element: <RunsPage /> },
+  { route: "runs", endpoint: "/admin/platform/runs", element: <RunsPage /> },
   {
     route: "messages",
-    endpoint: "/admin/riskcenter/kafka/messages",
+    endpoint: "/admin/platform/kafka/messages",
     element: <MessagesPage />,
   },
   {
     route: "deliveries",
-    endpoint: "/admin/riskcenter/deliveries",
+    endpoint: "/admin/platform/deliveries",
     element: <DeliveriesPage />,
   },
   {
     route: "schedules",
-    endpoint: "/admin/riskcenter/schedules",
+    endpoint: "/admin/platform/schedules",
     element: <SchedulesPage />,
   },
 ])(

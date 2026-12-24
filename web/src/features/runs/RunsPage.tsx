@@ -115,7 +115,7 @@ export function RunsPage() {
       label="Workflow 运行工作区"
       header={
         <PageHeader
-          title="运行与Trace"
+          title="运行与追踪"
           description="选择一个 Workflow 查看执行记录。每条记录对应一次运行及其 Trace。"
           actions={
             <IconButton

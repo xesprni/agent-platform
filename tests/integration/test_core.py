@@ -353,7 +353,7 @@ async def test_connection_ciphertext_snapshot_and_tenant_isolation(core):
             CreateConnectionCommand(
                 name="doris",
                 kind="doris",
-                config=ConnectionConfig(host="doris.example", database="risk"),
+                config=ConnectionConfig(host="doris.example", database="review"),
                 credential=CredentialInput(username="readonly", password="sensitive-value"),
             ),
             actor,
@@ -410,14 +410,14 @@ async def test_api_login_permissions_simulation_and_errors(core):
         app.router.lifespan_context(app),
         httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client,
     ):
-        assert (await client.get("/admin/riskcenter/policies")).status_code == 401
+        assert (await client.get("/admin/platform/policies")).status_code == 401
         login = await client.post(
-            "/admin/riskcenter/auth/login",
+            "/admin/platform/auth/login",
             json={"username": actor.username, "password": password, "tenant_id": actor.tenant_id},
         )
         assert login.status_code == 200, login.text
         client.headers["Authorization"] = "Bearer " + login.json()["access_token"]
-        pending = await client.get("/admin/riskcenter/policies")
+        pending = await client.get("/admin/platform/policies")
         assert pending.status_code == 403 and pending.json()["error"]["code"] == "MFA_REQUIRED"
         grant = await enroll_test_account(
             database,
@@ -426,29 +426,29 @@ async def test_api_login_permissions_simulation_and_errors(core):
         )
         human_token = grant.response.access_token
         client.headers["Authorization"] = "Bearer " + human_token
-        policy = await client.post("/admin/riskcenter/policies", json={"name": "API测试", "scenario": "api-test"})
+        policy = await client.post("/admin/platform/policies", json={"name": "API测试", "scenario": "api-test"})
         assert policy.status_code == 201, policy.text
         change = await client.post(
-            f"/admin/riskcenter/policies/{policy.json()['id']}/changes", json={"bundle": bundle(7)}
+            f"/admin/platform/policies/{policy.json()['id']}/changes", json={"bundle": bundle(7)}
         )
         identifier = change.json()["id"]
         # 即使服务身份持有执行权限，管理端点也只接受已完成第二因素验证的人工会话。
         client.headers["Authorization"] = "Bearer " + limited_key
         refused = await client.post(
-            f"/admin/riskcenter/changes/{identifier}/simulate",
+            f"/admin/platform/changes/{identifier}/simulate",
             json={"business_id": "validation-business", "expected_revision": 1, "inputs": {}},
         )
         assert refused.status_code == 403 and refused.json()["error"]["code"] == "HUMAN_REQUIRED"
         client.headers["Authorization"] = "Bearer " + human_token
         simulated = await client.post(
-            f"/admin/riskcenter/changes/{identifier}/simulate",
+            f"/admin/platform/changes/{identifier}/simulate",
             json={"business_id": "validation-business", "expected_revision": 1, "inputs": {}},
         )
         assert simulated.status_code == 200, simulated.text
         assert simulated.json()["result"] == {"score": 7}
-        run = await client.get(f"/admin/riskcenter/runs/{simulated.json()['run_id']}")
+        run = await client.get(f"/admin/platform/runs/{simulated.json()['run_id']}")
         assert run.json()["status"] == "SUCCEEDED"
-        invalid = await client.post("/admin/riskcenter/auth/login", json={"password": "do-not-echo-secret"})
+        invalid = await client.post("/admin/platform/auth/login", json={"password": "do-not-echo-secret"})
         assert invalid.status_code == 422 and "do-not-echo-secret" not in invalid.text
         async with database.sessions.begin() as session:
             identity = await session.get(Identity, limited.internal_id)
@@ -456,9 +456,9 @@ async def test_api_login_permissions_simulation_and_errors(core):
             identity.permissions = [Permission.READ]
         client.headers["Authorization"] = "Bearer " + limited_key
         assert (
-            await client.post("/admin/riskcenter/policies", json={"name": "拒绝", "scenario": "reject"})
+            await client.post("/admin/platform/policies", json={"name": "拒绝", "scenario": "reject"})
         ).status_code == 403
-        assert (await client.get(f"/admin/riskcenter/runs/{simulated.json()['run_id']}/trace")).status_code == 403
+        assert (await client.get(f"/admin/platform/runs/{simulated.json()['run_id']}/trace")).status_code == 403
 
 
 async def test_tool_transaction_rollback_includes_rule_side_effect(core):
@@ -1172,38 +1172,38 @@ async def test_generic_run_api_does_not_expose_or_cancel_other_users_agent_runs(
             headers={"Authorization": "Bearer " + other_token},
         ) as client,
     ):
-        listing = await client.get("/admin/riskcenter/runs")
+        listing = await client.get("/admin/platform/runs")
         assert listing.status_code == 200
         assert {item["id"] for item in listing.json()["items"]} == {shared.uid}
-        filtered = await client.get("/admin/riskcenter/runs?kind=SIMULATION&status=QUEUED&limit=10")
+        filtered = await client.get("/admin/platform/runs?kind=SIMULATION&status=QUEUED&limit=10")
         assert filtered.status_code == 200
         assert filtered.json()["total"] == 1
         assert [item["id"] for item in filtered.json()["items"]] == [shared.uid]
-        assert (await client.get("/admin/riskcenter/runs?kind=AGENT&limit=100")).json() == {
+        assert (await client.get("/admin/platform/runs?kind=AGENT&limit=100")).json() == {
             "items": [],
             "total": 0,
         }
-        assert (await client.get("/admin/riskcenter/runs?kind=UNKNOWN")).status_code == 422
-        assert (await client.get("/admin/riskcenter/runs?kind=SIMULATION&offset=1&limit=1")).json() == {
+        assert (await client.get("/admin/platform/runs?kind=UNKNOWN")).status_code == 422
+        assert (await client.get("/admin/platform/runs?kind=SIMULATION&offset=1&limit=1")).json() == {
             "items": [],
             "total": 1,
         }
-        policy_filter = f"/admin/riskcenter/runs?kind=SIMULATION&policy_id={policy.uid}"
+        policy_filter = f"/admin/platform/runs?kind=SIMULATION&policy_id={policy.uid}"
         policy_listing = (await client.get(policy_filter)).json()
         assert policy_listing["total"] == 1
         assert policy_listing["items"][0]["policy_name"] == "目录策略"
-        assert (await client.get(f"/admin/riskcenter/runs?policy_id={new_id()}")).json() == {
+        assert (await client.get(f"/admin/platform/runs?policy_id={new_id()}")).json() == {
             "items": [],
             "total": 0,
         }
-        assert (await client.get("/admin/riskcenter/runs?policy_id=")).status_code == 422
+        assert (await client.get("/admin/platform/runs?policy_id=")).status_code == 422
         for child in private_children:
-            assert (await client.get(f"/admin/riskcenter/runs/{child.uid}")).status_code == 404
-            assert (await client.get(f"/admin/riskcenter/runs/{child.uid}/snapshots")).status_code == 404
+            assert (await client.get(f"/admin/platform/runs/{child.uid}")).status_code == 404
+            assert (await client.get(f"/admin/platform/runs/{child.uid}/snapshots")).status_code == 404
         for suffix in ("", "/trace", "/snapshots"):
-            assert (await client.get(f"/admin/riskcenter/runs/{agent.uid}{suffix}")).status_code == 404
-        assert (await client.get(f"/admin/riskcenter/risk/evaluations/{agent.uid}")).status_code == 404
-        assert (await client.post(f"/admin/riskcenter/runs/{agent.uid}/cancel")).status_code == 404
+            assert (await client.get(f"/admin/platform/runs/{agent.uid}{suffix}")).status_code == 404
+        assert (await client.get(f"/admin/platform/evaluations/{agent.uid}")).status_code == 404
+        assert (await client.post(f"/admin/platform/runs/{agent.uid}/cancel")).status_code == 404
         client.headers["Authorization"] = "Bearer " + owner_token
         # 同一筛选的两页不能重叠；总数始终含本人可见的全部匹配记录。
         first = (await client.get(policy_filter + "&limit=1")).json()
@@ -1213,11 +1213,11 @@ async def test_generic_run_api_does_not_expose_or_cancel_other_users_agent_runs(
             shared.uid,
             private_children[0].uid,
         }
-        assert (await client.get("/admin/riskcenter/runs?kind=SIMULATION&status=FAILED")).json() == {
+        assert (await client.get("/admin/platform/runs?kind=SIMULATION&status=FAILED")).json() == {
             "items": [],
             "total": 0,
         }
-        assert (await client.get(f"/admin/riskcenter/runs/{agent.uid}")).status_code == 200
+        assert (await client.get(f"/admin/platform/runs/{agent.uid}")).status_code == 200
         # 无关联、跨租户关联和已缺失的策略均不能丢失运行或泄露名称。
         async with database.sessions() as session:
             foreign_policy = await RuleService(session, settings).create_policy(
@@ -1240,11 +1240,11 @@ async def test_generic_run_api_does_not_expose_or_cancel_other_users_agent_runs(
             async with database.sessions.begin() as session:
                 historical = await session.scalar(select(Run).where(Run.uid == unmatched.uid))
                 historical.policy_id = policy_id
-            listing = (await client.get("/admin/riskcenter/runs?kind=SIMULATION")).json()
+            listing = (await client.get("/admin/platform/runs?kind=SIMULATION")).json()
             item = next(row for row in listing["items"] if row["id"] == unmatched.uid)
             assert item["policy_name"] is None
         assert (await client.get(policy_filter)).json()["total"] == 2
-        cancel = await client.post(f"/admin/riskcenter/runs/{agent.uid}/cancel")
+        cancel = await client.post(f"/admin/platform/runs/{agent.uid}/cancel")
         assert (
             cancel.status_code == 409 and cancel.json()["error"]["code"] == "AGENT_CANCEL_REQUIRED"
         )
@@ -1456,7 +1456,7 @@ async def test_agent_simulation_cannot_bypass_live_doris_columns_and_tables(
             CreateConnectionCommand(
                 name="只测拒绝前置校验",
                 kind="doris",
-                config=ConnectionConfig(host="127.0.0.1", port=1, database="risk", tls=False),
+                config=ConnectionConfig(host="127.0.0.1", port=1, database="review", tls=False),
                 credential=CredentialInput(username="not-used", password="not-used"),
             ),
             actor,
@@ -1497,7 +1497,7 @@ async def test_agent_simulation_cannot_bypass_live_doris_columns_and_tables(
     await DorisAuthorizer(database, settings).grant(
         snapshot.id,
         DorisGrantCommand(
-            database="risk", tables={"orders": ["amount"]}, source_isolation="tenant_database"
+            database="review", tables={"orders": ["amount"]}, source_isolation="tenant_database"
         ),
         actor,
     )
@@ -1506,7 +1506,7 @@ async def test_agent_simulation_cannot_bypass_live_doris_columns_and_tables(
             builtin=["rules.simulate"],
             doris_connections=[
                 DorisBinding(
-                    connection_id=snapshot.id, revision=1, database="risk", tables=["orders"]
+                    connection_id=snapshot.id, revision=1, database="review", tables=["orders"]
                 )
             ],
         ),

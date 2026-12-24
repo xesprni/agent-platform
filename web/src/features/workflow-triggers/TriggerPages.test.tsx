@@ -34,7 +34,7 @@ const view = {
   application_name: "业务系统",
   enabled: false,
   revision: 1,
-  endpoint: "/rpc-api/riskcenter/workflow-triggers/trigger-one/invoke",
+  endpoint: "/rpc-api/platform/workflow-triggers/trigger-one/invoke",
   created_at: "2026-12-04T00:00:00Z",
   updated_at: "2026-12-04T00:00:00Z",
 };
@@ -51,7 +51,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string, options?: RequestInit) => {
-      const path = String(input).replace("/admin/riskcenter", "");
+      const path = String(input).replace("/admin/platform", "");
       const method = options?.method ?? "GET";
       const body = options?.body ? JSON.parse(String(options.body)) : undefined;
       calls.push({ path, method, body });
@@ -127,7 +127,7 @@ function mount(path: string, kind: "HTTP" | "WEBSOCKET" = "HTTP") {
 it("一级分组位于工作空间和连接资源之间，四种触发入口顺序固定", () => {
   expect(navigation.map((group) => group.title).slice(0, 5)).toEqual([
     "工作空间",
-    "Workflow管理",
+    "工作流管理",
     "任务与触发器管理",
     "结果投递与通知",
     "连接与资源",
@@ -224,7 +224,7 @@ it("WS详情提供入站认证帧和执行回执说明，固定引用不可改�
   saved = {
     ...view,
     kind: "WEBSOCKET",
-    endpoint: "/rpc-api/riskcenter/workflow-triggers/trigger-one/ws",
+    endpoint: "/rpc-api/platform/workflow-triggers/trigger-one/ws",
   };
   mount("/websocket-triggers/trigger-one", "WEBSOCKET");
   await screen.findByText(/连接后先发送认证帧/);

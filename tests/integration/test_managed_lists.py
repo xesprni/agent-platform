@@ -28,7 +28,7 @@ from agent_platform.modules.lists.contracts import (
     UpdateListCommand,
     UpdateListEntryCommand,
 )
-from agent_platform.modules.lists.models import RiskListEntry
+from agent_platform.modules.lists.models import ManagedListEntry
 from agent_platform.modules.lists.service import ListService
 from agent_platform.shared.contracts import DomainError
 
@@ -49,7 +49,7 @@ async def list_environment() -> AsyncIterator[tuple[Database, Actor]]:
     database = Database(settings)
     identity = Identity(
         uid=new_id(),
-        tenant_id=f"risk-lists-{new_id()}",
+        tenant_id=f"review-lists-{new_id()}",
         username="名单验收",
         permissions=sorted(permission.value for permission in Permission),
         kind="human",
@@ -85,7 +85,7 @@ def list_command() -> CreateListCommand:
                 name="device_id", label="设备编号", type=ListFieldType.STRING, required=True
             ),
             ListFieldDefinition(
-                name="risk_level", label="风险级别", type=ListFieldType.INTEGER, required=False
+                name="priority_level", label="风险级别", type=ListFieldType.INTEGER, required=False
             ),
         ],
         match_fields=["merchant_id", "device_id"],
@@ -100,7 +100,7 @@ async def test_crud_joint_keys_conflicts_history_and_scope(list_environment):
         first = await service.create_entry(
             row.id,
             CreateListEntryCommand(
-                values={"merchant_id": "m1", "device_id": "d1", "risk_level": 3},
+                values={"merchant_id": "m1", "device_id": "d1", "priority_level": 3},
                 reason="人工复核",
                 source="验收",
             ),
@@ -109,7 +109,7 @@ async def test_crud_joint_keys_conflicts_history_and_scope(list_environment):
         hit = await service.match(
             row.id, MatchListQuery(values={"merchant_id": "m1", "device_id": "d1"}), actor
         )
-        assert hit.matched and hit.entry_id == first.id and hit.values["risk_level"] == 3
+        assert hit.matched and hit.entry_id == first.id and hit.values["priority_level"] == 3
         miss = await service.match(
             row.id, MatchListQuery(values={"merchant_id": "m2", "device_id": "d1"}), actor
         )
@@ -245,8 +245,8 @@ async def test_same_key_concurrency_and_caller_rollback_are_atomic(list_environm
         assert (
             await session.scalar(
                 select(func.count())
-                .select_from(RiskListEntry)
-                .where(RiskListEntry.tenant_id == actor.tenant_id)
+                .select_from(ManagedListEntry)
+                .where(ManagedListEntry.tenant_id == actor.tenant_id)
             )
             == 1
         )

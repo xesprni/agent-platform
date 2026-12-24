@@ -131,12 +131,12 @@ async def registered(qa):
     """经真实管理员Bearer创建简化应用，一次签发可直接使用的长期凭据。"""
     _, _, client, admin, _ = qa
     created = await client.post(
-        "/admin/riskcenter/applications", headers=admin, json={"name": "合成调用方", "operation_id": new_id()}
+        "/admin/platform/applications", headers=admin, json={"name": "合成调用方", "operation_id": new_id()}
     )
     assert created.status_code == 201, created.text
     application = created.json()
     issued = await client.post(
-        f"/admin/riskcenter/applications/{application['id']}/credentials",
+        f"/admin/platform/applications/{application['id']}/credentials",
         headers=admin,
         json={"name": "第一把", "operation_id": new_id()},
     )
@@ -155,9 +155,9 @@ async def bearer(qa, credential):
 async def app_enabled(qa, application, enabled):
     """管理员用当前CAS启停，测试执行中撤权，不改服务身份或数据表权限。"""
     client, admin = qa[2:4]
-    current = (await client.get(f"/admin/riskcenter/applications/{application['id']}", headers=admin)).json()
+    current = (await client.get(f"/admin/platform/applications/{application['id']}", headers=admin)).json()
     updated = await client.patch(
-        f"/admin/riskcenter/applications/{application['id']}",
+        f"/admin/platform/applications/{application['id']}",
         headers=admin,
         json={
             "expected_revision": current["revision"],
@@ -244,10 +244,10 @@ async def test_opaque_credentials_and_closed_legacy_endpoints(application_qa):
     database, settings, client, admin, policy = application_qa
     application, credential = await registered(application_qa)
     proof = await bearer(application_qa, credential)
-    assert (await client.get("/rpc-api/riskcenter/evaluations", headers=proof)).status_code == 200
-    for path in ("/admin/riskcenter/auth/me", "/admin/riskcenter/applications", "/admin/riskcenter/agent-threads"):
+    assert (await client.get("/rpc-api/platform/evaluations", headers=proof)).status_code == 200
+    for path in ("/admin/platform/auth/me", "/admin/platform/applications", "/admin/platform/agent-threads"):
         assert (await client.get(path, headers=proof)).status_code == 401
-    assert (await client.get("/rpc-api/riskcenter/evaluations", headers=admin)).status_code == 401
+    assert (await client.get("/rpc-api/platform/evaluations", headers=admin)).status_code == 401
     assert (await client.get("/open/v1/evaluations", headers=proof)).status_code == 404
     assert (
         await client.post(
@@ -259,12 +259,12 @@ async def test_opaque_credentials_and_closed_legacy_endpoints(application_qa):
     for suffix in ("grants", "budgets"):
         assert (
             await client.put(
-                f"/admin/riskcenter/applications/{application['id']}/{suffix}", headers=admin, json={}
+                f"/admin/platform/applications/{application['id']}/{suffix}", headers=admin, json={}
             )
         ).status_code in {404, 405}
     for extra in ({"expires_in_seconds": 3600}, {"rotation_grace_seconds": 300}):
         rejected = await client.post(
-            f"/admin/riskcenter/applications/{application['id']}/credentials",
+            f"/admin/platform/applications/{application['id']}/credentials",
             headers=admin,
             json={"name": "不可配置期限", "operation_id": new_id(), **extra},
         )
@@ -296,7 +296,7 @@ async def test_concurrent_idempotency_projection_and_cross_application(applicati
     body = business()
     responses = await asyncio.gather(
         *(
-            client.post(f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=headers, json=body)
+            client.post(f"/rpc-api/platform/policies/{policy}/evaluations", headers=headers, json=body)
             for _ in range(5)
         )
     )
@@ -307,7 +307,7 @@ async def test_concurrent_idempotency_projection_and_cross_application(applicati
     assert len(ids) == 1
     uid = ids.pop()
     conflict = await client.post(
-        f"/rpc-api/riskcenter/policies/{policy}/evaluations",
+        f"/rpc-api/platform/policies/{policy}/evaluations",
         headers=headers,
         json={**body, "data": {"amount": 11}},
     )
@@ -322,24 +322,24 @@ async def test_concurrent_idempotency_projection_and_cross_application(applicati
         await WorkerExecutor(database, settings, runtime).execute(uid)
     finally:
         await runtime.close()
-    detail = await client.get(f"/rpc-api/riskcenter/evaluations/{uid}", headers=headers)
+    detail = await client.get(f"/rpc-api/platform/evaluations/{uid}", headers=headers)
     assert detail.json()["status"] == "SUCCEEDED", detail.text
     assert detail.json()["result"] == {"score": 7, "private": 999}
-    again = await client.post(f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=headers, json=body)
+    again = await client.post(f"/rpc-api/platform/policies/{policy}/evaluations", headers=headers, json=body)
     assert again.status_code == 202 and "result" not in again.json()
     assert again.json()["deadline"] == responses[0].json()["deadline"]
     assert (
-        await client.get(f"/rpc-api/riskcenter/evaluations/{uid}", headers=other_headers)
+        await client.get(f"/rpc-api/platform/evaluations/{uid}", headers=other_headers)
     ).status_code == 404
-    assert (await client.get("/rpc-api/riskcenter/evaluations", headers=other_headers)).json() == {
+    assert (await client.get("/rpc-api/platform/evaluations", headers=other_headers)).json() == {
         "items": [],
         "total": 0,
     }
-    page = (await client.get("/rpc-api/riskcenter/evaluations", headers=headers)).json()
+    page = (await client.get("/rpc-api/platform/evaluations", headers=headers)).json()
     assert page["total"] == 1 and "result" not in page["items"][0]
     # 新模式不受历史Grant/Scope限制，但只能取业务result，不能读取输入或证据。
     await legacy_grant_paths(qa, app, [], execute=False, read=False)
-    assert (await client.get(f"/rpc-api/riskcenter/evaluations/{uid}", headers=headers)).json()["result"] == {
+    assert (await client.get(f"/rpc-api/platform/evaluations/{uid}", headers=headers)).json()["result"] == {
         "score": 7,
         "private": 999,
     }
@@ -355,28 +355,28 @@ async def test_independent_issue_and_disable_preserve_accepted_run(application_q
     app, credential = await registered(application_qa)
     proof = await bearer(application_qa, credential)
     response = await client.post(
-        f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=proof, json=business()
+        f"/rpc-api/platform/policies/{policy}/evaluations", headers=proof, json=business()
     )
     uid = response.json()["run_id"]
     issued = await client.post(
-        f"/admin/riskcenter/applications/{app['id']}/credentials",
+        f"/admin/platform/applications/{app['id']}/credentials",
         headers=admin,
         json={"name": "独立第二把", "operation_id": new_id()},
     )
     assert issued.status_code == 201
-    assert (await client.get("/rpc-api/riskcenter/evaluations", headers=proof)).status_code == 200
+    assert (await client.get("/rpc-api/platform/evaluations", headers=proof)).status_code == 200
     disabled = await client.delete(
-        f"/admin/riskcenter/applications/{app['id']}/credentials/{credential['credential']['id']}", headers=admin
+        f"/admin/platform/applications/{app['id']}/credentials/{credential['credential']['id']}", headers=admin
     )
     assert disabled.status_code == 204
-    assert (await client.get("/rpc-api/riskcenter/evaluations", headers=proof)).status_code == 401
+    assert (await client.get("/rpc-api/platform/evaluations", headers=proof)).status_code == 401
     runtime = Runtime(database, settings)
     try:
         await WorkerExecutor(database, settings, runtime).execute(uid)
     finally:
         await runtime.close()
     fresh = await bearer(application_qa, issued.json())
-    assert (await client.get(f"/rpc-api/riskcenter/evaluations/{uid}", headers=fresh)).json()[
+    assert (await client.get(f"/rpc-api/platform/evaluations/{uid}", headers=fresh)).json()[
         "status"
     ] == "SUCCEEDED"
 
@@ -389,12 +389,12 @@ async def test_execution_revocation_at_queue_and_next_external_boundary(applicat
     headers = await bearer(qa, credential)
     first = (
         await client.post(
-            f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=headers, json=business()
+            f"/rpc-api/platform/policies/{policy}/evaluations", headers=headers, json=business()
         )
     ).json()["run_id"]
     second = (
         await client.post(
-            f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=headers, json=business()
+            f"/rpc-api/platform/policies/{policy}/evaluations", headers=headers, json=business()
         )
     ).json()["run_id"]
     claim = await RunService(database, settings).claim(second)
@@ -410,7 +410,7 @@ async def test_execution_revocation_at_queue_and_next_external_boundary(applicat
         await runtime.close()
     await app_enabled(qa, app, True)
     fresh = await bearer(qa, credential)
-    result = await client.get(f"/rpc-api/riskcenter/evaluations/{first}", headers=fresh)
+    result = await client.get(f"/rpc-api/platform/evaluations/{first}", headers=fresh)
     assert result.json()["status"] == "FAILED" and result.json()["result"] is None
     async with database.sessions() as session:
         run = await session.scalar(select(Run).where(Run.uid == first))
@@ -433,7 +433,7 @@ async def test_budgets_concurrent_body_limit_and_secret_operation_receipt(
     )
     headers = await bearer(qa, credential)
     too_large = await client.post(
-        f"/rpc-api/riskcenter/policies/{policy}/evaluations",
+        f"/rpc-api/platform/policies/{policy}/evaluations",
         headers=headers,
         json={**business(), "data": {"padding": "x" * 2000}},
     )
@@ -446,10 +446,10 @@ async def test_budgets_concurrent_body_limit_and_secret_operation_receipt(
         ) as other:
             responses = await asyncio.gather(
                 client.post(
-                    f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=headers, json=business()
+                    f"/rpc-api/platform/policies/{policy}/evaluations", headers=headers, json=business()
                 ),
                 other.post(
-                    f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=headers, json=business()
+                    f"/rpc-api/platform/policies/{policy}/evaluations", headers=headers, json=business()
                 ),
             )
     finally:
@@ -459,10 +459,10 @@ async def test_budgets_concurrent_body_limit_and_secret_operation_receipt(
     assert rejected.headers["Retry-After"] == "3"
     operation = {"name": "唯一轮换", "operation_id": new_id()}
     first = await client.post(
-        f"/admin/riskcenter/applications/{app['id']}/credentials", headers=admin, json=operation
+        f"/admin/platform/applications/{app['id']}/credentials", headers=admin, json=operation
     )
     repeated = await client.post(
-        f"/admin/riskcenter/applications/{app['id']}/credentials", headers=admin, json=operation
+        f"/admin/platform/applications/{app['id']}/credentials", headers=admin, json=operation
     )
     assert first.status_code == 201 and repeated.status_code == 409
     assert "client_secret" not in repeated.text
@@ -485,8 +485,8 @@ async def test_policy_directory_grant_validation_and_application_key_denial(appl
     database, _, client, admin, policy = qa
     app, credential = await registered(qa)
     paths = create_app(qa[1]).openapi()["paths"]
-    assert "/admin/riskcenter/applications/policy-options" not in paths
-    assert "/admin/riskcenter/applications/{application_id}/grants" not in paths
+    assert "/admin/platform/applications/policy-options" not in paths
+    assert "/admin/platform/applications/{application_id}/grants" not in paths
     assert "/oauth/token" not in paths
     legacy = "agp_" + new_id()
     async with database.sessions.begin() as session:
@@ -498,10 +498,10 @@ async def test_policy_directory_grant_validation_and_application_key_denial(appl
             )
         )
     assert (
-        await client.get("/admin/riskcenter/auth/me", headers={"Authorization": f"Bearer {legacy}"})
+        await client.get("/admin/platform/auth/me", headers={"Authorization": f"Bearer {legacy}"})
     ).status_code == 401
     assert (
-        await client.get("/rpc-api/riskcenter/evaluations", headers={"Authorization": f"Bearer {legacy}"})
+        await client.get("/rpc-api/platform/evaluations", headers={"Authorization": f"Bearer {legacy}"})
     ).status_code == 401
 
 
@@ -582,7 +582,7 @@ async def test_shared_persistent_rate_budget_and_atomic_acceptance_rollback(appl
     event.listen(Session, "before_flush", fail_association)
     try:
         failed = await client.post(
-            f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=headers, json=body
+            f"/rpc-api/platform/policies/{policy}/evaluations", headers=headers, json=body
         )
         assert failed.status_code == 503
         assert "synthetic-receipt-failure" not in failed.text
@@ -611,7 +611,7 @@ async def test_shared_persistent_rate_budget_and_atomic_acceptance_rollback(appl
         assert rejected.trace_id == failed.json()["trace_id"]
         assert rejected.action == "http.request.rejected"
         assert rejected.category == "security" and rejected.outcome == "failure"
-        assert rejected.resource_id == "/rpc-api/riskcenter/policies/{policy_id}/evaluations"
+        assert rejected.resource_id == "/rpc-api/platform/policies/{policy_id}/evaluations"
         assert rejected.payload == {"method": "POST", "status": 503, "error_code": "HTTP_503"}
         assert (
             await session.scalar(
@@ -625,7 +625,7 @@ async def test_shared_persistent_rate_budget_and_atomic_acceptance_rollback(appl
             == audit_before
         )
     assert (
-        await client.post(f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=headers, json=body)
+        await client.post(f"/rpc-api/platform/policies/{policy}/evaluations", headers=headers, json=body)
     ).status_code == 202
 
 
@@ -646,7 +646,7 @@ async def test_pool_wait_revocation_sends_zero_http_requests_and_releases_gates(
     headers = await bearer(qa, credential)
     uid = (
         await client.post(
-            f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=headers, json=business()
+            f"/rpc-api/platform/policies/{policy}/evaluations", headers=headers, json=business()
         )
     ).json()["run_id"]
     claim = await RunService(database, settings).claim(uid)
@@ -766,7 +766,7 @@ async def test_credential_summary_bound_history_pagination_and_read_revocation(a
     headers = await bearer(qa, credential)
     uid = (
         await client.post(
-            f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=headers, json=business()
+            f"/rpc-api/platform/policies/{policy}/evaluations", headers=headers, json=business()
         )
     ).json()["run_id"]
     async with database.sessions.begin() as session:
@@ -791,17 +791,17 @@ async def test_credential_summary_bound_history_pagination_and_read_revocation(a
                     expires_at=utcnow() - timedelta(seconds=1),
                 )
             )
-    detail = (await client.get(f"/admin/riskcenter/applications/{app['id']}", headers=admin)).json()
+    detail = (await client.get(f"/admin/platform/applications/{app['id']}", headers=admin)).json()
     assert detail["credential_total"] == 31 and len(detail["credentials"]) == 25
     assert detail["credentials"][0]["id"] == credential["credential"]["id"]
-    directory = (await client.get("/admin/riskcenter/applications", headers=admin)).json()["items"][0]
+    directory = (await client.get("/admin/platform/applications", headers=admin)).json()["items"][0]
     assert directory["credentials"] == [] and directory["credential_total"] == 31
     first = (
-        await client.get(f"/admin/riskcenter/applications/{app['id']}/credentials?limit=20", headers=admin)
+        await client.get(f"/admin/platform/applications/{app['id']}/credentials?limit=20", headers=admin)
     ).json()
     second = (
         await client.get(
-            f"/admin/riskcenter/applications/{app['id']}/credentials?limit=20&offset=20", headers=admin
+            f"/admin/platform/applications/{app['id']}/credentials?limit=20&offset=20", headers=admin
         )
     ).json()
     assert first["total"] == second["total"] == 31
@@ -811,8 +811,8 @@ async def test_credential_summary_bound_history_pagination_and_read_revocation(a
     await legacy_grant_paths(qa, app, ["/score"], read=False)
     await legacy_snapshot(qa, uid, ["/score"])
     fresh = await bearer(qa, credential)
-    assert (await client.get(f"/rpc-api/riskcenter/evaluations/{uid}", headers=fresh)).status_code == 404
-    assert (await client.get("/rpc-api/riskcenter/evaluations", headers=fresh)).json() == {
+    assert (await client.get(f"/rpc-api/platform/evaluations/{uid}", headers=fresh)).status_code == 404
+    assert (await client.get("/rpc-api/platform/evaluations", headers=fresh)).json() == {
         "items": [],
         "total": 0,
     }
@@ -861,7 +861,7 @@ async def test_legacy_accepted_projection_never_expands_after_simplification(app
     app, credential = await registered(application_qa)
     proof = await bearer(application_qa, credential)
     uid = (
-        await client.post(f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=proof, json=business())
+        await client.post(f"/rpc-api/platform/policies/{policy}/evaluations", headers=proof, json=business())
     ).json()["run_id"]
     await legacy_grant_paths(application_qa, app, ["/score", "/private"])
     await legacy_snapshot(application_qa, uid, paths)
@@ -870,12 +870,12 @@ async def test_legacy_accepted_projection_never_expands_after_simplification(app
         await WorkerExecutor(database, settings, runtime).execute(uid)
     finally:
         await runtime.close()
-    detail = await client.get(f"/rpc-api/riskcenter/evaluations/{uid}", headers=proof)
+    detail = await client.get(f"/rpc-api/platform/evaluations/{uid}", headers=proof)
     assert detail.status_code == 200 and detail.json()["status"] == "SUCCEEDED"
     assert detail.json()["result"] == ({"score": 7} if paths else {})
     await legacy_grant_paths(application_qa, app, [], read=False)
-    assert (await client.get(f"/rpc-api/riskcenter/evaluations/{uid}", headers=proof)).status_code == 404
-    assert (await client.get("/rpc-api/riskcenter/evaluations", headers=proof)).json() == {
+    assert (await client.get(f"/rpc-api/platform/evaluations/{uid}", headers=proof)).status_code == 404
+    assert (await client.get("/rpc-api/platform/evaluations", headers=proof)).json() == {
         "items": [],
         "total": 0,
     }
@@ -913,11 +913,11 @@ async def test_historical_disabled_expiry_is_not_revived(application_qa):
         await session.flush()
         credential_uid = credential.uid
     proof = {"Authorization": f"Bearer {secret}"}
-    assert (await client.get("/rpc-api/riskcenter/evaluations", headers=proof)).status_code == 401
+    assert (await client.get("/rpc-api/platform/evaluations", headers=proof)).status_code == 401
     await app_enabled(application_qa, app, False)
     await app_enabled(application_qa, app, True)
-    assert (await client.get("/rpc-api/riskcenter/evaluations", headers=proof)).status_code == 401
-    page = (await client.get(f"/admin/riskcenter/applications/{app['id']}/credentials", headers=admin)).json()
+    assert (await client.get("/rpc-api/platform/evaluations", headers=proof)).status_code == 401
+    page = (await client.get(f"/admin/platform/applications/{app['id']}/credentials", headers=admin)).json()
     historical = next(item for item in page["items"] if item["id"] == credential_uid)
     assert historical["expires_at"] is None and historical["enabled"] is False
     async with database.sessions() as session:
@@ -951,22 +951,22 @@ async def test_only_admins_manage_apps_and_credentials(application_qa):
         ),
     )
     proof = {"Authorization": f"Bearer {ordinary.response.access_token}"}
-    assert (await client.get("/admin/riskcenter/applications", headers=proof)).status_code == 403
+    assert (await client.get("/admin/platform/applications", headers=proof)).status_code == 403
     assert (
         await client.post(
-            "/admin/riskcenter/applications", headers=proof, json={"name": "越权", "operation_id": new_id()}
+            "/admin/platform/applications", headers=proof, json={"name": "越权", "operation_id": new_id()}
         )
     ).status_code == 403
     assert (
         await client.post(
-            f"/admin/riskcenter/applications/{app['id']}/credentials",
+            f"/admin/platform/applications/{app['id']}/credentials",
             headers=proof,
             json={"name": "越权", "operation_id": new_id()},
         )
     ).status_code == 403
     assert (
         await client.delete(
-            f"/admin/riskcenter/applications/{app['id']}/credentials/{credential['credential']['id']}",
+            f"/admin/platform/applications/{app['id']}/credentials/{credential['credential']['id']}",
             headers=proof,
         )
     ).status_code == 403
@@ -980,7 +980,7 @@ async def test_cross_tenant_policy_and_result_boundaries(application_qa):
     app, credential = await registered(application_qa)
     proof = await bearer(application_qa, credential)
     original = await client.post(
-        f"/rpc-api/riskcenter/policies/{policy_uid}/evaluations", headers=proof, json=business()
+        f"/rpc-api/platform/policies/{policy_uid}/evaluations", headers=proof, json=business()
     )
     assert original.status_code == 202
     original_uid = original.json()["run_id"]
@@ -1028,7 +1028,7 @@ async def test_cross_tenant_policy_and_result_boundaries(application_qa):
         await rules.publish(change.uid, PublishCommand(idempotency_key=new_id()), actor)
     assert (
         await client.post(
-            f"/rpc-api/riskcenter/policies/{foreign.uid}/evaluations", headers=proof, json=business()
+            f"/rpc-api/platform/policies/{foreign.uid}/evaluations", headers=proof, json=business()
         )
     ).status_code == 404
     foreign_app = create_app(other_settings)
@@ -1078,12 +1078,12 @@ async def test_cross_tenant_policy_and_result_boundaries(application_qa):
                     )
                 )
             )
-        assert (await client.get("/rpc-api/riskcenter/evaluations", headers=foreign_proof)).status_code == 401
+        assert (await client.get("/rpc-api/platform/evaluations", headers=foreign_proof)).status_code == 401
         assert (
-            await client.get(f"/rpc-api/riskcenter/evaluations/{original_uid}", headers=foreign_proof)
+            await client.get(f"/rpc-api/platform/evaluations/{original_uid}", headers=foreign_proof)
         ).status_code == 401
         denied = await client.post(
-            f"/rpc-api/riskcenter/policies/{foreign.uid}/evaluations", headers=foreign_proof, json=business()
+            f"/rpc-api/platform/policies/{foreign.uid}/evaluations", headers=foreign_proof, json=business()
         )
         assert denied.status_code == 401
         async with database.sessions() as session:
@@ -1109,18 +1109,18 @@ async def test_cross_tenant_policy_and_result_boundaries(application_qa):
             )
             assert foreign_row.tenant_id == other_settings.bootstrap_tenant_id
         assert (
-            await other.get(f"/rpc-api/riskcenter/evaluations/{original_uid}", headers=foreign_proof)
+            await other.get(f"/rpc-api/platform/evaluations/{original_uid}", headers=foreign_proof)
         ).status_code == 404
-        assert (await other.get("/rpc-api/riskcenter/evaluations", headers=foreign_proof)).json() == {
+        assert (await other.get("/rpc-api/platform/evaluations", headers=foreign_proof)).json() == {
             "items": [],
             "total": 0,
         }
         accepted = await other.post(
-            f"/rpc-api/riskcenter/policies/{foreign.uid}/evaluations", headers=foreign_proof, json=business()
+            f"/rpc-api/platform/policies/{foreign.uid}/evaluations", headers=foreign_proof, json=business()
         )
         assert accepted.status_code == 202
         assert (
-            await client.get(f"/rpc-api/riskcenter/evaluations/{accepted.json()['run_id']}", headers=proof)
+            await client.get(f"/rpc-api/platform/evaluations/{accepted.json()['run_id']}", headers=proof)
         ).status_code == 404
 
 
@@ -1132,7 +1132,7 @@ async def test_business_body_cannot_choose_mode_and_unpublished_policy_rejected(
     body = business()
     body["data"] = {"fixed_projection": {"mode": "legacy", "version": 1}, "scope": "all"}
     response = await client.post(
-        f"/rpc-api/riskcenter/policies/{policy}/evaluations", headers=proof, json=body
+        f"/rpc-api/platform/policies/{policy}/evaluations", headers=proof, json=body
     )
     assert response.status_code == 202
     async with database.sessions() as session:
@@ -1144,6 +1144,6 @@ async def test_business_body_cannot_choose_mode_and_unpublished_policy_rejected(
             CreatePolicyCommand(name="未发布", scenario=new_id()), actor
         )
     rejected = await client.post(
-        f"/rpc-api/riskcenter/policies/{unpublished.uid}/evaluations", headers=proof, json=business()
+        f"/rpc-api/platform/policies/{unpublished.uid}/evaluations", headers=proof, json=business()
     )
     assert rejected.status_code == 409

@@ -95,10 +95,10 @@ it("桌面导航隐藏时仍可打开手机抽屉", async () => {
   await user.click(screen.getByRole("button", { name: "隐藏侧边栏" }));
   await user.click(screen.getByRole("button", { name: "打开导航" }));
   const drawer = screen.getByRole("dialog", {
-    name: "AGENT-PLATFORM 工作空间",
+    name: "Agent Platform 工作空间",
   });
   expect(
-    within(drawer).getByRole("link", { name: "workflow 列表" }),
+    within(drawer).getByRole("link", { name: "工作流列表" }),
   ).toBeVisible();
   await user.click(within(drawer).getByRole("button", { name: "关闭侧栏" }));
   expect(
@@ -140,16 +140,16 @@ it("站内导航跳转后关闭且退出隔离状态", async () => {
   const trigger = screen.getByRole("button", { name: "打开导航" });
   await user.click(trigger);
   const drawer = screen.getByRole("dialog", {
-    name: "AGENT-PLATFORM 工作空间",
+    name: "Agent Platform 工作空间",
   });
   expect(
     within(drawer).getByRole("button", { name: "关闭侧栏" }),
   ).toHaveFocus();
-  const runs = within(drawer).getByRole("link", { name: "运行与Trace" });
+  const runs = within(drawer).getByRole("link", { name: "运行与追踪" });
   const group = runs.closest(".navigation-group");
-  expect(group).toHaveTextContent("Workflow管理");
+  expect(group).toHaveTextContent("工作流管理");
   expect(group).toContainElement(
-    within(drawer).getByRole("link", { name: "workflow 列表" }),
+    within(drawer).getByRole("link", { name: "工作流列表" }),
   );
   await user.click(runs);
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -175,7 +175,7 @@ it("关闭导航返回入口焦点，不改变当前路由", async () => {
   expect(screen.getByRole("heading", { name: "策略内容" })).toBeInTheDocument();
 });
 it("路由标题按完整段匹配详情与未知路由", () => {
-  expect(navigationTitle("/policies/policy-id")).toBe("workflow 列表");
+  expect(navigationTitle("/policies/policy-id")).toBe("工作流列表");
   expect(navigationTitle("/policies-other")).toBe("工作空间");
 });
 
@@ -189,15 +189,15 @@ it("历史报告归属运行证据，顶栏只保留品牌且不误匹配相近�
       </Routes>
     </MemoryRouter>,
   );
-  expect(screen.getByRole("link", { name: "运行与Trace" })).toHaveAttribute(
+  expect(screen.getByRole("link", { name: "运行与追踪" })).toHaveAttribute(
     "aria-current",
     "page",
   );
-  expect(screen.getByRole("link", { name: "运行与Trace" })).toHaveClass(
+  expect(screen.getByRole("link", { name: "运行与追踪" })).toHaveClass(
     "active",
   );
-  expect(screen.getByRole("banner")).toHaveTextContent("AGENT-PLATFORM");
-  expect(screen.getByRole("banner")).not.toHaveTextContent("运行与Trace");
+  expect(screen.getByRole("banner")).toHaveTextContent("Agent Platform");
+  expect(screen.getByRole("banner")).not.toHaveTextContent("运行与追踪");
   expect(navigationTitle("/history-other")).toBe("工作空间");
 });
 
@@ -273,4 +273,9 @@ it("浮动模式下顶栏不显示侧栏按钮，边缘悬停滑出，点击固�
   expect(
     screen.getByRole("button", { name: "展开侧边栏" }),
   ).toBeInTheDocument();
+});
+
+it("侧栏页脚提供平台说明入口", async () => {
+  renderDraftPage();
+  expect(await screen.findByRole("link", { name: "关于 Agent Platform" })).toHaveAttribute("href", "/about");
 });

@@ -12,7 +12,7 @@ SQL Server 使用 `kind=sqlserver`，复用 `host`、`port`、`database`、TLS�
 
 `validate_snapshot` 将候选快照与服务端登记版本规范化后精确比较，禁止伪造 host、secret_ref 或预算。连接测试用短生命周期有界测试池，SQL 探针通过 SQLAlchemy `select(literal(1))`，HTTP 使用本次受测配置地址；错误只返回脱敏机器码。
 
-登记前可调用`POST /admin/riskcenter/connections/test`，传`{kind, config, credential}`，无需名称。`ConnectionInspectionService.probe_draft`要求管理权限，入口释放认证读取事务后复用同一探针，返回`{status:"PASSED", elapsed_ms}`；失败使用原脱敏错误契约。此动作不保存连接、凭据或修订。`tests/unit/test_connection_draft_probe.py`覆盖输入、权限及探测契约。
+登记前可调用`POST /admin/platform/connections/test`，传`{kind, config, credential}`，无需名称。`ConnectionInspectionService.probe_draft`要求管理权限，入口释放认证读取事务后复用同一探针，返回`{status:"PASSED", elapsed_ms}`；失败使用原脱敏错误契约。此动作不保存连接、凭据或修订。`tests/unit/test_connection_draft_probe.py`覆盖输入、权限及探测契约。
 
 管理 API 提供创建、详情、revision、test、rotate-credential 和启停。分页列表使用一次 ORM join 避免 N+1。停用先提交数据库，再通知本进程池排空；其他进程下一次借用同样由 resolver 拒绝。
 
@@ -65,9 +65,9 @@ DATABASE_OUTCOME_UNKNOWN；先核验 execution_id/源端，禁止自动重发。
 `test_database_execution_receipts.py`；集成 fixture 创建并清理随机独立平台/源端库，
 不会迁移共享预览库或对现有业务对象执行 DDL。
 
-`DatabaseExecutionReceiptReader` 提供只读核验，`GET /admin/riskcenter/database-executions?run_id=...&offset=0&limit=30`
+`DatabaseExecutionReceiptReader` 提供只读核验，`GET /admin/platform/database-executions?run_id=...&offset=0&limit=30`
 返回私人运行的有界摘要页（最多100项，不选择或反序列化完整结果 JSON），
-`GET /admin/riskcenter/database-executions/{execution_id}` 按需读取详情。二者均要求 READ+EXECUTE 和
+`GET /admin/platform/database-executions/{execution_id}` 按需读取详情。二者均要求 READ+EXECUTE 和
 tenant/actor 私人归属，不需要 DATA_READ；越权与不存在统一404。PENDING 的
 completion_state 为 unknown，并保留未确认事实。连接停用或运行终态后仍可核验已有私人回执，
 查询不解析凭据、不回源、更不重新发送 SQL。

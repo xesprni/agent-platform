@@ -281,14 +281,14 @@ async def test_http_profile_and_run_projections_share_live_visibility(environmen
         transport=httpx.ASGITransport(app=app), base_url="http://test", headers={"Authorization": "Bearer " + str(key["api_key"])}
     ) as client:
         profile_id, run_id = owner_thread["profile_id"], accepted["id"]
-        response = await client.get(f"/admin/riskcenter/agents/{profile_id}/versions?published=true&offset=0&limit=1")
+        response = await client.get(f"/admin/platform/agents/{profile_id}/versions?published=true&offset=0&limit=1")
         assert response.status_code == 200 and response.json()["total"] == 1
         await revise(environment, profile_id, visibility="private")
-        for path in [f"/admin/riskcenter/agents/{profile_id}", f"/admin/riskcenter/agents/{profile_id}/versions/1",
-                     f"/admin/riskcenter/agents/{profile_id}/versions?published=true", f"/admin/riskcenter/agent-runs/{run_id}",
-                     f"/admin/riskcenter/agent-runs/{run_id}/events", f"/admin/riskcenter/runs/{run_id}", f"/admin/riskcenter/runs/{run_id}/trace",
-                     f"/admin/riskcenter/risk/evaluations/{run_id}/trace", f"/admin/riskcenter/runs/{run_id}/graph", f"/admin/riskcenter/runs/{run_id}/attempts"]:
+        for path in [f"/admin/platform/agents/{profile_id}", f"/admin/platform/agents/{profile_id}/versions/1",
+                     f"/admin/platform/agents/{profile_id}/versions?published=true", f"/admin/platform/agent-runs/{run_id}",
+                     f"/admin/platform/agent-runs/{run_id}/events", f"/admin/platform/runs/{run_id}", f"/admin/platform/runs/{run_id}/trace",
+                     f"/admin/platform/evaluations/{run_id}/trace", f"/admin/platform/runs/{run_id}/graph", f"/admin/platform/runs/{run_id}/attempts"]:
             denied = await client.get(path)
             assert denied.status_code == 404, (path, denied.text)
         # 私有配置元数据也不通过列表暴露。
-        assert (await client.get("/admin/riskcenter/agents")).json()["total"] == 0
+        assert (await client.get("/admin/platform/agents")).json()["total"] == 0

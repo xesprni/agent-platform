@@ -6,7 +6,7 @@
 
 `PolicyBundle` 是发布时固定的边界模型。`PolicyCompiler().compile(bundle)` 校验节点/操作/连接引用、无环依赖、输出可达性、预算、JSON Schema、显式连线类型、受限表达式和纯规则 JDM，返回不可变 `PreparedPlan`。`plan.bundle` 每次返回独立对象，修改草稿不会污染已编译计划。
 
-可运行样例见 `tests/fixtures/policy_bundle.json`。业务图包含 `context/data/list_lookup/feature/ruleset/aggregate/output`；输入绑定为 `request.amount` 或 `nodes.risk.decision`。Data 节点引用冻结的 operation，名单节点引用固定字段契约，RuleSet 引用纯 JDM 文件。Feature/Aggregate 用 ZEN 表达式从相同输入计算具名输出；Feature额外要求完整类型、单位和时间来源，普通请求数据的纯计算使用Aggregate。字段之间没有隐含求值顺序。需要顺序计算时拆为依赖节点。
+可运行样例见 `tests/fixtures/policy_bundle.json`。业务图包含 `context/data/list_lookup/feature/ruleset/aggregate/output`；输入绑定为 `request.amount` 或 `nodes.review.decision`。Data 节点引用冻结的 operation，名单节点引用固定字段契约，RuleSet 引用纯 JDM 文件。Feature/Aggregate 用 ZEN 表达式从相同输入计算具名输出；Feature额外要求完整类型、单位和时间来源，普通请求数据的纯计算使用Aggregate。字段之间没有隐含求值顺序。需要顺序计算时拆为依赖节点。
 
 ## 实时名单节点
 
@@ -73,4 +73,4 @@ apply按策略/草稿稳定顺序锁定并比对冻结字段，活动运行/启�
 
 目录的 `business_domain` 可从接口契约的 `WorkflowBusinessDomain` 枚举中选择。多个流程可以属于同一业务域。HTTP 创建流程时提交名称与业务域，服务端按公开流程 ID 生成唯一场景码。传入明确 `scenario` 的既有集成继续使用原场景码。没有分类的历史流程返回 `business_domain: null`。
 
-`GET /admin/riskcenter/policies?business_domain=wallet` 精确匹配业务域。原 `business` 查询参数继续按执行场景片段匹配，两者可组合使用。调整归属使用 `PATCH /admin/riskcenter/policies/{id}/business-domain`，提交 `business_domain` 和上次读到的 `expected_business_domain`。冲突返回 409，成功写入审计。分类操作只更新流程目录，运行仍使用原场景码、版本及触发器关联。
+`GET /admin/platform/policies?business_domain=wallet` 精确匹配业务域。原 `business` 查询参数继续按执行场景片段匹配，两者可组合使用。调整归属使用 `PATCH /admin/platform/policies/{id}/business-domain`，提交 `business_domain` 和上次读到的 `expected_business_domain`。冲突返回 409，成功写入审计。分类操作只更新流程目录，运行仍使用原场景码、版本及触发器关联。

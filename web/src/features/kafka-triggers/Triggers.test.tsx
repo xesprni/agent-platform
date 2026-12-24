@@ -31,7 +31,7 @@ const fixture: KafkaTrigger = {
   connection_id: "kafka-a",
   connection_name: "风险 Kafka",
   connection_revision: 3,
-  topic: "risk-events",
+  topic: "workflow-events",
   policy_id: "policy-a",
   policy_name: "交易策略",
   scenario: "payment",
@@ -61,7 +61,7 @@ function subscriptionResponse() {
     connection_id: "kafka-a",
     connection_name: "风险 Kafka",
     connection_revision: subscriptionConnectionRevision,
-    topic: "risk-events",
+    topic: "workflow-events",
     source_id: "source-a",
     consumer_group: "group-a",
     initial_position: "LATEST",
@@ -88,7 +88,7 @@ beforeEach(() => {
     security_protocol: "PLAINTEXT",
     sasl_mechanism: "PLAIN",
     topic: fixture.topic,
-    consumer_group: "risk-consumer",
+    consumer_group: "workflow-consumer",
     initial_position: "EARLIEST",
     authentication_configured: false,
     enabled_routes: 0,
@@ -203,7 +203,7 @@ beforeEach(() => {
           ],
           total: 2,
         });
-      if (url.startsWith("/admin/riskcenter/policies/"))
+      if (url.startsWith("/admin/platform/policies/"))
         return Response.json({ id: "policy-a", name: "交易策略" });
       if (url.includes("/kafka/triggers?"))
         return Response.json({ items: [current], total: 1 });
@@ -245,10 +245,10 @@ async function fill() {
     target: { value: "broker:9092" },
   });
   fireEvent.change(screen.getByLabelText("消费组"), {
-    target: { value: "risk-consumer" },
+    target: { value: "workflow-consumer" },
   });
   fireEvent.change(screen.getByLabelText("Topic"), {
-    target: { value: "risk-events" },
+    target: { value: "workflow-events" },
   });
   fireEvent.click(
     screen.getByRole("tab", { name: "Message路由策略与workflow" }),
@@ -273,11 +273,11 @@ it("首次订阅必须明确选择消费起点，未选择不发 POST", async ()
   fireEvent.click(screen.getByRole("button", { name: "保存触发器" }));
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes[0]).toEqual({
-    url: "/admin/riskcenter/kafka/direct-topics",
+    url: "/admin/platform/kafka/direct-topics",
     body: {
       operation_id: expect.any(String),
-      topic: "risk-events",
-      consumer_group: "risk-consumer",
+      topic: "workflow-events",
+      consumer_group: "workflow-consumer",
       connection: {
         bootstrap_servers: ["broker:9092"],
         security_protocol: "PLAINTEXT",
@@ -310,7 +310,7 @@ it("Topic 直接填写连接信息，不读取数据库连接目录", async () =
 });
 it("编辑直接加载已有 Topic 元数据，不回显密码，消费组保持固定", async () => {
   editor(fixture);
-  expect(await screen.findByLabelText("消费组")).toHaveValue("risk-consumer");
+  expect(await screen.findByLabelText("消费组")).toHaveValue("workflow-consumer");
   expect(screen.getByLabelText("消费组")).toHaveAttribute("readonly");
   expect(screen.getByLabelText("Kafka Broker 地址")).toHaveValue("broker:9092");
   expect(screen.queryByRole("combobox", { name: "首次消费起点" })).toBeNull();
@@ -357,7 +357,7 @@ it("编辑携带 expected_revision，且不通过编辑请求改变启用状态"
   fireEvent.click(screen.getByRole("button", { name: "保存触发器" }));
   await waitFor(() => expect(completed).toHaveBeenCalled());
   expect(writes[0].url).toBe(
-    "/admin/riskcenter/kafka/direct-topics/routes/trigger-a",
+    "/admin/platform/kafka/direct-topics/routes/trigger-a",
   );
   expect(writes[0].body.expected_route_revision).toBe(4);
   expect(writes[0].body.expected_subscription_revision).toBe(1);
@@ -408,16 +408,16 @@ it("目录筛选与真实分页保持 URL 条件，并可进入绑定消息", as
     [{ path: "/kafka-triggers", element: <TriggersPage /> }],
     {
       initialEntries: [
-        "/kafka-triggers?policy_id=policy-a&enabled=false&topic=risk-events",
+        "/kafka-triggers?policy_id=policy-a&enabled=false&topic=workflow-events",
       ],
     },
   );
   render(<RouterProvider router={router} />);
-  await screen.findByRole("link", { name: "risk-events" });
+  await screen.findByRole("link", { name: "workflow-events" });
   const query = reads.find((url) => url.includes("/kafka/triggers?"));
   expect(query).not.toContain("policy_id=");
   expect(query).not.toContain("enabled=");
-  expect(query).toContain("topic=risk-events");
+  expect(query).toContain("topic=workflow-events");
   expect(screen.getByRole("link", { name: "消息 Log" })).toHaveAttribute(
     "href",
     expect.stringContaining("trigger_id=trigger-a"),
@@ -469,7 +469,7 @@ it("共享订阅切换使用 CAS，保留来源、消费组和已初始化分区
   fireEvent.click(screen.getByRole("button", { name: "保存共享修订" }));
   await waitFor(() => expect(writes).toHaveLength(1));
   expect(writes[0]).toEqual({
-    url: "/admin/riskcenter/kafka/subscriptions/subscription-a",
+    url: "/admin/platform/kafka/subscriptions/subscription-a",
     body: { expected_revision: 1, connection_revision: 6 },
   });
   await waitFor(() =>
@@ -486,7 +486,7 @@ it("目录展示八列、真实计数，启用后操作切换为停止并保留 
     { initialEntries: ["/kafka-triggers"] },
   );
   render(<RouterProvider router={router} />);
-  await screen.findByRole("link", { name: "risk-events" });
+  await screen.findByRole("link", { name: "workflow-events" });
   for (const name of [
     "Kafka Topic",
     "连接信息",
@@ -543,13 +543,13 @@ it("三个 Tab 分离 Topic、路由和调试，切换保留草稿，预览不�
     target: { value: "/data/event_type" },
   });
   fireEvent.change(screen.getByLabelText("比较值 1"), {
-    target: { value: "withdrawal" },
+    target: { value: "approval" },
   });
   fireEvent.click(screen.getByRole("tab", { name: "消息 Schema 与路由调试" }));
   fireEvent.click(screen.getByRole("button", { name: "预览路由" }));
   expect(await screen.findByText("命中", { exact: true })).toBeInTheDocument();
   expect(writes).toHaveLength(1);
-  expect(writes[0].url).toBe("/admin/riskcenter/kafka/routing-preview");
+  expect(writes[0].url).toBe("/admin/platform/kafka/routing-preview");
   expect(writes[0].body.routes).toEqual([
     {
       name: "消费触发器",
@@ -557,13 +557,13 @@ it("三个 Tab 分离 Topic、路由和调试，切换保留草稿，预览不�
       routing_rule: {
         mode: "ALL",
         conditions: [
-          { pointer: "/data/event_type", operator: "EQ", value: "withdrawal" },
+          { pointer: "/data/event_type", operator: "EQ", value: "approval" },
         ],
       },
     },
   ]);
   fireEvent.click(screen.getByRole("tab", { name: "Topic连接信息" }));
-  expect(screen.getByLabelText("Topic")).toHaveValue("risk-events");
+  expect(screen.getByLabelText("Topic")).toHaveValue("workflow-events");
   fireEvent.click(
     screen.getByRole("tab", { name: "Message路由策略与workflow" }),
   );
@@ -588,7 +588,7 @@ it("多规则只提交一次原子 Topic 路由请求，分别绑定不同 Workf
   fireEvent.click(await screen.findByRole("option", { name: "充值流程" }));
   fireEvent.click(screen.getByRole("button", { name: "保存触发器" }));
   await waitFor(() => expect(writes).toHaveLength(1));
-  expect(writes[0].url).toBe("/admin/riskcenter/kafka/direct-topics");
+  expect(writes[0].url).toBe("/admin/platform/kafka/direct-topics");
   const routes = writes[0].body.routes as {
     policy_id: string;
     topic: string;
@@ -597,7 +597,7 @@ it("多规则只提交一次原子 Topic 路由请求，分别绑定不同 Workf
     "policy-a",
     "policy-b",
   ]);
-  expect(writes[0].body.topic).toBe("risk-events");
+  expect(writes[0].body.topic).toBe("workflow-events");
 });
 
 it("直接配置 SASL_SSL 认证，密码作为写入字段提交且保存后清空", async () => {

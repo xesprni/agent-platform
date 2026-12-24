@@ -27,7 +27,7 @@ from agent_platform.modules.agent_cli.service import CliService
 from agent_platform.modules.audit.http_rejection import record_http_rejection
 from agent_platform.shared.contracts import DomainError
 
-router = APIRouter(prefix="/admin/riskcenter/agent-cli", tags=["Agent CLI"])
+router = APIRouter(prefix="/admin/platform/agent-cli", tags=["Agent CLI"])
 
 
 def service(request: Request, session: SessionDep, settings: SettingsDep) -> CliService:

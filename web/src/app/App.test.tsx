@@ -62,7 +62,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string, options?: RequestInit) => {
-      const path = String(input).replace("/admin/riskcenter", "");
+      const path = String(input).replace("/admin/platform", "");
       const method = options?.method ?? "GET";
       requests.push({ path, method });
       if (path === "/auth/setup")
@@ -184,7 +184,7 @@ it("直接进入组件状态并从管理 API 读取检查结果", async () => {
   expect(link).toHaveAttribute("href", "/system/components");
   expect(link).toHaveAttribute("aria-current", "page");
   expect(fetch).toHaveBeenCalledWith(
-    "/admin/riskcenter/system/components?include_async_roles=true",
+    "/admin/platform/system/components?include_async_roles=true",
     expect.objectContaining({ method: "GET" }),
   );
 });
@@ -204,7 +204,7 @@ it("未登录深链接先登录，成功后留在原目标且跨模块保留身�
     await screen.findByRole("heading", { name: "运行列表内容" }),
   ).toBeInTheDocument();
   expect(router.state.location.pathname).toBe("/runs");
-  await user.click(screen.getByRole("link", { name: "workflow 列表" }));
+  await user.click(screen.getByRole("link", { name: "工作流列表" }));
   expect(
     await screen.findByRole("heading", { name: "策略列表内容" }),
   ).toBeInTheDocument();
@@ -273,7 +273,7 @@ it("真实Agent编辑通过侧栏离开时，取消保留草稿且确认不写�
   const input = await screen.findByLabelText("名称");
   await user.clear(input);
   await user.type(input, "仍未保存的修改");
-  const link = screen.getByRole("link", { name: "运行与Trace" });
+  const link = screen.getByRole("link", { name: "运行与追踪" });
   await user.click(link);
   const dialog = screen.getByRole("alertdialog");
   expect(dialog).toHaveTextContent("原配置名称");
@@ -301,7 +301,7 @@ it("真实Agent保存并权威重读后留在编辑页，主动离开不携带�
   expect(
     await screen.findByRole("heading", { name: "编辑 保存后的名称" }),
   ).toBeInTheDocument();
-  await user.click(screen.getByRole("link", { name: "运行与Trace" }));
+  await user.click(screen.getByRole("link", { name: "运行与追踪" }));
   expect(
     await screen.findByRole("heading", { name: "运行列表内容" }),
   ).toBeInTheDocument();
@@ -314,7 +314,7 @@ it("真实Agent保存并权威重读后留在编辑页，主动离开不携带�
 it("身份失效可以立即卸载受保护编辑器，清除浮层隔离且不执行待确认导航", async () => {
   const { router, user } = mount("/agents/agent-a/edit");
   await user.type(await screen.findByLabelText("名称"), "修改");
-  await user.click(screen.getByRole("link", { name: "运行与Trace" }));
+  await user.click(screen.getByRole("link", { name: "运行与追踪" }));
   expect(screen.getByRole("alertdialog")).toBeInTheDocument();
   act(() => window.dispatchEvent(new Event("auth-expired")));
   expect(

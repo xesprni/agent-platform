@@ -111,7 +111,7 @@ class WorkflowTriggerService:
         return WorkflowTriggerView(id=row.uid, kind=row.kind, name=row.name, description=row.description,
             policy_id=policy.uid, policy_name=policy.name, application_id=application.uid,
             application_name=application.name, enabled=row.enabled, revision=row.revision,
-            endpoint=f"/rpc-api/riskcenter/workflow-triggers/{row.uid}/{'invoke' if row.kind == 'HTTP' else 'ws'}",
+            endpoint=f"/rpc-api/platform/workflow-triggers/{row.uid}/{'invoke' if row.kind == 'HTTP' else 'ws'}",
             created_at=row.created_at, updated_at=row.updated_at)
 
     async def page(self, actor: Actor, kind: TriggerKind, *, limit: int, offset: int) -> WorkflowTriggerPage:

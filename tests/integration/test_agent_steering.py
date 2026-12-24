@@ -274,7 +274,7 @@ async def test_real_http_steering_contract_and_late_stop(environment):
     app = create_app(api_settings)
     async with app.router.lifespan_context(app), httpx.AsyncClient(transport=httpx.ASGITransport(app=app),
             base_url='http://test', headers={'Authorization':f'Bearer {token}'}) as client:
-        path = f"/admin/riskcenter/agent-runs/{accepted['id']}/steering"
+        path = f"/admin/platform/agent-runs/{accepted['id']}/steering"
         invalid = await client.post(path, json={'content':'中' * 3000, 'idempotency_key':'invalid'})
         assert invalid.status_code == 422
         accepted_response = await client.post(path, json={'content':'先解释，再修改', 'idempotency_key':'http-one'})
@@ -283,7 +283,7 @@ async def test_real_http_steering_contract_and_late_stop(environment):
         assert value['status'] == 'queued' and value['run_id'] == accepted['id']
         restored = (await client.get(path)).json()
         assert restored['items'] == [value] and restored['total'] == 1
-        cancelled = await client.post(f"/admin/riskcenter/agent-runs/{accepted['id']}/cancel")
+        cancelled = await client.post(f"/admin/platform/agent-runs/{accepted['id']}/cancel")
         assert cancelled.status_code == 200
         assert (await client.get(path)).json()['items'][0]['status'] == 'not_applied'
         refused = await client.post(path, json={'content':'结束后的内容', 'idempotency_key':'http-late'})

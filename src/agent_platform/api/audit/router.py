@@ -6,7 +6,7 @@ from agent_platform.api.common.pagination import Limit, Offset
 from agent_platform.api.dependencies import ActorDep, SessionDep
 from agent_platform.modules.audit.reader import AuditQuery, AuditReader
 
-router = APIRouter(prefix="/admin/riskcenter/audits", tags=["审计"])
+router = APIRouter(prefix="/admin/platform/audits", tags=["审计"])
 
 
 @router.get("")

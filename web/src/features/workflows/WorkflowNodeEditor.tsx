@@ -193,7 +193,7 @@ function AgentFields({
           <small className="muted">
             {page > 0 || query.data.total > pageSize
               ? "本页没有可选的 Agent，请切换分页。"
-              : "请在“Agent管理”中发布并启用 Agent，再刷新目录。"}
+              : "请在“Agent 管理”中发布并启用 Agent，再刷新目录。"}
           </small>
           <Button variant="quiet" onClick={query.reload}>
             刷新目录

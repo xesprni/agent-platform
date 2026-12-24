@@ -29,9 +29,9 @@ from agent_platform.shared.contracts import DomainError
 
 def test_nginx_forwards_websocket_upgrade_without_breaking_sse() -> None:
     template = Path("deploy/nginx/default.conf.template").read_text()
-    assert "map $http_upgrade $risk_connection_upgrade" in template
+    assert "map $http_upgrade $platform_connection_upgrade" in template
     assert "proxy_set_header Upgrade $http_upgrade;" in template
-    assert "proxy_set_header Connection $risk_connection_upgrade;" in template
+    assert "proxy_set_header Connection $platform_connection_upgrade;" in template
     assert "''      \"\";" in template
 
 

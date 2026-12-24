@@ -139,7 +139,7 @@ it("固定版本不可用时保持错误，重试仍请求同版本而非当前�
   await user.click(screen.getByRole("button", { name: "重试" }));
   await screen.findByText("固定r1正文");
   expect(paths).toEqual([
-    "/admin/riskcenter/skills/skill-a/versions/1",
-    "/admin/riskcenter/skills/skill-a/versions/1",
+    "/admin/platform/skills/skill-a/versions/1",
+    "/admin/platform/skills/skill-a/versions/1",
   ]);
 });

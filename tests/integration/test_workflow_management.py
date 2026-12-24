@@ -152,7 +152,7 @@ async def test_directory_filters_apply_before_pagination_and_escape_like(core):
         transport=httpx.ASGITransport(app), base_url="http://test"
     ) as client:
         response = await client.get(
-            "/admin/riskcenter/policies",
+            "/admin/platform/policies",
             params={"name": "流程%_", "business": f"business-{tag}", "limit": 1, "offset": 1},
         )
         assert response.status_code == 200, response.text
@@ -162,7 +162,7 @@ async def test_directory_filters_apply_before_pagination_and_escape_like(core):
         assert body["items"][0]["created_at"].endswith("Z")
         policy_id = body["items"][0]["id"]
         assert (
-            await client.get(f"/admin/riskcenter/policies/{policy_id}/operations?limit=1")
+            await client.get(f"/admin/platform/policies/{policy_id}/operations?limit=1")
         ).json()["total"] == 1
-        invalid = await client.get("/admin/riskcenter/policies", params={"name": "x" * 161})
+        invalid = await client.get("/admin/platform/policies", params={"name": "x" * 161})
         assert invalid.status_code == 422

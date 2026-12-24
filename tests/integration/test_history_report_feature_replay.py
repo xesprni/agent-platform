@@ -30,7 +30,7 @@ async def test_real_reused_data_and_new_feature_both_keep_known_quality(core, fe
         business_id="validation-business",
     )
     changed = deepcopy(change.bundle)
-    changed["rules"]["risk.json"]["nodes"][1]["content"]["expressions"][0]["value"] = (
+    changed["rules"]["review.json"]["nodes"][1]["content"]["expressions"][0]["value"] = (
         'amount > 200 ? "REVIEW" : "PASS"'
     )
     async with database.sessions() as session:

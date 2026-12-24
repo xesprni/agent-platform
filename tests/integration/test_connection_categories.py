@@ -61,29 +61,29 @@ async def test_categories_filter_total_page_soft_delete_and_keep_original_ids(co
         transport=httpx.ASGITransport(app), base_url="http://test"
     ) as client:
         db = (
-            await client.get("/admin/riskcenter/connections?category=database&limit=2&offset=1")
+            await client.get("/admin/platform/connections?category=database&limit=2&offset=1")
         ).json()
         assert db["total"] == 6 and len(db["items"]) == 2
         assert all(item["kind"] not in {"http", "kafka"} for item in db["items"])
-        all_db = (await client.get("/admin/riskcenter/connections?category=database")).json()
+        all_db = (await client.get("/admin/platform/connections?category=database")).json()
         assert {item["kind"] for item in all_db["items"]} == {"sql", "doris", "postgresql", "clickhouse", "starrocks", "redis"}
-        http = (await client.get("/admin/riskcenter/connections?category=http&limit=1")).json()
+        http = (await client.get("/admin/platform/connections?category=http&limit=1")).json()
         assert http["total"] == 1 and http["items"][0]["id"] == ids["http"]
         assert "credential_ciphertext" not in str(http)
         inclusive = (
-            await client.get("/admin/riskcenter/connections?category=http&include_deleted=true")
+            await client.get("/admin/platform/connections?category=http&include_deleted=true")
         ).json()
         assert inclusive["total"] == 2 and all(
             item["kind"] == "http" for item in inclusive["items"]
         )
-        legacy = (await client.get("/admin/riskcenter/connections")).json()
+        legacy = (await client.get("/admin/platform/connections")).json()
         assert legacy["total"] == 8
-        detail = (await client.get(f"/admin/riskcenter/connections/{ids['http']}")).json()
+        detail = (await client.get(f"/admin/platform/connections/{ids['http']}")).json()
         assert detail["kind"] == "http" and detail["revision"] == 1
         assert (
-            await client.get("/admin/riskcenter/connections?category=unknown")
+            await client.get("/admin/platform/connections?category=unknown")
         ).status_code == 422
         current = actor.model_copy(update={"tenant_id": new_id()})
-        assert (await client.get("/admin/riskcenter/connections?category=http")).json()[
+        assert (await client.get("/admin/platform/connections?category=http")).json()[
             "total"
         ] == 0

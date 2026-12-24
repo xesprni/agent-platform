@@ -56,7 +56,7 @@ export function RedisOutputFields({ value, disabled, onChange }: Props) {
               ? undefined
               : "模板占位符须完整，使用 source、result 或 event 字段路径。"
           }
-          hint="可引用 {source.customer.id}、{result.risk}、{event.run_id}；缺失字段会明确拒绝投递。"
+          hint="可引用 {source.customer.id}、{result.priority}、{event.run_id}；缺失字段会明确拒绝投递。"
         >
           <Input
             value={value.key_template}

@@ -63,7 +63,7 @@ async def test_topic_routes_dispatch_different_workflows_and_preserve_skipped_me
     command = CreateTopicRoutesCommand(
         routes=[
             trigger_command(connection_id, first.uid).model_copy(
-                update={"name": "提现路由", "routing_rule": condition("withdrawal")}
+                update={"name": "申请路由", "routing_rule": condition("approval")}
             ),
             trigger_command(connection_id, second.uid).model_copy(
                 update={"name": "充值路由", "routing_rule": condition("deposit")}
@@ -75,7 +75,7 @@ async def test_topic_routes_dispatch_different_workflows_and_preserve_skipped_me
     subscription_id = created.items[0].subscription_id
     captured = []
     for offset, (event_type, expected_policy) in enumerate(
-        (("withdrawal", first.uid), ("deposit", second.uid))
+        (("approval", first.uid), ("deposit", second.uid))
     ):
         receipt = await capture(
             database, settings, subscription_id, record(offset, value=payload(event_type))
@@ -142,10 +142,10 @@ async def test_preview_validates_schema_and_does_not_create_work(trigger_context
     preview = MessageRoutingPreview(database)
     command = PreviewMessageRoutesCommand.model_validate(
         {
-            "sample": payload("withdrawal").decode(),
+            "sample": payload("approval").decode(),
             "message_schema": {"type": "object", "required": ["data"]},
             "routes": [
-                {"name": "提现", "policy_id": first.uid, "routing_rule": condition("withdrawal")},
+                {"name": "申请", "policy_id": first.uid, "routing_rule": condition("approval")},
                 {"name": "充值", "policy_id": second.uid, "routing_rule": condition("deposit")},
             ],
         }

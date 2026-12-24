@@ -15,7 +15,7 @@ class DeploymentEnvironment(StrEnum):
 class ProductBrand:
     """API、MCP 与身份界面共用的固定产品名称。"""
 
-    NAME: Final = "AGENT-PLATFORM"
+    NAME: Final = "Agent Platform"
 
     @classmethod
     def mfa_name(cls, environment: DeploymentEnvironment | str) -> str:

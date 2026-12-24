@@ -25,7 +25,7 @@ vi.mock("../auth/AuthProvider", () => ({
 const message = {
   id: "message-a",
   source_id: "source-a",
-  topic: "risk-events",
+  topic: "workflow-events",
   partition: 0,
   offset: 10,
   payload_digest: "digest",
@@ -164,7 +164,7 @@ beforeEach(() => {
           connection_id: "connection-a",
           connection_name: "风险 Kafka",
           connection_revision: 1,
-          topic: "risk-events",
+          topic: "workflow-events",
           policy_id: "policy-a",
           policy_name: "策略 A",
           scenario: "payment",
@@ -243,7 +243,7 @@ it("重试只提交失败策略分支，成功策略不被再次执行", async (
   await screen.findByText("操作已接受。");
   expect(writes).toHaveLength(1);
   expect(writes[0].url).toBe(
-    "/admin/riskcenter/kafka/messages/message-a/routes/route-a/retry",
+    "/admin/platform/kafka/messages/message-a/routes/route-a/retry",
   );
   expect(writes[0].body).toEqual({ idempotency_key: expect.any(String) });
 });
@@ -269,14 +269,14 @@ it("重新处理与快照回放使用选定分支的源运行和既有版本参�
   fireEvent.click(screen.getByRole("button", { name: "确认重新处理" }));
   await screen.findByText("操作已接受。");
   expect(writes[0].url).toBe(
-    "/admin/riskcenter/kafka/messages/message-a/routes/route-b/reprocess",
+    "/admin/platform/kafka/messages/message-a/routes/route-b/reprocess",
   );
   expect(writes[0].body).toEqual({
     idempotency_key: expect.any(String),
     version_mode: "ORIGINAL",
   });
   expect(reads.filter((url) => url.includes("/runs/"))).toEqual([
-    "/admin/riskcenter/runs/run-b",
+    "/admin/platform/runs/run-b",
   ]);
 });
 it("打开指定策略记录才读取其尝试，切操作记录仍限定 route_id", async () => {
@@ -349,14 +349,14 @@ it("回执属于其他策略分支时不展示本次操作已接受", async () =
 });
 it("目录将策略、触发器、状态与 Topic 一并交给服务端，并保持原文一行", async () => {
   mount(
-    "/messages?policy_id=policy-a&trigger_id=trigger-a&status=REJECTED&topic=risk-events",
+    "/messages?policy_id=policy-a&trigger_id=trigger-a&status=REJECTED&topic=workflow-events",
   );
   await screen.findByRole("table", { name: "Kafka 消息目录" });
   const path = reads.find((url) => url.includes("/kafka/messages?"));
   expect(path).toContain("policy_id=policy-a");
   expect(path).toContain("trigger_id=trigger-a");
   expect(path).toContain("status=REJECTED");
-  expect(path).toContain("topic=risk-events");
+  expect(path).toContain("topic=workflow-events");
   expect(
     screen
       .getByRole("table", { name: "Kafka 消息目录" })
@@ -378,7 +378,7 @@ it("消息主列保留窄容器所需的策略数量、处理汇总与接收时�
   expect(summary).toHaveTextContent("已接受 1 · 待提交 1 · 拒绝 0");
   expect(summary).toHaveTextContent("接收：");
   expect(
-    within(summary).getByRole("link", { name: "risk-events · 0:10" }),
+    within(summary).getByRole("link", { name: "workflow-events · 0:10" }),
   ).toHaveAttribute("href", expect.stringContaining("/messages/message-a"));
   expect(
     within(row).getByRole("link", { name: "按策略查看证据" }),

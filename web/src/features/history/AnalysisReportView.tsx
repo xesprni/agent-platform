@@ -173,7 +173,7 @@ export function AnalysisReportView({ document }: { document: HistoryReport }) {
           <p>
             {report.decision_path
               ? `决策字段路径：${report.decision_path.join(".")}。缺键为未知，真实 null 保留为可比较值。`
-              : "未指定决策字段；整体 JSON 变化不等于风险决策变化。"}
+              : "未指定决策字段；整体 JSON 变化不等于策略决策变化。"}
           </p>
           <p className="report-limitation">
             没有已核实的真实标签，准确率与收益均不可计算。结论范围：

@@ -43,7 +43,7 @@ async def test_version_list_returns_published_records_through_real_http_response
     app = create_app(settings)
     app.state.database = database
     app.dependency_overrides[get_actor] = lambda: actor
-    url = f"/admin/riskcenter/policies/{policy_uid}/versions"
+    url = f"/admin/platform/policies/{policy_uid}/versions"
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
         response = await client.get(url)
         assert response.status_code == 200, response.text
@@ -56,8 +56,8 @@ async def test_version_list_returns_published_records_through_real_http_response
             assert datetime.fromisoformat(item["created_at"]).utcoffset() == timedelta(0)
         older = await client.get(url, params={"offset": 1, "limit": 1})
         assert older.status_code == 200 and older.json()["items"] == page["items"][1:]
-        assert (await client.get(f"/admin/riskcenter/policies/{empty_uid}/versions")).json() == {"items": [], "total": 0}
-        assert (await client.get(f"/admin/riskcenter/policies/{new_id()}/versions")).status_code == 404
+        assert (await client.get(f"/admin/platform/policies/{empty_uid}/versions")).json() == {"items": [], "total": 0}
+        assert (await client.get(f"/admin/platform/policies/{new_id()}/versions")).status_code == 404
         app.dependency_overrides[get_actor] = lambda: actor.model_copy(update={"tenant_id": "foreign-tenant"})
         assert (await client.get(url)).status_code == 404
         app.dependency_overrides[get_actor] = lambda: actor.model_copy(update={"permissions": frozenset()})

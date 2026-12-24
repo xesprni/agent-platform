@@ -69,7 +69,7 @@ it("读取第101条以后的版本，正文仅在选择后请求且按文本呈�
   }
   expect(paths).toHaveLength(5);
   expect(paths[4]).toBe(
-    "/admin/riskcenter/skills/skill-a/version-options?offset=100&limit=25",
+    "/admin/platform/skills/skill-a/version-options?offset=100&limit=25",
   );
   await user.click(screen.getByRole("button", { name: "查看修订 25" }));
   const content = screen.getByRole("region", { name: "修订 25 内容" });
@@ -100,7 +100,7 @@ it("读取第101条以后的版本，正文仅在选择后请求且按文本呈�
   expect(rawConfig).toHaveTextContent(
     /"extension"\s*:\s*\{\s*"preserved"\s*:\s*true/,
   );
-  expect(paths.at(-1)).toBe("/admin/riskcenter/skills/skill-a/versions/25");
+  expect(paths.at(-1)).toBe("/admin/platform/skills/skill-a/versions/25");
   expect(paths.some((path) => path.endsWith("/versions"))).toBe(false);
 });
 

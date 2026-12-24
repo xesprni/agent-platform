@@ -52,7 +52,7 @@ it("会话离页和缩容后保留当前线程、JSON和文本草稿、固定修
           published: true,
           config: { prompt: { input_mode: "json" }, memory: { enabled: true } },
         });
-      if (url.pathname === "/admin/riskcenter/agent-threads") {
+      if (url.pathname === "/admin/platform/agent-threads") {
         if (url.searchParams.has("thread_id"))
           return Response.json({ items: [thread()], total: 1 });
         const away =
@@ -295,7 +295,7 @@ it("超过100条会话首次直接展示最新页，显式向上加载历史保�
           before_cursor: older ? "message-21" : "message-121",
         });
       }
-      if (url.pathname === "/admin/riskcenter/agent-threads")
+      if (url.pathname === "/admin/platform/agent-threads")
         return Response.json({ items: [thread], total: 1 });
       if (url.pathname.endsWith("/versions/1"))
         return Response.json({
@@ -305,7 +305,7 @@ it("超过100条会话首次直接展示最新页，显式向上加载历史保�
         });
       if (url.pathname.endsWith("/versions"))
         return Response.json({ items: [], total: 0 });
-      if (url.pathname === "/admin/riskcenter/agents/profile")
+      if (url.pathname === "/admin/platform/agents/profile")
         return Response.json({ active_revision: 1 });
       throw new Error(`未声明长会话请求 ${url}`);
     }),

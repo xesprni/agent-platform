@@ -53,7 +53,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string, options?: RequestInit) => {
-      const path = String(input).replace("/admin/riskcenter", "");
+      const path = String(input).replace("/admin/platform", "");
       if (options?.method === "POST" || options?.method === "PATCH") {
         const body = JSON.parse(String(options.body ?? "{}"));
         writes.push({ path, body });
@@ -66,7 +66,7 @@ beforeEach(() => {
       }
       if (path.startsWith("/policies?"))
         return Response.json({
-          items: [{ id: "policy", name: "风控策略", active_version: 1 }],
+          items: [{ id: "policy", name: "审批策略", active_version: 1 }],
           total: 1,
         });
       if (path.startsWith("/schedules?")) {
@@ -110,7 +110,7 @@ it("目录的下次执行按计划时区跨日显示，详情仍保留微秒原�
   vi.stubGlobal(
     "fetch",
     vi.fn(async (input: string, options?: RequestInit) => {
-      const path = String(input).replace("/admin/riskcenter", "");
+      const path = String(input).replace("/admin/platform", "");
       const item = { ...schedule, timezone: "Asia/Tokyo", next_run_at: value };
       if (path.startsWith("/schedules?"))
         return Response.json({ items: [item], total: 1 });
@@ -256,8 +256,8 @@ it("创建失败保稿，API成功但重读失败后只读重试，成功定位�
     target: { value: "新计划" },
   });
   fireEvent.click(screen.getByRole("tab", { name: "目标与输入" }));
-  await findSelectOption("关联 Workflow", /风控策略/);
-  await chooseSelect(screen.getByLabelText("关联 Workflow"), "风控策略");
+  await findSelectOption("关联 Workflow", /审批策略/);
+  await chooseSelect(screen.getByLabelText("关联 Workflow"), "审批策略");
   fireEvent.change(screen.getByLabelText("业务 ID"), {
     target: { value: "new-scheduled-order-001" },
   });

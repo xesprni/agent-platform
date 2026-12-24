@@ -115,12 +115,12 @@ async def test_trace_alias_keeps_data_tenant_and_agent_boundaries(
             "foreign": 401,
         }.items():
             client.headers["Authorization"] = "Bearer " + identities[name][1].get_secret_value()
-            original = await client.get(f"/admin/riskcenter/runs/{run.uid}/trace")
-            alias = await client.get(f"/admin/riskcenter/risk/evaluations/{run.uid}/trace")
+            original = await client.get(f"/admin/platform/runs/{run.uid}/trace")
+            alias = await client.get(f"/admin/platform/evaluations/{run.uid}/trace")
             assert original.status_code == alias.status_code == expected_status
-            history = await client.get(f"/admin/riskcenter/runs/{run.uid}/attempts")
+            history = await client.get(f"/admin/platform/runs/{run.uid}/attempts")
             assert history.status_code == expected_status
-            graph_response = await client.get(f"/admin/riskcenter/runs/{run.uid}/graph")
+            graph_response = await client.get(f"/admin/platform/runs/{run.uid}/graph")
             assert graph_response.status_code == expected_status
             if expected_status == 200:
                 assert graph_response.json()["graph"] is None
@@ -134,12 +134,12 @@ async def test_trace_alias_keeps_data_tenant_and_agent_boundaries(
         # 外租户凭据在认证层被拒绝，同部署凭据读取外租户资源仍必须返回404。
         client.headers["Authorization"] = "Bearer " + identities["owner"][1].get_secret_value()
         for suffix in ("trace", "attempts", "graph"):
-            assert (await client.get(f"/admin/riskcenter/runs/{foreign_run.uid}/{suffix}")).status_code == 404
+            assert (await client.get(f"/admin/platform/runs/{foreign_run.uid}/{suffix}")).status_code == 404
         assert (
-            await client.get(f"/admin/riskcenter/risk/evaluations/{foreign_run.uid}/trace")
+            await client.get(f"/admin/platform/evaluations/{foreign_run.uid}/trace")
         ).status_code == 404
         client.headers.clear()
-        assert (await client.get(f"/admin/riskcenter/risk/evaluations/{run.uid}/trace")).status_code == 401
+        assert (await client.get(f"/admin/platform/evaluations/{run.uid}/trace")).status_code == 401
 
 
 async def test_attempt_history_is_paginated_and_old_environment_remains_unknown(trace_context):
@@ -179,8 +179,8 @@ async def test_attempt_history_is_paginated_and_old_environment_remains_unknown(
             headers={"Authorization": "Bearer " + identities["owner"][1].get_secret_value()},
         ) as client,
     ):
-        latest = await client.get(f"/admin/riskcenter/runs/{row.uid}/attempts?limit=1")
-        older = await client.get(f"/admin/riskcenter/runs/{row.uid}/attempts?limit=1&offset=1")
+        latest = await client.get(f"/admin/platform/runs/{row.uid}/attempts?limit=1")
+        older = await client.get(f"/admin/platform/runs/{row.uid}/attempts?limit=1&offset=1")
         assert latest.status_code == older.status_code == 200
         assert latest.json()["total"] == older.json()["total"] == 2
         assert latest.json()["items"][0]["attempt"] == 2
@@ -188,7 +188,7 @@ async def test_attempt_history_is_paginated_and_old_environment_remains_unknown(
         assert older.json()["items"][0]["environment"] is None
         assert older.json()["items"][0]["failure_evidence"]["error"]["code"] == "SOURCE_UNAVAILABLE"
         assert "token" not in latest.text
-        assert (await client.get(f"/admin/riskcenter/runs/{row.uid}/attempts?limit=1001")).status_code == 422
+        assert (await client.get(f"/admin/platform/runs/{row.uid}/attempts?limit=1001")).status_code == 422
 
 
 @pytest.mark.parametrize("kind", ["SIMULATION", "REPLAY", "AGENT", "SCHEDULE"])
@@ -236,7 +236,7 @@ async def test_run_graph_is_fixed_and_does_not_expose_other_snapshot_fields(trac
             headers={"Authorization": "Bearer " + identities["owner"][1].get_secret_value()},
         ) as client,
     ):
-        response = await client.get(f"/admin/riskcenter/runs/{run.uid}/graph")
+        response = await client.get(f"/admin/platform/runs/{run.uid}/graph")
     assert response.status_code == 200
     result = response.json()
     assert result["graph"] == (fixed_graph if kind in {"RULE", "SIMULATION", "REPLAY"} else None)
@@ -272,7 +272,7 @@ async def test_published_run_graph_does_not_follow_later_publication(core):
             headers={"Authorization": "Bearer " + str(key["api_key"])},
         ) as client,
     ):
-        response = await client.get(f"/admin/riskcenter/runs/{row.uid}/graph")
+        response = await client.get(f"/admin/platform/runs/{row.uid}/graph")
     assert response.status_code == 200
     assert response.json()["graph"] == row.bundle["graph"]
     assert response.json()["graph"]["nodes"][0]["config"]["expressions"]["score"] == "1"

@@ -116,6 +116,6 @@ it("按真实total分页读取历史，切页保持生效状态独立显示", as
   await screen.findByText("r83");
   expect(screen.getByText("当前生效")).toBeInTheDocument();
   expect(paths).toContain(
-    `/admin/riskcenter/agents/profile/versions?offset=${ApiDefaults.pageSize}&limit=${ApiDefaults.pageSize}`,
+    `/admin/platform/agents/profile/versions?offset=${ApiDefaults.pageSize}&limit=${ApiDefaults.pageSize}`,
   );
 });

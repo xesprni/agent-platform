@@ -22,7 +22,7 @@ from agent_platform.modules.agents.grafana_mcp import GrafanaMCP
 from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.shared.contracts import DomainError
 
-PATH = "/admin/riskcenter/mcp-connections/default"
+PATH = "/admin/platform/mcp-connections/default"
 
 
 def client() -> GrafanaMCPClient:

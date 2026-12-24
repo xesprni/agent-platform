@@ -108,7 +108,7 @@ async def test_http_defaults_and_token_bounds_preserve_explicit_legacy_revisions
         base_url="http://testserver",
         headers={"Authorization": f"Bearer {token}"},
     ) as client:
-        created = await client.post("/admin/riskcenter/agents", json={"name": "默认预算"})
+        created = await client.post("/admin/platform/agents", json={"name": "默认预算"})
         assert created.status_code == 201
         defaults = AgentConfig.model_validate(created.json()["config"])
         assert defaults.model.max_tokens == AgentCreationDefaults.MODEL_OUTPUT_TOKENS
@@ -120,21 +120,21 @@ async def test_http_defaults_and_token_bounds_preserve_explicit_legacy_revisions
         assert defaults == AgentConfig.for_creation()
 
         legacy = AgentConfig().model_dump(mode="json")
-        explicit = await client.post("/admin/riskcenter/agents", json={"name": "旧显式预算", "config": legacy})
+        explicit = await client.post("/admin/platform/agents", json={"name": "旧显式预算", "config": legacy})
         assert explicit.status_code == 201 and explicit.json()["config"] == legacy
         profile_id = explicit.json()["id"]
         changed = deepcopy(legacy)
         changed["model"]["max_tokens"] = AgentCreationDefaults.MAX_MODEL_OUTPUT_TOKENS
         changed["memory"]["context_token_budget"] = 128000
         saved = await client.patch(
-            f"/admin/riskcenter/agents/{profile_id}", json={"expected_revision": 1, "config": changed}
+            f"/admin/platform/agents/{profile_id}", json={"expected_revision": 1, "config": changed}
         )
         assert saved.status_code == 200
         assert saved.json()["config"] == changed
         elevated = deepcopy(changed)
         elevated["execution"] = defaults.execution.model_dump(mode="json")
         high_saved = await client.patch(
-            f"/admin/riskcenter/agents/{profile_id}", json={"expected_revision": 2, "config": elevated}
+            f"/admin/platform/agents/{profile_id}", json={"expected_revision": 2, "config": elevated}
         )
         assert high_saved.status_code == 200 and high_saved.json()["config"] == elevated
         for section, field, maximum in (
@@ -146,13 +146,13 @@ async def test_http_defaults_and_token_bounds_preserve_explicit_legacy_revisions
             excessive = deepcopy(elevated)
             excessive[section][field] = maximum + 1
             rejected = await client.patch(
-                f"/admin/riskcenter/agents/{profile_id}", json={"expected_revision": 3, "config": excessive}
+                f"/admin/platform/agents/{profile_id}", json={"expected_revision": 3, "config": excessive}
             )
             assert rejected.status_code == 422
             assert rejected.json()["error"]["code"] == "VALIDATION_ERROR"
             assert f"body.config.{section}.{field}" in rejected.json()["error"]["fields"]
-        latest = (await client.get(f"/admin/riskcenter/agents/{profile_id}")).json()
-        original = (await client.get(f"/admin/riskcenter/agents/{profile_id}/versions/1")).json()
+        latest = (await client.get(f"/admin/platform/agents/{profile_id}")).json()
+        original = (await client.get(f"/admin/platform/agents/{profile_id}/versions/1")).json()
         assert latest["revision"] == 3 and latest["config"] == elevated
         assert original["config"] == legacy
 
@@ -287,10 +287,10 @@ async def test_http_accept_and_resume_keep_fixed_runtime_deadline(
         transport=httpx.ASGITransport(app), base_url="http://testserver",
         headers={"Authorization": f"Bearer {token}"},
     ) as client:
-        thread = await client.post("/admin/riskcenter/agent-threads", json={"profile_id": profile_id})
+        thread = await client.post("/admin/platform/agent-threads", json={"profile_id": profile_id})
         assert thread.status_code == 201
         accepted = await client.post(
-            f"/admin/riskcenter/agent-threads/{thread.json()['id']}/messages",
+            f"/admin/platform/agent-threads/{thread.json()['id']}/messages",
             json={"content": "合成时限验证", "idempotency_key": new_id()},
         )
         assert accepted.status_code == 202
@@ -309,7 +309,7 @@ async def test_http_accept_and_resume_keep_fixed_runtime_deadline(
         async with database.sessions() as session:
             before_resume = await database_now(session)
         resumed = await client.post(
-            f"/admin/riskcenter/agent-runs/{run_id}/resume", json={"decision": "reject"}
+            f"/admin/platform/agent-runs/{run_id}/resume", json={"decision": "reject"}
         )
         assert resumed.status_code == 200 and resumed.json()["status"] == "QUEUED"
         reread = await runs.get(run_id, actor)

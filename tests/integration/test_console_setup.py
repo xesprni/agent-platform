@@ -62,7 +62,7 @@ async def test_concurrent_first_visit_and_login(installation):
     database, settings = installation
     app = create_app(settings)
     app.state.database = database
-    url = "/admin/riskcenter/auth/setup"
+    url = "/admin/platform/auth/setup"
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=ORIGIN) as client:
         status = await client.get(url)
         assert status.json() == {
@@ -72,7 +72,7 @@ async def test_concurrent_first_visit_and_login(installation):
         assert status.headers["cache-control"] == "no-store"
         body = {"username": "operator", "password": PASSWORD}
         assert (await client.post(url, json=body)).status_code == 403
-        csrf = (await client.get("/admin/riskcenter/auth/csrf")).json()["csrf_token"]
+        csrf = (await client.get("/admin/platform/auth/csrf")).json()["csrf_token"]
         headers = {"Origin": ORIGIN, "X-CSRF-Token": csrf}
         for invalid, expected in [
             ({"password": "short"}, 422),
@@ -94,14 +94,14 @@ async def test_concurrent_first_visit_and_login(installation):
         )
         assert (await client.get(url)).json()["state"] == "complete"
         login = await client.post(
-            "/admin/riskcenter/auth/login", json={"username": winner, "password": PASSWORD}, headers=headers
+            "/admin/platform/auth/login", json={"username": winner, "password": PASSWORD}, headers=headers
         )
         assert login.status_code == 200
         grant = login.json()
         assert not grant["user"]["is_admin"] and not grant["user"]["permissions"]
         assert not grant["user"]["mfa_enabled"] and grant["user"]["mfa_required"]
         protected = await client.get(
-            "/admin/riskcenter/accounts",
+            "/admin/platform/accounts",
             headers={"Authorization": f"Bearer {grant['access_token']}"},
         )
         assert protected.status_code == 403 and protected.json()["error"]["code"] == "MFA_REQUIRED"

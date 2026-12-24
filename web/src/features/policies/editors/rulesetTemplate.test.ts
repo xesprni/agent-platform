@@ -2,21 +2,21 @@
 import { expect, it } from "vitest";
 import { decisionModelSchema } from "@gorules/jdm-editor/dist/schema";
 import template from "./ruleset-template.json";
-import withdrawalBundle from "../../../../../examples/withdrawal-risk/bundle.json";
+import approvalBundle from "../../../../../examples/project-approval/bundle.json";
 
-it("提现完整示例的六份JDM满足真实编辑器schema并保留全部决策表", () => {
+it("申请完整示例的六份JDM满足真实编辑器schema并保留全部决策表", () => {
   const rules: Record<
     string,
     { nodes: { type: string }[]; edges: { type: string }[] }
   > = {};
-  for (const [name, model] of Object.entries(withdrawalBundle.rules)) {
+  for (const [name, model] of Object.entries(approvalBundle.rules)) {
     rules[name] = decisionModelSchema.parse(model);
   }
   const bundle = { rules };
   expect(Object.keys(bundle.rules)).toEqual([
     "eligibility.json",
-    "account.json",
-    "device.json",
+    "project.json",
+    "supplier.json",
     "velocity.json",
     "amount.json",
     "compound.json",
@@ -30,7 +30,7 @@ it("提现完整示例的六份JDM满足真实编辑器schema并保留全部决�
       "outputNode",
     ]);
   }
-  expect(bundle.rules).toEqual(withdrawalBundle.rules);
+  expect(bundle.rules).toEqual(approvalBundle.rules);
 });
 it("新增规则是可编辑决策表的完整输入→决策→输出，不是空图", () => {
   const model = decisionModelSchema.parse(template);

@@ -195,7 +195,7 @@ it("目录无常驻表单，新建取消零写并恢复页码和软删除筛选"
   await waitFor(() => expect(requests.length).toBeGreaterThan(before));
   expect(requests.slice(before)).toEqual([
     {
-      path: "/admin/riskcenter/connections?offset=0&limit=25&include_deleted=false&category=database",
+      path: "/admin/platform/connections?offset=0&limit=25&include_deleted=false&category=database",
       method: "GET",
       body: undefined,
     },
@@ -246,7 +246,7 @@ it("StrictMode 列表直接测试并以Toast反馈，同步防重，指标仅按
     expect(
       requests.some(
         (entry) =>
-          entry.path === "/admin/riskcenter/connections/source/metrics",
+          entry.path === "/admin/platform/connections/source/metrics",
       ),
     ).toBe(true),
   );
@@ -287,7 +287,7 @@ it("对象详情深链默认只读；编辑的未应用 JSON 参与离页保护�
     expect(router.state.location.pathname).toBe("/connections/source"),
   );
   const write = requests.find((entry) => entry.method === "POST");
-  expect(write?.path).toBe("/admin/riskcenter/connections/source/revisions");
+  expect(write?.path).toBe("/admin/platform/connections/source/revisions");
   expect(write?.body).toEqual({
     expected_revision: 2,
     config: {
@@ -384,7 +384,7 @@ it("在途创建离开后，迟到成功不读取旧对象也不抢回路由", a
   expect(
     requests.some(
       (entry) =>
-        entry.path === "/admin/riskcenter/connections/source" &&
+        entry.path === "/admin/platform/connections/source" &&
         entry.method === "GET",
     ),
   ).toBe(false);

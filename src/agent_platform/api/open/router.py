@@ -24,7 +24,7 @@ from agent_platform.modules.audit.http_rejection import (
 )
 from agent_platform.shared.contracts import DomainError
 
-router = APIRouter(prefix="/rpc-api/riskcenter", tags=["开放策略"])
+router = APIRouter(prefix="/rpc-api/platform", tags=["开放策略"])
 
 
 def safe_error(error: DomainError) -> OpenApiError:

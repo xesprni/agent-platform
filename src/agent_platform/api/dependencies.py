@@ -51,7 +51,7 @@ async def get_actor(
         raise DomainError("UNAUTHENTICATED", "请先登录", 401)
     actor = await IdentityService(session, settings).authenticate(token.credentials)
     request.state.authenticated_actor = actor
-    if request.url.path.startswith("/admin/riskcenter/") and actor.kind != "human":
+    if request.url.path.startswith("/admin/platform/") and actor.kind != "human":
         raise DomainError("HUMAN_REQUIRED", "管理接口只接受人工身份", 403)
     return actor
 

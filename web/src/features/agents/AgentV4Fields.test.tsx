@@ -289,7 +289,7 @@ it("Doris固定修订显式切换重选库表，列只展示且统一加入连�
                   enabled: true,
                   deleted: false,
                   catalog: "internal",
-                  database: url.includes("revision=1") ? "old_db" : "risk",
+                  database: url.includes("revision=1") ? "old_db" : "review",
                   tables: { orders: ["id", "amount"] },
                   can_analyze: true,
                 },
@@ -302,11 +302,11 @@ it("Doris固定修订显式切换重选库表，列只展示且统一加入连�
   render(<Harness component={DorisBindings} />);
   await findSelectOption(
     "选择已授权 Doris 连接",
-    "风险分析库 · Doris（版本未声明） · risk · r2",
+    "风险分析库 · Doris（版本未声明） · review · r2",
   );
   await chooseSelect(
     screen.getByLabelText("选择已授权 Doris 连接"),
-    "风险分析库 · Doris（版本未声明） · risk · r2",
+    "风险分析库 · Doris（版本未声明） · review · r2",
   );
   await userEvent.click(
     screen.getByRole("button", { name: "添加 Doris 绑定" }),
@@ -611,7 +611,7 @@ it.each([{ connection_id: "other" }, { revision: 3 }])(
         connection_id: "doris",
         revision: 2,
         catalog: "internal",
-        database: "risk",
+        database: "review",
         tables: ["retained"],
         max_rows: 100,
         timeout_ms: 10000,

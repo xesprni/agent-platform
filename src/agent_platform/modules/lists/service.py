@@ -32,7 +32,7 @@ from agent_platform.modules.lists.contracts import (
     UpdateListEntryCommand,
 )
 from agent_platform.modules.lists.keys import ListKeyCodec, definition_digest
-from agent_platform.modules.lists.models import RiskList, RiskListEntry, RiskListRevision
+from agent_platform.modules.lists.models import ManagedList, ManagedListEntry, ManagedListRevision
 from agent_platform.modules.lists.repository import ListRepository
 from agent_platform.shared.contracts import DomainError, InputRejectedError
 from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JSON_OBJECT_LIST_ADAPTER
@@ -56,13 +56,13 @@ class ListService:
             await self.session.commit()
 
     @staticmethod
-    def _definition(row: RiskList) -> ListDefinition:
+    def _definition(row: ManagedList) -> ListDefinition:
         return ListDefinition.model_validate(
             {"fields": row.fields, "match_fields": row.match_fields}
         )
 
     @classmethod
-    def view(cls, row: RiskList) -> ListView:
+    def view(cls, row: ManagedList) -> ListView:
         """在事务内构造脱离 ORM 的明确投影，不触发延迟加载。"""
         definition = cls._definition(row)
         binding = PolicyListBinding(
@@ -90,7 +90,7 @@ class ListService:
         )
 
     @staticmethod
-    def entry_view(row: RiskListEntry, list_uid: str) -> ListEntryView:
+    def entry_view(row: ManagedListEntry, list_uid: str) -> ListEntryView:
         """成员正文只由 DATA_READ 授权入口投影。"""
         return ListEntryView(
             id=row.uid,
@@ -119,12 +119,12 @@ class ListService:
         if actual != expected:
             raise DomainError("REVISION_CONFLICT", "数据已被修改，请重新读取后合并", 409)
 
-    async def _record_definition(self, row: RiskList, actor: Actor, action: str) -> ListView:
+    async def _record_definition(self, row: ManagedList, actor: Actor, action: str) -> ListView:
         await self.session.flush()
         result = self.view(row)
         document = JSON_OBJECT_ADAPTER.validate_python(result.model_dump(mode="json"))
         self.session.add(
-            RiskListRevision(
+            ManagedListRevision(
                 tenant_id=actor.tenant_id,
                 list_id=row.id,
                 revision=row.revision,
@@ -153,15 +153,15 @@ class ListService:
         """创建名单；重复业务标识拒绝，不能覆盖已存在或历史名单。"""
         self._require_read(actor, edit=True)
         existing = await self.session.scalar(
-            select(RiskList.id).where(
-                RiskList.tenant_id == actor.tenant_id, RiskList.code == command.code
+            select(ManagedList.id).where(
+                ManagedList.tenant_id == actor.tenant_id, ManagedList.code == command.code
             )
         )
         if existing:
             raise InputRejectedError(ListErrorCode.CODE_DUPLICATE, "名单业务标识已存在", 409)
         now = await database_now(self.session)
         definition = ListDefinition(fields=command.fields, match_fields=command.match_fields)
-        row = RiskList(
+        row = ManagedList(
             uid=new_id(),
             tenant_id=actor.tenant_id,
             code=command.code,
@@ -286,8 +286,8 @@ class ListService:
 
     async def _record_entry(
         self,
-        row: RiskList,
-        entry: RiskListEntry,
+        row: ManagedList,
+        entry: ManagedListEntry,
         actor: Actor,
         action: str,
         before: ListEntryView | None = None,
@@ -326,7 +326,7 @@ class ListService:
         if await self.repository.entry_by_digest(row.id, match_digest, actor.tenant_id):
             raise InputRejectedError(ListErrorCode.ENTRY_DUPLICATE, "该匹配键的名单成员已存在", 409)
         now = await database_now(self.session)
-        entry = RiskListEntry(
+        entry = ManagedListEntry(
             uid=new_id(),
             tenant_id=actor.tenant_id,
             list_id=row.id,
@@ -399,7 +399,7 @@ class ListService:
         return await self._record_entry(row, entry, actor, "list.entry.delete", before)
 
     @classmethod
-    def require_binding(cls, row: RiskList, binding: PolicyListBinding | None) -> ListDefinition:
+    def require_binding(cls, row: ManagedList, binding: PolicyListBinding | None) -> ListDefinition:
         """固定字段必须仍兼容；允许名单新增未被旧策略引用的可选字段。"""
         if not row.enabled:
             raise DomainError(ListErrorCode.DISABLED, "名单已停用", 409)
@@ -436,12 +436,12 @@ class ListService:
         visible = set(
             (
                 await self.session.scalars(
-                    select(RiskList.uid).where(
-                        RiskList.tenant_id == actor.tenant_id,
-                        RiskList.uid.in_(
+                    select(ManagedList.uid).where(
+                        ManagedList.tenant_id == actor.tenant_id,
+                        ManagedList.uid.in_(
                             [uid for value in list_ids if (uid := parse_public_uid(value))]
                         ),
-                        RiskList.deleted_at.is_(None),
+                        ManagedList.deleted_at.is_(None),
                     )
                 )
             ).all()
@@ -477,21 +477,21 @@ class ListService:
         pairs = {(parse_public_uid(binding.list_id), binding.revision) for binding in bindings}
         ids = {uid for binding in bindings if (uid := parse_public_uid(binding.list_id))}
         records = await self.session.execute(
-            select(RiskList, RiskListRevision)
+            select(ManagedList, ManagedListRevision)
             .outerjoin(
-                RiskListRevision,
-                (RiskListRevision.list_id == RiskList.id)
-                & (RiskListRevision.tenant_id == actor.tenant_id)
-                & revision_pairs(RiskList.uid, RiskListRevision.revision, pairs),
+                ManagedListRevision,
+                (ManagedListRevision.list_id == ManagedList.id)
+                & (ManagedListRevision.tenant_id == actor.tenant_id)
+                & revision_pairs(ManagedList.uid, ManagedListRevision.revision, pairs),
             )
             .where(
-                RiskList.tenant_id == actor.tenant_id,
-                RiskList.deleted_at.is_(None),
-                RiskList.uid.in_(ids),
+                ManagedList.tenant_id == actor.tenant_id,
+                ManagedList.deleted_at.is_(None),
+                ManagedList.uid.in_(ids),
             )
         )
-        current: dict[str, RiskList] = {}
-        revisions: dict[tuple[str, int], RiskListRevision] = {}
+        current: dict[str, ManagedList] = {}
+        revisions: dict[tuple[str, int], ManagedListRevision] = {}
         for row, revision in records:
             current[row.uid] = row
             if revision is not None:

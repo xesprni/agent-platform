@@ -31,12 +31,12 @@ it("简单流程省略无关统计，添加规则和分支后按草稿实时显�
   expect(summary).not.toHaveTextContent(/条规则|个分支/);
   expect(summary).toHaveTextContent("未配置");
   const updated = emptyBundle();
-  updated.rules = { "risk.json": template };
+  updated.rules = { "review.json": template };
   updated.graph.nodes.push(
     {
-      id: "risk",
+      id: "review",
       kind: "ruleset",
-      config: { rule_ref: "risk.json" },
+      config: { rule_ref: "review.json" },
       bindings: {},
     },
     { id: "route", kind: "branch", config: {}, bindings: {} },

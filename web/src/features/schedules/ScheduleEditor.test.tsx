@@ -54,7 +54,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) => {
-      const path = String(url).replace("/admin/riskcenter", "");
+      const path = String(url).replace("/admin/platform", "");
       if (options?.method === "POST" || options?.method === "PATCH") {
         const body = JSON.parse(String(options.body));
         writes.push({ path, method: options.method, body });

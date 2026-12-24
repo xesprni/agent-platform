@@ -26,7 +26,7 @@ def event(request_id=None):
 async def create_trigger(qa, app, kind="HTTP", **values):
     client, admin, policy_id = qa[2:]
     body = {"operation_id": new_id(), "kind": kind, "name": f"{kind}实例", "policy_id": policy_id, "application_id": app["id"], "enabled": True, **values}
-    response = await client.post("/admin/riskcenter/workflow-triggers", headers=admin, json=body)
+    response = await client.post("/admin/platform/workflow-triggers", headers=admin, json=body)
     assert response.status_code == 201, response.text
     return response.json(), body
 
@@ -36,9 +36,9 @@ async def test_http_trigger_real_worker_idempotency_history_and_pause(applicatio
     db, settings, client, admin, _ = qa
     app, credential = await registered(qa)
     trigger, body = await create_trigger(qa, app)
-    repeated_create = await client.post("/admin/riskcenter/workflow-triggers", headers=admin, json=body)
+    repeated_create = await client.post("/admin/platform/workflow-triggers", headers=admin, json=body)
     assert repeated_create.status_code == 201 and repeated_create.json()["id"] == trigger["id"]
-    incompatible = await client.post("/admin/riskcenter/workflow-triggers", headers=admin, json={**body, "name": "不同参数"})
+    incompatible = await client.post("/admin/platform/workflow-triggers", headers=admin, json={**body, "name": "不同参数"})
     assert incompatible.status_code == 409
     headers = {"Authorization": f"Bearer {credential['client_secret']}"}
     command = event()
@@ -57,13 +57,13 @@ async def test_http_trigger_real_worker_idempotency_history_and_pause(applicatio
         assert run.status == "SUCCEEDED", run.error
         assert run.result["score"] == 7 and run.source_kind == "HTTP"
         assert await session.get(WorkflowTriggerRun, run.id) is not None
-    history = await client.get(f"/admin/riskcenter/workflow-triggers/{trigger['id']}/runs", headers=admin)
+    history = await client.get(f"/admin/platform/workflow-triggers/{trigger['id']}/runs", headers=admin)
     assert history.json()["total"] == 1 and history.json()["items"][0]["id"] == run_id
-    changed = await client.patch(f"/admin/riskcenter/workflow-triggers/{trigger['id']}", headers=admin,
+    changed = await client.patch(f"/admin/platform/workflow-triggers/{trigger['id']}", headers=admin,
         json={"expected_revision": 1, "name": trigger["name"], "description": "暂停验收", "enabled": False})
     assert changed.status_code == 200
     assert (await client.post(trigger["endpoint"], headers=headers, json=event())).status_code == 409
-    stale = await client.patch(f"/admin/riskcenter/workflow-triggers/{trigger['id']}", headers=admin,
+    stale = await client.patch(f"/admin/platform/workflow-triggers/{trigger['id']}", headers=admin,
         json={"expected_revision": 1, "name": trigger["name"], "enabled": True})
     assert stale.status_code == 409
     app2, credential2 = await registered(qa)
@@ -84,7 +84,7 @@ async def test_category_and_instance_idempotency_do_not_cross(application_qa):
     assert (await client.post(second["endpoint"], headers=headers, json=command)).status_code == 409
     assert (await client.post(socket["endpoint"].replace('/ws','/invoke'), headers=headers, json=event())).status_code == 404
     for kind, expected in [("HTTP", 2), ("WEBSOCKET", 1)]:
-        directory = await client.get(f"/admin/riskcenter/workflow-triggers?kind={kind}&limit=1", headers=admin)
+        directory = await client.get(f"/admin/platform/workflow-triggers?kind={kind}&limit=1", headers=admin)
         assert directory.json()["total"] == expected
         assert len(directory.json()["items"]) == 1 and directory.json()["items"][0]["kind"] == kind
 
@@ -107,7 +107,7 @@ async def test_websocket_frames_real_worker_and_revocation(application_qa):
                 socket.send_json(command)
                 assert socket.receive_json()["run_id"] == accepted["run_id"]
                 # 在同一WS会话期间停用凭据，下一帧必须重新认证失败。
-                disabled = client.delete(f"/admin/riskcenter/applications/{app['id']}/credentials/{credential['credential']['id']}", headers=admin)
+                disabled = client.delete(f"/admin/platform/applications/{app['id']}/credentials/{credential['credential']['id']}", headers=admin)
                 assert disabled.status_code == 204, disabled.text
                 socket.send_json(event())
                 assert socket.receive_json()["error"]["code"] == "UNAUTHENTICATED"
@@ -143,9 +143,9 @@ async def test_unpublished_and_paused_workflow_cannot_accept_new_events(applicat
     qa = application_qa
     database, settings, client, admin, policy_id = qa
     application, credential = await registered(qa)
-    draft = await client.post('/admin/riskcenter/policies', headers=admin, json={'name':'待发布Workflow','scenario':new_id()})
+    draft = await client.post('/admin/platform/policies', headers=admin, json={'name':'待发布Workflow','scenario':new_id()})
     assert draft.status_code == 201
-    forbidden = await client.post('/admin/riskcenter/workflow-triggers', headers=admin, json={
+    forbidden = await client.post('/admin/platform/workflow-triggers', headers=admin, json={
         'operation_id':new_id(), 'kind':'HTTP', 'name':'未发布来源', 'application_id':application['id'], 'policy_id':draft.json()['id'], 'enabled':True})
     assert forbidden.status_code == 409 and forbidden.json()['error']['code'] == 'POLICY_NOT_PUBLISHED'
     trigger, _ = await create_trigger(qa, application)
@@ -153,8 +153,8 @@ async def test_unpublished_and_paused_workflow_cannot_accept_new_events(applicat
     command = event()
     accepted = await client.post(trigger['endpoint'], headers=headers, json=command)
     assert accepted.status_code == 202
-    policy = (await client.get(f'/admin/riskcenter/policies/{policy_id}', headers=admin)).json()
-    paused = await client.patch(f'/admin/riskcenter/policies/{policy_id}/state', headers=admin, json={
+    policy = (await client.get(f'/admin/platform/policies/{policy_id}', headers=admin)).json()
+    paused = await client.patch(f'/admin/platform/policies/{policy_id}/state', headers=admin, json={
         'expected_revision':policy['lifecycle_revision'], 'expected_active_version':policy['active_version'], 'paused':True, 'reason':'验证入口暂停与既有运行边界'})
     assert paused.status_code == 200, paused.text
     denied = await client.post(trigger['endpoint'], headers=headers, json=event())

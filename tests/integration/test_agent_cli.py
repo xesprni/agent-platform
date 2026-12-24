@@ -249,9 +249,9 @@ async def test_cli_stream_disconnect_and_post_commit_failure(environment, connec
         assert len([call for call in process.calls if call.prompt]) == 2
 
 
-ROOT = "/admin/riskcenter/agent-cli"
+ROOT = "/admin/platform/agent-cli"
 CONNECTIONS = ROOT + "/connections"
-MODELS = "/admin/riskcenter/model-connections"
+MODELS = "/admin/platform/model-connections"
 UPGRADE = {"expected_revision": 1, "target_version": "1.10.0"}
 CONNECT = dict(
     cli="codex", name="隔离连接", model_id="demo", api_key="temporary-key", version="1.10.0"

@@ -9,7 +9,7 @@ skills/schedules/history分别注册一次，健康检查独立。公共分页�
 common/pagination，响应schema显式投影；HTTP与MCP共用的只读领域投影在
 modules相应read_models，业务模块不能反向导入本目录的router或app。
 
-组件状态页通过 `GET /admin/riskcenter/system/components` 检查当前副本、数据库、Broker 和 SDK 结构。已有管理员可用 `POST /admin/riskcenter/system/components/agent-persistence/initialize` 单独补齐缺失的 Agent 存储。权限分别为 `security.read` 和部署所属租户的 `security.manage`；写操作记录审计，SDK 迁移和状态核验使用同一应用库。
+组件状态页通过 `GET /admin/platform/system/components` 检查当前副本、数据库、Broker 和 SDK 结构。已有管理员可用 `POST /admin/platform/system/components/agent-persistence/initialize` 单独补齐缺失的 Agent 存储。权限分别为 `security.read` 和部署所属租户的 `security.manage`；写操作记录审计，SDK 迁移和状态核验使用同一应用库。
 
 API生命周期关闭Runtime和数据库池；SSE保留身份、Last-Event-ID、有界读取
 和取消释放，不转成缓冲JSON。异常响应不包含Pydantic原始input、凭据或SDK

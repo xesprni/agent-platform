@@ -5,7 +5,7 @@ from agent_platform.api.dependencies import ActorDep, DatabaseDep
 from agent_platform.modules.agents.purge import AgentThreadPurgeService, PurgeThreadCommand
 from agent_platform.modules.policies.schemas import JsonObject
 
-router = APIRouter(prefix="/admin/riskcenter/agent-threads", tags=["Agent 会话清理"])
+router = APIRouter(prefix="/admin/platform/agent-threads", tags=["Agent 会话清理"])
 
 
 @router.post("/{thread_id}/purge", status_code=202)

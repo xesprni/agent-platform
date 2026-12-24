@@ -56,18 +56,18 @@ def feature_bundle():
             },
         },
         {
-            "id": "risk",
+            "id": "review",
             "kind": "ruleset",
             "bindings": {"amount": "nodes.feature.amount"},
             "config": {
-                "rule_ref": "risk.json",
+                "rule_ref": "review.json",
                 "input_schema": {
                     "type": "object",
                     "properties": {"amount": {"type": "number", "x-feature-unit": "count"}},
                 },
             },
         },
-        {"id": "result", "kind": "output", "bindings": {"decision": "nodes.risk.decision"}},
+        {"id": "result", "kind": "output", "bindings": {"decision": "nodes.review.decision"}},
     ]
     raw["graph"]["edges"] = []
     raw["operations"] = {
@@ -125,7 +125,7 @@ async def test_v2_fixed_candidate_replay_keeps_source_identity_and_no_fetch():
     assert first.result == {"decision": "REVIEW"}
     saved = deepcopy(store.values)
     candidate = deepcopy(original)
-    candidate["rules"]["risk.json"]["nodes"][1]["content"]["expressions"][0]["value"] = (
+    candidate["rules"]["review.json"]["nodes"][1]["content"]["expressions"][0]["value"] = (
         'amount > 200 ? "REVIEW" : "PASS"'
     )
     changed = PolicyCompiler().compile_snapshot(candidate)

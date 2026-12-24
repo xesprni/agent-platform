@@ -206,7 +206,7 @@ async def test_http_pagination_and_owner_tenant_boundaries(usage_case: UsageCase
     peer_token = await human_access_token(case.database, case.settings, peer)
     app = create_app(case.settings)
     app.state.database = case.database
-    url = f"/admin/riskcenter/agent-runs/{case.claim.run_id}/usage"
+    url = f"/admin/platform/agent-runs/{case.claim.run_id}/usage"
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app), base_url="http://testserver",
                                 headers={"Authorization": f"Bearer {token}"}) as client:
         first = await client.get(url)

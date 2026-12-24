@@ -282,15 +282,15 @@ async def test_http_message_filters_and_payload_permission(adapter_context):
             headers={"Authorization": "Bearer " + key},
         ) as client:
             # 服务密钥无管理接口访问权；使用真实 MFA 人工会话验证目录过滤及正文边界。
-            denied = await client.get("/admin/riskcenter/kafka/messages")
+            denied = await client.get("/admin/platform/kafka/messages")
             assert denied.status_code == 403 and denied.json()["error"]["code"] == "HUMAN_REQUIRED"
             client.headers["Authorization"] = "Bearer " + await human_access_token(database, settings, admin)
-            response = await client.get("/admin/riskcenter/kafka/messages", params={"policy_id": policy.uid})
+            response = await client.get("/admin/platform/kafka/messages", params={"policy_id": policy.uid})
             assert response.status_code == 200, response.text
             message = response.json()["items"][0]
             assert "raw_value" not in message and "allowed_scenarios" not in message
             assert (
-                await client.get(f"/admin/riskcenter/kafka/messages/{message['id']}/payload",
+                await client.get(f"/admin/platform/kafka/messages/{message['id']}/payload",
                                  headers={"Authorization": "Bearer " + key})
             ).status_code == 403
             limited = await inputs.identity.actor(Permission.READ)
@@ -299,12 +299,12 @@ async def test_http_message_filters_and_payload_permission(adapter_context):
             assert forbidden.value.status_code == 403
             assert (
                 await client.get(
-                    "/admin/riskcenter/kafka/messages", params={"policy_id": policy.uid, "unclassified": "true"}
+                    "/admin/platform/kafka/messages", params={"policy_id": policy.uid, "unclassified": "true"}
                 )
             ).status_code == 422
             assert (
                 await client.get(
-                    "/admin/riskcenter/kafka/messages", params={"created_from": "2026-01-01T00:00:00"}
+                    "/admin/platform/kafka/messages", params={"created_from": "2026-01-01T00:00:00"}
                 )
             ).status_code == 422
 

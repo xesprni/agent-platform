@@ -37,7 +37,7 @@ REPROCESS/REPLAY 均继承源运行明确保存的业务编号；可选 `busines
 
 ## API 与页面
 
-公开 HTTP 为 `/admin/riskcenter/kafka/messages`：列表、`/{id}` 摘要、`/{id}/payload` 原文、`/{id}/operations`、`/{id}/attempts`，以及 POST `retry/reprocess/replay`。`GET /admin/riskcenter/runs/{id}/messages` 验证运行可见性后反查关联消息。
+公开 HTTP 为 `/admin/platform/kafka/messages`：列表、`/{id}` 摘要、`/{id}/payload` 原文、`/{id}/operations`、`/{id}/attempts`，以及 POST `retry/reprocess/replay`。`GET /admin/platform/runs/{id}/messages` 验证运行可见性后反查关联消息。
 
 列表支持 policy_id、unclassified、status、source_id、created_from/to、limit/offset。时间需要时区、范围不能倒置；未归类与指定策略互斥。旧消息通过固定首 run 的策略展示归属，但不回填历史原文。列表与 total 使用一致过滤并稳定排序，默认30条/最大100条。
 

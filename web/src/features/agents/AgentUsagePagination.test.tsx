@@ -123,7 +123,7 @@ it("101次请求可翻到第5页第101次，各页摘要和固定预算仍覆盖
   expect(paths).toEqual(
     [0, 25, 50, 75, 100].map(
       (offset) =>
-        `/admin/riskcenter/agent-runs/run/usage?offset=${offset}&limit=25`,
+        `/admin/platform/agent-runs/run/usage?offset=${offset}&limit=25`,
     ),
   );
   expect(
@@ -153,7 +153,7 @@ it("切换页容量归首页并发送真实limit，100条容量仍可读取第10
   await chooseSelect("每页条数", "100 条/页");
   await screen.findByText("第 100 次请求");
   expect(paths.at(-1)).toBe(
-    "/admin/riskcenter/agent-runs/run/usage?offset=0&limit=100",
+    "/admin/platform/agent-runs/run/usage?offset=0&limit=100",
   );
   expect(
     screen.getByRole("navigation", { name: "列表分页" }),
@@ -161,7 +161,7 @@ it("切换页容量归首页并发送真实limit，100条容量仍可读取第10
   fireEvent.click(screen.getByRole("button", { name: "下一页" }));
   await screen.findByText("第 101 次请求");
   expect(paths.at(-1)).toBe(
-    "/admin/riskcenter/agent-runs/run/usage?offset=100&limit=100",
+    "/admin/platform/agent-runs/run/usage?offset=100&limit=100",
   );
   expect(
     screen.getByText("已报告总 token").nextElementSibling,
@@ -251,7 +251,7 @@ it.each(["run", "identity", "permission", "unmount"] as const)(
     if (change === "run" || change === "identity") {
       await screen.findByText("新的上下文");
       expect(paths.at(-1)).toBe(
-        `/admin/riskcenter/agent-runs/${change === "run" ? "other-run" : "run"}/usage?offset=0&limit=25`,
+        `/admin/platform/agent-runs/${change === "run" ? "other-run" : "run"}/usage?offset=0&limit=25`,
       );
     }
     if (change === "permission")

@@ -54,7 +54,7 @@ from agent_platform.modules.policies.schemas import JsonObject
 from agent_platform.modules.runs.models import TERMINAL_STATUSES, Run, RunStatus
 from agent_platform.shared.contracts import DomainError
 
-router = APIRouter(prefix="/admin/riskcenter", tags=["Agent 会话"])
+router = APIRouter(prefix="/admin/platform", tags=["Agent 会话"])
 
 
 @router.get("/agent-threads")

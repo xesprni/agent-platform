@@ -101,8 +101,8 @@ it("离页绑定展示资源名称和当前停用，仍保留原固定修订与�
   expect(screen.getByRole("switch", { name: "启用 Skill 1" })).toBeChecked();
   expect(changed).not.toHaveBeenCalled();
   expect(requests).toEqual([
-    "/admin/riskcenter/skills?offset=0&limit=25",
-    "/admin/riskcenter/skills/off-page?metadata_only=true",
+    "/admin/platform/skills?offset=0&limit=25",
+    "/admin/platform/skills/off-page?metadata_only=true",
   ]);
 });
 afterEach(() => {

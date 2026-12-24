@@ -59,7 +59,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) => {
       if (
-        url === "/admin/riskcenter/agents/profile" &&
+        url === "/admin/platform/agents/profile" &&
         options?.method === "PATCH"
       ) {
         const command = updateSchema.parse(JSON.parse(String(options.body)));
@@ -88,7 +88,7 @@ beforeEach(() => {
         return Response.json(agent);
       }
       if (
-        url === "/admin/riskcenter/agents/profile/publish" &&
+        url === "/admin/platform/agents/profile/publish" &&
         options?.method === "POST"
       ) {
         const command = z
@@ -108,12 +108,12 @@ beforeEach(() => {
         agent = { ...agent, active_revision: agent.revision };
         return Response.json(agent);
       }
-      if (url === "/admin/riskcenter/agents/profile") {
+      if (url === "/admin/platform/agents/profile") {
         if (failPublishedRead && publications.length)
           throw new TypeError("发布状态读取失败");
         return Response.json(agent);
       }
-      if (url.startsWith("/admin/riskcenter/model-connections/cli/catalog?"))
+      if (url.startsWith("/admin/platform/model-connections/cli/catalog?"))
         return Response.json({
           items: [],
           total: 0,
@@ -121,12 +121,12 @@ beforeEach(() => {
           provider: "cli",
           base_url: "codex",
         });
-      if (url.startsWith("/admin/riskcenter/model-connections?"))
+      if (url.startsWith("/admin/platform/model-connections?"))
         return Response.json({
           items: [{ id: "cli", name: "Codex", enabled: true }],
           total: 1,
         });
-      if (url.startsWith("/admin/riskcenter/agent-threads?"))
+      if (url.startsWith("/admin/platform/agent-threads?"))
         return Response.json({
           items: [
             {
@@ -144,8 +144,8 @@ beforeEach(() => {
           agentMessagePageFixture({ items: [], total: 0 }, url),
         );
       if (
-        url === "/admin/riskcenter/agent-threads/thread/messages" ||
-        url.startsWith("/admin/riskcenter/agents/profile/versions?")
+        url === "/admin/platform/agent-threads/thread/messages" ||
+        url.startsWith("/admin/platform/agents/profile/versions?")
       )
         return Response.json({ items: [], total: 0 });
       throw new Error(`未声明请求 ${url}`);

@@ -139,7 +139,7 @@ async def test_report_http_permissions_audit_and_generic_run_privacy(analysis):
         )
         key = (await identities.issue_key(manager.id, key_admin))["api_key"]
     app = create_app(settings)
-    url = f"/admin/riskcenter/schedules/{query.schedule_id}/triggers/{query.trigger_id}/report"
+    url = f"/admin/platform/schedules/{query.schedule_id}/triggers/{query.trigger_id}/report"
     async with (
         app.router.lifespan_context(app),
         httpx.AsyncClient(
@@ -177,8 +177,8 @@ async def test_report_http_permissions_audit_and_generic_run_privacy(analysis):
             "artifacts_truncated",
         }
         for suffix in ("", "/trace", "/snapshots"):
-            assert (await client.get(f"/admin/riskcenter/runs/{run_id}{suffix}")).status_code == 404
-        assert (await client.post(f"/admin/riskcenter/runs/{run_id}/cancel")).status_code == 404
+            assert (await client.get(f"/admin/platform/runs/{run_id}{suffix}")).status_code == 404
+        assert (await client.post(f"/admin/platform/runs/{run_id}/cancel")).status_code == 404
         for permissions in (
             [Permission.READ, Permission.DATA_READ],
             [Permission.READ, Permission.EDIT],

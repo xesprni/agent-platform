@@ -422,7 +422,7 @@ async def test_postgresql_tls_preserves_hostname_and_guards_connect(
         id="pg-1",
         revision=1,
         kind="postgresql",
-        config=ConnectionConfig(host="pg.example.com", port=5432, database="risk", tls=True),
+        config=ConnectionConfig(host="pg.example.com", port=5432, database="review", tls=True),
     )
     resource = await DefaultPoolFactory(allowed_hosts=("10.0.0.0/8",)).create(
         snapshot, Credential(generation="1", username="reader", password="secret")
@@ -566,7 +566,7 @@ async def test_asyncmy_redis_and_kafka_dial_under_active_outbound_dns_policy(
         id="mysql-1",
         revision=1,
         kind="sql",
-        config=ConnectionConfig(host="mysql.example.com", port=3306, database="risk", tls=True),
+        config=ConnectionConfig(host="mysql.example.com", port=3306, database="review", tls=True),
     )
     handle = await DefaultPoolFactory._connect_single_statement(
         mysql_snapshot,
@@ -1450,7 +1450,7 @@ async def test_connection_revise_allows_non_endpoint_change_on_disabled_connecti
         deleted_at=None,
     )
     rev = SimpleNamespace(
-        config={"host": "db.example", "port": 3306, "database": "risk", "tls": True, "read_timeout_seconds": 10}
+        config={"host": "db.example", "port": 3306, "database": "review", "tls": True, "read_timeout_seconds": 10}
     )
     session = SimpleNamespace(
         scalar=AsyncMock(return_value=rev),
@@ -1468,7 +1468,7 @@ async def test_connection_revise_allows_non_endpoint_change_on_disabled_connecti
         ReviseConnectionCommand(
             expected_revision=1,
             config=ConnectionConfig(
-                host="db.example", port=3306, database="risk", tls=True, read_timeout_seconds=30
+                host="db.example", port=3306, database="review", tls=True, read_timeout_seconds=30
             ),
             credential=None,
         ),
@@ -1543,7 +1543,7 @@ async def test_delivery_destination_configuration_binds_credentials_to_endpoint(
         connection_id=5,
         config={
             "kind": "kafka",
-            "topic": "risk-out",
+            "topic": "review-out",
             "kafka": {
                 "bootstrap_servers": ["b1.example:9093", "b2.example:9093"],
                 "security_protocol": "SASL_SSL",
@@ -1560,7 +1560,7 @@ async def test_delivery_destination_configuration_binds_credentials_to_endpoint(
         row,  # type: ignore[arg-type]
         DestinationConfiguration(
             kind="kafka",
-            topic="risk-out-2",
+            topic="review-out-2",
             kafka=KafkaConnectionInput(
                 bootstrap_servers=["b2.example:9093", "b1.example:9093"],
                 security_protocol="SASL_SSL",
@@ -1579,7 +1579,7 @@ async def test_delivery_destination_configuration_binds_credentials_to_endpoint(
             row,  # type: ignore[arg-type]
             DestinationConfiguration(
                 kind="kafka",
-                topic="risk-out",
+                topic="review-out",
                 kafka=KafkaConnectionInput(
                     bootstrap_servers=["evil.example:9093"],
                     security_protocol="SASL_SSL",

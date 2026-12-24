@@ -59,14 +59,14 @@ export default defineConfig(({ mode }) => ({
       ],
     },
     proxy: Object.fromEntries(
-      ["/admin/riskcenter", "/api/riskcenter", "/rpc-api/riskcenter"].map(
+      ["/admin/platform", "/api/platform", "/rpc-api/platform"].map(
         (prefix) => [
           prefix,
           {
             target:
               loadEnv(mode, ".", "VITE_").VITE_API_TARGET ||
               "http://127.0.0.1:8080",
-            ws: prefix === "/rpc-api/riskcenter",
+            ws: prefix === "/rpc-api/platform",
           },
         ],
       ),

@@ -1,4 +1,4 @@
-/** Agent管理响应边界；保留缺失、裁剪与未知用量，不从配置猜历史事实。 */
+/** Agent 管理响应边界；保留缺失、裁剪与未知用量，不从配置猜历史事实。 */
 import { z } from "zod";
 import type { components } from "../../api/generated/openapi";
 import { jsonObject } from "../../api/contracts";

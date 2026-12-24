@@ -1,4 +1,4 @@
-"""钱包提现订单 v1 的接入协议，将 Java PO 转为风控请求所需的最小订单快照。"""
+"""历史订单 v1 的接入协议，将 Java PO 转为决策请求所需的最小订单快照。"""
 
 import re
 from datetime import UTC, datetime, timedelta

@@ -7,7 +7,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Pin,
-  ShieldCheck,
+  Boxes,
+  Info,
   UserRound,
 } from "lucide-react";
 import { ErrorBoundary } from "../components/ErrorBoundary";
@@ -59,6 +60,12 @@ function WorkspaceNavigation({ onNavigate }: NavigationProps) {
           ))}
         </div>
       ))}
+      <footer className="navigation-footer">
+        <NavLink to="/about" onClick={onNavigate}>
+          <Info size={16} aria-hidden="true" />
+          <span>关于 {ProductBrand.NAME}</span>
+        </NavLink>
+      </footer>
     </nav>
   );
 }
@@ -139,7 +146,7 @@ export function Layout() {
             className="brand"
             aria-label={`${ProductBrand.NAME} Workflow`}
           >
-            <ShieldCheck size={28} aria-hidden="true" />
+            <Boxes size={28} aria-hidden="true" />
             <span>{ProductBrand.NAME}</span>
           </NavLink>
         </div>

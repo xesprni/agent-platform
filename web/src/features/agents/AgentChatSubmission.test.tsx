@@ -62,7 +62,7 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (input: string, options?: RequestInit) => {
       const url = new URL(String(input), "http://localhost");
-      const path = url.pathname.replace("/admin/riskcenter", "");
+      const path = url.pathname.replace("/admin/platform", "");
       const body: Record<string, unknown> = options?.body
         ? JSON.parse(String(options.body))
         : {};

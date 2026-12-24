@@ -27,7 +27,7 @@ async def test_explicit_config_missing_protocol_is_rejected_before_write(environ
     async with app.router.lifespan_context(app):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
             # 省略整份config属于新建默认草稿，区别于提交缺标记的原始配置。
-            created = await client.post("/admin/riskcenter/agents", json={"name": "明确默认工厂草稿"})
+            created = await client.post("/admin/platform/agents", json={"name": "明确默认工厂草稿"})
             assert created.status_code == 201, created.text
             body = created.json()
             assert body["config"]["schema_version"] == 4
@@ -37,10 +37,10 @@ async def test_explicit_config_missing_protocol_is_rejected_before_write(environ
                 invalid.pop("schema_version")
             else:
                 invalid["prompt"].pop("protocol_version")
-            path = f"/admin/riskcenter/agents/{body['id']}"
+            path = f"/admin/platform/agents/{body['id']}"
             request = {"expected_revision": 1, "config": invalid}
             if operation == "create":
-                response = await client.post("/admin/riskcenter/agents", json={"name": "不得自动升级", "config": invalid})
+                response = await client.post("/admin/platform/agents", json={"name": "不得自动升级", "config": invalid})
             elif operation == "update":
                 response = await client.patch(path, json=request)
             else:

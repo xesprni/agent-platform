@@ -160,9 +160,9 @@ async def recovery_qa():
 
 async def issue_recovery(qa: RecoveryFixture) -> str:
     """实际管理HTTP签发一次凭据，秘密不进入断言错误输出。"""
-    current = await qa.client.get(f"/admin/riskcenter/accounts/{qa.target_id}", headers=qa.admin_headers)
+    current = await qa.client.get(f"/admin/platform/accounts/{qa.target_id}", headers=qa.admin_headers)
     response = await qa.client.post(
-        f"/admin/riskcenter/accounts/{qa.target_id}/recover-mfa",
+        f"/admin/platform/accounts/{qa.target_id}/recover-mfa",
         headers=qa.admin_headers,
         json={
             "expected_revision": current.json()["revision"],
@@ -182,7 +182,7 @@ async def test_recovery_requires_password_and_never_returns_target_session(recov
     qa = recovery_qa
     token = await issue_recovery(qa)
     old = {"Authorization": f"Bearer {qa.original.response.access_token}"}
-    assert (await qa.client.get("/admin/riskcenter/auth/me", headers=old)).status_code == 401
+    assert (await qa.client.get("/admin/platform/auth/me", headers=old)).status_code == 401
     async with qa.database.sessions() as session:
         factor = await session.scalar(
             select(MfaFactor).where(MfaFactor.identity_id == qa.target_internal_id)
@@ -199,7 +199,7 @@ async def test_recovery_requires_password_and_never_returns_target_session(recov
         with pytest.raises(DomainError):
             await SessionService(session, qa.settings).refresh(qa.original.refresh_token)
     wrong = await qa.client.post(
-        "/admin/riskcenter/auth/mfa/recover", json={"token": token, "password": "incorrect-password"}
+        "/admin/platform/auth/mfa/recover", json={"token": token, "password": "incorrect-password"}
     )
     assert wrong.status_code == 401
     async with qa.database.sessions() as session:
@@ -208,16 +208,16 @@ async def test_recovery_requires_password_and_never_returns_target_session(recov
         )
         assert challenge.consumed_at is None and challenge.remaining_attempts == AuthLimits.MAX_ATTEMPTS - 1
     crossed = await qa.client.post(
-        "/admin/riskcenter/auth/reset-password", json={"token": token, "new_password": PASSWORD}
+        "/admin/platform/auth/reset-password", json={"token": token, "new_password": PASSWORD}
     )
     assert crossed.status_code == 401
     response = await qa.client.post(
-        "/admin/riskcenter/auth/mfa/recover", json={"token": token, "password": PASSWORD}
+        "/admin/platform/auth/mfa/recover", json={"token": token, "password": PASSWORD}
     )
     assert response.status_code == 200 and response.json() == {"completed": True}
     assert "set-cookie" not in response.headers and response.headers["cache-control"] == "no-store"
     assert (
-        await qa.client.post("/admin/riskcenter/auth/mfa/recover", json={"token": token, "password": PASSWORD})
+        await qa.client.post("/admin/platform/auth/mfa/recover", json={"token": token, "password": PASSWORD})
     ).status_code == 401
     async with qa.database.sessions() as session:
         factor = await session.scalar(
@@ -242,7 +242,7 @@ async def test_recovery_requires_password_and_never_returns_target_session(recov
         with pytest.raises(DomainError):
             await SessionService(session, qa.settings).refresh(qa.original.refresh_token)
     login = await qa.client.post(
-        "/admin/riskcenter/auth/login", json={"username": "target", "password": PASSWORD}
+        "/admin/platform/auth/login", json={"username": "target", "password": PASSWORD}
     )
     assert login.status_code == 200 and "access_token" in login.json()
 
@@ -259,7 +259,7 @@ async def test_recovery_rejects_expiry_other_deployment_service_and_self(recover
         transport=ASGITransport(other_app), base_url="https://other.example"
     ) as client:
         assert (
-            await client.post("/admin/riskcenter/auth/mfa/recover", json={"token": token, "password": PASSWORD})
+            await client.post("/admin/platform/auth/mfa/recover", json={"token": token, "password": PASSWORD})
         ).status_code == 401
     async with qa.database.sessions.begin() as session:
         challenge = await session.scalar(
@@ -278,19 +278,19 @@ async def test_recovery_rejects_expiry_other_deployment_service_and_self(recover
         key = "agp_" + new_id()
         session.add(ApiKey(identity_id=machine.id, token_hash=opaque_digest(key)))
     assert (
-        await qa.client.post("/admin/riskcenter/auth/mfa/recover", json={"token": token, "password": PASSWORD})
+        await qa.client.post("/admin/platform/auth/mfa/recover", json={"token": token, "password": PASSWORD})
     ).status_code == 401
     command = {"expected_revision": 2, "reason": "拒绝测试", "operation_id": new_id()}
     assert (
         await qa.client.post(
-            f"/admin/riskcenter/accounts/{qa.target_id}/recover-mfa",
+            f"/admin/platform/accounts/{qa.target_id}/recover-mfa",
             headers={"Authorization": f"Bearer {key}"},
             json=command,
         )
     ).status_code == 403
     assert (
         await qa.client.post(
-            f"/admin/riskcenter/accounts/{qa.administrator_id}/recover-mfa",
+            f"/admin/platform/accounts/{qa.administrator_id}/recover-mfa",
             headers=qa.admin_headers,
             json=command,
         )
@@ -303,11 +303,11 @@ async def test_recovery_attempt_limit_locks_account(recovery_qa):
     token = await issue_recovery(qa)
     for _ in range(AuthLimits.FAILURE_LIMIT):
         response = await qa.client.post(
-            "/admin/riskcenter/auth/mfa/recover", json={"token": token, "password": "incorrect-password"}
+            "/admin/platform/auth/mfa/recover", json={"token": token, "password": "incorrect-password"}
         )
         assert response.status_code == 401
     response = await qa.client.post(
-        "/admin/riskcenter/auth/mfa/recover", json={"token": token, "password": PASSWORD}
+        "/admin/platform/auth/mfa/recover", json={"token": token, "password": PASSWORD}
     )
     assert response.status_code == 401
     async with qa.database.sessions() as session:
@@ -318,9 +318,9 @@ async def test_recovery_attempt_limit_locks_account(recovery_qa):
 async def test_password_reset_keeps_mfa(recovery_qa):
     """正常密码重置仅更新密码，后续登录仍必须验证已启用的因子。"""
     qa = recovery_qa
-    current = await qa.client.get(f"/admin/riskcenter/accounts/{qa.target_id}", headers=qa.admin_headers)
+    current = await qa.client.get(f"/admin/platform/accounts/{qa.target_id}", headers=qa.admin_headers)
     reset = await qa.client.post(
-        f"/admin/riskcenter/accounts/{qa.target_id}/reset-password",
+        f"/admin/platform/accounts/{qa.target_id}/reset-password",
         headers=qa.admin_headers,
         json={
             "expected_revision": current.json()["revision"],
@@ -333,15 +333,15 @@ async def test_password_reset_keeps_mfa(recovery_qa):
     reset_token = reset.json()["reset_token"]
     assert (
         await qa.client.post(
-            "/admin/riskcenter/auth/mfa/recover", json={"token": reset_token, "password": PASSWORD}
+            "/admin/platform/auth/mfa/recover", json={"token": reset_token, "password": PASSWORD}
         )
     ).status_code == 401
     completed = await qa.client.post(
-        "/admin/riskcenter/auth/reset-password", json={"token": reset_token, "new_password": PASSWORD}
+        "/admin/platform/auth/reset-password", json={"token": reset_token, "new_password": PASSWORD}
     )
     assert completed.status_code == 200
     login = await qa.client.post(
-        "/admin/riskcenter/auth/login", json={"username": "target", "password": PASSWORD}
+        "/admin/platform/auth/login", json={"username": "target", "password": PASSWORD}
     )
     assert login.status_code == 200 and login.json()["next_step"] == "mfa"
     assert "access_token" not in login.json()
@@ -368,7 +368,7 @@ async def test_recovery_concurrent_consumption_and_commit_ack_loss(recovery_qa, 
     monkeypatch.setattr(AsyncSession, "commit", commit_then_lose_ack)
     replies = await asyncio.gather(
         *[
-            qa.client.post("/admin/riskcenter/auth/mfa/recover", json={"token": token, "password": PASSWORD})
+            qa.client.post("/admin/platform/auth/mfa/recover", json={"token": token, "password": PASSWORD})
             for _ in range(2)
         ]
     )
@@ -449,7 +449,7 @@ async def test_deployment_cli_writes_one_private_file_and_no_session(recovery_qa
         )
         assert event.payload["source"] == "deployment"
     completed = await qa.client.post(
-        "/admin/riskcenter/auth/mfa/recover", json={"token": payload["recovery_token"], "password": PASSWORD}
+        "/admin/platform/auth/mfa/recover", json={"token": payload["recovery_token"], "password": PASSWORD}
     )
     assert completed.status_code == 200 and completed.json() == {"completed": True}
 
@@ -509,7 +509,7 @@ async def test_recovery_rechecks_canonical_admin_instead_of_residual_permissions
             assert old_session is not None
             old_session.auth_methods = [AuthMethod.ADMIN_PASSWORD]
     response = await qa.client.post(
-        f"/admin/riskcenter/accounts/{qa.target_id}/recover-mfa",
+        f"/admin/platform/accounts/{qa.target_id}/recover-mfa",
         headers=qa.admin_headers,
         json={
             "expected_revision": 1,

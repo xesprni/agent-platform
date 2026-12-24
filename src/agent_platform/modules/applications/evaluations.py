@@ -67,7 +67,7 @@ def summary(run: Run, policy_uid: str) -> EvaluationSummary:
         created_at=run.created_at,
         completed_at=run.completed_at,
         deadline=run.deadline,
-        result_url=f"/rpc-api/riskcenter/evaluations/{run.uid}",
+        result_url=f"/rpc-api/platform/evaluations/{run.uid}",
     )
 
 

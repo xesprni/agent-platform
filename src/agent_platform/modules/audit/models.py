@@ -1,11 +1,12 @@
 """关键状态与审计同事务提交，禁止凭据进入审计 payload。"""
 
 from datetime import datetime
+from hashlib import sha256
 from typing import Any, Final
 
 from sqlalchemy import JSON, Index, String
 from sqlalchemy.dialects.mysql import DATETIME
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy.orm import Mapped, mapped_column, validates
 
 from agent_platform.bootstrap.database import Base, new_id, utcnow
 from agent_platform.bootstrap.identifiers import PublicUUID, internal_id_type
@@ -70,6 +71,14 @@ class AuditRecord(Base):
     resource_id: Mapped[str] = mapped_column(
         String(AuditLimits.RESOURCE_ID_CHARS), index=True, comment="多态资源公开标识"
     )
+
+    @validates("resource_id")
+    def bound_resource(self, key: str, value: str) -> str:
+        """短标识原样保存。超长业务标识用完整摘要区分相同前缀，HTTP 已优先选择路由模板。"""
+        if len(value) <= AuditLimits.RESOURCE_ID_CHARS:
+            return value
+        return sha256(value.encode()).hexdigest()
+
     payload: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, comment="固定业务载荷")
     created_at: Mapped[datetime] = mapped_column(
         DATETIME(fsp=6), default=utcnow, comment="创建时间；UTC"

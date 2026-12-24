@@ -77,7 +77,7 @@ function RunCreateTask({ identity }: { identity: string }) {
     }
     await mutation.run(async () => {
       if (!created.current) {
-        const result = await api.request("/risk/evaluations", runSchema, {
+        const result = await api.request("/evaluations", runSchema, {
           method: "POST",
           body: {
             request_id: requestId,

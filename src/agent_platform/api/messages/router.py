@@ -21,7 +21,7 @@ from agent_platform.modules.messages.schemas import (
     MessageStatistics,
 )
 
-router = APIRouter(prefix="/admin/riskcenter", tags=["Kafka消息"])
+router = APIRouter(prefix="/admin/platform", tags=["Kafka消息"])
 MessageQueryDep = Annotated[MessageQuery, Query()]
 
 

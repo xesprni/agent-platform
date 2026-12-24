@@ -118,7 +118,7 @@ beforeEach(() => {
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, options?: RequestInit) => {
-      const path = String(url).replace("/admin/riskcenter", "");
+      const path = String(url).replace("/admin/platform", "");
       requests.push({ path, method: options?.method ?? "GET" });
       if (path.startsWith("/agents?"))
         return Response.json({

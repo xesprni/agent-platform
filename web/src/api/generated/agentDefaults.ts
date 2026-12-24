@@ -41,8 +41,7 @@ export const agentConfigDefaults: components["schemas"]["AgentConfig"] = {
     output_mode: "text",
     output_schema: null,
     protocol_version: 2,
-    system_prompt:
-      "你是风控规则分析助手。基于证据分析，所有规则变更必须人工审核。",
+    system_prompt: "你是企业协作助手。基于证据分析，所有规则变更必须人工审核。",
     task_template: "{input}",
   },
   schema_version: 4,

@@ -42,7 +42,7 @@ beforeEach(() => {
     vi.fn(async (input: string) => {
       const url = new URL(String(input), "http://test");
       reads.push(url.pathname + url.search);
-      if (url.pathname === "/admin/riskcenter/policies") {
+      if (url.pathname === "/admin/platform/policies") {
         if (failDirectory)
           return Response.json(
             { error: { code: "UNAVAILABLE", message: "策略目录读取失败" } },
@@ -54,7 +54,7 @@ beforeEach(() => {
           total: emptyDirectory ? 0 : policies.length,
         });
       }
-      if (url.pathname.startsWith("/admin/riskcenter/policies/"))
+      if (url.pathname.startsWith("/admin/platform/policies/"))
         return Response.json(
           policies.find((x) => x.id === url.pathname.split("/").at(-1)),
         );
@@ -92,7 +92,7 @@ it("选择策略重置页码，保留状态与容量，分页和返回来源携�
   await chooseSelect("Workflow 筛选", "测试策略1");
   await waitFor(() =>
     expect(reads).toContain(
-      "/admin/riskcenter/runs?offset=0&limit=50&status=SUCCEEDED&kind=RULE&policy_id=policy-1",
+      "/admin/platform/runs?offset=0&limit=50&status=SUCCEEDED&kind=RULE&policy_id=policy-1",
     ),
   );
   expect(new URLSearchParams(router.state.location.search).has("page")).toBe(
@@ -117,7 +117,7 @@ it("选择策略重置页码，保留状态与容量，分页和返回来源携�
   fireEvent.click(nextButtons[nextButtons.length - 1]);
   await waitFor(() =>
     expect(reads).toContain(
-      "/admin/riskcenter/runs?offset=50&limit=50&status=SUCCEEDED&kind=RULE&policy_id=policy-1",
+      "/admin/platform/runs?offset=50&limit=50&status=SUCCEEDED&kind=RULE&policy_id=policy-1",
     ),
   );
   await chooseSelect("Workflow 筛选", "请选择 Workflow");
@@ -154,7 +154,7 @@ it("策略选项可翻页，跨目录页仍保留选中策略", async () => {
   await chooseSelect("Workflow 筛选", "测试策略25");
   await waitFor(() =>
     expect(reads).toContain(
-      "/admin/riskcenter/runs?offset=0&limit=25&kind=RULE&policy_id=policy-25",
+      "/admin/platform/runs?offset=0&limit=25&kind=RULE&policy_id=policy-25",
     ),
   );
   fireEvent.click(within(pages).getByRole("button", { name: "上一页" }));

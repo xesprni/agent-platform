@@ -2,7 +2,7 @@
 
 初稿日期：2026-10-23；版本存储修订：2026-10-26。本文保留架构规划的职责划分，按用户最新要求采用MySQL统一版本历史；当前实现和验证进展以README及需求覆盖记录为准，本地验证不代表生产容量结论。
 
-需求依据：[Agent Platform 方案](withdrawal-risk-agent-architecture.md)。原文定义范围与业务约束，本文补齐代码组织、模块责任、数据契约、事务边界和实施依赖；原文中的示例阈值不作为生产配置。
+需求依据：[Agent Platform 方案](platform-overview.md)。原文定义范围与业务约束，本文补齐代码组织、模块责任、数据契约、事务边界和实施依赖；原文中的示例阈值不作为生产配置。
 
 ## 1. 架构结论与适用范围
 
@@ -27,7 +27,7 @@
 
 ```mermaid
 flowchart TB
-  UI["React 统一管理台"] --> API["FastAPI /admin/riskcenter 与 SSE"]
+  UI["React 统一管理台"] --> API["FastAPI /admin/platform 与 SSE"]
   CLIENT["业务接入方"] --> API
   KIN["Kafka 接入进程"] --> SUBMIT["统一提交服务"]
   API --> SUBMIT
@@ -52,7 +52,7 @@ flowchart TB
   AW --> DB
 ```
 
-图中的组件是代码职责或进程角色，业务服务不单独部署。内部管理/业务接口使用 `/admin/riskcenter`，外部应用只使用 `/rpc-api/riskcenter`；部署入口可配置额外前缀，前端通过生成客户端的base URL处理。
+图中的组件是代码职责或进程角色，业务服务不单独部署。内部管理/业务接口使用 `/admin/platform`，外部应用只使用 `/rpc-api/platform`；部署入口可配置额外前缀，前端通过生成客户端的base URL处理。
 
 | 角色 | 承担工作 | 隔离边界 |
 | --- | --- | --- |
@@ -130,7 +130,7 @@ agent-platform/
 
 模块初期用 `schemas.py / models.py / service.py / repository.py / ports.py` 按需组织，文件变大后再拆目录。Repository 实现可以留在所属业务模块；不为每张表生成一整套空抽象层。
 
-依赖从 `api / entrypoints → orchestration / modules` 流动；模块声明外部能力端口，`bootstrap` 注入适配器。SDK 类型不穿透业务契约，`shared` 不放具体风控业务。
+依赖从 `api / entrypoints → orchestration / modules` 流动；模块声明外部能力端口，`bootstrap` 注入适配器。SDK 类型不穿透业务契约，`shared` 不放具体决策业务。
 
 具体约束：
 
@@ -206,14 +206,14 @@ HTTP JSON 使用 `snake_case`、ISO-8601 UTC 时间、稳定字符串 ID；业�
 
 | 接口族 | 关键接口 | 语义 |
 | --- | --- | --- |
-| 风控评估 | `POST /admin/riskcenter/risk/evaluations`；GET `/{run_id}`、`/{run_id}/trace` | 新请求 202；重复同输入返回原 run；同键异输入 409 |
-| 策略/草稿 | `/admin/riskcenter/policies`、`/admin/riskcenter/changes`；`check/submit-review/approve/publish` | 修改带 `expected_revision`；approve 仅可信用户入口 |
-| 回滚/版本 | `/admin/riskcenter/policies/{id}/versions`、`/rollback` | 指定历史版本、预期当前版本、原因和幂等键 |
-| 连接/操作 | `/admin/riskcenter/connections`、`/admin/riskcenter/data-operations`、`/test`、`/metrics` | 测试与版本化；前端拿不到明文凭据 |
-| Agent | `/admin/riskcenter/agents`、配置版本、`/admin/riskcenter/agent-threads`、`/admin/riskcenter/agent-runs` | 发布配置、调试、消息提交、恢复/取消 |
-| 流式事件 | `GET /admin/riskcenter/agent-runs/{id}/events` | SSE `event_id/sequence/type/payload`，断线续读 |
-| 通用运行/回放 | `/admin/riskcenter/runs`、`/admin/riskcenter/replays` | 查询各类任务、取消、关联原快照 |
-| 计划 | `/admin/riskcenter/schedules`、`/preview`、`/trigger`、`/pause`、`/resume` | 时区预览、显式补跑、触发历史 |
+| 策略评估 | `POST /admin/platform/evaluations`；GET `/{run_id}`、`/{run_id}/trace` | 新请求 202；重复同输入返回原 run；同键异输入 409 |
+| 策略/草稿 | `/admin/platform/policies`、`/admin/platform/changes`；`check/submit-review/approve/publish` | 修改带 `expected_revision`；approve 仅可信用户入口 |
+| 回滚/版本 | `/admin/platform/policies/{id}/versions`、`/rollback` | 指定历史版本、预期当前版本、原因和幂等键 |
+| 连接/操作 | `/admin/platform/connections`、`/admin/platform/data-operations`、`/test`、`/metrics` | 测试与版本化；前端拿不到明文凭据 |
+| Agent | `/admin/platform/agents`、配置版本、`/admin/platform/agent-threads`、`/admin/platform/agent-runs` | 发布配置、调试、消息提交、恢复/取消 |
+| 流式事件 | `GET /admin/platform/agent-runs/{id}/events` | SSE `event_id/sequence/type/payload`，断线续读 |
+| 通用运行/回放 | `/admin/platform/runs`、`/admin/platform/replays` | 查询各类任务、取消、关联原快照 |
+| 计划 | `/admin/platform/schedules`、`/preview`、`/trigger`、`/pause`、`/resume` | 时区预览、显式补跑、触发历史 |
 
 资源不可用/请求校验/权限/冲突使用稳定错误码；例如 `IDEMPOTENCY_CONFLICT/REVISION_CONFLICT/APPROVAL_STALE/BUNDLE_UNAVAILABLE/DATA_STALE/DEADLINE_EXCEEDED`。已经创建的 run 执行失败仍是可查询业务记录，不用轮询接口的 HTTP 500 代替失败详情。
 
@@ -404,7 +404,7 @@ OpenAPI 生成前端类型；业务图、bundle、SSE payload 使用有 schema_v
 
 采用单组织、管理员/普通账号两类人工身份，所有业务查询保留可信租户过滤。人工当前权限只由可信is_admin及固定能力集合决定；普通账号业务权限一致，系统管理只给管理员。RS256 JWT绑定稳定身份、sid及凭据代数，access默认1小时，refresh和会话从登录起固定48小时；管理员和普通账号默认都须完成 MFA 才能访问业务。仅显式本机开发模式允许密码登录。管理员修改本人密码、关闭或更换已绑定验证器时，须验证当前密码及原验证器动态码或未使用的恢复码。管理员类型变更采用租户安全锁、CAS、会话复核、禁止自改和最后管理员保护，并撤销旧会话。原角色关系仅供历史及内部服务授权；后台计划继续使用自己的受限服务身份。
 
-外部应用使用独立服务身份及绑定应用的长期Bearer凭证，只认证/rpc-api/riskcenter下的策略执行与本应用结果查询，不再进行OAuth换票或签发应用JWT。禁用凭证即拒绝后续请求，不能借此登录后台或调用Agent/MCP。新运行固定应用、策略、业务结果模式、预算与deadline；旧运行仍受原接受字段上限限制。持久预算、租户/应用隔离及池等待后的发送前复验保留。接口、ORM和历史兼容见[身份模块](../src/agent_platform/modules/identity/README.md)、[应用模块](../src/agent_platform/modules/applications/README.md)及[最新简化契约](design/system-management-simplification.md)。
+外部应用使用独立服务身份及绑定应用的长期Bearer凭证，只认证/rpc-api/platform下的策略执行与本应用结果查询，不再进行OAuth换票或签发应用JWT。禁用凭证即拒绝后续请求，不能借此登录后台或调用Agent/MCP。新运行固定应用、策略、业务结果模式、预算与deadline；旧运行仍受原接受字段上限限制。持久预算、租户/应用隔离及池等待后的发送前复验保留。接口、ORM和历史兼容见[身份模块](../src/agent_platform/modules/identity/README.md)、[应用模块](../src/agent_platform/modules/applications/README.md)及[最新简化契约](design/system-management-simplification.md)。
 
 读、编辑、审核、发布仍为独立业务检查点，但普通人工账号统一持有这些业务能力；业务自身的审核与禁止自审约束继续生效。候选编辑权限不自动授予数据源/MCP 工具扩权；真实用户动作才可批准。SQL 参数化且受允许资源约束，HTTP/MCP 目标受连接登记限制，Agent 不获得生产任意 shell 或网络配置权限。
 
@@ -424,7 +424,7 @@ P0 为新增技术验证阶段，P1–P3 保留需求阶段名称。可靠运行
 | --- | --- | --- |
 | P0 兼容性验证 | 目标 Python/OS、MySQL、驱动、ZEN、Deep Agents/LangGraph/MySQL Saver/Store、JDM 构建、Celery 事件循环 | 形成可复现锁版矩阵；真库事务/并发、Agent 中断重启/pending writes、Doris 类型/超时、fork 后池复用通过 |
 | P1A 骨架与可靠运行 | P0；后端/前端骨架、空库初始化、身份、run/attempt、补投、审计、最小 RuleService 发布 | run 持久化先于投递；人工确认的初始策略可发布；重复消息/迟到提交可验证 |
-| P1B 可执行风控 | P1A；SQL/HTTP、PoolRegistry、Compiler、Runner、ZEN、最小画布与结果/trace | 一个通用 scenario 跑通 SQL+HTTP+Feature+RuleSet；共享取数、独立分支并行、错误不伪装结论 |
+| P1B 可执行决策 | P1A；SQL/HTTP、PoolRegistry、Compiler、Runner、ZEN、最小画布与结果/trace | 一个通用 scenario 跑通 SQL+HTTP+Feature+RuleSet；共享取数、独立分支并行、错误不伪装结论 |
 | P2 可管理规则 | P1；完整草稿/diff/check/送审/批准/发布/回滚、固定样例与回放、MySQL配置历史 | 并发编辑/发布返回冲突；审核内容变化不能发布；新旧 run 固定各自版本；快照、审核及发布审计可按版本重读 |
 | P3A Agent | P2，且 P0 持久化验证通过；八页签、版本、调试/对话、规则与 Doris 数据工具、记忆与恢复 | 对话查询 Doris→生成草稿→检查→人工批准→发布；只读授权/限额/证据、重启恢复、同线程隔离和撤权验证 |
 | P3B 计划与规模验证 | P3A/P2；MySQL 计划、DATA_SCAN、历史分析、多 Worker 故障验证，可选 Kafka | 重复 tick、重叠、漏轮、补跑可追踪；游标不丢数据；定时分析停在待审核；资源配额压测通过 |

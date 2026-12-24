@@ -15,7 +15,7 @@ from agent_platform.modules.identity.schemas import Permission
 from agent_platform.modules.policies.business_domain import WorkflowBusinessDomain
 
 pytestmark = pytest.mark.integration
-BASE = "/admin/riskcenter/policies"
+BASE = "/admin/platform/policies"
 
 
 async def test_shared_domain_and_legacy_scenario_routing(core):
@@ -29,7 +29,7 @@ async def test_shared_domain_and_legacy_scenario_routing(core):
         first, second = await asyncio.gather(
             *(
                 client.post(BASE, json={"name": name, "business_domain": "wallet"})
-                for name in ("提现超时", "提现风控")
+                for name in ("申请超时", "项目审批")
             )
         )
         assert first.status_code == second.status_code == 201

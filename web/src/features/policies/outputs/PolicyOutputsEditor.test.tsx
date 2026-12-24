@@ -51,7 +51,7 @@ it("Redis key和值允许来源/结果路径，输出引用固定连接修订", 
   fireEvent.click(screen.getByRole("button", { name: "添加输出目标" }));
   await chooseSelect("包内固定连接", "cache · redis r2");
   fireEvent.change(screen.getByLabelText("Redis Key 模板"), {
-    target: { value: "risk:{source.customer.id}:{result.level}" },
+    target: { value: "workflow:{source.customer.id}:{result.level}" },
   });
   fireEvent.change(screen.getByLabelText("值字段路径"), {
     target: { value: "result.score" },
@@ -60,7 +60,7 @@ it("Redis key和值允许来源/结果路径，输出引用固定连接修订", 
     kind: "redis",
     connection_ref: "cache",
     redis: {
-      key_template: "risk:{source.customer.id}:{result.level}",
+      key_template: "workflow:{source.customer.id}:{result.level}",
       value: { path: "result.score" },
       ttl_seconds: 604800,
     },

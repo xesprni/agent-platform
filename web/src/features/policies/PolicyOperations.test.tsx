@@ -42,7 +42,7 @@ it("创建确认默认不纠正，明确选择只改新副本，创建成功后�
           id: "events",
           kind: "kafka",
           connection_ref: "kafka",
-          topic: "risk",
+          topic: "review",
         }),
       ],
     },
@@ -64,7 +64,7 @@ it("创建确认默认不纠正，明确选择只改新副本，创建成功后�
       policy={{
         id: "policy",
         name: "历史策略",
-        scenario: "risk",
+        scenario: "review",
         active_version: 1,
       }}
       change={change}

@@ -535,13 +535,13 @@ async def test_report_summary_limit_and_http_read_contract(history_gateway_case)
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://test"
     ) as client:
-        response = await client.get(f"/admin/riskcenter/history/reports/{reports[-1]['id']}")
+        response = await client.get(f"/admin/platform/history/reports/{reports[-1]['id']}")
         assert response.status_code == 200 and response.json()["statistics"]["sample_count"] == 1
-        listed = await client.get(f"/admin/riskcenter/history/agent-runs/{case.claim.run_id}/reports")
+        listed = await client.get(f"/admin/platform/history/agent-runs/{case.claim.run_id}/reports")
         assert listed.status_code == 200 and listed.json()["truncated"]
         assert all("statistics" not in item for item in listed.json()["items"])
         refused = await client.post(
-            f"/admin/riskcenter/history/reports/{reports[-1]['id']}", json={"accuracy": 1, "benefit": 100}
+            f"/admin/platform/history/reports/{reports[-1]['id']}", json={"accuracy": 1, "benefit": 100}
         )
         assert refused.status_code == 405
 

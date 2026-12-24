@@ -2,4 +2,4 @@
 
 from fastapi import APIRouter
 
-router = APIRouter(prefix="/admin/riskcenter", tags=["历史角色"])
+router = APIRouter(prefix="/admin/platform", tags=["历史角色"])

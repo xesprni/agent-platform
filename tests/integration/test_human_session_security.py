@@ -78,9 +78,9 @@ async def human_security():
 
 async def browser_login(client):
     """真实CSRF引导、登录与安全Cookie路径，不跳过认证链。"""
-    csrf = (await client.get("/admin/riskcenter/auth/csrf")).json()["csrf_token"]
+    csrf = (await client.get("/admin/platform/auth/csrf")).json()["csrf_token"]
     response = await client.post(
-        "/admin/riskcenter/auth/login",
+        "/admin/platform/auth/login",
         json={"username": "person", "password": PASSWORD},
         headers={"Origin": "https://console.example", "X-CSRF-Token": csrf},
     )
@@ -100,7 +100,7 @@ async def test_browser_csrf_cookie_and_revocation(human_security):
     """浏览器缺CSRF拒绝；Cookie不充当Bearer；退出后旧access失效。"""
     _, _, client, _, _ = human_security
     rejected = await client.post(
-        "/admin/riskcenter/auth/login",
+        "/admin/platform/auth/login",
         json={"username": "person", "password": PASSWORD},
         headers={"Origin": "https://console.example"},
     )
@@ -118,10 +118,10 @@ async def test_browser_csrf_cookie_and_revocation(human_security):
         and "SameSite=strict" in cookie
     )
     assert result.headers["cache-control"] == "no-store"
-    assert (await client.get("/admin/riskcenter/auth/me")).status_code == 401
-    assert (await client.get("/admin/riskcenter/auth/me", headers=headers(body))).json()["mfa_enabled"] is False
-    assert (await client.post("/admin/riskcenter/auth/logout", json={}, headers=headers(body))).status_code == 204
-    assert (await client.get("/admin/riskcenter/auth/me", headers=headers(body))).status_code == 401
+    assert (await client.get("/admin/platform/auth/me")).status_code == 401
+    assert (await client.get("/admin/platform/auth/me", headers=headers(body))).json()["mfa_enabled"] is False
+    assert (await client.post("/admin/platform/auth/logout", json={}, headers=headers(body))).status_code == 204
+    assert (await client.get("/admin/platform/auth/me", headers=headers(body))).status_code == 401
 
 
 async def test_pre_upgrade_password_session_uses_original_login_for_enrollment_deadline(human_security):
@@ -133,10 +133,10 @@ async def test_pre_upgrade_password_session_uses_original_login_for_enrollment_d
         row.created_at -= timedelta(minutes=2)
         row.expires_at = row.created_at + timedelta(hours=48)
         deadline = row.created_at + timedelta(seconds=AuthLimits.CHALLENGE_SECONDS)
-    me = await client.get("/admin/riskcenter/auth/me", headers=headers(limited))
+    me = await client.get("/admin/platform/auth/me", headers=headers(limited))
     assert me.status_code == 200
     assert datetime.fromisoformat(me.json()["session_expires_at"]).replace(tzinfo=None) == deadline
-    refreshed = await client.post("/admin/riskcenter/auth/refresh", json={}, headers=headers(limited))
+    refreshed = await client.post("/admin/platform/auth/refresh", json={}, headers=headers(limited))
     assert refreshed.status_code == 200
     renewed = refreshed.json()
     assert datetime.fromisoformat(renewed["session_expires_at"]).replace(tzinfo=None) == deadline
@@ -149,27 +149,27 @@ async def test_pre_upgrade_password_session_uses_original_login_for_enrollment_d
     async with database.sessions.begin() as session:
         row = await session.scalar(select(AuthSession).where(AuthSession.identity_id == identity_id))
         row.created_at -= timedelta(minutes=4)
-    assert (await client.get("/admin/riskcenter/auth/me", headers=headers(renewed))).status_code == 401
+    assert (await client.get("/admin/platform/auth/me", headers=headers(renewed))).status_code == 401
     async with database.sessions() as session:
         # 认证成功后在锁上等待到期的绑定请求也须在服务层重验。
         with pytest.raises(DomainError, match="失效"):
             await SessionService(session, settings).enroll(actor, PASSWORD)
     assert (await client.post(
-        "/admin/riskcenter/auth/refresh", json={}, headers=headers(renewed)
+        "/admin/platform/auth/refresh", json={}, headers=headers(renewed)
     )).status_code == 401
 
 
 async def enroll_in_browser(client: AsyncClient, settings: Settings, limited: dict) -> dict:
     """用当前浏览器的受限会话完成首次绑定，接收与新会话配套的 Cookie 和 CSRF。"""
     response = await client.post(
-        "/admin/riskcenter/auth/mfa/enroll", json={"password": PASSWORD}, headers=headers(limited)
+        "/admin/platform/auth/mfa/enroll", json={"password": PASSWORD}, headers=headers(limited)
     )
     assert response.status_code == 200, response.text
     pending = response.json()
     totp = OtpProvider(settings)._totp(base64.b32decode(pending["secret"]))
     code = totp.generate(int(datetime.now(UTC).timestamp())).decode()
     confirmed = await client.post(
-        "/admin/riskcenter/auth/mfa/confirm",
+        "/admin/platform/auth/mfa/confirm",
         json={"enrollment_id": pending["enrollment_id"], "code": code},
         headers=headers(limited),
     )
@@ -184,30 +184,30 @@ async def test_wrong_current_password_preserves_session_for_correction(human_sec
     current = await enroll_in_browser(client, settings, limited)
     session_headers = headers(current)
     rejected = await client.put(
-        "/admin/riskcenter/auth/password",
+        "/admin/platform/auth/password",
         json={"current_password": "wrong-password", "new_password": "unused-new-password"},
         headers=session_headers,
     )
     assert rejected.status_code == 401
     assert rejected.json()["error"]["code"] == "REAUTHENTICATION_FAILED"
-    assert (await client.get("/admin/riskcenter/auth/me", headers=session_headers)).status_code == 200
+    assert (await client.get("/admin/platform/auth/me", headers=session_headers)).status_code == 200
     async with database.sessions() as session:
         identity = await session.get(Identity, identity_id)
         assert identity.auth_failure_count == 1 and identity.locked_until is None
     corrected = await client.post(
-        "/admin/riskcenter/auth/reauthenticate",
+        "/admin/platform/auth/reauthenticate",
         json={"password": PASSWORD, "recovery_code": current["recovery_codes"][0]},
         headers=session_headers,
     )
     assert corrected.status_code == 200, corrected.text
     for expected_code in ("REAUTHENTICATION_FAILED", "INVALID_CREDENTIALS"):
         failed = await client.post(
-            "/admin/riskcenter/auth/reauthenticate",
+            "/admin/platform/auth/reauthenticate",
             json={"password": PASSWORD, "recovery_code": "invalid-recovery-code"},
             headers=session_headers,
         )
         assert failed.status_code == 401 and failed.json()["error"]["code"] == expected_code
-    assert (await client.get("/admin/riskcenter/auth/me", headers=session_headers)).status_code == 401
+    assert (await client.get("/admin/platform/auth/me", headers=session_headers)).status_code == 401
     async with database.sessions() as session:
         identity = await session.get(Identity, identity_id)
         assert identity.auth_failure_count == AuthLimits.FAILURE_LIMIT and identity.locked_until
@@ -298,9 +298,9 @@ async def test_refresh_race_only_one_success_then_family_revoked(human_security)
 async def test_mfa_confirm_challenge_recovery_disable(human_security):
     """未确认不生效；确认撤旧sid；启用后密码不能跳过；恢复码单次消费后可本人关闭。"""
     database, settings, client, identity_id, _ = human_security
-    csrf = (await client.get("/admin/riskcenter/auth/csrf")).json()["csrf_token"]
+    csrf = (await client.get("/admin/platform/auth/csrf")).json()["csrf_token"]
     result = await client.post(
-        "/admin/riskcenter/auth/login",
+        "/admin/platform/auth/login",
         json={
             "username": "person",
             "password": PASSWORD,
@@ -311,7 +311,7 @@ async def test_mfa_confirm_challenge_recovery_disable(human_security):
     assert result.status_code == 200, result.text
     first = result.json()
     enrollment = await client.post(
-        "/admin/riskcenter/auth/mfa/enroll", json={"password": PASSWORD}, headers=headers(first)
+        "/admin/platform/auth/mfa/enroll", json={"password": PASSWORD}, headers=headers(first)
     )
     assert enrollment.status_code == 200, enrollment.text
     async with database.sessions() as session:
@@ -323,17 +323,17 @@ async def test_mfa_confirm_challenge_recovery_disable(human_security):
     otp = OtpProvider(settings)._totp(base64.b32decode(pending["secret"]))
     code = otp.generate(int(datetime.now(UTC).timestamp())).decode()
     confirm = await client.post(
-        "/admin/riskcenter/auth/mfa/confirm",
+        "/admin/platform/auth/mfa/confirm",
         json={"enrollment_id": pending["enrollment_id"], "code": code},
         headers=headers(first),
     )
     assert confirm.status_code == 200, confirm.text
     enabled = confirm.json()
     assert len(enabled["recovery_codes"]) == 10
-    assert (await client.get("/admin/riskcenter/auth/me", headers=headers(first))).status_code == 401
-    assert (await client.get("/admin/riskcenter/auth/me", headers=headers(enabled))).json()["mfa_enabled"] is True
+    assert (await client.get("/admin/platform/auth/me", headers=headers(first))).status_code == 401
+    assert (await client.get("/admin/platform/auth/me", headers=headers(enabled))).json()["mfa_enabled"] is True
     challenge = await client.post(
-        "/admin/riskcenter/auth/login",
+        "/admin/platform/auth/login",
         json={
             "username": "person",
             "password": PASSWORD,
@@ -344,13 +344,13 @@ async def test_mfa_confirm_challenge_recovery_disable(human_security):
     assert challenge.status_code == 200 and challenge.json()["next_step"] == "mfa"
     assert "access_token" not in challenge.json()
     wrong = await client.post(
-        "/admin/riskcenter/auth/mfa/verify",
+        "/admin/platform/auth/mfa/verify",
         json={"challenge_token": challenge.json()["challenge_token"], "code": code},
         headers=headers(enabled),
     )
     assert wrong.status_code == 401  # 确认绑定消费过的同一步不可再次登录。
     complete = await client.post(
-        "/admin/riskcenter/auth/mfa/verify",
+        "/admin/platform/auth/mfa/verify",
         json={
             "challenge_token": challenge.json()["challenge_token"],
             "recovery_code": enabled["recovery_codes"][0],
@@ -360,24 +360,24 @@ async def test_mfa_confirm_challenge_recovery_disable(human_security):
     assert complete.status_code == 200, complete.text
     current = complete.json()
     missing = await client.post(
-        "/admin/riskcenter/auth/reauthenticate", json={"password": PASSWORD}, headers=headers(current)
+        "/admin/platform/auth/reauthenticate", json={"password": PASSWORD}, headers=headers(current)
     )
     assert missing.status_code == 401
     assert missing.json()["error"]["code"] == "REAUTHENTICATION_FAILED"
     reused = await client.post(
-        "/admin/riskcenter/auth/mfa/disable",
+        "/admin/platform/auth/mfa/disable",
         json={"password": PASSWORD, "recovery_code": enabled["recovery_codes"][0]},
         headers=headers(current),
     )
     assert reused.status_code == 401
     disabled = await client.post(
-        "/admin/riskcenter/auth/mfa/disable",
+        "/admin/platform/auth/mfa/disable",
         json={"password": PASSWORD, "recovery_code": enabled["recovery_codes"][1]},
         headers=headers(current),
     )
     assert disabled.status_code == 200, disabled.text
-    assert (await client.get("/admin/riskcenter/auth/me", headers=headers(current))).status_code == 401
-    assert (await client.get("/admin/riskcenter/auth/me", headers=headers(disabled.json()))).json()[
+    assert (await client.get("/admin/platform/auth/me", headers=headers(current))).status_code == 401
+    assert (await client.get("/admin/platform/auth/me", headers=headers(disabled.json()))).json()[
         "mfa_enabled"
     ] is False
 
@@ -391,13 +391,13 @@ async def test_activation_single_consumption_no_login(human_security):
         challenge = await ChallengeService(session, settings).issue(
             identity, ChallengePurpose.ACTIVATION
         )
-    csrf = (await client.get("/admin/riskcenter/auth/csrf")).json()["csrf_token"]
+    csrf = (await client.get("/admin/platform/auth/csrf")).json()["csrf_token"]
     auth_headers = {"Origin": "https://console.example", "X-CSRF-Token": csrf}
     request = {"token": challenge.token, "new_password": "new-isolated-password-42"}
-    completed = await client.post("/admin/riskcenter/auth/activate", json=request, headers=auth_headers)
+    completed = await client.post("/admin/platform/auth/activate", json=request, headers=auth_headers)
     assert completed.status_code == 200 and completed.json() == {"completed": True}
     assert "set-cookie" not in completed.headers
-    repeated = await client.post("/admin/riskcenter/auth/activate", json=request, headers=auth_headers)
+    repeated = await client.post("/admin/platform/auth/activate", json=request, headers=auth_headers)
     assert repeated.status_code == 401
     async with database.sessions() as session:
         row = await session.scalar(
@@ -434,7 +434,7 @@ async def test_legacy_password_challenge_keeps_original_deadline(
             )
         )
     response = await client.post(
-        f"/admin/riskcenter/auth/{action}", json={"token": token, "new_password": PASSWORD}
+        f"/admin/platform/auth/{action}", json={"token": token, "new_password": PASSWORD}
     )
     assert response.status_code == 401 and response.json()["error"]["code"] == "INVALID_CREDENTIALS"
     async with database.sessions() as session:
@@ -445,9 +445,9 @@ async def test_legacy_password_challenge_keeps_original_deadline(
 async def test_cross_tenant_and_legacy_purpose_rejected(human_security):
     """API部署租户固定；新服务应用主体即便有旧key也不能进入管理用途。"""
     database, settings, client, _, _ = human_security
-    csrf = (await client.get("/admin/riskcenter/auth/csrf")).json()["csrf_token"]
+    csrf = (await client.get("/admin/platform/auth/csrf")).json()["csrf_token"]
     other = await client.post(
-        "/admin/riskcenter/auth/login",
+        "/admin/platform/auth/login",
         json={"username": "person", "password": PASSWORD, "tenant_id": "different"},
         headers={"Origin": "https://console.example", "X-CSRF-Token": csrf},
     )
@@ -460,9 +460,9 @@ async def test_cross_tenant_and_legacy_purpose_rejected(human_security):
 async def test_browser_refresh_cookie_uses_remaining_fixed_deadline(human_security):
     """接近48小时的会话刷新Cookie只给剩余时长，不再授予完整两天。"""
     database, settings, client, identity_id, _ = human_security
-    csrf = (await client.get("/admin/riskcenter/auth/csrf")).json()["csrf_token"]
+    csrf = (await client.get("/admin/platform/auth/csrf")).json()["csrf_token"]
     result = await client.post(
-        "/admin/riskcenter/auth/login",
+        "/admin/platform/auth/login",
         json={
             "username": "person",
             "password": PASSWORD,
@@ -487,7 +487,7 @@ async def test_browser_refresh_cookie_uses_remaining_fixed_deadline(human_securi
         for credential in credentials:
             credential.expires_at = row.expires_at
         deadline = row.expires_at
-    refreshed = await client.post("/admin/riskcenter/auth/refresh", json={}, headers=headers(initial))
+    refreshed = await client.post("/admin/platform/auth/refresh", json={}, headers=headers(initial))
     assert refreshed.status_code == 200, refreshed.text
     assert (
         datetime.fromisoformat(
@@ -823,7 +823,7 @@ async def test_established_sse_rechecks_authentication(human_security, revoke_mo
                         identity = await session.get(Identity, identity_id)
                         identity.enabled = False
 
-    path = f"/admin/riskcenter/agent-runs/{run_uid}/events"
+    path = f"/admin/platform/agent-runs/{run_uid}/events"
     scope = {
         "type": "http",
         "asgi": {"version": "3.0", "spec_version": "2.4"},
@@ -868,7 +868,7 @@ async def test_browser_logout_expired_access_revokes_current_cookie(human_securi
         )
     )
     response = await client.post(
-        "/admin/riskcenter/auth/logout",
+        "/admin/platform/auth/logout",
         json={},
         headers={
             **headers(initial),
@@ -907,7 +907,7 @@ async def test_cookie_logout_invalid_browser_proof_does_not_revoke(human_securit
         proof.pop("X-CSRF-Token")
     else:
         proof["Origin"] = "https://untrusted.example"
-    rejected = await client.post("/admin/riskcenter/auth/logout", json={}, headers=proof)
+    rejected = await client.post("/admin/platform/auth/logout", json={}, headers=proof)
     assert rejected.status_code == 403
     assert "set-cookie" not in rejected.headers
     async with database.sessions() as session:
@@ -954,9 +954,9 @@ async def test_cookie_logout_unusable_proof_is_idempotent_clear(human_security, 
     else:
         async with database.sessions() as session:
             successor = await SessionService(session, settings).refresh(refresh)
-    csrf = (await client.get("/admin/riskcenter/auth/csrf")).json()["csrf_token"]
+    csrf = (await client.get("/admin/platform/auth/csrf")).json()["csrf_token"]
     response = await client.post(
-        "/admin/riskcenter/auth/logout",
+        "/admin/platform/auth/logout",
         json={},
         headers={
             "Origin": "https://console.example",
@@ -1009,9 +1009,9 @@ async def test_cookie_logout_deployment_tenant_filters_target(human_security):
         ).login(LoginCommand(username="other-person", password=PASSWORD, tenant_id=other_tenant))
     assert isinstance(grant, SessionGrant)
     client.cookies.set("__Host-ap-refresh", grant.refresh_token, domain="console.example", path="/")
-    csrf = (await client.get("/admin/riskcenter/auth/csrf")).json()["csrf_token"]
+    csrf = (await client.get("/admin/platform/auth/csrf")).json()["csrf_token"]
     response = await client.post(
-        "/admin/riskcenter/auth/logout",
+        "/admin/platform/auth/logout",
         json={},
         headers={
             "Origin": "https://console.example",
@@ -1048,7 +1048,7 @@ async def test_current_cookie_chooses_logout_target_not_other_bearer_or_body(hum
         )
     assert isinstance(other, SessionGrant)
     response = await client.post(
-        "/admin/riskcenter/auth/logout",
+        "/admin/platform/auth/logout",
         json={"sid": other.response.user.session_id, "tenant_id": "untrusted-request-tenant"},
         headers={**headers(initial), "Authorization": f"Bearer {other.response.access_token}"},
     )
@@ -1070,7 +1070,7 @@ async def test_cli_current_logout_still_requires_valid_bearer(human_security):
 
     database, settings, client, identity_id, _ = human_security
     response = await client.post(
-        "/admin/riskcenter/auth/login", json={"username": "person", "password": PASSWORD}
+        "/admin/platform/auth/login", json={"username": "person", "password": PASSWORD}
     )
     assert response.status_code == 200
     login = response.json()
@@ -1084,11 +1084,11 @@ async def test_cli_current_logout_still_requires_valid_bearer(human_security):
         )
     )
     rejected = await client.post(
-        "/admin/riskcenter/auth/logout", json={}, headers={"Authorization": f"Bearer {expired}"}
+        "/admin/platform/auth/logout", json={}, headers={"Authorization": f"Bearer {expired}"}
     )
     assert rejected.status_code == 401
     rejected_all = await client.post(
-        "/admin/riskcenter/auth/logout-all", json={}, headers={"Authorization": f"Bearer {expired}"}
+        "/admin/platform/auth/logout-all", json={}, headers={"Authorization": f"Bearer {expired}"}
     )
     assert rejected_all.status_code == 401
     async with database.sessions() as session:
@@ -1097,7 +1097,7 @@ async def test_cli_current_logout_still_requires_valid_bearer(human_security):
         )
         assert row is not None and row.revoked_at is None
     completed = await client.post(
-        "/admin/riskcenter/auth/logout", json={}, headers={"Authorization": f"Bearer {login['access_token']}"}
+        "/admin/platform/auth/logout", json={}, headers={"Authorization": f"Bearer {login['access_token']}"}
     )
     assert completed.status_code == 204
     async with database.sessions() as session:
@@ -1143,7 +1143,7 @@ async def test_cookie_logout_exception_does_not_authorize_other_actions(
             )
         )
     proof = {**headers(initial), "Authorization": f"Bearer {token}"}
-    for path in ("/admin/riskcenter/auth/logout-all", "/admin/riskcenter/auth/session/activity"):
+    for path in ("/admin/platform/auth/logout-all", "/admin/platform/auth/session/activity"):
         rejected = await client.post(path, json={}, headers=proof)
         assert rejected.status_code == 401
         assert "set-cookie" not in rejected.headers

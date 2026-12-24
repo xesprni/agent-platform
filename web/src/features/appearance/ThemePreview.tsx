@@ -16,7 +16,7 @@ import { appearancePalettes, paletteStyle } from "../../theme/appearanceTokens";
 import type { ResolvedTheme, ThemePreferences } from "../../theme/preferences";
 
 const examples = [
-  { name: "设备风险识别", status: "已发布", published: true },
+  { name: "工单优先级判定", status: "已发布", published: true },
   { name: "交易频次监控", status: "已发布", published: true },
   { name: "登录行为检测", status: "草稿", published: false },
 ];
@@ -74,11 +74,11 @@ export function ThemePreview({ draft, mode }: ThemePreviewProps) {
               </span>
               <span>
                 <MessageSquare size={15} aria-hidden="true" />
-                Chat 聊天
+                Agent 对话
               </span>
               <span>
                 <Activity size={15} aria-hidden="true" />
-                运行与Trace
+                运行与追踪
               </span>
             </div>
           )}

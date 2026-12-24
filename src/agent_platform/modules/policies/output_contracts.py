@@ -44,7 +44,7 @@ class RedisOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     data_type: RedisDataType = RedisDataType.STRING
     key_template: str = Field(
-        default="risk:{event.tenant_id}:{event.policy_id}:{event.run_id}", min_length=1
+        default="workflow:{event.tenant_id}:{event.policy_id}:{event.run_id}", min_length=1
     )
     value: OutputValue = Field(default_factory=lambda: OutputValue(path="result"))
     fields: dict[str, OutputValue] = Field(default_factory=dict, max_length=OutputLimits.MAX_FIELDS)
@@ -146,7 +146,7 @@ class ResultOutput(BaseModel):
         if self.wallet_withdraw_v1_environment is not None and (
             self.kind != "kafka" or self.sources != ["KAFKA"]
         ):
-            raise ValueError("钱包提现结果只支持 Kafka 来源和 Kafka 目标")
+            raise ValueError("历史订单结果只支持 Kafka 来源和 Kafka 目标")
         if self.kind == "mysql" and self.connection_ref is not None:
             raise ValueError("MySQL 结果固定保存在应用库，不能指定外部连接")
         if self.kind != "mysql" and self.connection_ref is None:

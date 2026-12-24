@@ -66,7 +66,7 @@ function mount(initialEntry = "/runs/run-a") {
 it("READ 用户可查看结果且不请求无权 trace，也无执行按钮", async () => {
   mount();
   await screen.findByText(/结果仍可见/);
-  expect(requests).not.toContain("/admin/riskcenter/runs/run-a/trace");
+  expect(requests).not.toContain("/admin/platform/runs/run-a/trace");
   expect(screen.getByText(/当前账号无数据读取权限/)).toBeInTheDocument();
   expect(
     screen.queryByRole("button", { name: "取消运行" }),
@@ -79,7 +79,7 @@ it("trace 的 403 单独展示，保留正常摘要", async () => {
   auth.permissions = ["read", "data.read"];
   mount();
   await screen.findByText(/结果仍可见/);
-  expect(requests).not.toContain("/admin/riskcenter/runs/run-a/trace");
+  expect(requests).not.toContain("/admin/platform/runs/run-a/trace");
   fireEvent.click(await screen.findByRole("tab", { name: "节点证据" }));
   await screen.findByText(/无证据权限/);
   expect(screen.getByText(/结果仍可见/)).toBeInTheDocument();
@@ -95,8 +95,8 @@ it("Agent 使用专用取消接口并刷新服务端状态", async () => {
   await waitFor(() =>
     expect(screen.getAllByText("已取消").length).toBeGreaterThan(0),
   );
-  expect(requests).toContain("/admin/riskcenter/agent-runs/run-a/cancel");
-  expect(requests).not.toContain("/admin/riskcenter/runs/run-a/cancel");
+  expect(requests).toContain("/admin/platform/agent-runs/run-a/cancel");
+  expect(requests).not.toContain("/admin/platform/runs/run-a/cancel");
   await waitFor(() =>
     expect(
       screen.queryByRole("button", { name: "取消运行" }),
@@ -210,10 +210,10 @@ it.each(["click", "deep-link"])(
     expect(
       requests.filter((path) => path.includes("/database-executions")),
     ).toEqual([
-      "/admin/riskcenter/database-executions?run_id=run-a&offset=0&limit=25",
-      "/admin/riskcenter/database-executions/execution-a",
+      "/admin/platform/database-executions?run_id=run-a&offset=0&limit=25",
+      "/admin/platform/database-executions/execution-a",
     ]);
-    expect(requests).not.toContain("/admin/riskcenter/runs/run-a/trace");
+    expect(requests).not.toContain("/admin/platform/runs/run-a/trace");
     fireEvent.click(within(drawer).getByRole("button", { name: "关闭侧栏" }));
     expect(
       screen.getByRole("region", { name: "数据库执行回执目录" }),
@@ -277,9 +277,9 @@ it("保留章节的路由切换立即中止详情并移除Portal，回到tools�
   expect(
     requests.filter((path) => path.includes("/database-executions")),
   ).toEqual([
-    "/admin/riskcenter/database-executions?run_id=run-a&offset=0&limit=25",
-    "/admin/riskcenter/database-executions/execution-a",
-    "/admin/riskcenter/database-executions?run_id=run-a&offset=0&limit=25",
+    "/admin/platform/database-executions?run_id=run-a&offset=0&limit=25",
+    "/admin/platform/database-executions/execution-a",
+    "/admin/platform/database-executions?run_id=run-a&offset=0&limit=25",
   ]);
 });
 

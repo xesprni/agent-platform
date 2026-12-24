@@ -128,7 +128,7 @@ function AgentOverview({
       scroll={view === "conversation" ? "delegated" : "content"}
       navigation={
         <Tabs
-          label="Chat 聊天"
+          label="Agent 对话"
           value={view}
           items={[
             { value: "overview", label: "概览" },

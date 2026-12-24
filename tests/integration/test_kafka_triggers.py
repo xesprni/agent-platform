@@ -663,27 +663,27 @@ async def test_http_permissions_and_filtered_totals(trigger_context):
             headers={"Authorization": f"Bearer {token}"},
         ) as client:
             response = await client.post(
-                "/admin/riskcenter/kafka/triggers",
+                "/admin/platform/kafka/triggers",
                 json=trigger_command(connection_id, first.uid).model_dump(mode="json"),
             )
             assert response.status_code == 200, response.text
             configured = response.json()
             response = await client.post(
-                "/admin/riskcenter/kafka/triggers",
+                "/admin/platform/kafka/triggers",
                 json=trigger_command(connection_id, second.uid).model_dump(mode="json"),
             )
             assert response.status_code == 200
             receipt = await capture(database, settings, configured["subscription_id"], record())
             await KafkaRouteService(database, settings).tick()
             response = await client.get(
-                "/admin/riskcenter/kafka/messages", params={"policy_id": first.uid, "limit": 1}
+                "/admin/platform/kafka/messages", params={"policy_id": first.uid, "limit": 1}
             )
             assert response.status_code == 200 and response.json()["total"] == 1
             assert response.json()["items"][0]["route_count"] == 2
-            routes = await client.get(f"/admin/riskcenter/kafka/messages/{receipt.message_id}/routes")
+            routes = await client.get(f"/admin/platform/kafka/messages/{receipt.message_id}/routes")
             assert routes.json()["total"] == 2
             wrong = await client.post(
-                f"/admin/riskcenter/kafka/messages/{receipt.message_id}/routes/{new_id()}/retry",
+                f"/admin/platform/kafka/messages/{receipt.message_id}/routes/{new_id()}/retry",
                 json={"idempotency_key": "bad"},
             )
             assert wrong.status_code == 404
@@ -694,16 +694,16 @@ async def test_http_permissions_and_filtered_totals(trigger_context):
                     .values(permissions=[Permission.READ])
                 )
             denied = await client.post(
-                f"/admin/riskcenter/kafka/triggers/{configured['id']}/enabled",
+                f"/admin/platform/kafka/triggers/{configured['id']}/enabled",
                 json={"expected_revision": 1, "enabled": False},
             )
             # 当前人工能力由身份类型固定，历史权限JSON不再模拟只读或撤权。
             assert denied.status_code == 200
-            assert (await client.get(f"/admin/riskcenter/kafka/messages/{receipt.message_id}/payload")).status_code == 200
+            assert (await client.get(f"/admin/platform/kafka/messages/{receipt.message_id}/payload")).status_code == 200
             async with database.sessions.begin() as session:
                 await session.execute(update(Identity).where(Identity.id == http_actor.internal_id).values(enabled=False))
-            assert (await client.get("/admin/riskcenter/kafka/triggers")).status_code == 401
-            assert (await client.get(f"/admin/riskcenter/kafka/messages/{receipt.message_id}/payload")).status_code == 401
+            assert (await client.get("/admin/platform/kafka/triggers")).status_code == 401
+            assert (await client.get(f"/admin/platform/kafka/messages/{receipt.message_id}/payload")).status_code == 401
 
 
 async def test_partial_summary_exhaustion_and_manual_retry_keep_other_branch(

@@ -49,7 +49,7 @@ async def test_readonly_trace_and_reply_pages_preserve_evidence_and_ownership(
     app = create_app(settings)
     app.state.database = database
     app.dependency_overrides[get_actor] = lambda: actor
-    path = f"/admin/riskcenter/agent-runs/{run_id}/events/page"
+    path = f"/admin/platform/agent-runs/{run_id}/events/page"
     async with httpx.AsyncClient(
         transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1"
     ) as client:

@@ -40,7 +40,7 @@ async def test_tail_history_and_incremental_pages_are_contiguous_during_new_mess
     app = create_app(settings)
     app.state.database = database
     app.dependency_overrides[get_actor] = lambda: actor
-    url = f"/admin/riskcenter/agent-threads/{thread['id']}/messages"
+    url = f"/admin/platform/agent-threads/{thread['id']}/messages"
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1") as client:
         legacy = await client.get(url)
         assert legacy.status_code == 200
@@ -96,9 +96,9 @@ async def test_cursor_scope_empty_pages_and_query_validation_preserve_private_th
     app = create_app(settings)
     app.state.database = database
     app.dependency_overrides[get_actor] = lambda: actor
-    url = f"/admin/riskcenter/agent-threads/{thread['id']}/messages/page"
+    url = f"/admin/platform/agent-threads/{thread['id']}/messages/page"
     async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1") as client:
-        empty = await client.get(f"/admin/riskcenter/agent-threads/{empty_thread['id']}/messages/page")
+        empty = await client.get(f"/admin/platform/agent-threads/{empty_thread['id']}/messages/page")
         assert empty.json() == {"items": [], "total": 0, "has_more": False, "before_cursor": None, "reply_previews": {}}
         for direction in ["before", "after"]:
             for cursor in [foreign, new_id(), "not-a-uuid"]:

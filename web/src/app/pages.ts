@@ -1,5 +1,6 @@
 /** 业务页面按访问加载；认证门外不请求编辑器、证据和管理页面代码。 */
 import { lazy } from "react";
+export const AboutPage = lazy(() => import("../features/about/AboutPage"));
 export const CliPage = lazy(() => import("../features/agent-cli/CliPage"));
 export const ComponentStatusPage = lazy(() =>
   import("../features/system-components/ComponentStatusPage").then(

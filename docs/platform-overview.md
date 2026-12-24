@@ -2,7 +2,7 @@
 
 更新日期：2026-10-26。版本存储按用户最新决定统一使用MySQL。
 
-本方案采用 **FastAPI 主服务 + Deep Agents 内置能力 + 可视化数据/特征/规则配置 + Python 规则执行 Worker + MySQL 持久化**。平台接收请求并输出风控结果，保留审计、版本、定时任务、分布式并行和扩展接口。
+本方案采用 **FastAPI 主服务 + Deep Agents 内置能力 + 可视化数据/特征/规则配置 + Python 规则执行 Worker + MySQL 持久化**。平台接收请求并输出决策结果，保留审计、版本、定时任务、分布式并行和扩展接口。
 
 本次补充：业务与 Agent 持久数据统一存 MySQL；SQL/HTTP 数据来源支持可配置连接池；内置 Agent 提供完整配置、调试与版本页面；Celery Beat 通过固定扫描任务驱动 MySQL 中的业务计划。
 
@@ -10,7 +10,7 @@
 
 ## 1 定位与首期范围
 
-本系统定位为通用风控配置与执行平台。接入方通过 API、Kafka 或配置的定时取数任务提交风控请求；平台获取数据、提取特征、执行规则、保存审计并输出风控结果。提现、交易、登录等只是可选 scenario，不进入平台内部业务模型。
+本系统定位为通用决策配置与执行平台。接入方通过 API、Kafka 或配置的定时取数任务提交决策请求；平台获取数据、提取特征、执行规则、保存审计并输出决策结果。申请、交易、登录等只是可选 scenario，不进入平台内部业务模型。
 
 ### 首期交付
 
@@ -30,7 +30,7 @@
 
 RAG、知识库、企业 SSO、复杂多级审批、自动灰度晋级、单图跨机器的持久节点编排留待后续。首期保留相应接口和标识，按当前需要实现。
 
-文中结构、接口与阈值为方案示例。平台职责到风控结果输出为止；本方案不定义接入方的后续业务流程。
+文中结构、接口与阈值为方案示例。平台职责到决策结果输出为止；本方案不定义接入方的后续业务流程。
 
 ## 2 推荐技术组合与部署方式
 
@@ -62,7 +62,7 @@ flowchart TD
   VER --> RW
   RW --> DATA["SQL、API 与特征"]
   RW --> ZEN["进程内 ZEN"]
-  DATA --> OUT["风控结果与审计"]
+  DATA --> OUT["决策结果与审计"]
   ZEN --> OUT
 ```
 
@@ -122,7 +122,7 @@ Agent 配置首期采用完整表单页面：基本信息、模型、提示词�
 
 ```mermaid
 flowchart TD
-  I["风控请求"] --> H["SQL：历史行为"]
+  I["决策请求"] --> H["SQL：历史行为"]
   I --> D["API：设备画像"]
   I --> L["API：名单信息"]
   H --> F["派生特征"]
@@ -132,7 +132,7 @@ flowchart TD
   L --> R2
   R1 --> A["固定优先级聚合"]
   R2 --> A
-  A --> O["风控结果"]
+  A --> O["决策结果"]
 ```
 
 三条数据分支可以受控并发；相同名单操作只取一次。各 RuleSet 在自己的数据依赖就绪后执行，聚合结果由规则配置决定。
@@ -297,12 +297,12 @@ SDK 官方支持静态 loader 和 async_evaluate，适合这个接入方式。�
 
 | 层次 | 做法 |
 | --- | --- |
-| 不同 run 之间 | Celery 将不同风控任务分发到多个 RuleWorker，支持多机器部署 |
+| 不同 run 之间 | Celery 将不同决策任务分发到多个 RuleWorker，支持多机器部署 |
 | 同一 run 内部 | 一个 Worker 按数据依赖对就绪节点做有界并发，规则集在进程内求值 |
 
-一条风控任务对应一个队列任务。首期不把每条规则都拆成远程任务，不自研跨 Worker 节点状态机；为后续拆分保留稳定 node_id、输入输出 schema 和 RuleExecutor 接口即可。
+一条决策任务对应一个队列任务。首期不把每条规则都拆成远程任务，不自研跨 Worker 节点状态机；为后续拆分保留稳定 node_id、输入输出 schema 和 RuleExecutor 接口即可。
 
-DAG 只支持有限节点与无环依赖。各节点等待自己的必需输入；条件未选中的分支记为 SKIPPED。聚合按固定优先级或评分公式执行，与返回先后无关。必需数据 ERROR/UNKNOWN 不能当作未命中，执行失败与风控结论分开记录。
+DAG 只支持有限节点与无环依赖。各节点等待自己的必需输入；条件未选中的分支记为 SKIPPED。聚合按固定优先级或评分公式执行，与返回先后无关。必需数据 ERROR/UNKNOWN 不能当作未命中，执行失败与决策结论分开记录。
 
 ### 最少的可靠执行约束
 
@@ -322,7 +322,7 @@ DAG 只支持有限节点与无环依赖。各节点等待自己的必需输入�
 
 容量通过实际 SQL、外部延迟和规则数量压测；不以框架宣传数值承诺平台 QPS。Celery 的重投、确认与 worker-loss 配置也要按任务幂等和重试上限验证。[Celery Tasks](https://docs.celeryq.dev/en/stable/userguide/tasks.html)。
 
-## 6 通用接入与风控结果
+## 6 通用接入与决策结果
 
 ### 请求与输出
 
@@ -353,7 +353,7 @@ tenant_id、client_id 和数据访问范围由认证上下文确定。scenario �
   "execution_status": "SUCCEEDED",
   "result": {
     "decision": "REVIEW",
-    "risk_level": "HIGH",
+    "priority_level": "HIGH",
     "score": null,
     "reason_codes": ["NEW_DEVICE_HIGH_ACTIVITY"],
     "matched_rule_ids": ["device-activity-r1"]
@@ -369,17 +369,17 @@ tenant_id、client_id 和数据访问范围由认证上下文确定。scenario �
 }
 ```
 
-decision、risk_level 和 score 由该场景的输出 schema 定义。score 可为空；如使用分数，需在策略中说明范围和口径，不默认解释成风险概率。REVIEW 是风控标签，不表示平台启动了接入方的人工处理流程。
+decision、priority_level 和 score 由该场景的输出 schema 定义。score 可为空；如使用分数，需在策略中说明范围和口径，不默认解释成风险概率。REVIEW 是决策标签，不表示平台启动了接入方的人工处理流程。
 
-执行状态使用 QUEUED、RUNNING、SUCCEEDED、FAILED、EXPIRED、CANCELLED 等。失败时 result 为空并提供标准 error_code、缺失节点和 trace；不返回伪造的低风险结论。
+执行状态使用 QUEUED、RUNNING、SUCCEEDED、FAILED、EXPIRED、CANCELLED 等。失败时 result 为空并提供标准 error_code、缺失节点和 trace；不返回伪造的低决策结论。
 
 ### 接口与通道
 
 | 入口/出口 | 首期行为 |
 | --- | --- |
-| POST /admin/riskcenter/risk/evaluations | 提交请求并返回 run_id；以异步模式为默认 |
-| GET /admin/riskcenter/risk/evaluations/{run_id} | 查询状态与结构化结果 |
-| GET /admin/riskcenter/risk/evaluations/{run_id}/trace | 查询获准可见的特征、命中及版本证据 |
+| POST /admin/platform/evaluations | 提交请求并返回 run_id；以异步模式为默认 |
+| GET /admin/platform/evaluations/{run_id} | 查询状态与结构化结果 |
+| GET /admin/platform/evaluations/{run_id}/trace | 查询获准可见的特征、命中及版本证据 |
 | Kafka 输入 adapter | 消息映射为同一提交方法；持久化后提交消费进度 |
 | Kafka 结果 adapter | 按需求发布同一结果结构，并记录投递状态 |
 
@@ -432,7 +432,7 @@ Agent 可以用 Deep Agents 文件工具编辑隔离草稿，再通过 save_draf
 
 建议四个状态：DRAFT、PENDING_REVIEW、APPROVED、PUBLISHED。检查失败保留在 DRAFT；审核拒绝记下原因并回到草稿；修改内容会生成新 revision 并使原批准失效。
 
-审核端点例如 POST /admin/riskcenter/changes/{id}/approve，身份来自当前登录用户。页面或对话中展示实际 diff、检查报告、目标策略和基线版本，用户确认后由服务端产生 review_id。可以提供“审核并发布”按钮，内部仍调用同一审核与发布方法。
+审核端点例如 POST /admin/platform/changes/{id}/approve，身份来自当前登录用户。页面或对话中展示实际 diff、检查报告、目标策略和基线版本，用户确认后由服务端产生 review_id。可以提供“审核并发布”按钮，内部仍调用同一审核与发布方法。
 
 工具目录不提供让 Agent 自行批准的 approve，也不接受模型自报的 approval=true、reviewer_id。rules.publish 读取后端审核记录：即使模型说“已确认”，没有匹配记录也不能生效。Deep Agents 的 interrupt 可用于展示审核卡与恢复，批准事实仍由 RuleService 持久化。[Deep Agents 人工介入](https://docs.langchain.com/oss/python/deepagents/human-in-the-loop)。
 
@@ -479,7 +479,7 @@ PUBLISHED 表示确定内容已通过引擎加载验证并成为有效版本，�
 
 ### Skill 与规则的关系
 
-Skill 用来描述适用场景、特征口径、操作方法和修改约束。真正影响风控结果的是受管理的机器配置。业务 Skill 与规则资产可以一起版本化：
+Skill 用来描述适用场景、特征口径、操作方法和修改约束。真正影响决策结果的是受管理的机器配置。业务 Skill 与规则资产可以一起版本化：
 
 | 内容 | 作用 |
 | --- | --- |
@@ -682,7 +682,7 @@ Celery late ack 不能单独保证所有进程故障都会重投；worker-loss�
 
 ### 核心管理接口
 
-除风控输入输出接口外，首期提供策略草稿读写、check、submit-review、approve、publish、rollback；数据连接 CRUD、版本、连接测试与池指标；AgentProfile 草稿/发布/回退、模型/MCP 连接测试、会话与运行流；定时计划管理和运行查询。HTTP API、内置工具与 MCP 复用相同服务方法和 schema。
+除决策输入输出接口外，首期提供策略草稿读写、check、submit-review、approve、publish、rollback；数据连接 CRUD、版本、连接测试与池指标；AgentProfile 草稿/发布/回退、模型/MCP 连接测试、会话与运行流；定时计划管理和运行查询。HTTP API、内置工具与 MCP 复用相同服务方法和 schema。
 
 关键观测是排队时间、端到端与取数延迟、规则错误、特征缺失/陈旧、超时、未投递任务、发布冲突和 Agent 工具失败、连接池等待/耗尽和 checkpoint 写入失败。使用 trace_id 关联明细，指标标签避免放每个 request_id。
 
@@ -692,7 +692,7 @@ Celery late ack 不能单独保证所有进程故障都会重投；worker-loss�
 
 | 阶段 | 交付 | 可验收的结果 |
 | --- | --- | --- |
-| P1 可执行风控 | FastAPI、MySQL 模型、统一画布、SQL/API 连接池、ZEN、结果查询、运行审计 | 一个通用 scenario 从输入到规则结果完整运行，能看到数据与命中依据 |
+| P1 可执行决策 | FastAPI、MySQL 模型、统一画布、SQL/API 连接池、ZEN、结果查询、运行审计 | 一个通用 scenario 从输入到规则结果完整运行，能看到数据与命中依据 |
 | P2 可管理规则 | 草稿与版本、固定样例/回放、人工审核、发布回滚、MySQL配置快照 | 同一规则可在画布或对话修改，确认后引擎实际执行新版本 |
 | P3 内置 Agent 与任务 | 八个页签的 Agent 配置、MySQL checkpoint/Store、调试对话、定时分析、Celery 多 Worker、MySQL 计划管理 | 定时 Agent 产生待审核优化，审核后走同一发布工具；并行与重试可验证 |
 

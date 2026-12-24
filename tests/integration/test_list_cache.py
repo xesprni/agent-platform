@@ -7,8 +7,8 @@ from urllib.parse import urlsplit
 
 import pytest
 from pydantic import SecretStr
-from test_risk_lists import list_command
-from test_risk_lists import list_environment as list_environment
+from test_managed_lists import list_command
+from test_managed_lists import list_environment as list_environment
 
 from agent_platform.bootstrap.config import Settings
 from agent_platform.modules.lists.cache import ListCacheOptions, RedisListCache
@@ -64,7 +64,7 @@ async def test_real_cache_mutations_negative_cache_and_expiration(list_environme
         assert cache.hits == 1
         async with database.sessions() as session:
             entry = await ListService(session).create_entry(
-                row.id, CreateListEntryCommand(values={**match.values, "risk_level": 1}), actor
+                row.id, CreateListEntryCommand(values={**match.values, "priority_level": 1}), actor
             )
         assert (await query.match(row.id, match, actor)).matched
         await query.match(row.id, match, actor)
@@ -74,11 +74,11 @@ async def test_real_cache_mutations_negative_cache_and_expiration(list_environme
                 row.id,
                 entry.id,
                 UpdateListEntryCommand(
-                    expected_revision=1, values={**match.values, "risk_level": 9}
+                    expected_revision=1, values={**match.values, "priority_level": 9}
                 ),
                 actor,
             )
-        assert (await query.match(row.id, match, actor)).values["risk_level"] == 9
+        assert (await query.match(row.id, match, actor)).values["priority_level"] == 9
         async with database.sessions() as session:
             entry = await ListService(session).update_entry(
                 row.id, entry.id, UpdateListEntryCommand(expected_revision=2, enabled=False), actor

@@ -148,7 +148,7 @@ erDiagram
 
 `auth_session` 绑定人工Identity、凭据epoch与真实完成的认证方式；每代refresh通过内部session_id关联，固定继承首次登录截止。所有人工账号默认访问业务须完成MFA，未完成 `mfa_enrollment` 不能成为有效因子；确认后的TOTP、恢复码和挑战必须在锁内单次消费。`identity_challenge` 的激活、密码恢复、MFA登录和受控MFA恢复各自限定用途及epoch，不能交换为业务Bearer。匿名安全事件允许 `audit_record.actor_id=NULL`，已认证业务审计仍要求真实actor；`audit_record.application_id` 保存用于追踪的应用公开 UUID。
 
-`Application.uid` 是应用公开UUID，独占service身份；负责人不提供人工登录能力。长期凭证直接认证/rpc-api/riskcenter，ApplicationCredential与ApiKey强关联，摘要只存在ApiKey。expires_at为空表示长期有效，legacy_expires_at保留切换前截止；已到期凭据先禁用，不会因清空当前截止重新有效。旧bzk行不猜测回填应用；应用secret不能认证后台或MCP。Run.client_id继续是内部Identity键，不是应用公开ID。
+`Application.uid` 是应用公开UUID，独占service身份；负责人不提供人工登录能力。长期凭证直接认证/rpc-api/platform，ApplicationCredential与ApiKey强关联，摘要只存在ApiKey。expires_at为空表示长期有效，legacy_expires_at保留切换前截止；已到期凭据先禁用，不会因清空当前截止重新有效。旧bzk行不猜测回填应用；应用secret不能认证后台或MCP。Run.client_id继续是内部Identity键，不是应用公开ID。
 
 新外部运行同事务新增run_access_context，固定应用/凭据/策略、内部预算、deadline及version=2的business_result模式，只返回本应用业务result。旧run不推测归属、不改接受事实，仍与原scope/字段上限及当前旧授权取交集；原空字段集合不会获得完整结果。Worker及连接池等待后的发送前继续复验当前状态。application_rate_bucket的有限桶、数据库时钟和行锁提供跨实例原子预算，不依赖每进程内存计数。
 
@@ -296,7 +296,7 @@ JSON 正文没有普遍建立字段索引；当前也没有业务表分区、自
 - 人工access默认1小时，refresh及会话首次登录固定48小时，活动/刷新不延长期限且无30分钟空闲强退。所有人工账号默认在 MFA 后访问业务，未绑定账号的受限会话仅用于首次绑定。只有显式本机开发模式允许密码登录。管理员修改本人密码时始终验证当前密码和 MFA。
 - 因子变化、改密、停用及恢复提升凭据代数并撤销旧认证状态。刷新重放撤销必须真实提交，不能抛异常时一起回滚；提交确认丢失按结果未知处理，不自动重签秘密。
 - 认证元数据回收通过受控 `session_cleanup` 指定保留窗口和部署租户，分页处理过期会话/刷新/挑战，不删除身份、有效因子或安全审计。业务身份、授权、运行及撤销历史前向保留，不以安全迁移回退恢复旧凭据。
-- 外部凭证绑定应用、长期有效且只认证/rpc-api/riskcenter；禁用后新请求立即拒绝。旧到期时间单独保留，原已失效秘密不会在迁移时复活。新业务结果只属于本应用，旧运行继续遵守固定字段上限；持久资源预算保持。
+- 外部凭证绑定应用、长期有效且只认证/rpc-api/platform；禁用后新请求立即拒绝。旧到期时间单独保留，原已失效秘密不会在迁移时复活。新业务结果只属于本应用，旧运行继续遵守固定字段上限；持久资源预算保持。
 - raw message、run inputs/result/trace、快照、会话、tool receipt、投递 payload 可能包含敏感业务数据。列表元数据不授予完整证据权限；下载、日志、备份及下游出口均需遵守实际授权范围。
 - 资源软删除不删除旧版本/运行/工具回执，`deleted_at` 不自动级联。会话状态清理也不等于删除全部 run/审核/审计，需沿受管理清理服务执行。
 - 规则、Skill、Agent 配置历史统一 MySQL；`publication.mirror_status/mirror_attempted_at/commit_sha` 仅保留历史 Git 兼容值，新事实不依赖同步。

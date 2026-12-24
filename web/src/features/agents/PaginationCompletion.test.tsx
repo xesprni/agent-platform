@@ -57,11 +57,11 @@ it("四类公开分页helper按容量计算真实limit和offset", async () => {
     signal,
   );
   expect(paths).toEqual([
-    "/admin/riskcenter/skills/skill/version-options?offset=20&limit=10",
-    "/admin/riskcenter/agent-resources/database?offset=50&limit=50",
-    "/admin/riskcenter/connections/db/revisions?offset=20&limit=10",
-    "/admin/riskcenter/database-executions?run_id=run&offset=100&limit=100",
-    "/admin/riskcenter/agents/agent/runs?offset=30&limit=10",
+    "/admin/platform/skills/skill/version-options?offset=20&limit=10",
+    "/admin/platform/agent-resources/database?offset=50&limit=50",
+    "/admin/platform/connections/db/revisions?offset=20&limit=10",
+    "/admin/platform/database-executions?run_id=run&offset=100&limit=100",
+    "/admin/platform/agents/agent/runs?offset=30&limit=10",
   ]);
 });
 

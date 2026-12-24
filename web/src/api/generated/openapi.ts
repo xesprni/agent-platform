@@ -1,6 +1,6 @@
 /** 自动生成自项目 FastAPI OpenAPI；请运行 pnpm api:generate，禁止手工修改。 */
 export interface paths {
-  "/admin/riskcenter/accounts": {
+  "/admin/platform/accounts": {
     parameters: {
       query?: never;
       header?: never;
@@ -11,20 +11,20 @@ export interface paths {
      * Accounts
      * @description 读取独立权限保护的账号目录。
      */
-    get: operations["accounts_admin_riskcenter_accounts_get"];
+    get: operations["accounts_admin_platform_accounts_get"];
     put?: never;
     /**
      * Create Account
      * @description 开通待激活账号，一次秘密响应禁止缓存。
      */
-    post: operations["create_account_admin_riskcenter_accounts_post"];
+    post: operations["create_account_admin_platform_accounts_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/accounts/{account_id}": {
+  "/admin/platform/accounts/{account_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -35,7 +35,7 @@ export interface paths {
      * Account
      * @description 读取同租户账号详情。
      */
-    get: operations["account_admin_riskcenter_accounts__account_id__get"];
+    get: operations["account_admin_platform_accounts__account_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -45,10 +45,10 @@ export interface paths {
      * Update Account
      * @description 以期望修订修改资料与可选账号类型。
      */
-    patch: operations["update_account_admin_riskcenter_accounts__account_id__patch"];
+    patch: operations["update_account_admin_platform_accounts__account_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/accounts/{account_id}/disable": {
+  "/admin/platform/accounts/{account_id}/disable": {
     parameters: {
       query?: never;
       header?: never;
@@ -61,14 +61,14 @@ export interface paths {
      * Disable Account
      * @description 停用并使旧认证代数失效。
      */
-    post: operations["disable_account_admin_riskcenter_accounts__account_id__disable_post"];
+    post: operations["disable_account_admin_platform_accounts__account_id__disable_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/accounts/{account_id}/enable": {
+  "/admin/platform/accounts/{account_id}/enable": {
     parameters: {
       query?: never;
       header?: never;
@@ -81,14 +81,14 @@ export interface paths {
      * Enable Account
      * @description 启用时不恢复任何旧认证状态。
      */
-    post: operations["enable_account_admin_riskcenter_accounts__account_id__enable_post"];
+    post: operations["enable_account_admin_platform_accounts__account_id__enable_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/accounts/{account_id}/recover-mfa": {
+  "/admin/platform/accounts/{account_id}/recover-mfa": {
     parameters: {
       query?: never;
       header?: never;
@@ -101,14 +101,14 @@ export interface paths {
      * Recover Mfa
      * @description 仅签发受限凭据；目标需当前密码消费，不向管理员返回目标JWT。
      */
-    post: operations["recover_mfa_admin_riskcenter_accounts__account_id__recover_mfa_post"];
+    post: operations["recover_mfa_admin_platform_accounts__account_id__recover_mfa_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/accounts/{account_id}/reset-password": {
+  "/admin/platform/accounts/{account_id}/reset-password": {
     parameters: {
       query?: never;
       header?: never;
@@ -121,14 +121,14 @@ export interface paths {
      * Reset Password
      * @description 管理员仅拿到受限恢复凭证，不能取得目标JWT。
      */
-    post: operations["reset_password_admin_riskcenter_accounts__account_id__reset_password_post"];
+    post: operations["reset_password_admin_platform_accounts__account_id__reset_password_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-cli/connections": {
+  "/admin/platform/agent-cli/connections": {
     parameters: {
       query?: never;
       header?: never;
@@ -139,20 +139,20 @@ export interface paths {
      * Connections
      * @description 分页读取当前租户的连接。
      */
-    get: operations["connections_admin_riskcenter_agent_cli_connections_get"];
+    get: operations["connections_admin_platform_agent_cli_connections_get"];
     put?: never;
     /**
      * Connect
      * @description 验证并原子保存连接与私有草稿。
      */
-    post: operations["connect_admin_riskcenter_agent_cli_connections_post"];
+    post: operations["connect_admin_platform_agent_cli_connections_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-cli/connections/{asset_id}/check": {
+  "/admin/platform/agent-cli/connections/{asset_id}/check": {
     parameters: {
       query?: never;
       header?: never;
@@ -165,14 +165,14 @@ export interface paths {
      * Check
      * @description 检查批准目标和版本优先级。
      */
-    post: operations["check_admin_riskcenter_agent_cli_connections__asset_id__check_post"];
+    post: operations["check_admin_platform_agent_cli_connections__asset_id__check_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-cli/connections/{asset_id}/enabled": {
+  "/admin/platform/agent-cli/connections/{asset_id}/enabled": {
     parameters: {
       query?: never;
       header?: never;
@@ -185,14 +185,14 @@ export interface paths {
      * Enabled
      * @description 按预期修订启停租户范围的 CLI 连接。
      */
-    post: operations["enabled_admin_riskcenter_agent_cli_connections__asset_id__enabled_post"];
+    post: operations["enabled_admin_platform_agent_cli_connections__asset_id__enabled_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-cli/connections/{asset_id}/upgrade": {
+  "/admin/platform/agent-cli/connections/{asset_id}/upgrade": {
     parameters: {
       query?: never;
       header?: never;
@@ -205,14 +205,14 @@ export interface paths {
      * Upgrade
      * @description 首条进度前完成授权、目标及并发预检，HTTP 拒绝由统一异常处理器审计。
      */
-    post: operations["upgrade_admin_riskcenter_agent_cli_connections__asset_id__upgrade_post"];
+    post: operations["upgrade_admin_platform_agent_cli_connections__asset_id__upgrade_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-cli/connections/{asset_id}/verify": {
+  "/admin/platform/agent-cli/connections/{asset_id}/verify": {
     parameters: {
       query?: never;
       header?: never;
@@ -225,14 +225,14 @@ export interface paths {
      * Verify
      * @description 验证指定连接，可能产生模型费用。
      */
-    post: operations["verify_admin_riskcenter_agent_cli_connections__asset_id__verify_post"];
+    post: operations["verify_admin_platform_agent_cli_connections__asset_id__verify_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-cli/presets": {
+  "/admin/platform/agent-cli/presets": {
     parameters: {
       query?: never;
       header?: never;
@@ -243,7 +243,7 @@ export interface paths {
      * Presets
      * @description 在 API 隔离运行环境检测预设，Worker 调用前独立复核。
      */
-    get: operations["presets_admin_riskcenter_agent_cli_presets_get"];
+    get: operations["presets_admin_platform_agent_cli_presets_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -252,7 +252,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-resources/database": {
+  "/admin/platform/agent-resources/database": {
     parameters: {
       query?: never;
       header?: never;
@@ -263,7 +263,7 @@ export interface paths {
      * Database Resources
      * @description 列出账号执行可选连接；不要求旧 Doris Grant，也不向外部源发送探测。
      */
-    get: operations["database_resources_admin_riskcenter_agent_resources_database_get"];
+    get: operations["database_resources_admin_platform_agent_resources_database_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -272,7 +272,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-resources/doris": {
+  "/admin/platform/agent-resources/doris": {
     parameters: {
       query?: never;
       header?: never;
@@ -283,7 +283,7 @@ export interface paths {
      * Doris Resources
      * @description 只读取已登记授权，不连接 Doris，不输出地址或密钥。
      */
-    get: operations["doris_resources_admin_riskcenter_agent_resources_doris_get"];
+    get: operations["doris_resources_admin_platform_agent_resources_doris_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -292,7 +292,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-runs/{run_id}": {
+  "/admin/platform/agent-runs/{run_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -300,7 +300,7 @@ export interface paths {
       cookie?: never;
     };
     /** Run Detail */
-    get: operations["run_detail_admin_riskcenter_agent_runs__run_id__get"];
+    get: operations["run_detail_admin_platform_agent_runs__run_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -309,7 +309,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-runs/{run_id}/cancel": {
+  "/admin/platform/agent-runs/{run_id}/cancel": {
     parameters: {
       query?: never;
       header?: never;
@@ -319,14 +319,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Cancel */
-    post: operations["cancel_admin_riskcenter_agent_runs__run_id__cancel_post"];
+    post: operations["cancel_admin_platform_agent_runs__run_id__cancel_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-runs/{run_id}/events": {
+  "/admin/platform/agent-runs/{run_id}/events": {
     parameters: {
       query?: never;
       header?: never;
@@ -337,7 +337,7 @@ export interface paths {
      * Events
      * @description 事件序号绑定当前 run，实时复验账号；流式等待期间不占用数据库连接。
      */
-    get: operations["events_admin_riskcenter_agent_runs__run_id__events_get"];
+    get: operations["events_admin_platform_agent_runs__run_id__events_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -346,7 +346,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-runs/{run_id}/events/page": {
+  "/admin/platform/agent-runs/{run_id}/events/page": {
     parameters: {
       query?: never;
       header?: never;
@@ -357,7 +357,7 @@ export interface paths {
      * Event Page
      * @description 读取本人历史运行的调用证据或公开回复分片，游标按运行内序号前进。
      */
-    get: operations["event_page_admin_riskcenter_agent_runs__run_id__events_page_get"];
+    get: operations["event_page_admin_platform_agent_runs__run_id__events_page_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -366,7 +366,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-runs/{run_id}/resume": {
+  "/admin/platform/agent-runs/{run_id}/resume": {
     parameters: {
       query?: never;
       header?: never;
@@ -376,14 +376,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Resume */
-    post: operations["resume_admin_riskcenter_agent_runs__run_id__resume_post"];
+    post: operations["resume_admin_platform_agent_runs__run_id__resume_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-runs/{run_id}/steering": {
+  "/admin/platform/agent-runs/{run_id}/steering": {
     parameters: {
       query?: never;
       header?: never;
@@ -394,20 +394,20 @@ export interface paths {
      * Steering Messages
      * @description 恢复有界纠正状态，读历史不会重新发送指令。
      */
-    get: operations["steering_messages_admin_riskcenter_agent_runs__run_id__steering_get"];
+    get: operations["steering_messages_admin_platform_agent_runs__run_id__steering_get"];
     put?: never;
     /**
      * Steer
      * @description 受理普通用户纠正，当前工具结束后在下一模型边界加入上下文。
      */
-    post: operations["steer_admin_riskcenter_agent_runs__run_id__steering_post"];
+    post: operations["steer_admin_platform_agent_runs__run_id__steering_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-runs/{run_id}/usage": {
+  "/admin/platform/agent-runs/{run_id}/usage": {
     parameters: {
       query?: never;
       header?: never;
@@ -418,7 +418,7 @@ export interface paths {
      * Run Usage
      * @description 全账本摘要加有界明细页，未知供应商usage不视为0。
      */
-    get: operations["run_usage_admin_riskcenter_agent_runs__run_id__usage_get"];
+    get: operations["run_usage_admin_platform_agent_runs__run_id__usage_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -427,7 +427,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-threads": {
+  "/admin/platform/agent-threads": {
     parameters: {
       query?: never;
       header?: never;
@@ -435,17 +435,17 @@ export interface paths {
       cookie?: never;
     };
     /** Threads */
-    get: operations["threads_admin_riskcenter_agent_threads_get"];
+    get: operations["threads_admin_platform_agent_threads_get"];
     put?: never;
     /** Create Thread */
-    post: operations["create_thread_admin_riskcenter_agent_threads_post"];
+    post: operations["create_thread_admin_platform_agent_threads_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-threads/{thread_id}/messages": {
+  "/admin/platform/agent-threads/{thread_id}/messages": {
     parameters: {
       query?: never;
       header?: never;
@@ -453,17 +453,17 @@ export interface paths {
       cookie?: never;
     };
     /** Messages */
-    get: operations["messages_admin_riskcenter_agent_threads__thread_id__messages_get"];
+    get: operations["messages_admin_platform_agent_threads__thread_id__messages_get"];
     put?: never;
     /** Send */
-    post: operations["send_admin_riskcenter_agent_threads__thread_id__messages_post"];
+    post: operations["send_admin_platform_agent_threads__thread_id__messages_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-threads/{thread_id}/messages/page": {
+  "/admin/platform/agent-threads/{thread_id}/messages/page": {
     parameters: {
       query?: never;
       header?: never;
@@ -474,7 +474,7 @@ export interface paths {
      * Message Page
      * @description 读取最新消息页或按当前会话消息UUID翻页；不影响已接受运行与原offset接口。
      */
-    get: operations["message_page_admin_riskcenter_agent_threads__thread_id__messages_page_get"];
+    get: operations["message_page_admin_platform_agent_threads__thread_id__messages_page_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -483,7 +483,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-threads/{thread_id}/profile-revision": {
+  "/admin/platform/agent-threads/{thread_id}/profile-revision": {
     parameters: {
       query?: never;
       header?: never;
@@ -496,14 +496,14 @@ export interface paths {
      * Adopt Profile Revision
      * @description 显式切换已发布配置，不能影响仍在等待/执行的运行。
      */
-    post: operations["adopt_profile_revision_admin_riskcenter_agent_threads__thread_id__profile_revision_post"];
+    post: operations["adopt_profile_revision_admin_platform_agent_threads__thread_id__profile_revision_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-threads/{thread_id}/purge": {
+  "/admin/platform/agent-threads/{thread_id}/purge": {
     parameters: {
       query?: never;
       header?: never;
@@ -514,20 +514,20 @@ export interface paths {
      * Purge Status
      * @description 轮询持久进度；失败由后台继续重试，业务审计始终保留。
      */
-    get: operations["purge_status_admin_riskcenter_agent_threads__thread_id__purge_get"];
+    get: operations["purge_status_admin_platform_agent_threads__thread_id__purge_get"];
     put?: never;
     /**
      * Request Purge
      * @description 需要明确确认和原因；返回接受状态不代表 SDK 清理已经完成。
      */
-    post: operations["request_purge_admin_riskcenter_agent_threads__thread_id__purge_post"];
+    post: operations["request_purge_admin_platform_agent_threads__thread_id__purge_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agent-tools": {
+  "/admin/platform/agent-tools": {
     parameters: {
       query?: never;
       header?: never;
@@ -538,7 +538,7 @@ export interface paths {
      * Builtin Tools
      * @description 平台已实现工具目录及当前权限提示；不执行工具。
      */
-    get: operations["builtin_tools_admin_riskcenter_agent_tools_get"];
+    get: operations["builtin_tools_admin_platform_agent_tools_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -547,7 +547,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents": {
+  "/admin/platform/agents": {
     parameters: {
       query?: never;
       header?: never;
@@ -558,17 +558,17 @@ export interface paths {
      * Profiles
      * @description 可选策略协作目录；精确恢复选择仍复用生效授权过滤及计数。
      */
-    get: operations["profiles_admin_riskcenter_agents_get"];
+    get: operations["profiles_admin_platform_agents_get"];
     put?: never;
     /** Create */
-    post: operations["create_admin_riskcenter_agents_post"];
+    post: operations["create_admin_platform_agents_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}": {
+  "/admin/platform/agents/{profile_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -576,21 +576,21 @@ export interface paths {
       cookie?: never;
     };
     /** Detail */
-    get: operations["detail_admin_riskcenter_agents__profile_id__get"];
+    get: operations["detail_admin_platform_agents__profile_id__get"];
     put?: never;
     post?: never;
     /**
      * Delete
      * @description 软删除Profile；不会提前释放运行writer或删除聊天历史。
      */
-    delete: operations["delete_admin_riskcenter_agents__profile_id__delete"];
+    delete: operations["delete_admin_platform_agents__profile_id__delete"];
     options?: never;
     head?: never;
     /** Update */
-    patch: operations["update_admin_riskcenter_agents__profile_id__patch"];
+    patch: operations["update_admin_platform_agents__profile_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}/copies": {
+  "/admin/platform/agents/{profile_id}/copies": {
     parameters: {
       query?: never;
       header?: never;
@@ -603,14 +603,14 @@ export interface paths {
      * Copy Profile
      * @description 复制明确固定修订；新资源默认私有、停用、未发布。
      */
-    post: operations["copy_profile_admin_riskcenter_agents__profile_id__copies_post"];
+    post: operations["copy_profile_admin_platform_agents__profile_id__copies_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}/diff": {
+  "/admin/platform/agents/{profile_id}/diff": {
     parameters: {
       query?: never;
       header?: never;
@@ -621,7 +621,7 @@ export interface paths {
      * Config Diff
      * @description 有界结构比较，不伪造未保存在版本中的元数据历史。
      */
-    get: operations["config_diff_admin_riskcenter_agents__profile_id__diff_get"];
+    get: operations["config_diff_admin_platform_agents__profile_id__diff_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -630,7 +630,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}/enabled": {
+  "/admin/platform/agents/{profile_id}/enabled": {
     parameters: {
       query?: never;
       header?: never;
@@ -643,14 +643,14 @@ export interface paths {
      * Set Enabled
      * @description 启停与编辑共用CAS，生效版本指针不改变。
      */
-    post: operations["set_enabled_admin_riskcenter_agents__profile_id__enabled_post"];
+    post: operations["set_enabled_admin_platform_agents__profile_id__enabled_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}/prompt-preview": {
+  "/admin/platform/agents/{profile_id}/prompt-preview": {
     parameters: {
       query?: never;
       header?: never;
@@ -660,14 +660,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Preview */
-    post: operations["preview_admin_riskcenter_agents__profile_id__prompt_preview_post"];
+    post: operations["preview_admin_platform_agents__profile_id__prompt_preview_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}/publish": {
+  "/admin/platform/agents/{profile_id}/publish": {
     parameters: {
       query?: never;
       header?: never;
@@ -677,14 +677,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Publish */
-    post: operations["publish_admin_riskcenter_agents__profile_id__publish_post"];
+    post: operations["publish_admin_platform_agents__profile_id__publish_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}/rollback": {
+  "/admin/platform/agents/{profile_id}/rollback": {
     parameters: {
       query?: never;
       header?: never;
@@ -694,14 +694,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Rollback */
-    post: operations["rollback_admin_riskcenter_agents__profile_id__rollback_post"];
+    post: operations["rollback_admin_platform_agents__profile_id__rollback_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}/runs": {
+  "/admin/platform/agents/{profile_id}/runs": {
     parameters: {
       query?: never;
       header?: never;
@@ -712,7 +712,7 @@ export interface paths {
      * Profile Runs
      * @description 本人运行元数据和真实用量摘要；不返回聊天正文。
      */
-    get: operations["profile_runs_admin_riskcenter_agents__profile_id__runs_get"];
+    get: operations["profile_runs_admin_platform_agents__profile_id__runs_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -721,7 +721,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}/runtime-preview": {
+  "/admin/platform/agents/{profile_id}/runtime-preview": {
     parameters: {
       query?: never;
       header?: never;
@@ -734,14 +734,14 @@ export interface paths {
      * Runtime Preview
      * @description 仅预览 v4 的目录、命名空间和中断解释，不执行外部请求。
      */
-    post: operations["runtime_preview_admin_riskcenter_agents__profile_id__runtime_preview_post"];
+    post: operations["runtime_preview_admin_platform_agents__profile_id__runtime_preview_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}/versions": {
+  "/admin/platform/agents/{profile_id}/versions": {
     parameters: {
       query?: never;
       header?: never;
@@ -749,7 +749,7 @@ export interface paths {
       cookie?: never;
     };
     /** Versions */
-    get: operations["versions_admin_riskcenter_agents__profile_id__versions_get"];
+    get: operations["versions_admin_platform_agents__profile_id__versions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -758,7 +758,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/agents/{profile_id}/versions/{revision}": {
+  "/admin/platform/agents/{profile_id}/versions/{revision}": {
     parameters: {
       query?: never;
       header?: never;
@@ -766,7 +766,7 @@ export interface paths {
       cookie?: never;
     };
     /** Version */
-    get: operations["version_admin_riskcenter_agents__profile_id__versions__revision__get"];
+    get: operations["version_admin_platform_agents__profile_id__versions__revision__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -775,7 +775,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/applications": {
+  "/admin/platform/applications": {
     parameters: {
       query?: never;
       header?: never;
@@ -786,20 +786,20 @@ export interface paths {
      * Applications
      * @description 有界应用目录。
      */
-    get: operations["applications_admin_riskcenter_applications_get"];
+    get: operations["applications_admin_platform_applications_get"];
     put?: never;
     /**
      * Create Application
      * @description 原子建立独占service主体及简化应用。
      */
-    post: operations["create_application_admin_riskcenter_applications_post"];
+    post: operations["create_application_admin_platform_applications_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/applications/{application_id}": {
+  "/admin/platform/applications/{application_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -810,7 +810,7 @@ export interface paths {
      * Application
      * @description 读取同租户应用安全摘要。
      */
-    get: operations["application_admin_riskcenter_applications__application_id__get"];
+    get: operations["application_admin_platform_applications__application_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -820,10 +820,10 @@ export interface paths {
      * Update Application
      * @description 资料或启停使用CAS；启停需要原因。
      */
-    patch: operations["update_application_admin_riskcenter_applications__application_id__patch"];
+    patch: operations["update_application_admin_platform_applications__application_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/applications/{application_id}/credentials": {
+  "/admin/platform/applications/{application_id}/credentials": {
     parameters: {
       query?: never;
       header?: never;
@@ -834,20 +834,20 @@ export interface paths {
      * Credential History
      * @description 同租户完整凭据历史，分页响应永不包含秘密。
      */
-    get: operations["credential_history_admin_riskcenter_applications__application_id__credentials_get"];
+    get: operations["credential_history_admin_platform_applications__application_id__credentials_get"];
     put?: never;
     /**
      * Credentials
      * @description 一次秘密响应禁止缓存。
      */
-    post: operations["credentials_admin_riskcenter_applications__application_id__credentials_post"];
+    post: operations["credentials_admin_platform_applications__application_id__credentials_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/applications/{application_id}/credentials/{credential_id}": {
+  "/admin/platform/applications/{application_id}/credentials/{credential_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -861,13 +861,13 @@ export interface paths {
      * Revoke
      * @description 禁用凭据立即拒绝新开放请求，不取消已接受运行。
      */
-    delete: operations["revoke_admin_riskcenter_applications__application_id__credentials__credential_id__delete"];
+    delete: operations["revoke_admin_platform_applications__application_id__credentials__credential_id__delete"];
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/audits": {
+  "/admin/platform/audits": {
     parameters: {
       query?: never;
       header?: never;
@@ -878,7 +878,7 @@ export interface paths {
      * Audits
      * @description 返回授权审计；名单成员原文需要 DATA_READ，历史事实不改写。
      */
-    get: operations["audits_admin_riskcenter_audits_get"];
+    get: operations["audits_admin_platform_audits_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -887,7 +887,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/activate": {
+  "/admin/platform/auth/activate": {
     parameters: {
       query?: never;
       header?: never;
@@ -900,14 +900,14 @@ export interface paths {
      * Activate
      * @description 一次激活只设置密码，不获取业务登录会话。
      */
-    post: operations["activate_admin_riskcenter_auth_activate_post"];
+    post: operations["activate_admin_platform_auth_activate_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/api-keys/{key_id}": {
+  "/admin/platform/auth/api-keys/{key_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -921,13 +921,13 @@ export interface paths {
      * Revoke Key
      * @description 撤销内部服务key，应用专用主体不能通过此入口生成管理Bearer。
      */
-    delete: operations["revoke_key_admin_riskcenter_auth_api_keys__key_id__delete"];
+    delete: operations["revoke_key_admin_platform_auth_api_keys__key_id__delete"];
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/csrf": {
+  "/admin/platform/auth/csrf": {
     parameters: {
       query?: never;
       header?: never;
@@ -938,7 +938,7 @@ export interface paths {
      * Csrf
      * @description 登录前建立绑定引导，刷新后按新Cookie重新获取。
      */
-    get: operations["csrf_admin_riskcenter_auth_csrf_get"];
+    get: operations["csrf_admin_platform_auth_csrf_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -947,7 +947,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/identities": {
+  "/admin/platform/auth/identities": {
     parameters: {
       query?: never;
       header?: never;
@@ -960,14 +960,14 @@ export interface paths {
      * Create Identity
      * @description 旧身份管理入口保留既有显式权限边界。
      */
-    post: operations["create_identity_admin_riskcenter_auth_identities_post"];
+    post: operations["create_identity_admin_platform_auth_identities_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/identities/{identity_id}/api-keys": {
+  "/admin/platform/auth/identities/{identity_id}/api-keys": {
     parameters: {
       query?: never;
       header?: never;
@@ -980,14 +980,14 @@ export interface paths {
      * Issue Key
      * @description 兼容内部服务key明文仅一次返回。
      */
-    post: operations["issue_key_admin_riskcenter_auth_identities__identity_id__api_keys_post"];
+    post: operations["issue_key_admin_platform_auth_identities__identity_id__api_keys_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/login": {
+  "/admin/platform/auth/login": {
     parameters: {
       query?: never;
       header?: never;
@@ -1000,14 +1000,14 @@ export interface paths {
      * Login
      * @description 所有人工账号默认须完成 MFA 才能访问业务。只有显式本机开发模式允许密码登录。
      */
-    post: operations["login_admin_riskcenter_auth_login_post"];
+    post: operations["login_admin_platform_auth_login_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/logout": {
+  "/admin/platform/auth/logout": {
     parameters: {
       query?: never;
       header?: never;
@@ -1020,14 +1020,14 @@ export interface paths {
      * Logout
      * @description 浏览器以当前refresh Cookie及来源/CSRF撤销该会话；无Cookie时要求有效Bearer。
      */
-    post: operations["logout_admin_riskcenter_auth_logout_post"];
+    post: operations["logout_admin_platform_auth_logout_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/logout-all": {
+  "/admin/platform/auth/logout-all": {
     parameters: {
       query?: never;
       header?: never;
@@ -1040,14 +1040,14 @@ export interface paths {
      * Logout All
      * @description 退出全部设备，同时提升凭据epoch。
      */
-    post: operations["logout_all_admin_riskcenter_auth_logout_all_post"];
+    post: operations["logout_all_admin_platform_auth_logout_all_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/me": {
+  "/admin/platform/auth/me": {
     parameters: {
       query?: never;
       header?: never;
@@ -1058,7 +1058,7 @@ export interface paths {
      * Me
      * @description 保持原扁平身份响应，同时返回当前因子与会话截止摘要。
      */
-    get: operations["me_admin_riskcenter_auth_me_get"];
+    get: operations["me_admin_platform_auth_me_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1067,7 +1067,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/me/theme": {
+  "/admin/platform/auth/me/theme": {
     parameters: {
       query?: never;
       header?: never;
@@ -1078,12 +1078,12 @@ export interface paths {
      * Read Theme
      * @description 读取登录账号的完整主题，未设置时返回系统默认快照。
      */
-    get: operations["read_theme_admin_riskcenter_auth_me_theme_get"];
+    get: operations["read_theme_admin_platform_auth_me_theme_get"];
     /**
      * Save Theme
      * @description 按本人主题修订保存，成功后所有设备重新读取时生效。
      */
-    put: operations["save_theme_admin_riskcenter_auth_me_theme_put"];
+    put: operations["save_theme_admin_platform_auth_me_theme_put"];
     post?: never;
     delete?: never;
     options?: never;
@@ -1091,7 +1091,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/mfa/confirm": {
+  "/admin/platform/auth/mfa/confirm": {
     parameters: {
       query?: never;
       header?: never;
@@ -1104,14 +1104,14 @@ export interface paths {
      * Confirm
      * @description 本人确认后启用MFA；替换全新会话并一次返回恢复码。
      */
-    post: operations["confirm_admin_riskcenter_auth_mfa_confirm_post"];
+    post: operations["confirm_admin_platform_auth_mfa_confirm_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/mfa/disable": {
+  "/admin/platform/auth/mfa/disable": {
     parameters: {
       query?: never;
       header?: never;
@@ -1124,14 +1124,14 @@ export interface paths {
      * Disable
      * @description 验证本人当前密码及已绑定动态码或恢复码，成功后撤销旧会话并关闭验证器。
      */
-    post: operations["disable_admin_riskcenter_auth_mfa_disable_post"];
+    post: operations["disable_admin_platform_auth_mfa_disable_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/mfa/enroll": {
+  "/admin/platform/auth/mfa/enroll": {
     parameters: {
       query?: never;
       header?: never;
@@ -1144,14 +1144,14 @@ export interface paths {
      * Enroll
      * @description 创建短期待确认绑定，秘密只显示一次。
      */
-    post: operations["enroll_admin_riskcenter_auth_mfa_enroll_post"];
+    post: operations["enroll_admin_platform_auth_mfa_enroll_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/mfa/recover": {
+  "/admin/platform/auth/mfa/recover": {
     parameters: {
       query?: never;
       header?: never;
@@ -1164,14 +1164,14 @@ export interface paths {
      * Recover Mfa
      * @description 本人以当前密码和专用凭据恢复MFA；完成后正常重登，不签发会话。
      */
-    post: operations["recover_mfa_admin_riskcenter_auth_mfa_recover_post"];
+    post: operations["recover_mfa_admin_platform_auth_mfa_recover_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/mfa/verify": {
+  "/admin/platform/auth/mfa/verify": {
     parameters: {
       query?: never;
       header?: never;
@@ -1184,14 +1184,14 @@ export interface paths {
      * Verify Mfa
      * @description MFA挑战不可直接作为Bearer；OTP/恢复码在事务内单次消费。
      */
-    post: operations["verify_mfa_admin_riskcenter_auth_mfa_verify_post"];
+    post: operations["verify_mfa_admin_platform_auth_mfa_verify_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/password": {
+  "/admin/platform/auth/password": {
     parameters: {
       query?: never;
       header?: never;
@@ -1203,7 +1203,7 @@ export interface paths {
      * Password
      * @description 管理员使用当前密码和已绑定因子改密，成功后所有设备重新登录。
      */
-    put: operations["password_admin_riskcenter_auth_password_put"];
+    put: operations["password_admin_platform_auth_password_put"];
     post?: never;
     delete?: never;
     options?: never;
@@ -1211,7 +1211,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/reauthenticate": {
+  "/admin/platform/auth/reauthenticate": {
     parameters: {
       query?: never;
       header?: never;
@@ -1224,14 +1224,14 @@ export interface paths {
      * Reauthenticate
      * @description 按当前会话的认证方式验证本人，成功后记录实际认证时间。
      */
-    post: operations["reauthenticate_admin_riskcenter_auth_reauthenticate_post"];
+    post: operations["reauthenticate_admin_platform_auth_reauthenticate_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/refresh": {
+  "/admin/platform/auth/refresh": {
     parameters: {
       query?: never;
       header?: never;
@@ -1244,14 +1244,14 @@ export interface paths {
      * Refresh
      * @description 只通过安全Cookie续期，不接受正文或URL的refresh。
      */
-    post: operations["refresh_admin_riskcenter_auth_refresh_post"];
+    post: operations["refresh_admin_platform_auth_refresh_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/reset-password": {
+  "/admin/platform/auth/reset-password": {
     parameters: {
       query?: never;
       header?: never;
@@ -1264,14 +1264,14 @@ export interface paths {
      * Reset Password
      * @description 消费受限恢复凭据，不更改MFA启用事实。
      */
-    post: operations["reset_password_admin_riskcenter_auth_reset_password_post"];
+    post: operations["reset_password_admin_platform_auth_reset_password_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/session/activity": {
+  "/admin/platform/auth/session/activity": {
     parameters: {
       query?: never;
       header?: never;
@@ -1284,14 +1284,14 @@ export interface paths {
      * Activity
      * @description 按最小间隔记录本人活动，绝不提高认证等级或延长会话。
      */
-    post: operations["activity_admin_riskcenter_auth_session_activity_post"];
+    post: operations["activity_admin_platform_auth_session_activity_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/sessions": {
+  "/admin/platform/auth/sessions": {
     parameters: {
       query?: never;
       header?: never;
@@ -1302,7 +1302,7 @@ export interface paths {
      * Sessions
      * @description 分页读取本人设备会话。
      */
-    get: operations["sessions_admin_riskcenter_auth_sessions_get"];
+    get: operations["sessions_admin_platform_auth_sessions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1311,7 +1311,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/sessions/{session_id}": {
+  "/admin/platform/auth/sessions/{session_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1325,13 +1325,13 @@ export interface paths {
      * Revoke Session
      * @description 只能撤销本人会话，无法通过公开UUID越权。
      */
-    delete: operations["revoke_session_admin_riskcenter_auth_sessions__session_id__delete"];
+    delete: operations["revoke_session_admin_platform_auth_sessions__session_id__delete"];
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/auth/setup": {
+  "/admin/platform/auth/setup": {
     parameters: {
       query?: never;
       header?: never;
@@ -1342,20 +1342,20 @@ export interface paths {
      * Setup Status
      * @description 首次打开管理台时读取部署租户的当前安装状态。
      */
-    get: operations["setup_status_admin_riskcenter_auth_setup_get"];
+    get: operations["setup_status_admin_platform_auth_setup_get"];
     put?: never;
     /**
      * Setup Console
      * @description 验证来源与 CSRF，在首次设置窗口内准备 Agent 状态表并创建管理员。
      */
-    post: operations["setup_console_admin_riskcenter_auth_setup_post"];
+    post: operations["setup_console_admin_platform_auth_setup_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes": {
+  "/admin/platform/changes": {
     parameters: {
       query?: never;
       header?: never;
@@ -1366,7 +1366,7 @@ export interface paths {
      * Changes
      * @description 分页候选，可按策略过滤。
      */
-    get: operations["changes_admin_riskcenter_changes_get"];
+    get: operations["changes_admin_platform_changes_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1375,7 +1375,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}": {
+  "/admin/platform/changes/{change_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1386,7 +1386,7 @@ export interface paths {
      * Change
      * @description 读取候选与检查报告。
      */
-    get: operations["change_admin_riskcenter_changes__change_id__get"];
+    get: operations["change_admin_platform_changes__change_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1396,10 +1396,10 @@ export interface paths {
      * Save Change
      * @description 保存会作废原检查和审批。
      */
-    patch: operations["save_change_admin_riskcenter_changes__change_id__patch"];
+    patch: operations["save_change_admin_platform_changes__change_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/approve": {
+  "/admin/platform/changes/{change_id}/approve": {
     parameters: {
       query?: never;
       header?: never;
@@ -1412,14 +1412,14 @@ export interface paths {
      * Approve
      * @description 仅真实人工身份可创建批准。
      */
-    post: operations["approve_admin_riskcenter_changes__change_id__approve_post"];
+    post: operations["approve_admin_platform_changes__change_id__approve_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/check": {
+  "/admin/platform/changes/{change_id}/check": {
     parameters: {
       query?: never;
       header?: never;
@@ -1432,14 +1432,14 @@ export interface paths {
      * Check
      * @description 真实图和规则编译，不伪造历史回放状态。
      */
-    post: operations["check_admin_riskcenter_changes__change_id__check_post"];
+    post: operations["check_admin_platform_changes__change_id__check_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/diff": {
+  "/admin/platform/changes/{change_id}/diff": {
     parameters: {
       query?: never;
       header?: never;
@@ -1450,7 +1450,7 @@ export interface paths {
      * Diff
      * @description 文本差异由权威版本生成。
      */
-    get: operations["diff_admin_riskcenter_changes__change_id__diff_get"];
+    get: operations["diff_admin_platform_changes__change_id__diff_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1459,7 +1459,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/history": {
+  "/admin/platform/changes/{change_id}/history": {
     parameters: {
       query?: never;
       header?: never;
@@ -1470,7 +1470,7 @@ export interface paths {
      * Review History
      * @description 查询人工审核记录及精确内容绑定，不根据当前状态伪造历史批准。
      */
-    get: operations["review_history_admin_riskcenter_changes__change_id__history_get"];
+    get: operations["review_history_admin_platform_changes__change_id__history_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1479,7 +1479,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/kafka-input-preview": {
+  "/admin/platform/changes/{change_id}/kafka-input-preview": {
     parameters: {
       query?: never;
       header?: never;
@@ -1492,14 +1492,14 @@ export interface paths {
      * Preview
      * @description 预览未保存映射，响应永远是NOT_RUN。
      */
-    post: operations["preview_admin_riskcenter_changes__change_id__kafka_input_preview_post"];
+    post: operations["preview_admin_platform_changes__change_id__kafka_input_preview_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/kafka-input-sources": {
+  "/admin/platform/changes/{change_id}/kafka-input-sources": {
     parameters: {
       query?: never;
       header?: never;
@@ -1510,7 +1510,7 @@ export interface paths {
      * Sources
      * @description 分页返回候选策略的触发器元数据。
      */
-    get: operations["sources_admin_riskcenter_changes__change_id__kafka_input_sources_get"];
+    get: operations["sources_admin_platform_changes__change_id__kafka_input_sources_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1519,7 +1519,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/kafka-input-sources/{trigger_id}": {
+  "/admin/platform/changes/{change_id}/kafka-input-sources/{trigger_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1530,7 +1530,7 @@ export interface paths {
      * Source
      * @description 精确读取所选来源修订，不隐式升级Schema。
      */
-    get: operations["source_admin_riskcenter_changes__change_id__kafka_input_sources__trigger_id__get"];
+    get: operations["source_admin_platform_changes__change_id__kafka_input_sources__trigger_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1539,7 +1539,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/publish": {
+  "/admin/platform/changes/{change_id}/publish": {
     parameters: {
       query?: never;
       header?: never;
@@ -1552,14 +1552,14 @@ export interface paths {
      * Publish
      * @description 带幂等键发布，版本冲突不自动 rebase。
      */
-    post: operations["publish_admin_riskcenter_changes__change_id__publish_post"];
+    post: operations["publish_admin_platform_changes__change_id__publish_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/reject": {
+  "/admin/platform/changes/{change_id}/reject": {
     parameters: {
       query?: never;
       header?: never;
@@ -1572,14 +1572,14 @@ export interface paths {
      * Reject
      * @description 仅人工拒绝；保留审核事实并将新 revision 退回待编辑草稿。
      */
-    post: operations["reject_admin_riskcenter_changes__change_id__reject_post"];
+    post: operations["reject_admin_platform_changes__change_id__reject_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/rollout": {
+  "/admin/platform/changes/{change_id}/rollout": {
     parameters: {
       query?: never;
       header?: never;
@@ -1592,14 +1592,14 @@ export interface paths {
      * Start Rollout
      * @description 开始灰度；独立路由防止旧服务把灰度命令当作普通全量发布。
      */
-    post: operations["start_rollout_admin_riskcenter_changes__change_id__rollout_post"];
+    post: operations["start_rollout_admin_platform_changes__change_id__rollout_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/simulate": {
+  "/admin/platform/changes/{change_id}/simulate": {
     parameters: {
       query?: never;
       header?: never;
@@ -1612,14 +1612,14 @@ export interface paths {
      * Simulate
      * @description 同 Runner 执行候选，实际输入输出留存为 SIMULATION 运行。
      */
-    post: operations["simulate_admin_riskcenter_changes__change_id__simulate_post"];
+    post: operations["simulate_admin_platform_changes__change_id__simulate_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/changes/{change_id}/submit-review": {
+  "/admin/platform/changes/{change_id}/submit-review": {
     parameters: {
       query?: never;
       header?: never;
@@ -1632,14 +1632,14 @@ export interface paths {
      * Submit Review
      * @description 提交精确候选给人工审核。
      */
-    post: operations["submit_review_admin_riskcenter_changes__change_id__submit_review_post"];
+    post: operations["submit_review_admin_platform_changes__change_id__submit_review_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/connections": {
+  "/admin/platform/connections": {
     parameters: {
       query?: never;
       header?: never;
@@ -1650,20 +1650,20 @@ export interface paths {
      * List Connections
      * @description 有界分页；明文凭据与密文均不返回。
      */
-    get: operations["list_connections_admin_riskcenter_connections_get"];
+    get: operations["list_connections_admin_platform_connections_get"];
     put?: never;
     /**
      * Create
      * @description 创建配置和独立秘密。
      */
-    post: operations["create_admin_riskcenter_connections_post"];
+    post: operations["create_admin_platform_connections_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/connections/{connection_id}": {
+  "/admin/platform/connections/{connection_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1674,24 +1674,24 @@ export interface paths {
      * Get
      * @description 读取公开登记信息。
      */
-    get: operations["get_admin_riskcenter_connections__connection_id__get"];
+    get: operations["get_admin_platform_connections__connection_id__get"];
     put?: never;
     post?: never;
     /**
      * Delete
      * @description 软删除拒绝未来新租约，本进程已有租约按有界期限排空。
      */
-    delete: operations["delete_admin_riskcenter_connections__connection_id__delete"];
+    delete: operations["delete_admin_platform_connections__connection_id__delete"];
     options?: never;
     head?: never;
     /**
      * Update State
      * @description 停用先落库再通知本进程池排空，其他进程 resolver 同样实时拒绝。
      */
-    patch: operations["update_state_admin_riskcenter_connections__connection_id__patch"];
+    patch: operations["update_state_admin_platform_connections__connection_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/connections/{connection_id}/doris-grants": {
+  "/admin/platform/connections/{connection_id}/doris-grants": {
     parameters: {
       query?: never;
       header?: never;
@@ -1700,7 +1700,7 @@ export interface paths {
     };
     get?: never;
     /** Grant Doris */
-    put: operations["grant_doris_admin_riskcenter_connections__connection_id__doris_grants_put"];
+    put: operations["grant_doris_admin_platform_connections__connection_id__doris_grants_put"];
     post?: never;
     delete?: never;
     options?: never;
@@ -1708,7 +1708,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/connections/{connection_id}/metrics": {
+  "/admin/platform/connections/{connection_id}/metrics": {
     parameters: {
       query?: never;
       header?: never;
@@ -1719,7 +1719,7 @@ export interface paths {
      * Metrics
      * @description 当前 API 进程中此租户/连接的指标，不能代表整个 Worker 集群。
      */
-    get: operations["metrics_admin_riskcenter_connections__connection_id__metrics_get"];
+    get: operations["metrics_admin_platform_connections__connection_id__metrics_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1728,7 +1728,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/connections/{connection_id}/revisions": {
+  "/admin/platform/connections/{connection_id}/revisions": {
     parameters: {
       query?: never;
       header?: never;
@@ -1739,20 +1739,20 @@ export interface paths {
      * History
      * @description 公开固定修订和凭据兼容状态，软删除后仍保留审计读取。
      */
-    get: operations["history_admin_riskcenter_connections__connection_id__revisions_get"];
+    get: operations["history_admin_platform_connections__connection_id__revisions_get"];
     put?: never;
     /**
      * Revise
      * @description 新版本必须显式 CAS，不覆盖旧运行配置。
      */
-    post: operations["revise_admin_riskcenter_connections__connection_id__revisions_post"];
+    post: operations["revise_admin_platform_connections__connection_id__revisions_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/connections/{connection_id}/rotate-credential": {
+  "/admin/platform/connections/{connection_id}/rotate-credential": {
     parameters: {
       query?: never;
       header?: never;
@@ -1765,14 +1765,14 @@ export interface paths {
      * Rotate
      * @description 先真实测试新凭据，再 CAS 代次切换；旧池在后续租约中排空。
      */
-    post: operations["rotate_admin_riskcenter_connections__connection_id__rotate_credential_post"];
+    post: operations["rotate_admin_platform_connections__connection_id__rotate_credential_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/connections/{connection_id}/test": {
+  "/admin/platform/connections/{connection_id}/test": {
     parameters: {
       query?: never;
       header?: never;
@@ -1785,14 +1785,14 @@ export interface paths {
      * Test
      * @description 返回真实连接测试结论，不把登记成功当成连接成功。
      */
-    post: operations["test_admin_riskcenter_connections__connection_id__test_post"];
+    post: operations["test_admin_platform_connections__connection_id__test_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/connections/test": {
+  "/admin/platform/connections/test": {
     parameters: {
       query?: never;
       header?: never;
@@ -1805,14 +1805,14 @@ export interface paths {
      * Test Draft
      * @description 只探测当前草稿；释放认证读取事务后外部I/O，不登记连接或保存凭据。
      */
-    post: operations["test_draft_admin_riskcenter_connections_test_post"];
+    post: operations["test_draft_admin_platform_connections_test_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/database-executions": {
+  "/admin/platform/database-executions": {
     parameters: {
       query?: never;
       header?: never;
@@ -1823,7 +1823,7 @@ export interface paths {
      * List Receipts
      * @description 按私人 run_id 发现回执身份，只返回有界摘要，不加载完整结果行。
      */
-    get: operations["list_receipts_admin_riskcenter_database_executions_get"];
+    get: operations["list_receipts_admin_platform_database_executions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1832,7 +1832,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/database-executions/{execution_id}": {
+  "/admin/platform/database-executions/{execution_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1843,7 +1843,7 @@ export interface paths {
      * Get Receipt
      * @description 读取回执，无回源或重发副作用；PENDING 明确返回 unknown 完成状态。
      */
-    get: operations["get_receipt_admin_riskcenter_database_executions__execution_id__get"];
+    get: operations["get_receipt_admin_platform_database_executions__execution_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1852,7 +1852,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/deliveries": {
+  "/admin/platform/deliveries": {
     parameters: {
       query?: never;
       header?: never;
@@ -1863,7 +1863,7 @@ export interface paths {
      * Deliveries
      * @description 列表只返回小摘要，按策略、运行、类型和状态在服务端筛选。
      */
-    get: operations["deliveries_admin_riskcenter_deliveries_get"];
+    get: operations["deliveries_admin_platform_deliveries_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1872,7 +1872,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/deliveries/{identifier}": {
+  "/admin/platform/deliveries/{identifier}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1883,7 +1883,7 @@ export interface paths {
      * Delivery
      * @description 固定命令可能含显式选择的源字段，遵循证据data.read权限。
      */
-    get: operations["delivery_admin_riskcenter_deliveries__identifier__get"];
+    get: operations["delivery_admin_platform_deliveries__identifier__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1892,7 +1892,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/deliveries/{identifier}/attempts": {
+  "/admin/platform/deliveries/{identifier}/attempts": {
     parameters: {
       query?: never;
       header?: never;
@@ -1903,7 +1903,7 @@ export interface paths {
      * Attempts
      * @description 读取逐次确认状态，不重新访问目标。
      */
-    get: operations["attempts_admin_riskcenter_deliveries__identifier__attempts_get"];
+    get: operations["attempts_admin_platform_deliveries__identifier__attempts_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1912,7 +1912,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/deliveries/{identifier}/retry": {
+  "/admin/platform/deliveries/{identifier}/retry": {
     parameters: {
       query?: never;
       header?: never;
@@ -1925,14 +1925,14 @@ export interface paths {
      * Retry
      * @description 只排队指定目标补投，不重新执行策略，也不改变旧载荷。
      */
-    post: operations["retry_admin_riskcenter_deliveries__identifier__retry_post"];
+    post: operations["retry_admin_platform_deliveries__identifier__retry_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/deliveries/channels": {
+  "/admin/platform/deliveries/channels": {
     parameters: {
       query?: never;
       header?: never;
@@ -1943,7 +1943,7 @@ export interface paths {
      * Channels
      * @description 集中查看按 Workflow 版本发布的外部投递目标。
      */
-    get: operations["channels_admin_riskcenter_deliveries_channels_get"];
+    get: operations["channels_admin_platform_deliveries_channels_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -1952,7 +1952,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/delivery-destinations": {
+  "/admin/platform/delivery-destinations": {
     parameters: {
       query?: never;
       header?: never;
@@ -1960,17 +1960,17 @@ export interface paths {
       cookie?: never;
     };
     /** Destinations */
-    get: operations["destinations_admin_riskcenter_delivery_destinations_get"];
+    get: operations["destinations_admin_platform_delivery_destinations_get"];
     put?: never;
     /** Create */
-    post: operations["create_admin_riskcenter_delivery_destinations_post"];
+    post: operations["create_admin_platform_delivery_destinations_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/delivery-destinations/{identifier}": {
+  "/admin/platform/delivery-destinations/{identifier}": {
     parameters: {
       query?: never;
       header?: never;
@@ -1978,17 +1978,17 @@ export interface paths {
       cookie?: never;
     };
     /** Get */
-    get: operations["get_admin_riskcenter_delivery_destinations__identifier__get"];
+    get: operations["get_admin_platform_delivery_destinations__identifier__get"];
     put?: never;
     post?: never;
     delete?: never;
     options?: never;
     head?: never;
     /** Update */
-    patch: operations["update_admin_riskcenter_delivery_destinations__identifier__patch"];
+    patch: operations["update_admin_platform_delivery_destinations__identifier__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/delivery-destinations/{identifier}/delete": {
+  "/admin/platform/delivery-destinations/{identifier}/delete": {
     parameters: {
       query?: never;
       header?: never;
@@ -1998,14 +1998,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Delete */
-    post: operations["delete_admin_riskcenter_delivery_destinations__identifier__delete_post"];
+    post: operations["delete_admin_platform_delivery_destinations__identifier__delete_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/delivery-destinations/{identifier}/enabled": {
+  "/admin/platform/delivery-destinations/{identifier}/enabled": {
     parameters: {
       query?: never;
       header?: never;
@@ -2015,14 +2015,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Enabled */
-    post: operations["enabled_admin_riskcenter_delivery_destinations__identifier__enabled_post"];
+    post: operations["enabled_admin_platform_delivery_destinations__identifier__enabled_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/delivery-destinations/{identifier}/history": {
+  "/admin/platform/delivery-destinations/{identifier}/history": {
     parameters: {
       query?: never;
       header?: never;
@@ -2030,7 +2030,7 @@ export interface paths {
       cookie?: never;
     };
     /** History */
-    get: operations["history_admin_riskcenter_delivery_destinations__identifier__history_get"];
+    get: operations["history_admin_platform_delivery_destinations__identifier__history_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2039,7 +2039,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/delivery-destinations/{identifier}/restore": {
+  "/admin/platform/delivery-destinations/{identifier}/restore": {
     parameters: {
       query?: never;
       header?: never;
@@ -2049,14 +2049,98 @@ export interface paths {
     get?: never;
     put?: never;
     /** Restore */
-    post: operations["restore_admin_riskcenter_delivery_destinations__identifier__restore_post"];
+    post: operations["restore_admin_platform_delivery_destinations__identifier__restore_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/history/agent-runs/{run_id}/reports": {
+  "/admin/platform/evaluations": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Evaluations
+     * @description 按业务场景和编号查询正式评估历史；仅返回公开结果，不读取敏感证据。
+     */
+    get: operations["evaluations_admin_platform_evaluations_get"];
+    put?: never;
+    /**
+     * Evaluate
+     * @description 事务接受并固定版本，由 control 派发；不等待外部数据或模型。
+     */
+    post: operations["evaluate_admin_platform_evaluations_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/evaluations/{run_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Run
+     * @description 只返回公开运行结果。
+     */
+    get: operations["run_admin_platform_evaluations__run_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/evaluations/{run_id}/trace": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Trace
+     * @description trace 可能包含特征值，要求独立数据读取能力。
+     */
+    get: operations["trace_admin_platform_evaluations__run_id__trace_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/evaluations/latest": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Latest Evaluation
+     * @description 返回最新提交的真实状态；静态路由必须先于按运行 ID 的动态路由。
+     */
+    get: operations["latest_evaluation_admin_platform_evaluations_latest_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/history/agent-runs/{run_id}/reports": {
     parameters: {
       query?: never;
       header?: never;
@@ -2067,7 +2151,7 @@ export interface paths {
      * List Run Reports
      * @description 固定最多10条本人运行产物摘要，未加载部分明确标记截断。
      */
-    get: operations["list_run_reports_admin_riskcenter_history_agent_runs__run_id__reports_get"];
+    get: operations["list_run_reports_admin_platform_history_agent_runs__run_id__reports_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2076,7 +2160,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/history/reports/{report_id}": {
+  "/admin/platform/history/reports/{report_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2087,7 +2171,7 @@ export interface paths {
      * Get Report
      * @description 返回本人且当前仍可见的不可变报告。
      */
-    get: operations["get_report_admin_riskcenter_history_reports__report_id__get"];
+    get: operations["get_report_admin_platform_history_reports__report_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2096,7 +2180,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/direct-topics": {
+  "/admin/platform/kafka/direct-topics": {
     parameters: {
       query?: never;
       header?: never;
@@ -2106,14 +2190,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Create Direct Topic */
-    post: operations["create_direct_topic_admin_riskcenter_kafka_direct_topics_post"];
+    post: operations["create_direct_topic_admin_platform_kafka_direct_topics_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/direct-topics/operations/{operation_id}": {
+  "/admin/platform/kafka/direct-topics/operations/{operation_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2121,7 +2205,7 @@ export interface paths {
       cookie?: never;
     };
     /** Direct Topic Operation */
-    get: operations["direct_topic_operation_admin_riskcenter_kafka_direct_topics_operations__operation_id__get"];
+    get: operations["direct_topic_operation_admin_platform_kafka_direct_topics_operations__operation_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2130,7 +2214,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/direct-topics/routes/{route_id}": {
+  "/admin/platform/kafka/direct-topics/routes/{route_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2144,10 +2228,10 @@ export interface paths {
     options?: never;
     head?: never;
     /** Update Direct Topic */
-    patch: operations["update_direct_topic_admin_riskcenter_kafka_direct_topics_routes__route_id__patch"];
+    patch: operations["update_direct_topic_admin_platform_kafka_direct_topics_routes__route_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages": {
+  "/admin/platform/kafka/messages": {
     parameters: {
       query?: never;
       header?: never;
@@ -2158,7 +2242,7 @@ export interface paths {
      * Messages
      * @description 按策略/状态/来源/时间分页，不携带原文。
      */
-    get: operations["messages_admin_riskcenter_kafka_messages_get"];
+    get: operations["messages_admin_platform_kafka_messages_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2167,7 +2251,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}": {
+  "/admin/platform/kafka/messages/{message_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2178,7 +2262,7 @@ export interface paths {
      * Message
      * @description 读取可见消息摘要，不能借此获取原文。
      */
-    get: operations["message_admin_riskcenter_kafka_messages__message_id__get"];
+    get: operations["message_admin_platform_kafka_messages__message_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2187,7 +2271,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/attempts": {
+  "/admin/platform/kafka/messages/{message_id}/attempts": {
     parameters: {
       query?: never;
       header?: never;
@@ -2198,7 +2282,7 @@ export interface paths {
      * Attempts
      * @description 读取接收提交尝试，不与 Worker 运行尝试混淆。
      */
-    get: operations["attempts_admin_riskcenter_kafka_messages__message_id__attempts_get"];
+    get: operations["attempts_admin_platform_kafka_messages__message_id__attempts_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2207,7 +2291,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/operations": {
+  "/admin/platform/kafka/messages/{message_id}/operations": {
     parameters: {
       query?: never;
       header?: never;
@@ -2218,7 +2302,7 @@ export interface paths {
      * Operations
      * @description 查看操作与关联运行，不发起恢复。
      */
-    get: operations["operations_admin_riskcenter_kafka_messages__message_id__operations_get"];
+    get: operations["operations_admin_platform_kafka_messages__message_id__operations_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2227,7 +2311,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/payload": {
+  "/admin/platform/kafka/messages/{message_id}/payload": {
     parameters: {
       query?: never;
       header?: never;
@@ -2238,7 +2322,7 @@ export interface paths {
      * Payload
      * @description 独立 data.read 权限保护二进制原文及 headers。
      */
-    get: operations["payload_admin_riskcenter_kafka_messages__message_id__payload_get"];
+    get: operations["payload_admin_platform_kafka_messages__message_id__payload_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2247,7 +2331,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/replay": {
+  "/admin/platform/kafka/messages/{message_id}/replay": {
     parameters: {
       query?: never;
       header?: never;
@@ -2260,14 +2344,14 @@ export interface paths {
      * Replay
      * @description 持久接受快照回放，由现有调度执行；不在 HTTP 事务中执行策略。
      */
-    post: operations["replay_admin_riskcenter_kafka_messages__message_id__replay_post"];
+    post: operations["replay_admin_platform_kafka_messages__message_id__replay_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/reprocess": {
+  "/admin/platform/kafka/messages/{message_id}/reprocess": {
     parameters: {
       query?: never;
       header?: never;
@@ -2280,14 +2364,14 @@ export interface paths {
      * Reprocess
      * @description 新建正式运行；同次确认幂等，来源证据不覆盖。
      */
-    post: operations["reprocess_admin_riskcenter_kafka_messages__message_id__reprocess_post"];
+    post: operations["reprocess_admin_platform_kafka_messages__message_id__reprocess_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/retry": {
+  "/admin/platform/kafka/messages/{message_id}/retry": {
     parameters: {
       query?: never;
       header?: never;
@@ -2300,14 +2384,14 @@ export interface paths {
      * Retry
      * @description 重试原先暂时失败的提交，已接受消息只关联首个运行。
      */
-    post: operations["retry_admin_riskcenter_kafka_messages__message_id__retry_post"];
+    post: operations["retry_admin_platform_kafka_messages__message_id__retry_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/routes": {
+  "/admin/platform/kafka/messages/{message_id}/routes": {
     parameters: {
       query?: never;
       header?: never;
@@ -2318,7 +2402,7 @@ export interface paths {
      * Message Routes
      * @description 分页查看同一原文命中的各策略处理事实。
      */
-    get: operations["message_routes_admin_riskcenter_kafka_messages__message_id__routes_get"];
+    get: operations["message_routes_admin_platform_kafka_messages__message_id__routes_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2327,7 +2411,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/routes/{route_id}/attempts": {
+  "/admin/platform/kafka/messages/{message_id}/routes/{route_id}/attempts": {
     parameters: {
       query?: never;
       header?: never;
@@ -2338,7 +2422,7 @@ export interface paths {
      * Route Attempts
      * @description 读取精确策略分支的接受尝试。
      */
-    get: operations["route_attempts_admin_riskcenter_kafka_messages__message_id__routes__route_id__attempts_get"];
+    get: operations["route_attempts_admin_platform_kafka_messages__message_id__routes__route_id__attempts_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2347,7 +2431,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/routes/{route_id}/replay": {
+  "/admin/platform/kafka/messages/{message_id}/routes/{route_id}/replay": {
     parameters: {
       query?: never;
       header?: never;
@@ -2360,14 +2444,14 @@ export interface paths {
      * Replay Route
      * @description 仅回放选中策略的关联快照，不重新采集或外发。
      */
-    post: operations["replay_route_admin_riskcenter_kafka_messages__message_id__routes__route_id__replay_post"];
+    post: operations["replay_route_admin_platform_kafka_messages__message_id__routes__route_id__replay_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/routes/{route_id}/reprocess": {
+  "/admin/platform/kafka/messages/{message_id}/routes/{route_id}/reprocess": {
     parameters: {
       query?: never;
       header?: never;
@@ -2380,14 +2464,14 @@ export interface paths {
      * Reprocess Route
      * @description 按选中策略的原运行创建新正式运行。
      */
-    post: operations["reprocess_route_admin_riskcenter_kafka_messages__message_id__routes__route_id__reprocess_post"];
+    post: operations["reprocess_route_admin_platform_kafka_messages__message_id__routes__route_id__reprocess_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/{message_id}/routes/{route_id}/retry": {
+  "/admin/platform/kafka/messages/{message_id}/routes/{route_id}/retry": {
     parameters: {
       query?: never;
       header?: never;
@@ -2400,14 +2484,14 @@ export interface paths {
      * Retry Route
      * @description 只重试选中策略的首次接受，其他分支不重复执行。
      */
-    post: operations["retry_route_admin_riskcenter_kafka_messages__message_id__routes__route_id__retry_post"];
+    post: operations["retry_route_admin_platform_kafka_messages__message_id__routes__route_id__retry_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/messages/statistics": {
+  "/admin/platform/kafka/messages/statistics": {
     parameters: {
       query?: never;
       header?: never;
@@ -2418,7 +2502,7 @@ export interface paths {
      * Statistics
      * @description 查看当前筛选下的持久积压和保存体积，不加载原文。
      */
-    get: operations["statistics_admin_riskcenter_kafka_messages_statistics_get"];
+    get: operations["statistics_admin_platform_kafka_messages_statistics_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2427,7 +2511,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/routing-preview": {
+  "/admin/platform/kafka/routing-preview": {
     parameters: {
       query?: never;
       header?: never;
@@ -2440,14 +2524,14 @@ export interface paths {
      * Preview Routes
      * @description 只预览样例命中，不连接 Broker 或执行 Workflow。
      */
-    post: operations["preview_routes_admin_riskcenter_kafka_routing_preview_post"];
+    post: operations["preview_routes_admin_platform_kafka_routing_preview_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/subscriptions": {
+  "/admin/platform/kafka/subscriptions": {
     parameters: {
       query?: never;
       header?: never;
@@ -2458,7 +2542,7 @@ export interface paths {
      * Subscriptions
      * @description 选择 Topic 时读取共享订阅及既有消费起点。
      */
-    get: operations["subscriptions_admin_riskcenter_kafka_subscriptions_get"];
+    get: operations["subscriptions_admin_platform_kafka_subscriptions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2467,7 +2551,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/subscriptions/{subscription_id}": {
+  "/admin/platform/kafka/subscriptions/{subscription_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2484,10 +2568,10 @@ export interface paths {
      * Update Subscription
      * @description 所有触发器停用后可切换共享公开修订，位置不重置。
      */
-    patch: operations["update_subscription_admin_riskcenter_kafka_subscriptions__subscription_id__patch"];
+    patch: operations["update_subscription_admin_platform_kafka_subscriptions__subscription_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/kafka/subscriptions/{subscription_id}/connection": {
+  "/admin/platform/kafka/subscriptions/{subscription_id}/connection": {
     parameters: {
       query?: never;
       header?: never;
@@ -2495,7 +2579,7 @@ export interface paths {
       cookie?: never;
     };
     /** Direct Topic Source */
-    get: operations["direct_topic_source_admin_riskcenter_kafka_subscriptions__subscription_id__connection_get"];
+    get: operations["direct_topic_source_admin_platform_kafka_subscriptions__subscription_id__connection_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2504,7 +2588,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/topic-routes": {
+  "/admin/platform/kafka/topic-routes": {
     parameters: {
       query?: never;
       header?: never;
@@ -2517,14 +2601,14 @@ export interface paths {
      * Create Topic Routes
      * @description 一次提交同一 Topic 的全部新增路由；任何失败均回滚。
      */
-    post: operations["create_topic_routes_admin_riskcenter_kafka_topic_routes_post"];
+    post: operations["create_topic_routes_admin_platform_kafka_topic_routes_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/triggers": {
+  "/admin/platform/kafka/triggers": {
     parameters: {
       query?: never;
       header?: never;
@@ -2535,20 +2619,20 @@ export interface paths {
      * Triggers
      * @description 按来源/Topic/策略查询触发器，不返回秘密。
      */
-    get: operations["triggers_admin_riskcenter_kafka_triggers_get"];
+    get: operations["triggers_admin_platform_kafka_triggers_get"];
     put?: never;
     /**
      * Create Trigger
      * @description 显式创建 Topic 与策略绑定，首次订阅必须选择消费起点。
      */
-    post: operations["create_trigger_admin_riskcenter_kafka_triggers_post"];
+    post: operations["create_trigger_admin_platform_kafka_triggers_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/triggers/{trigger_id}": {
+  "/admin/platform/kafka/triggers/{trigger_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2559,7 +2643,7 @@ export interface paths {
      * Trigger
      * @description 读取触发器公开配置及关联名称。
      */
-    get: operations["trigger_admin_riskcenter_kafka_triggers__trigger_id__get"];
+    get: operations["trigger_admin_platform_kafka_triggers__trigger_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2569,10 +2653,10 @@ export interface paths {
      * Update Trigger
      * @description CAS 修改配置，只影响新消息匹配。
      */
-    patch: operations["update_trigger_admin_riskcenter_kafka_triggers__trigger_id__patch"];
+    patch: operations["update_trigger_admin_platform_kafka_triggers__trigger_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/kafka/triggers/{trigger_id}/enabled": {
+  "/admin/platform/kafka/triggers/{trigger_id}/enabled": {
     parameters: {
       query?: never;
       header?: never;
@@ -2585,14 +2669,14 @@ export interface paths {
      * Trigger Enabled
      * @description 按修订启停；已接收分支不被取消。
      */
-    post: operations["trigger_enabled_admin_riskcenter_kafka_triggers__trigger_id__enabled_post"];
+    post: operations["trigger_enabled_admin_platform_kafka_triggers__trigger_id__enabled_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/kafka/triggers/{trigger_id}/revisions": {
+  "/admin/platform/kafka/triggers/{trigger_id}/revisions": {
     parameters: {
       query?: never;
       header?: never;
@@ -2603,7 +2687,7 @@ export interface paths {
      * Trigger Revisions
      * @description 有界读取不可变公开修订。
      */
-    get: operations["trigger_revisions_admin_riskcenter_kafka_triggers__trigger_id__revisions_get"];
+    get: operations["trigger_revisions_admin_platform_kafka_triggers__trigger_id__revisions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2612,7 +2696,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/knowledge-bases": {
+  "/admin/platform/knowledge-bases": {
     parameters: {
       query?: never;
       header?: never;
@@ -2623,20 +2707,20 @@ export interface paths {
      * Bases
      * @description 按名称查看本租户知识库。
      */
-    get: operations["bases_admin_riskcenter_knowledge_bases_get"];
+    get: operations["bases_admin_platform_knowledge_bases_get"];
     put?: never;
     /**
      * Create
      * @description 新建知识库并写入初始修订。
      */
-    post: operations["create_admin_riskcenter_knowledge_bases_post"];
+    post: operations["create_admin_platform_knowledge_bases_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/knowledge-bases/{base_id}": {
+  "/admin/platform/knowledge-bases/{base_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2647,24 +2731,24 @@ export interface paths {
      * Detail
      * @description 读取当前目录详情。
      */
-    get: operations["detail_admin_riskcenter_knowledge_bases__base_id__get"];
+    get: operations["detail_admin_platform_knowledge_bases__base_id__get"];
     put?: never;
     post?: never;
     /**
      * Remove
      * @description 软删除知识库并撤销新检索。
      */
-    delete: operations["remove_admin_riskcenter_knowledge_bases__base_id__delete"];
+    delete: operations["remove_admin_platform_knowledge_bases__base_id__delete"];
     options?: never;
     head?: never;
     /**
      * Update
      * @description 原子保存名称、说明和可用状态。
      */
-    patch: operations["update_admin_riskcenter_knowledge_bases__base_id__patch"];
+    patch: operations["update_admin_platform_knowledge_bases__base_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/knowledge-bases/{base_id}/articles": {
+  "/admin/platform/knowledge-bases/{base_id}/articles": {
     parameters: {
       query?: never;
       header?: never;
@@ -2675,20 +2759,20 @@ export interface paths {
      * Articles
      * @description 可查看当前条目或指定修订中的条目。
      */
-    get: operations["articles_admin_riskcenter_knowledge_bases__base_id__articles_get"];
+    get: operations["articles_admin_platform_knowledge_bases__base_id__articles_get"];
     put?: never;
     /**
      * Create Article
      * @description 创建有来源的问答条目。
      */
-    post: operations["create_article_admin_riskcenter_knowledge_bases__base_id__articles_post"];
+    post: operations["create_article_admin_platform_knowledge_bases__base_id__articles_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/knowledge-bases/{base_id}/articles/{article_id}": {
+  "/admin/platform/knowledge-bases/{base_id}/articles/{article_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2699,24 +2783,24 @@ export interface paths {
      * Article
      * @description 通过条目 ID 和知识库修订查阅引用的原文。
      */
-    get: operations["article_admin_riskcenter_knowledge_bases__base_id__articles__article_id__get"];
+    get: operations["article_admin_platform_knowledge_bases__base_id__articles__article_id__get"];
     put?: never;
     post?: never;
     /**
      * Remove Article
      * @description 从当前知识库撤下条目，历史修订保留。
      */
-    delete: operations["remove_article_admin_riskcenter_knowledge_bases__base_id__articles__article_id__delete"];
+    delete: operations["remove_article_admin_platform_knowledge_bases__base_id__articles__article_id__delete"];
     options?: never;
     head?: never;
     /**
      * Update Article
      * @description 按条目修订防止覆盖并发编辑。
      */
-    patch: operations["update_article_admin_riskcenter_knowledge_bases__base_id__articles__article_id__patch"];
+    patch: operations["update_article_admin_platform_knowledge_bases__base_id__articles__article_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/knowledge-bases/{base_id}/search": {
+  "/admin/platform/knowledge-bases/{base_id}/search": {
     parameters: {
       query?: never;
       header?: never;
@@ -2729,14 +2813,14 @@ export interface paths {
      * Search
      * @description 使用与流程节点相同的检索逻辑试查。
      */
-    post: operations["search_admin_riskcenter_knowledge_bases__base_id__search_post"];
+    post: operations["search_admin_platform_knowledge_bases__base_id__search_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/knowledge-bases/{base_id}/versions": {
+  "/admin/platform/knowledge-bases/{base_id}/versions": {
     parameters: {
       query?: never;
       header?: never;
@@ -2747,7 +2831,7 @@ export interface paths {
      * Versions
      * @description 列出供流程固定引用的修订元数据。
      */
-    get: operations["versions_admin_riskcenter_knowledge_bases__base_id__versions_get"];
+    get: operations["versions_admin_platform_knowledge_bases__base_id__versions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2756,7 +2840,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/mcp-connections": {
+  "/admin/platform/mcp-connections": {
     parameters: {
       query?: never;
       header?: never;
@@ -2767,17 +2851,17 @@ export interface paths {
      * Mcps
      * @description 部署默认项单独展示，不作为可编辑资产参与分页或绑定。
      */
-    get: operations["mcps_admin_riskcenter_mcp_connections_get"];
+    get: operations["mcps_admin_platform_mcp_connections_get"];
     put?: never;
     /** Create Mcp */
-    post: operations["create_mcp_admin_riskcenter_mcp_connections_post"];
+    post: operations["create_mcp_admin_platform_mcp_connections_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/mcp-connections/{asset_id}": {
+  "/admin/platform/mcp-connections/{asset_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2788,24 +2872,24 @@ export interface paths {
      * Mcp Detail
      * @description 返回非秘密配置供详情页检查。
      */
-    get: operations["mcp_detail_admin_riskcenter_mcp_connections__asset_id__get"];
+    get: operations["mcp_detail_admin_platform_mcp_connections__asset_id__get"];
     put?: never;
     post?: never;
     /**
      * Delete Asset
      * @description 软删除目录资源并撤销后续调用，保留修订与固定历史。
      */
-    delete: operations["delete_asset_admin_riskcenter_mcp_connections__asset_id__delete"];
+    delete: operations["delete_asset_admin_platform_mcp_connections__asset_id__delete"];
     options?: never;
     head?: never;
     /**
      * Update Mcp
      * @description 更新 MCP 白名单、端点、启停或可选密钥。
      */
-    patch: operations["update_mcp_admin_riskcenter_mcp_connections__asset_id__patch"];
+    patch: operations["update_mcp_admin_platform_mcp_connections__asset_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/mcp-connections/{asset_id}/catalog": {
+  "/admin/platform/mcp-connections/{asset_id}/catalog": {
     parameters: {
       query?: never;
       header?: never;
@@ -2816,7 +2900,7 @@ export interface paths {
      * Mcp Catalog
      * @description 列出固定修订登记白名单；Schema 仍须运行时发现核验。
      */
-    get: operations["mcp_catalog_admin_riskcenter_mcp_connections__asset_id__catalog_get"];
+    get: operations["mcp_catalog_admin_platform_mcp_connections__asset_id__catalog_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2825,7 +2909,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/mcp-connections/{asset_id}/test": {
+  "/admin/platform/mcp-connections/{asset_id}/test": {
     parameters: {
       query?: never;
       header?: never;
@@ -2835,14 +2919,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Test Mcp */
-    post: operations["test_mcp_admin_riskcenter_mcp_connections__asset_id__test_post"];
+    post: operations["test_mcp_admin_platform_mcp_connections__asset_id__test_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/mcp-connections/{asset_id}/version-options": {
+  "/admin/platform/mcp-connections/{asset_id}/version-options": {
     parameters: {
       query?: never;
       header?: never;
@@ -2853,7 +2937,7 @@ export interface paths {
      * Mcp Connections Version Options
      * @description 分页版本元数据；正文使用明确修订的详情端点。
      */
-    get: operations["mcp_connections_version_options_admin_riskcenter_mcp_connections__asset_id__version_options_get"];
+    get: operations["mcp_connections_version_options_admin_platform_mcp_connections__asset_id__version_options_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2862,7 +2946,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/mcp-connections/{asset_id}/versions": {
+  "/admin/platform/mcp-connections/{asset_id}/versions": {
     parameters: {
       query?: never;
       header?: never;
@@ -2873,7 +2957,7 @@ export interface paths {
      * Mcp Versions
      * @description 展示远端连接历史版本，恢复仍按 run 冻结目录执行。
      */
-    get: operations["mcp_versions_admin_riskcenter_mcp_connections__asset_id__versions_get"];
+    get: operations["mcp_versions_admin_platform_mcp_connections__asset_id__versions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2882,7 +2966,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/mcp-connections/{asset_id}/versions/{revision}": {
+  "/admin/platform/mcp-connections/{asset_id}/versions/{revision}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2893,7 +2977,7 @@ export interface paths {
      * Mcp Connections Version Detail
      * @description 读取固定历史正文，不回退 latest。
      */
-    get: operations["mcp_connections_version_detail_admin_riskcenter_mcp_connections__asset_id__versions__revision__get"];
+    get: operations["mcp_connections_version_detail_admin_platform_mcp_connections__asset_id__versions__revision__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2902,7 +2986,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/mcp-connections/default": {
+  "/admin/platform/mcp-connections/default": {
     parameters: {
       query?: never;
       header?: never;
@@ -2913,7 +2997,7 @@ export interface paths {
      * Default Mcp Detail
      * @description 仅展示非秘密配置及本地授权清单，不触发握手。
      */
-    get: operations["default_mcp_detail_admin_riskcenter_mcp_connections_default_get"];
+    get: operations["default_mcp_detail_admin_platform_mcp_connections_default_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -2922,7 +3006,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/mcp-connections/default/test": {
+  "/admin/platform/mcp-connections/default/test": {
     parameters: {
       query?: never;
       header?: never;
@@ -2935,14 +3019,14 @@ export interface paths {
      * Test Default Mcp
      * @description 只发现可用工具。复用进程连接池，网络等待期间释放鉴权事务。
      */
-    post: operations["test_default_mcp_admin_riskcenter_mcp_connections_default_test_post"];
+    post: operations["test_default_mcp_admin_platform_mcp_connections_default_test_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/model-connections": {
+  "/admin/platform/model-connections": {
     parameters: {
       query?: never;
       header?: never;
@@ -2953,17 +3037,17 @@ export interface paths {
      * Models
      * @description 只有 Agent 模型选择器显式请求 CLI，旧目录和 Workflow 保留 HTTP 协议。
      */
-    get: operations["models_admin_riskcenter_model_connections_get"];
+    get: operations["models_admin_platform_model_connections_get"];
     put?: never;
     /** Create Model */
-    post: operations["create_model_admin_riskcenter_model_connections_post"];
+    post: operations["create_model_admin_platform_model_connections_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/model-connections/{asset_id}": {
+  "/admin/platform/model-connections/{asset_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -2974,24 +3058,24 @@ export interface paths {
      * Model
      * @description 完整详情限 HTTP 模型。metadata_only 同时可解析 CLI 标签，绝不加载绑定或凭据。
      */
-    get: operations["model_admin_riskcenter_model_connections__asset_id__get"];
+    get: operations["model_admin_platform_model_connections__asset_id__get"];
     put?: never;
     post?: never;
     /**
      * Delete Asset
      * @description 软删除目录资源并撤销后续调用，保留修订与固定历史。
      */
-    delete: operations["delete_asset_admin_riskcenter_model_connections__asset_id__delete"];
+    delete: operations["delete_asset_admin_platform_model_connections__asset_id__delete"];
     options?: never;
     head?: never;
     /**
      * Update Model
      * @description CAS 保存模型配置、启停或密钥轮换，不返回任何凭据。
      */
-    patch: operations["update_model_admin_riskcenter_model_connections__asset_id__patch"];
+    patch: operations["update_model_admin_platform_model_connections__asset_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/model-connections/{asset_id}/catalog": {
+  "/admin/platform/model-connections/{asset_id}/catalog": {
     parameters: {
       query?: never;
       header?: never;
@@ -3002,7 +3086,7 @@ export interface paths {
      * Model Catalog
      * @description 投影已登记的模型能力；不解密凭据、不调用供应商发现接口。
      */
-    get: operations["model_catalog_admin_riskcenter_model_connections__asset_id__catalog_get"];
+    get: operations["model_catalog_admin_platform_model_connections__asset_id__catalog_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3011,7 +3095,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/model-connections/{asset_id}/test": {
+  "/admin/platform/model-connections/{asset_id}/test": {
     parameters: {
       query?: never;
       header?: never;
@@ -3024,14 +3108,14 @@ export interface paths {
      * Test Model
      * @description 指定模型时执行一次短对话；旧调用可继续探测模型目录。
      */
-    post: operations["test_model_admin_riskcenter_model_connections__asset_id__test_post"];
+    post: operations["test_model_admin_platform_model_connections__asset_id__test_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/model-connections/{asset_id}/version-options": {
+  "/admin/platform/model-connections/{asset_id}/version-options": {
     parameters: {
       query?: never;
       header?: never;
@@ -3042,7 +3126,7 @@ export interface paths {
      * Model Connections Version Options
      * @description 分页版本元数据；正文使用明确修订的详情端点。
      */
-    get: operations["model_connections_version_options_admin_riskcenter_model_connections__asset_id__version_options_get"];
+    get: operations["model_connections_version_options_admin_platform_model_connections__asset_id__version_options_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3051,7 +3135,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/model-connections/{asset_id}/versions": {
+  "/admin/platform/model-connections/{asset_id}/versions": {
     parameters: {
       query?: never;
       header?: never;
@@ -3062,7 +3146,7 @@ export interface paths {
      * Model Versions
      * @description 展示不可变历史配置，不包含历史秘密。
      */
-    get: operations["model_versions_admin_riskcenter_model_connections__asset_id__versions_get"];
+    get: operations["model_versions_admin_platform_model_connections__asset_id__versions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3071,7 +3155,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/model-connections/{asset_id}/versions/{revision}": {
+  "/admin/platform/model-connections/{asset_id}/versions/{revision}": {
     parameters: {
       query?: never;
       header?: never;
@@ -3082,7 +3166,7 @@ export interface paths {
      * Model Connections Version Detail
      * @description 读取固定历史正文，不回退 latest。
      */
-    get: operations["model_connections_version_detail_admin_riskcenter_model_connections__asset_id__versions__revision__get"];
+    get: operations["model_connections_version_detail_admin_platform_model_connections__asset_id__versions__revision__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3091,7 +3175,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/model-providers": {
+  "/admin/platform/model-providers": {
     parameters: {
       query?: never;
       header?: never;
@@ -3102,7 +3186,7 @@ export interface paths {
      * Model Providers
      * @description 列出已核对的接入模板和实际登记数量。
      */
-    get: operations["model_providers_admin_riskcenter_model_providers_get"];
+    get: operations["model_providers_admin_platform_model_providers_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3111,7 +3195,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/model-providers/openrouter/models": {
+  "/admin/platform/model-providers/openrouter/models": {
     parameters: {
       query?: never;
       header?: never;
@@ -3119,7 +3203,7 @@ export interface paths {
       cookie?: never;
     };
     /** Openrouter Models */
-    get: operations["openrouter_models_admin_riskcenter_model_providers_openrouter_models_get"];
+    get: operations["openrouter_models_admin_platform_model_providers_openrouter_models_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3128,7 +3212,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/policies": {
+  "/admin/platform/policies": {
     parameters: {
       query?: never;
       header?: never;
@@ -3139,20 +3223,20 @@ export interface paths {
      * Policies
      * @description 分页只扫描本租户策略。
      */
-    get: operations["policies_admin_riskcenter_policies_get"];
+    get: operations["policies_admin_platform_policies_get"];
     put?: never;
     /**
      * Create Policy
      * @description 创建独立场景。
      */
-    post: operations["create_policy_admin_riskcenter_policies_post"];
+    post: operations["create_policy_admin_platform_policies_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/policies/{policy_id}": {
+  "/admin/platform/policies/{policy_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -3163,20 +3247,20 @@ export interface paths {
      * Policy
      * @description 读取策略详情。
      */
-    get: operations["policy_admin_riskcenter_policies__policy_id__get"];
+    get: operations["policy_admin_platform_policies__policy_id__get"];
     put?: never;
     post?: never;
     /**
      * Delete Policy
      * @description 确认删除目录入口，历史版本及运行仍保留。
      */
-    delete: operations["delete_policy_admin_riskcenter_policies__policy_id__delete"];
+    delete: operations["delete_policy_admin_platform_policies__policy_id__delete"];
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/policies/{policy_id}/business-domain": {
+  "/admin/platform/policies/{policy_id}/business-domain": {
     parameters: {
       query?: never;
       header?: never;
@@ -3193,10 +3277,10 @@ export interface paths {
      * Set Workflow Domain
      * @description 为 Workflow 分配或调整业务域，已有执行场景与版本继续有效。
      */
-    patch: operations["set_workflow_domain_admin_riskcenter_policies__policy_id__business_domain_patch"];
+    patch: operations["set_workflow_domain_admin_platform_policies__policy_id__business_domain_patch"];
     trace?: never;
   };
-  "/admin/riskcenter/policies/{policy_id}/changes": {
+  "/admin/platform/policies/{policy_id}/changes": {
     parameters: {
       query?: never;
       header?: never;
@@ -3209,14 +3293,14 @@ export interface paths {
      * Create Change
      * @description 从当前基线创建草稿。
      */
-    post: operations["create_change_admin_riskcenter_policies__policy_id__changes_post"];
+    post: operations["create_change_admin_platform_policies__policy_id__changes_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/policies/{policy_id}/entrypoints": {
+  "/admin/platform/policies/{policy_id}/entrypoints": {
     parameters: {
       query?: never;
       header?: never;
@@ -3227,7 +3311,7 @@ export interface paths {
      * Workflow Entrypoints
      * @description 流程画布读取当前绑定入口，管理操作仍走原触发器接口。
      */
-    get: operations["workflow_entrypoints_admin_riskcenter_policies__policy_id__entrypoints_get"];
+    get: operations["workflow_entrypoints_admin_platform_policies__policy_id__entrypoints_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3236,7 +3320,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/policies/{policy_id}/operations": {
+  "/admin/platform/policies/{policy_id}/operations": {
     parameters: {
       query?: never;
       header?: never;
@@ -3247,7 +3331,7 @@ export interface paths {
      * Workflow Operations
      * @description 读取此流程与候选的操作日志，不暴露配置正文或审计原始载荷。
      */
-    get: operations["workflow_operations_admin_riskcenter_policies__policy_id__operations_get"];
+    get: operations["workflow_operations_admin_platform_policies__policy_id__operations_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3256,7 +3340,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/policies/{policy_id}/restore": {
+  "/admin/platform/policies/{policy_id}/restore": {
     parameters: {
       query?: never;
       header?: never;
@@ -3269,14 +3353,14 @@ export interface paths {
      * Restore Policy
      * @description 恢复软删策略入口，历史版本和运行事实保持不变。
      */
-    post: operations["restore_policy_admin_riskcenter_policies__policy_id__restore_post"];
+    post: operations["restore_policy_admin_platform_policies__policy_id__restore_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/policies/{policy_id}/rollback": {
+  "/admin/platform/policies/{policy_id}/rollback": {
     parameters: {
       query?: never;
       header?: never;
@@ -3289,14 +3373,14 @@ export interface paths {
      * Rollback
      * @description 回到已审核历史版本，必须 CAS 当前版本。
      */
-    post: operations["rollback_admin_riskcenter_policies__policy_id__rollback_post"];
+    post: operations["rollback_admin_platform_policies__policy_id__rollback_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/policies/{policy_id}/rollout": {
+  "/admin/platform/policies/{policy_id}/rollout": {
     parameters: {
       query?: never;
       header?: never;
@@ -3307,20 +3391,20 @@ export interface paths {
      * Policy Rollout
      * @description 读取本租户最近一轮灰度及其受理统计，尚无记录时返回 null。
      */
-    get: operations["policy_rollout_admin_riskcenter_policies__policy_id__rollout_get"];
+    get: operations["policy_rollout_admin_platform_policies__policy_id__rollout_get"];
     put?: never;
     /**
      * Update Rollout
      * @description 按当前灰度修订调整、停止或晋级，只影响后续新受理。
      */
-    post: operations["update_rollout_admin_riskcenter_policies__policy_id__rollout_post"];
+    post: operations["update_rollout_admin_platform_policies__policy_id__rollout_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/policies/{policy_id}/state": {
+  "/admin/platform/policies/{policy_id}/state": {
     parameters: {
       query?: never;
       header?: never;
@@ -3337,10 +3421,10 @@ export interface paths {
      * Set Workflow State
      * @description 暂停或恢复当前已发布版本；与新运行接受共用父流程行锁。
      */
-    patch: operations["set_workflow_state_admin_riskcenter_policies__policy_id__state_patch"];
+    patch: operations["set_workflow_state_admin_platform_policies__policy_id__state_patch"];
     trace?: never;
   };
-  "/admin/riskcenter/policies/{policy_id}/versions": {
+  "/admin/platform/policies/{policy_id}/versions": {
     parameters: {
       query?: never;
       header?: never;
@@ -3351,7 +3435,7 @@ export interface paths {
      * Versions
      * @description 列出不可变历史版本。
      */
-    get: operations["versions_admin_riskcenter_policies__policy_id__versions_get"];
+    get: operations["versions_admin_platform_policies__policy_id__versions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3360,7 +3444,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/policy-llm/tools": {
+  "/admin/platform/policy-llm/tools": {
     parameters: {
       query?: never;
       header?: never;
@@ -3371,7 +3455,7 @@ export interface paths {
      * Tools
      * @description 返回无需审批工具的可用性；强制审批项展示明确原因且不可执行。
      */
-    get: operations["tools_admin_riskcenter_policy_llm_tools_get"];
+    get: operations["tools_admin_platform_policy_llm_tools_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3380,7 +3464,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/replays": {
+  "/admin/platform/replays": {
     parameters: {
       query?: never;
       header?: never;
@@ -3393,14 +3477,14 @@ export interface paths {
      * Replay
      * @description 执行原版本或指定候选，返回行为与覆盖报告。
      */
-    post: operations["replay_admin_riskcenter_replays_post"];
+    post: operations["replay_admin_platform_replays_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/replays/{run_id}": {
+  "/admin/platform/replays/{run_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -3411,7 +3495,7 @@ export interface paths {
      * Report
      * @description 按持久运行事实重新生成同一报告。
      */
-    get: operations["report_admin_riskcenter_replays__run_id__get"];
+    get: operations["report_admin_platform_replays__run_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3420,91 +3504,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/risk/evaluations": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Evaluations
-     * @description 按业务场景和编号查询正式评估历史；仅返回公开结果，不读取敏感证据。
-     */
-    get: operations["evaluations_admin_riskcenter_risk_evaluations_get"];
-    put?: never;
-    /**
-     * Evaluate
-     * @description 事务接受并固定版本，由 control 派发；不等待外部数据或模型。
-     */
-    post: operations["evaluate_admin_riskcenter_risk_evaluations_post"];
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/riskcenter/risk/evaluations/{run_id}": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Run
-     * @description 只返回公开运行结果。
-     */
-    get: operations["run_admin_riskcenter_risk_evaluations__run_id__get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/riskcenter/risk/evaluations/{run_id}/trace": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Trace
-     * @description trace 可能包含特征值，要求独立数据读取能力。
-     */
-    get: operations["trace_admin_riskcenter_risk_evaluations__run_id__trace_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/riskcenter/risk/evaluations/latest": {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    /**
-     * Latest Evaluation
-     * @description 返回最新提交的真实状态；静态路由必须先于按运行 ID 的动态路由。
-     */
-    get: operations["latest_evaluation_admin_riskcenter_risk_evaluations_latest_get"];
-    put?: never;
-    post?: never;
-    delete?: never;
-    options?: never;
-    head?: never;
-    patch?: never;
-    trace?: never;
-  };
-  "/admin/riskcenter/rulesets/preview": {
+  "/admin/platform/rulesets/preview": {
     parameters: {
       query?: never;
       header?: never;
@@ -3517,14 +3517,14 @@ export interface paths {
      * Preview Ruleset Node
      * @description 预览未保存的纯规则节点，不建立 Workflow 运行。
      */
-    post: operations["preview_ruleset_node_admin_riskcenter_rulesets_preview_post"];
+    post: operations["preview_ruleset_node_admin_platform_rulesets_preview_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/runs": {
+  "/admin/platform/runs": {
     parameters: {
       query?: never;
       header?: never;
@@ -3535,7 +3535,7 @@ export interface paths {
      * Runs
      * @description 可见运行按类型、状态与策略交集分页；列表和总数使用同一身份及筛选条件。
      */
-    get: operations["runs_admin_riskcenter_runs_get"];
+    get: operations["runs_admin_platform_runs_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3544,7 +3544,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/runs/{run_id}": {
+  "/admin/platform/runs/{run_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -3555,7 +3555,7 @@ export interface paths {
      * Run
      * @description 只返回公开运行结果。
      */
-    get: operations["run_admin_riskcenter_runs__run_id__get"];
+    get: operations["run_admin_platform_runs__run_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3564,7 +3564,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/runs/{run_id}/attempts": {
+  "/admin/platform/runs/{run_id}/attempts": {
     parameters: {
       query?: never;
       header?: never;
@@ -3575,7 +3575,7 @@ export interface paths {
      * Attempts
      * @description 有界读取实际领取环境与失败证据，复用 trace 的数据权限和私有运行约束。
      */
-    get: operations["attempts_admin_riskcenter_runs__run_id__attempts_get"];
+    get: operations["attempts_admin_platform_runs__run_id__attempts_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3584,7 +3584,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/runs/{run_id}/cancel": {
+  "/admin/platform/runs/{run_id}/cancel": {
     parameters: {
       query?: never;
       header?: never;
@@ -3597,14 +3597,14 @@ export interface paths {
      * Cancel
      * @description 取消立即使旧执行令牌失效。
      */
-    post: operations["cancel_admin_riskcenter_runs__run_id__cancel_post"];
+    post: operations["cancel_admin_platform_runs__run_id__cancel_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/runs/{run_id}/graph": {
+  "/admin/platform/runs/{run_id}/graph": {
     parameters: {
       query?: never;
       header?: never;
@@ -3615,7 +3615,7 @@ export interface paths {
      * Graph
      * @description 只读取已接受运行的固定 graph，不追随当前策略或草稿，不返回整个 bundle。
      */
-    get: operations["graph_admin_riskcenter_runs__run_id__graph_get"];
+    get: operations["graph_admin_platform_runs__run_id__graph_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3624,7 +3624,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/runs/{run_id}/messages": {
+  "/admin/platform/runs/{run_id}/messages": {
     parameters: {
       query?: never;
       header?: never;
@@ -3635,7 +3635,7 @@ export interface paths {
      * Run Messages
      * @description 从已授权运行反查全部关联消息。
      */
-    get: operations["run_messages_admin_riskcenter_runs__run_id__messages_get"];
+    get: operations["run_messages_admin_platform_runs__run_id__messages_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3644,7 +3644,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/runs/{run_id}/snapshots": {
+  "/admin/platform/runs/{run_id}/snapshots": {
     parameters: {
       query?: never;
       header?: never;
@@ -3655,7 +3655,7 @@ export interface paths {
      * Snapshots
      * @description 消费快照与输入仅授权人员可见；分页不跨租户。
      */
-    get: operations["snapshots_admin_riskcenter_runs__run_id__snapshots_get"];
+    get: operations["snapshots_admin_platform_runs__run_id__snapshots_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3664,7 +3664,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/runs/{run_id}/trace": {
+  "/admin/platform/runs/{run_id}/trace": {
     parameters: {
       query?: never;
       header?: never;
@@ -3675,7 +3675,7 @@ export interface paths {
      * Trace
      * @description trace 可能包含特征值，要求独立数据读取能力。
      */
-    get: operations["trace_admin_riskcenter_runs__run_id__trace_get"];
+    get: operations["trace_admin_platform_runs__run_id__trace_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3684,7 +3684,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/schedules": {
+  "/admin/platform/schedules": {
     parameters: {
       query?: never;
       header?: never;
@@ -3692,17 +3692,17 @@ export interface paths {
       cookie?: never;
     };
     /** List Schedules */
-    get: operations["list_schedules_admin_riskcenter_schedules_get"];
+    get: operations["list_schedules_admin_platform_schedules_get"];
     put?: never;
     /** Create */
-    post: operations["create_admin_riskcenter_schedules_post"];
+    post: operations["create_admin_platform_schedules_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/schedules/{schedule_id}": {
+  "/admin/platform/schedules/{schedule_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -3710,17 +3710,17 @@ export interface paths {
       cookie?: never;
     };
     /** Get */
-    get: operations["get_admin_riskcenter_schedules__schedule_id__get"];
+    get: operations["get_admin_platform_schedules__schedule_id__get"];
     put?: never;
     post?: never;
     delete?: never;
     options?: never;
     head?: never;
     /** Update */
-    patch: operations["update_admin_riskcenter_schedules__schedule_id__patch"];
+    patch: operations["update_admin_platform_schedules__schedule_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/schedules/{schedule_id}/pause": {
+  "/admin/platform/schedules/{schedule_id}/pause": {
     parameters: {
       query?: never;
       header?: never;
@@ -3730,14 +3730,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Pause */
-    post: operations["pause_admin_riskcenter_schedules__schedule_id__pause_post"];
+    post: operations["pause_admin_platform_schedules__schedule_id__pause_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/schedules/{schedule_id}/resume": {
+  "/admin/platform/schedules/{schedule_id}/resume": {
     parameters: {
       query?: never;
       header?: never;
@@ -3747,14 +3747,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Resume */
-    post: operations["resume_admin_riskcenter_schedules__schedule_id__resume_post"];
+    post: operations["resume_admin_platform_schedules__schedule_id__resume_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/schedules/{schedule_id}/trigger": {
+  "/admin/platform/schedules/{schedule_id}/trigger": {
     parameters: {
       query?: never;
       header?: never;
@@ -3764,14 +3764,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Trigger */
-    post: operations["trigger_admin_riskcenter_schedules__schedule_id__trigger_post"];
+    post: operations["trigger_admin_platform_schedules__schedule_id__trigger_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/schedules/{schedule_id}/triggers": {
+  "/admin/platform/schedules/{schedule_id}/triggers": {
     parameters: {
       query?: never;
       header?: never;
@@ -3779,7 +3779,7 @@ export interface paths {
       cookie?: never;
     };
     /** History */
-    get: operations["history_admin_riskcenter_schedules__schedule_id__triggers_get"];
+    get: operations["history_admin_platform_schedules__schedule_id__triggers_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3788,7 +3788,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/schedules/{schedule_id}/triggers/{trigger_id}/report": {
+  "/admin/platform/schedules/{schedule_id}/triggers/{trigger_id}/report": {
     parameters: {
       query?: never;
       header?: never;
@@ -3799,7 +3799,7 @@ export interface paths {
      * Report
      * @description 计划管理身份读取指定分析报告；服务层执行关联授权并记录读取审计。
      */
-    get: operations["report_admin_riskcenter_schedules__schedule_id__triggers__trigger_id__report_get"];
+    get: operations["report_admin_platform_schedules__schedule_id__triggers__trigger_id__report_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3808,7 +3808,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/schedules/{schedule_id}/triggers/{trigger_id}/reports/{report_id}": {
+  "/admin/platform/schedules/{schedule_id}/triggers/{trigger_id}/reports/{report_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -3819,7 +3819,7 @@ export interface paths {
      * Artifact
      * @description 只读取真实触发关联的确定性产物，不暴露私人会话。
      */
-    get: operations["artifact_admin_riskcenter_schedules__schedule_id__triggers__trigger_id__reports__report_id__get"];
+    get: operations["artifact_admin_platform_schedules__schedule_id__triggers__trigger_id__reports__report_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3828,7 +3828,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/schedules/preview": {
+  "/admin/platform/schedules/preview": {
     parameters: {
       query?: never;
       header?: never;
@@ -3841,14 +3841,14 @@ export interface paths {
      * Preview
      * @description 展示同一 cron 算法的未来时刻与 DST 语义。
      */
-    post: operations["preview_admin_riskcenter_schedules_preview_post"];
+    post: operations["preview_admin_platform_schedules_preview_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/security/events": {
+  "/admin/platform/security/events": {
     parameters: {
       query?: never;
       header?: never;
@@ -3859,7 +3859,7 @@ export interface paths {
      * Events
      * @description 保留匿名事件的脱敏投影；普通read没有此读取能力。
      */
-    get: operations["events_admin_riskcenter_security_events_get"];
+    get: operations["events_admin_platform_security_events_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3868,7 +3868,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/security/policy": {
+  "/admin/platform/security/policy": {
     parameters: {
       query?: never;
       header?: never;
@@ -3879,12 +3879,12 @@ export interface paths {
      * Policy
      * @description 读取安全策略，不因读取隐式创建策略行。
      */
-    get: operations["policy_admin_riskcenter_security_policy_get"];
+    get: operations["policy_admin_platform_security_policy_get"];
     /**
      * Update Policy
      * @description 近期人工验证后更新策略并写入原因。
      */
-    put: operations["update_policy_admin_riskcenter_security_policy_put"];
+    put: operations["update_policy_admin_platform_security_policy_put"];
     post?: never;
     delete?: never;
     options?: never;
@@ -3892,7 +3892,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/skills": {
+  "/admin/platform/skills": {
     parameters: {
       query?: never;
       header?: never;
@@ -3900,17 +3900,17 @@ export interface paths {
       cookie?: never;
     };
     /** Skills */
-    get: operations["skills_admin_riskcenter_skills_get"];
+    get: operations["skills_admin_platform_skills_get"];
     put?: never;
     /** Create Skill */
-    post: operations["create_skill_admin_riskcenter_skills_post"];
+    post: operations["create_skill_admin_platform_skills_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/skills/{asset_id}": {
+  "/admin/platform/skills/{asset_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -3921,24 +3921,24 @@ export interface paths {
      * Skill
      * @description 默认返回正文；轻量模式用于离页绑定名称和启停状态解析。
      */
-    get: operations["skill_admin_riskcenter_skills__asset_id__get"];
+    get: operations["skill_admin_platform_skills__asset_id__get"];
     put?: never;
     post?: never;
     /**
      * Delete Asset
      * @description 软删除目录资源并撤销后续调用，保留修订与固定历史。
      */
-    delete: operations["delete_asset_admin_riskcenter_skills__asset_id__delete"];
+    delete: operations["delete_asset_admin_platform_skills__asset_id__delete"];
     options?: never;
     head?: never;
     /**
      * Update Skill Asset
      * @description 统一修改 Skill 内容/元数据/启停；原 revisions 接口继续可用。
      */
-    patch: operations["update_skill_asset_admin_riskcenter_skills__asset_id__patch"];
+    patch: operations["update_skill_asset_admin_platform_skills__asset_id__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/skills/{asset_id}/revisions": {
+  "/admin/platform/skills/{asset_id}/revisions": {
     parameters: {
       query?: never;
       header?: never;
@@ -3948,14 +3948,14 @@ export interface paths {
     get?: never;
     put?: never;
     /** Revise Skill */
-    post: operations["revise_skill_admin_riskcenter_skills__asset_id__revisions_post"];
+    post: operations["revise_skill_admin_platform_skills__asset_id__revisions_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/skills/{asset_id}/version-options": {
+  "/admin/platform/skills/{asset_id}/version-options": {
     parameters: {
       query?: never;
       header?: never;
@@ -3966,7 +3966,7 @@ export interface paths {
      * Skills Version Options
      * @description 分页版本元数据；正文使用明确修订的详情端点。
      */
-    get: operations["skills_version_options_admin_riskcenter_skills__asset_id__version_options_get"];
+    get: operations["skills_version_options_admin_platform_skills__asset_id__version_options_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3975,7 +3975,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/skills/{asset_id}/versions": {
+  "/admin/platform/skills/{asset_id}/versions": {
     parameters: {
       query?: never;
       header?: never;
@@ -3983,7 +3983,7 @@ export interface paths {
       cookie?: never;
     };
     /** Skill Versions */
-    get: operations["skill_versions_admin_riskcenter_skills__asset_id__versions_get"];
+    get: operations["skill_versions_admin_platform_skills__asset_id__versions_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -3992,7 +3992,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/skills/{asset_id}/versions/{revision}": {
+  "/admin/platform/skills/{asset_id}/versions/{revision}": {
     parameters: {
       query?: never;
       header?: never;
@@ -4003,7 +4003,7 @@ export interface paths {
      * Skills Version Detail
      * @description 读取固定历史正文，不回退 latest。
      */
-    get: operations["skills_version_detail_admin_riskcenter_skills__asset_id__versions__revision__get"];
+    get: operations["skills_version_detail_admin_platform_skills__asset_id__versions__revision__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4012,7 +4012,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/system/components": {
+  "/admin/platform/system/components": {
     parameters: {
       query?: never;
       header?: never;
@@ -4023,7 +4023,7 @@ export interface paths {
      * Components
      * @description 先释放认证连接。旧管理台严格校验组件枚举，显式请求时才返回两个新角色。
      */
-    get: operations["components_admin_riskcenter_system_components_get"];
+    get: operations["components_admin_platform_system_components_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4032,7 +4032,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/system/components/agent-persistence/initialize": {
+  "/admin/platform/system/components/agent-persistence/initialize": {
     parameters: {
       query?: never;
       header?: never;
@@ -4045,14 +4045,14 @@ export interface paths {
      * Initialize Agent Persistence
      * @description 仅初始化当前部署的 Agent 状态表，在同库多个副本之间互斥。
      */
-    post: operations["initialize_agent_persistence_admin_riskcenter_system_components_agent_persistence_initialize_post"];
+    post: operations["initialize_agent_persistence_admin_platform_system_components_agent_persistence_initialize_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/workflow-triggers": {
+  "/admin/platform/workflow-triggers": {
     parameters: {
       query?: never;
       header?: never;
@@ -4063,20 +4063,20 @@ export interface paths {
      * Directory
      * @description 每个类别只显示本租户的实例。
      */
-    get: operations["directory_admin_riskcenter_workflow_triggers_get"];
+    get: operations["directory_admin_platform_workflow_triggers_get"];
     put?: never;
     /**
      * Create
      * @description 单一Workflow和接入应用在创建时固定。
      */
-    post: operations["create_admin_riskcenter_workflow_triggers_post"];
+    post: operations["create_admin_platform_workflow_triggers_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/admin/riskcenter/workflow-triggers/{uid}": {
+  "/admin/platform/workflow-triggers/{uid}": {
     parameters: {
       query?: never;
       header?: never;
@@ -4087,7 +4087,7 @@ export interface paths {
      * Detail
      * @description 查看实例资料和入站地址，不返回任何应用秘密。
      */
-    get: operations["detail_admin_riskcenter_workflow_triggers__uid__get"];
+    get: operations["detail_admin_platform_workflow_triggers__uid__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4097,10 +4097,10 @@ export interface paths {
      * Update
      * @description 修改说明或暂停/恢复；修订冲突返回409。
      */
-    patch: operations["update_admin_riskcenter_workflow_triggers__uid__patch"];
+    patch: operations["update_admin_platform_workflow_triggers__uid__patch"];
     trace?: never;
   };
-  "/admin/riskcenter/workflow-triggers/{uid}/runs": {
+  "/admin/platform/workflow-triggers/{uid}/runs": {
     parameters: {
       query?: never;
       header?: never;
@@ -4111,7 +4111,7 @@ export interface paths {
      * History
      * @description 触发历史中的运行仍沿用原运行详情与逐节点追踪入口。
      */
-    get: operations["history_admin_riskcenter_workflow_triggers__uid__runs_get"];
+    get: operations["history_admin_platform_workflow_triggers__uid__runs_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4151,7 +4151,7 @@ export interface paths {
      * Ready
      * @description 验证角色、数据库和 Redis；schema 与认证密钥使用启动阶段的真实校验结果。
      *
-     *     数据库只借用一个 ORM 会话。全库 schema 反射和认证密钥解析在应用启动时完成，
+     *     数据库只借用一个 ORM 会话。迁移版本检查和认证密钥解析在应用启动时完成，
      *     此处不再嵌套第二个连接或在每次探针请求重复反射。
      */
     get: operations["ready_health_ready_get"];
@@ -4163,7 +4163,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/rpc-api/riskcenter/evaluations": {
+  "/rpc-api/platform/evaluations": {
     parameters: {
       query?: never;
       header?: never;
@@ -4174,7 +4174,7 @@ export interface paths {
      * Evaluations
      * @description 摘要分页与计数均在服务器按本应用和当前授权过滤。
      */
-    get: operations["evaluations_rpc_api_riskcenter_evaluations_get"];
+    get: operations["evaluations_rpc_api_platform_evaluations_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4183,7 +4183,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/rpc-api/riskcenter/evaluations/{run_id}": {
+  "/rpc-api/platform/evaluations/{run_id}": {
     parameters: {
       query?: never;
       header?: never;
@@ -4194,7 +4194,7 @@ export interface paths {
      * Evaluation
      * @description 仅安全结果投影，不开放输入、trace、bundle或原始证据。
      */
-    get: operations["evaluation_rpc_api_riskcenter_evaluations__run_id__get"];
+    get: operations["evaluation_rpc_api_platform_evaluations__run_id__get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4203,7 +4203,7 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
-  "/rpc-api/riskcenter/policies/{policy_id}/evaluations": {
+  "/rpc-api/platform/policies/{policy_id}/evaluations": {
     parameters: {
       query?: never;
       header?: never;
@@ -4216,14 +4216,14 @@ export interface paths {
      * Evaluate
      * @description 202只证明持久受理；幂等命中仍不在POST返回结果。
      */
-    post: operations["evaluate_rpc_api_riskcenter_policies__policy_id__evaluations_post"];
+    post: operations["evaluate_rpc_api_platform_policies__policy_id__evaluations_post"];
     delete?: never;
     options?: never;
     head?: never;
     patch?: never;
     trace?: never;
   };
-  "/rpc-api/riskcenter/workflow-triggers/{uid}/invoke": {
+  "/rpc-api/platform/workflow-triggers/{uid}/invoke": {
     parameters: {
       query?: never;
       header?: never;
@@ -4236,7 +4236,7 @@ export interface paths {
      * Invoke
      * @description 202仅表示Run已持久接受；最终结果沿既有evaluation地址读取。
      */
-    post: operations["invoke_rpc_api_riskcenter_workflow_triggers__uid__invoke_post"];
+    post: operations["invoke_rpc_api_platform_workflow_triggers__uid__invoke_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -10000,7 +10000,7 @@ export interface components {
       protocol_version?: 2;
       /**
        * System Prompt
-       * @default 你是风控规则分析助手。基于证据分析，所有规则变更必须人工审核。
+       * @default 你是企业协作助手。基于证据分析，所有规则变更必须人工审核。
        */
       system_prompt?: string;
       /**
@@ -10722,7 +10722,7 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
-  accounts_admin_riskcenter_accounts_get: {
+  accounts_admin_platform_accounts_get: {
     parameters: {
       query?: {
         enabled?: boolean | null;
@@ -10758,7 +10758,7 @@ export interface operations {
       };
     };
   };
-  create_account_admin_riskcenter_accounts_post: {
+  create_account_admin_platform_accounts_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -10791,7 +10791,7 @@ export interface operations {
       };
     };
   };
-  account_admin_riskcenter_accounts__account_id__get: {
+  account_admin_platform_accounts__account_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -10822,7 +10822,7 @@ export interface operations {
       };
     };
   };
-  update_account_admin_riskcenter_accounts__account_id__patch: {
+  update_account_admin_platform_accounts__account_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -10857,7 +10857,7 @@ export interface operations {
       };
     };
   };
-  disable_account_admin_riskcenter_accounts__account_id__disable_post: {
+  disable_account_admin_platform_accounts__account_id__disable_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -10892,7 +10892,7 @@ export interface operations {
       };
     };
   };
-  enable_account_admin_riskcenter_accounts__account_id__enable_post: {
+  enable_account_admin_platform_accounts__account_id__enable_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -10927,7 +10927,7 @@ export interface operations {
       };
     };
   };
-  recover_mfa_admin_riskcenter_accounts__account_id__recover_mfa_post: {
+  recover_mfa_admin_platform_accounts__account_id__recover_mfa_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -10962,7 +10962,7 @@ export interface operations {
       };
     };
   };
-  reset_password_admin_riskcenter_accounts__account_id__reset_password_post: {
+  reset_password_admin_platform_accounts__account_id__reset_password_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -10997,7 +10997,7 @@ export interface operations {
       };
     };
   };
-  connections_admin_riskcenter_agent_cli_connections_get: {
+  connections_admin_platform_agent_cli_connections_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -11029,7 +11029,7 @@ export interface operations {
       };
     };
   };
-  connect_admin_riskcenter_agent_cli_connections_post: {
+  connect_admin_platform_agent_cli_connections_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11062,7 +11062,7 @@ export interface operations {
       };
     };
   };
-  check_admin_riskcenter_agent_cli_connections__asset_id__check_post: {
+  check_admin_platform_agent_cli_connections__asset_id__check_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11097,7 +11097,7 @@ export interface operations {
       };
     };
   };
-  enabled_admin_riskcenter_agent_cli_connections__asset_id__enabled_post: {
+  enabled_admin_platform_agent_cli_connections__asset_id__enabled_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11132,7 +11132,7 @@ export interface operations {
       };
     };
   };
-  upgrade_admin_riskcenter_agent_cli_connections__asset_id__upgrade_post: {
+  upgrade_admin_platform_agent_cli_connections__asset_id__upgrade_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11167,7 +11167,7 @@ export interface operations {
       };
     };
   };
-  verify_admin_riskcenter_agent_cli_connections__asset_id__verify_post: {
+  verify_admin_platform_agent_cli_connections__asset_id__verify_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11202,7 +11202,7 @@ export interface operations {
       };
     };
   };
-  presets_admin_riskcenter_agent_cli_presets_get: {
+  presets_admin_platform_agent_cli_presets_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -11222,7 +11222,7 @@ export interface operations {
       };
     };
   };
-  database_resources_admin_riskcenter_agent_resources_database_get: {
+  database_resources_admin_platform_agent_resources_database_get: {
     parameters: {
       query?: {
         connection_id?: string | null;
@@ -11256,7 +11256,7 @@ export interface operations {
       };
     };
   };
-  doris_resources_admin_riskcenter_agent_resources_doris_get: {
+  doris_resources_admin_platform_agent_resources_doris_get: {
     parameters: {
       query?: {
         connection_id?: string | null;
@@ -11292,7 +11292,7 @@ export interface operations {
       };
     };
   };
-  run_detail_admin_riskcenter_agent_runs__run_id__get: {
+  run_detail_admin_platform_agent_runs__run_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -11323,7 +11323,7 @@ export interface operations {
       };
     };
   };
-  cancel_admin_riskcenter_agent_runs__run_id__cancel_post: {
+  cancel_admin_platform_agent_runs__run_id__cancel_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11356,7 +11356,7 @@ export interface operations {
       };
     };
   };
-  events_admin_riskcenter_agent_runs__run_id__events_get: {
+  events_admin_platform_agent_runs__run_id__events_get: {
     parameters: {
       query?: never;
       header?: {
@@ -11389,7 +11389,7 @@ export interface operations {
       };
     };
   };
-  event_page_admin_riskcenter_agent_runs__run_id__events_page_get: {
+  event_page_admin_platform_agent_runs__run_id__events_page_get: {
     parameters: {
       query?: {
         after?: number;
@@ -11424,7 +11424,7 @@ export interface operations {
       };
     };
   };
-  resume_admin_riskcenter_agent_runs__run_id__resume_post: {
+  resume_admin_platform_agent_runs__run_id__resume_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11461,7 +11461,7 @@ export interface operations {
       };
     };
   };
-  steering_messages_admin_riskcenter_agent_runs__run_id__steering_get: {
+  steering_messages_admin_platform_agent_runs__run_id__steering_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -11492,7 +11492,7 @@ export interface operations {
       };
     };
   };
-  steer_admin_riskcenter_agent_runs__run_id__steering_post: {
+  steer_admin_platform_agent_runs__run_id__steering_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11527,7 +11527,7 @@ export interface operations {
       };
     };
   };
-  run_usage_admin_riskcenter_agent_runs__run_id__usage_get: {
+  run_usage_admin_platform_agent_runs__run_id__usage_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -11561,7 +11561,7 @@ export interface operations {
       };
     };
   };
-  threads_admin_riskcenter_agent_threads_get: {
+  threads_admin_platform_agent_threads_get: {
     parameters: {
       query?: {
         change_id?: string | null;
@@ -11599,7 +11599,7 @@ export interface operations {
       };
     };
   };
-  create_thread_admin_riskcenter_agent_threads_post: {
+  create_thread_admin_platform_agent_threads_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11634,7 +11634,7 @@ export interface operations {
       };
     };
   };
-  messages_admin_riskcenter_agent_threads__thread_id__messages_get: {
+  messages_admin_platform_agent_threads__thread_id__messages_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -11670,7 +11670,7 @@ export interface operations {
       };
     };
   };
-  send_admin_riskcenter_agent_threads__thread_id__messages_post: {
+  send_admin_platform_agent_threads__thread_id__messages_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11707,7 +11707,7 @@ export interface operations {
       };
     };
   };
-  message_page_admin_riskcenter_agent_threads__thread_id__messages_page_get: {
+  message_page_admin_platform_agent_threads__thread_id__messages_page_get: {
     parameters: {
       query?: {
         /** @description 当前会话消息UUID；读取它之后最早的一页，不含此消息，用于补齐新消息 */
@@ -11744,7 +11744,7 @@ export interface operations {
       };
     };
   };
-  adopt_profile_revision_admin_riskcenter_agent_threads__thread_id__profile_revision_post: {
+  adopt_profile_revision_admin_platform_agent_threads__thread_id__profile_revision_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11781,7 +11781,7 @@ export interface operations {
       };
     };
   };
-  purge_status_admin_riskcenter_agent_threads__thread_id__purge_get: {
+  purge_status_admin_platform_agent_threads__thread_id__purge_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -11814,7 +11814,7 @@ export interface operations {
       };
     };
   };
-  request_purge_admin_riskcenter_agent_threads__thread_id__purge_post: {
+  request_purge_admin_platform_agent_threads__thread_id__purge_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11851,7 +11851,7 @@ export interface operations {
       };
     };
   };
-  builtin_tools_admin_riskcenter_agent_tools_get: {
+  builtin_tools_admin_platform_agent_tools_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -11873,7 +11873,7 @@ export interface operations {
       };
     };
   };
-  profiles_admin_riskcenter_agents_get: {
+  profiles_admin_platform_agents_get: {
     parameters: {
       query?: {
         include_deleted?: boolean;
@@ -11910,7 +11910,7 @@ export interface operations {
       };
     };
   };
-  create_admin_riskcenter_agents_post: {
+  create_admin_platform_agents_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -11945,7 +11945,7 @@ export interface operations {
       };
     };
   };
-  detail_admin_riskcenter_agents__profile_id__get: {
+  detail_admin_platform_agents__profile_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -11978,7 +11978,7 @@ export interface operations {
       };
     };
   };
-  delete_admin_riskcenter_agents__profile_id__delete: {
+  delete_admin_platform_agents__profile_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -12015,7 +12015,7 @@ export interface operations {
       };
     };
   };
-  update_admin_riskcenter_agents__profile_id__patch: {
+  update_admin_platform_agents__profile_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -12052,7 +12052,7 @@ export interface operations {
       };
     };
   };
-  copy_profile_admin_riskcenter_agents__profile_id__copies_post: {
+  copy_profile_admin_platform_agents__profile_id__copies_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12089,7 +12089,7 @@ export interface operations {
       };
     };
   };
-  config_diff_admin_riskcenter_agents__profile_id__diff_get: {
+  config_diff_admin_platform_agents__profile_id__diff_get: {
     parameters: {
       query: {
         from_revision: number;
@@ -12125,7 +12125,7 @@ export interface operations {
       };
     };
   };
-  set_enabled_admin_riskcenter_agents__profile_id__enabled_post: {
+  set_enabled_admin_platform_agents__profile_id__enabled_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12162,7 +12162,7 @@ export interface operations {
       };
     };
   };
-  preview_admin_riskcenter_agents__profile_id__prompt_preview_post: {
+  preview_admin_platform_agents__profile_id__prompt_preview_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12199,7 +12199,7 @@ export interface operations {
       };
     };
   };
-  publish_admin_riskcenter_agents__profile_id__publish_post: {
+  publish_admin_platform_agents__profile_id__publish_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12236,7 +12236,7 @@ export interface operations {
       };
     };
   };
-  rollback_admin_riskcenter_agents__profile_id__rollback_post: {
+  rollback_admin_platform_agents__profile_id__rollback_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12273,7 +12273,7 @@ export interface operations {
       };
     };
   };
-  profile_runs_admin_riskcenter_agents__profile_id__runs_get: {
+  profile_runs_admin_platform_agents__profile_id__runs_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -12309,7 +12309,7 @@ export interface operations {
       };
     };
   };
-  runtime_preview_admin_riskcenter_agents__profile_id__runtime_preview_post: {
+  runtime_preview_admin_platform_agents__profile_id__runtime_preview_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12346,7 +12346,7 @@ export interface operations {
       };
     };
   };
-  versions_admin_riskcenter_agents__profile_id__versions_get: {
+  versions_admin_platform_agents__profile_id__versions_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -12383,7 +12383,7 @@ export interface operations {
       };
     };
   };
-  version_admin_riskcenter_agents__profile_id__versions__revision__get: {
+  version_admin_platform_agents__profile_id__versions__revision__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -12417,7 +12417,7 @@ export interface operations {
       };
     };
   };
-  applications_admin_riskcenter_applications_get: {
+  applications_admin_platform_applications_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -12449,7 +12449,7 @@ export interface operations {
       };
     };
   };
-  create_application_admin_riskcenter_applications_post: {
+  create_application_admin_platform_applications_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12482,7 +12482,7 @@ export interface operations {
       };
     };
   };
-  application_admin_riskcenter_applications__application_id__get: {
+  application_admin_platform_applications__application_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -12513,7 +12513,7 @@ export interface operations {
       };
     };
   };
-  update_application_admin_riskcenter_applications__application_id__patch: {
+  update_application_admin_platform_applications__application_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -12548,7 +12548,7 @@ export interface operations {
       };
     };
   };
-  credential_history_admin_riskcenter_applications__application_id__credentials_get: {
+  credential_history_admin_platform_applications__application_id__credentials_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -12582,7 +12582,7 @@ export interface operations {
       };
     };
   };
-  credentials_admin_riskcenter_applications__application_id__credentials_post: {
+  credentials_admin_platform_applications__application_id__credentials_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12617,7 +12617,7 @@ export interface operations {
       };
     };
   };
-  revoke_admin_riskcenter_applications__application_id__credentials__credential_id__delete: {
+  revoke_admin_platform_applications__application_id__credentials__credential_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -12647,7 +12647,7 @@ export interface operations {
       };
     };
   };
-  audits_admin_riskcenter_audits_get: {
+  audits_admin_platform_audits_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -12682,7 +12682,7 @@ export interface operations {
       };
     };
   };
-  activate_admin_riskcenter_auth_activate_post: {
+  activate_admin_platform_auth_activate_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12715,7 +12715,7 @@ export interface operations {
       };
     };
   };
-  revoke_key_admin_riskcenter_auth_api_keys__key_id__delete: {
+  revoke_key_admin_platform_auth_api_keys__key_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -12744,7 +12744,7 @@ export interface operations {
       };
     };
   };
-  csrf_admin_riskcenter_auth_csrf_get: {
+  csrf_admin_platform_auth_csrf_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -12764,7 +12764,7 @@ export interface operations {
       };
     };
   };
-  create_identity_admin_riskcenter_auth_identities_post: {
+  create_identity_admin_platform_auth_identities_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12797,7 +12797,7 @@ export interface operations {
       };
     };
   };
-  issue_key_admin_riskcenter_auth_identities__identity_id__api_keys_post: {
+  issue_key_admin_platform_auth_identities__identity_id__api_keys_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12830,7 +12830,7 @@ export interface operations {
       };
     };
   };
-  login_admin_riskcenter_auth_login_post: {
+  login_admin_platform_auth_login_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12865,7 +12865,7 @@ export interface operations {
       };
     };
   };
-  logout_admin_riskcenter_auth_logout_post: {
+  logout_admin_platform_auth_logout_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12883,7 +12883,7 @@ export interface operations {
       };
     };
   };
-  logout_all_admin_riskcenter_auth_logout_all_post: {
+  logout_all_admin_platform_auth_logout_all_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -12901,7 +12901,7 @@ export interface operations {
       };
     };
   };
-  me_admin_riskcenter_auth_me_get: {
+  me_admin_platform_auth_me_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -12921,7 +12921,7 @@ export interface operations {
       };
     };
   };
-  read_theme_admin_riskcenter_auth_me_theme_get: {
+  read_theme_admin_platform_auth_me_theme_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -12941,7 +12941,7 @@ export interface operations {
       };
     };
   };
-  save_theme_admin_riskcenter_auth_me_theme_put: {
+  save_theme_admin_platform_auth_me_theme_put: {
     parameters: {
       query?: never;
       header?: never;
@@ -12974,7 +12974,7 @@ export interface operations {
       };
     };
   };
-  confirm_admin_riskcenter_auth_mfa_confirm_post: {
+  confirm_admin_platform_auth_mfa_confirm_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13007,7 +13007,7 @@ export interface operations {
       };
     };
   };
-  disable_admin_riskcenter_auth_mfa_disable_post: {
+  disable_admin_platform_auth_mfa_disable_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13040,7 +13040,7 @@ export interface operations {
       };
     };
   };
-  enroll_admin_riskcenter_auth_mfa_enroll_post: {
+  enroll_admin_platform_auth_mfa_enroll_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13073,7 +13073,7 @@ export interface operations {
       };
     };
   };
-  recover_mfa_admin_riskcenter_auth_mfa_recover_post: {
+  recover_mfa_admin_platform_auth_mfa_recover_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13106,7 +13106,7 @@ export interface operations {
       };
     };
   };
-  verify_mfa_admin_riskcenter_auth_mfa_verify_post: {
+  verify_mfa_admin_platform_auth_mfa_verify_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13139,7 +13139,7 @@ export interface operations {
       };
     };
   };
-  password_admin_riskcenter_auth_password_put: {
+  password_admin_platform_auth_password_put: {
     parameters: {
       query?: never;
       header?: never;
@@ -13172,7 +13172,7 @@ export interface operations {
       };
     };
   };
-  reauthenticate_admin_riskcenter_auth_reauthenticate_post: {
+  reauthenticate_admin_platform_auth_reauthenticate_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13205,7 +13205,7 @@ export interface operations {
       };
     };
   };
-  refresh_admin_riskcenter_auth_refresh_post: {
+  refresh_admin_platform_auth_refresh_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13225,7 +13225,7 @@ export interface operations {
       };
     };
   };
-  reset_password_admin_riskcenter_auth_reset_password_post: {
+  reset_password_admin_platform_auth_reset_password_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13258,7 +13258,7 @@ export interface operations {
       };
     };
   };
-  activity_admin_riskcenter_auth_session_activity_post: {
+  activity_admin_platform_auth_session_activity_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13278,7 +13278,7 @@ export interface operations {
       };
     };
   };
-  sessions_admin_riskcenter_auth_sessions_get: {
+  sessions_admin_platform_auth_sessions_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -13310,7 +13310,7 @@ export interface operations {
       };
     };
   };
-  revoke_session_admin_riskcenter_auth_sessions__session_id__delete: {
+  revoke_session_admin_platform_auth_sessions__session_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -13339,7 +13339,7 @@ export interface operations {
       };
     };
   };
-  setup_status_admin_riskcenter_auth_setup_get: {
+  setup_status_admin_platform_auth_setup_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -13359,7 +13359,7 @@ export interface operations {
       };
     };
   };
-  setup_console_admin_riskcenter_auth_setup_post: {
+  setup_console_admin_platform_auth_setup_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13392,7 +13392,7 @@ export interface operations {
       };
     };
   };
-  changes_admin_riskcenter_changes_get: {
+  changes_admin_platform_changes_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -13426,7 +13426,7 @@ export interface operations {
       };
     };
   };
-  change_admin_riskcenter_changes__change_id__get: {
+  change_admin_platform_changes__change_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -13457,7 +13457,7 @@ export interface operations {
       };
     };
   };
-  save_change_admin_riskcenter_changes__change_id__patch: {
+  save_change_admin_platform_changes__change_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -13492,7 +13492,7 @@ export interface operations {
       };
     };
   };
-  approve_admin_riskcenter_changes__change_id__approve_post: {
+  approve_admin_platform_changes__change_id__approve_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13527,7 +13527,7 @@ export interface operations {
       };
     };
   };
-  check_admin_riskcenter_changes__change_id__check_post: {
+  check_admin_platform_changes__change_id__check_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13562,7 +13562,7 @@ export interface operations {
       };
     };
   };
-  diff_admin_riskcenter_changes__change_id__diff_get: {
+  diff_admin_platform_changes__change_id__diff_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -13595,7 +13595,7 @@ export interface operations {
       };
     };
   };
-  review_history_admin_riskcenter_changes__change_id__history_get: {
+  review_history_admin_platform_changes__change_id__history_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -13629,7 +13629,7 @@ export interface operations {
       };
     };
   };
-  preview_admin_riskcenter_changes__change_id__kafka_input_preview_post: {
+  preview_admin_platform_changes__change_id__kafka_input_preview_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13664,7 +13664,7 @@ export interface operations {
       };
     };
   };
-  sources_admin_riskcenter_changes__change_id__kafka_input_sources_get: {
+  sources_admin_platform_changes__change_id__kafka_input_sources_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -13698,7 +13698,7 @@ export interface operations {
       };
     };
   };
-  source_admin_riskcenter_changes__change_id__kafka_input_sources__trigger_id__get: {
+  source_admin_platform_changes__change_id__kafka_input_sources__trigger_id__get: {
     parameters: {
       query: {
         revision: number;
@@ -13732,7 +13732,7 @@ export interface operations {
       };
     };
   };
-  publish_admin_riskcenter_changes__change_id__publish_post: {
+  publish_admin_platform_changes__change_id__publish_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13767,7 +13767,7 @@ export interface operations {
       };
     };
   };
-  reject_admin_riskcenter_changes__change_id__reject_post: {
+  reject_admin_platform_changes__change_id__reject_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13802,7 +13802,7 @@ export interface operations {
       };
     };
   };
-  start_rollout_admin_riskcenter_changes__change_id__rollout_post: {
+  start_rollout_admin_platform_changes__change_id__rollout_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13837,7 +13837,7 @@ export interface operations {
       };
     };
   };
-  simulate_admin_riskcenter_changes__change_id__simulate_post: {
+  simulate_admin_platform_changes__change_id__simulate_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13874,7 +13874,7 @@ export interface operations {
       };
     };
   };
-  submit_review_admin_riskcenter_changes__change_id__submit_review_post: {
+  submit_review_admin_platform_changes__change_id__submit_review_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13909,7 +13909,7 @@ export interface operations {
       };
     };
   };
-  list_connections_admin_riskcenter_connections_get: {
+  list_connections_admin_platform_connections_get: {
     parameters: {
       query?: {
         category?: ("database" | "http") | null;
@@ -13945,7 +13945,7 @@ export interface operations {
       };
     };
   };
-  create_admin_riskcenter_connections_post: {
+  create_admin_platform_connections_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -13980,7 +13980,7 @@ export interface operations {
       };
     };
   };
-  get_admin_riskcenter_connections__connection_id__get: {
+  get_admin_platform_connections__connection_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -14013,7 +14013,7 @@ export interface operations {
       };
     };
   };
-  delete_admin_riskcenter_connections__connection_id__delete: {
+  delete_admin_platform_connections__connection_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -14050,7 +14050,7 @@ export interface operations {
       };
     };
   };
-  update_state_admin_riskcenter_connections__connection_id__patch: {
+  update_state_admin_platform_connections__connection_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -14087,7 +14087,7 @@ export interface operations {
       };
     };
   };
-  grant_doris_admin_riskcenter_connections__connection_id__doris_grants_put: {
+  grant_doris_admin_platform_connections__connection_id__doris_grants_put: {
     parameters: {
       query?: never;
       header?: never;
@@ -14124,7 +14124,7 @@ export interface operations {
       };
     };
   };
-  metrics_admin_riskcenter_connections__connection_id__metrics_get: {
+  metrics_admin_platform_connections__connection_id__metrics_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -14157,7 +14157,7 @@ export interface operations {
       };
     };
   };
-  history_admin_riskcenter_connections__connection_id__revisions_get: {
+  history_admin_platform_connections__connection_id__revisions_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -14193,7 +14193,7 @@ export interface operations {
       };
     };
   };
-  revise_admin_riskcenter_connections__connection_id__revisions_post: {
+  revise_admin_platform_connections__connection_id__revisions_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14230,7 +14230,7 @@ export interface operations {
       };
     };
   };
-  rotate_admin_riskcenter_connections__connection_id__rotate_credential_post: {
+  rotate_admin_platform_connections__connection_id__rotate_credential_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14267,7 +14267,7 @@ export interface operations {
       };
     };
   };
-  test_admin_riskcenter_connections__connection_id__test_post: {
+  test_admin_platform_connections__connection_id__test_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14300,7 +14300,7 @@ export interface operations {
       };
     };
   };
-  test_draft_admin_riskcenter_connections_test_post: {
+  test_draft_admin_platform_connections_test_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14333,7 +14333,7 @@ export interface operations {
       };
     };
   };
-  list_receipts_admin_riskcenter_database_executions_get: {
+  list_receipts_admin_platform_database_executions_get: {
     parameters: {
       query: {
         limit?: number;
@@ -14366,7 +14366,7 @@ export interface operations {
       };
     };
   };
-  get_receipt_admin_riskcenter_database_executions__execution_id__get: {
+  get_receipt_admin_platform_database_executions__execution_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -14397,7 +14397,7 @@ export interface operations {
       };
     };
   };
-  deliveries_admin_riskcenter_deliveries_get: {
+  deliveries_admin_platform_deliveries_get: {
     parameters: {
       query?: {
         destination_id?: string | null;
@@ -14437,7 +14437,7 @@ export interface operations {
       };
     };
   };
-  delivery_admin_riskcenter_deliveries__identifier__get: {
+  delivery_admin_platform_deliveries__identifier__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -14468,7 +14468,7 @@ export interface operations {
       };
     };
   };
-  attempts_admin_riskcenter_deliveries__identifier__attempts_get: {
+  attempts_admin_platform_deliveries__identifier__attempts_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -14502,7 +14502,7 @@ export interface operations {
       };
     };
   };
-  retry_admin_riskcenter_deliveries__identifier__retry_post: {
+  retry_admin_platform_deliveries__identifier__retry_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14537,7 +14537,7 @@ export interface operations {
       };
     };
   };
-  channels_admin_riskcenter_deliveries_channels_get: {
+  channels_admin_platform_deliveries_channels_get: {
     parameters: {
       query: {
         kind: "kafka" | "http" | "websocket";
@@ -14571,7 +14571,7 @@ export interface operations {
       };
     };
   };
-  destinations_admin_riskcenter_delivery_destinations_get: {
+  destinations_admin_platform_delivery_destinations_get: {
     parameters: {
       query?: {
         enabled?: boolean | null;
@@ -14607,7 +14607,7 @@ export interface operations {
       };
     };
   };
-  create_admin_riskcenter_delivery_destinations_post: {
+  create_admin_platform_delivery_destinations_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14640,7 +14640,7 @@ export interface operations {
       };
     };
   };
-  get_admin_riskcenter_delivery_destinations__identifier__get: {
+  get_admin_platform_delivery_destinations__identifier__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -14671,7 +14671,7 @@ export interface operations {
       };
     };
   };
-  update_admin_riskcenter_delivery_destinations__identifier__patch: {
+  update_admin_platform_delivery_destinations__identifier__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -14706,7 +14706,7 @@ export interface operations {
       };
     };
   };
-  delete_admin_riskcenter_delivery_destinations__identifier__delete_post: {
+  delete_admin_platform_delivery_destinations__identifier__delete_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14741,7 +14741,7 @@ export interface operations {
       };
     };
   };
-  enabled_admin_riskcenter_delivery_destinations__identifier__enabled_post: {
+  enabled_admin_platform_delivery_destinations__identifier__enabled_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14776,7 +14776,7 @@ export interface operations {
       };
     };
   };
-  history_admin_riskcenter_delivery_destinations__identifier__history_get: {
+  history_admin_platform_delivery_destinations__identifier__history_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -14810,7 +14810,7 @@ export interface operations {
       };
     };
   };
-  restore_admin_riskcenter_delivery_destinations__identifier__restore_post: {
+  restore_admin_platform_delivery_destinations__identifier__restore_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14845,7 +14845,170 @@ export interface operations {
       };
     };
   };
-  list_run_reports_admin_riskcenter_history_agent_runs__run_id__reports_get: {
+  evaluations_admin_platform_evaluations_get: {
+    parameters: {
+      query: {
+        business_id: string;
+        limit?: number;
+        offset?: number;
+        scenario: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["PageResponse_RunResponse_"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  evaluate_admin_platform_evaluations_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["EvaluationCommand"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  run_admin_platform_evaluations__run_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  trace_admin_platform_evaluations__run_id__trace_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        run_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: unknown;
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  latest_evaluation_admin_platform_evaluations_latest_get: {
+    parameters: {
+      query: {
+        business_id: string;
+        scenario: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RunResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_run_reports_admin_platform_history_agent_runs__run_id__reports_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -14876,7 +15039,7 @@ export interface operations {
       };
     };
   };
-  get_report_admin_riskcenter_history_reports__report_id__get: {
+  get_report_admin_platform_history_reports__report_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -14907,7 +15070,7 @@ export interface operations {
       };
     };
   };
-  create_direct_topic_admin_riskcenter_kafka_direct_topics_post: {
+  create_direct_topic_admin_platform_kafka_direct_topics_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -14940,7 +15103,7 @@ export interface operations {
       };
     };
   };
-  direct_topic_operation_admin_riskcenter_kafka_direct_topics_operations__operation_id__get: {
+  direct_topic_operation_admin_platform_kafka_direct_topics_operations__operation_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -14971,7 +15134,7 @@ export interface operations {
       };
     };
   };
-  update_direct_topic_admin_riskcenter_kafka_direct_topics_routes__route_id__patch: {
+  update_direct_topic_admin_platform_kafka_direct_topics_routes__route_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -15006,7 +15169,7 @@ export interface operations {
       };
     };
   };
-  messages_admin_riskcenter_kafka_messages_get: {
+  messages_admin_platform_kafka_messages_get: {
     parameters: {
       query?: {
         created_from?: string | null;
@@ -15047,7 +15210,7 @@ export interface operations {
       };
     };
   };
-  message_admin_riskcenter_kafka_messages__message_id__get: {
+  message_admin_platform_kafka_messages__message_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -15078,7 +15241,7 @@ export interface operations {
       };
     };
   };
-  attempts_admin_riskcenter_kafka_messages__message_id__attempts_get: {
+  attempts_admin_platform_kafka_messages__message_id__attempts_get: {
     parameters: {
       query?: {
         created_from?: string | null;
@@ -15121,7 +15284,7 @@ export interface operations {
       };
     };
   };
-  operations_admin_riskcenter_kafka_messages__message_id__operations_get: {
+  operations_admin_platform_kafka_messages__message_id__operations_get: {
     parameters: {
       query?: {
         created_from?: string | null;
@@ -15164,7 +15327,7 @@ export interface operations {
       };
     };
   };
-  payload_admin_riskcenter_kafka_messages__message_id__payload_get: {
+  payload_admin_platform_kafka_messages__message_id__payload_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -15195,7 +15358,7 @@ export interface operations {
       };
     };
   };
-  replay_admin_riskcenter_kafka_messages__message_id__replay_post: {
+  replay_admin_platform_kafka_messages__message_id__replay_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15230,7 +15393,7 @@ export interface operations {
       };
     };
   };
-  reprocess_admin_riskcenter_kafka_messages__message_id__reprocess_post: {
+  reprocess_admin_platform_kafka_messages__message_id__reprocess_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15265,7 +15428,7 @@ export interface operations {
       };
     };
   };
-  retry_admin_riskcenter_kafka_messages__message_id__retry_post: {
+  retry_admin_platform_kafka_messages__message_id__retry_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15300,7 +15463,7 @@ export interface operations {
       };
     };
   };
-  message_routes_admin_riskcenter_kafka_messages__message_id__routes_get: {
+  message_routes_admin_platform_kafka_messages__message_id__routes_get: {
     parameters: {
       query?: {
         created_from?: string | null;
@@ -15343,7 +15506,7 @@ export interface operations {
       };
     };
   };
-  route_attempts_admin_riskcenter_kafka_messages__message_id__routes__route_id__attempts_get: {
+  route_attempts_admin_platform_kafka_messages__message_id__routes__route_id__attempts_get: {
     parameters: {
       query?: {
         created_from?: string | null;
@@ -15387,7 +15550,7 @@ export interface operations {
       };
     };
   };
-  replay_route_admin_riskcenter_kafka_messages__message_id__routes__route_id__replay_post: {
+  replay_route_admin_platform_kafka_messages__message_id__routes__route_id__replay_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15423,7 +15586,7 @@ export interface operations {
       };
     };
   };
-  reprocess_route_admin_riskcenter_kafka_messages__message_id__routes__route_id__reprocess_post: {
+  reprocess_route_admin_platform_kafka_messages__message_id__routes__route_id__reprocess_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15459,7 +15622,7 @@ export interface operations {
       };
     };
   };
-  retry_route_admin_riskcenter_kafka_messages__message_id__routes__route_id__retry_post: {
+  retry_route_admin_platform_kafka_messages__message_id__routes__route_id__retry_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15495,7 +15658,7 @@ export interface operations {
       };
     };
   };
-  statistics_admin_riskcenter_kafka_messages_statistics_get: {
+  statistics_admin_platform_kafka_messages_statistics_get: {
     parameters: {
       query?: {
         created_from?: string | null;
@@ -15536,7 +15699,7 @@ export interface operations {
       };
     };
   };
-  preview_routes_admin_riskcenter_kafka_routing_preview_post: {
+  preview_routes_admin_platform_kafka_routing_preview_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15569,7 +15732,7 @@ export interface operations {
       };
     };
   };
-  subscriptions_admin_riskcenter_kafka_subscriptions_get: {
+  subscriptions_admin_platform_kafka_subscriptions_get: {
     parameters: {
       query?: {
         connection_id?: string | null;
@@ -15605,7 +15768,7 @@ export interface operations {
       };
     };
   };
-  update_subscription_admin_riskcenter_kafka_subscriptions__subscription_id__patch: {
+  update_subscription_admin_platform_kafka_subscriptions__subscription_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -15640,7 +15803,7 @@ export interface operations {
       };
     };
   };
-  direct_topic_source_admin_riskcenter_kafka_subscriptions__subscription_id__connection_get: {
+  direct_topic_source_admin_platform_kafka_subscriptions__subscription_id__connection_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -15671,7 +15834,7 @@ export interface operations {
       };
     };
   };
-  create_topic_routes_admin_riskcenter_kafka_topic_routes_post: {
+  create_topic_routes_admin_platform_kafka_topic_routes_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15704,7 +15867,7 @@ export interface operations {
       };
     };
   };
-  triggers_admin_riskcenter_kafka_triggers_get: {
+  triggers_admin_platform_kafka_triggers_get: {
     parameters: {
       query?: {
         connection_id?: string | null;
@@ -15740,7 +15903,7 @@ export interface operations {
       };
     };
   };
-  create_trigger_admin_riskcenter_kafka_triggers_post: {
+  create_trigger_admin_platform_kafka_triggers_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15773,7 +15936,7 @@ export interface operations {
       };
     };
   };
-  trigger_admin_riskcenter_kafka_triggers__trigger_id__get: {
+  trigger_admin_platform_kafka_triggers__trigger_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -15804,7 +15967,7 @@ export interface operations {
       };
     };
   };
-  update_trigger_admin_riskcenter_kafka_triggers__trigger_id__patch: {
+  update_trigger_admin_platform_kafka_triggers__trigger_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -15839,7 +16002,7 @@ export interface operations {
       };
     };
   };
-  trigger_enabled_admin_riskcenter_kafka_triggers__trigger_id__enabled_post: {
+  trigger_enabled_admin_platform_kafka_triggers__trigger_id__enabled_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15874,7 +16037,7 @@ export interface operations {
       };
     };
   };
-  trigger_revisions_admin_riskcenter_kafka_triggers__trigger_id__revisions_get: {
+  trigger_revisions_admin_platform_kafka_triggers__trigger_id__revisions_get: {
     parameters: {
       query?: {
         connection_id?: string | null;
@@ -15912,7 +16075,7 @@ export interface operations {
       };
     };
   };
-  bases_admin_riskcenter_knowledge_bases_get: {
+  bases_admin_platform_knowledge_bases_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -15947,7 +16110,7 @@ export interface operations {
       };
     };
   };
-  create_admin_riskcenter_knowledge_bases_post: {
+  create_admin_platform_knowledge_bases_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -15982,7 +16145,7 @@ export interface operations {
       };
     };
   };
-  detail_admin_riskcenter_knowledge_bases__base_id__get: {
+  detail_admin_platform_knowledge_bases__base_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -16015,7 +16178,7 @@ export interface operations {
       };
     };
   };
-  remove_admin_riskcenter_knowledge_bases__base_id__delete: {
+  remove_admin_platform_knowledge_bases__base_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -16052,7 +16215,7 @@ export interface operations {
       };
     };
   };
-  update_admin_riskcenter_knowledge_bases__base_id__patch: {
+  update_admin_platform_knowledge_bases__base_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -16089,7 +16252,7 @@ export interface operations {
       };
     };
   };
-  articles_admin_riskcenter_knowledge_bases__base_id__articles_get: {
+  articles_admin_platform_knowledge_bases__base_id__articles_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -16127,7 +16290,7 @@ export interface operations {
       };
     };
   };
-  create_article_admin_riskcenter_knowledge_bases__base_id__articles_post: {
+  create_article_admin_platform_knowledge_bases__base_id__articles_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -16164,7 +16327,7 @@ export interface operations {
       };
     };
   };
-  article_admin_riskcenter_knowledge_bases__base_id__articles__article_id__get: {
+  article_admin_platform_knowledge_bases__base_id__articles__article_id__get: {
     parameters: {
       query?: {
         revision?: number | null;
@@ -16200,7 +16363,7 @@ export interface operations {
       };
     };
   };
-  remove_article_admin_riskcenter_knowledge_bases__base_id__articles__article_id__delete: {
+  remove_article_admin_platform_knowledge_bases__base_id__articles__article_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -16238,7 +16401,7 @@ export interface operations {
       };
     };
   };
-  update_article_admin_riskcenter_knowledge_bases__base_id__articles__article_id__patch: {
+  update_article_admin_platform_knowledge_bases__base_id__articles__article_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -16276,7 +16439,7 @@ export interface operations {
       };
     };
   };
-  search_admin_riskcenter_knowledge_bases__base_id__search_post: {
+  search_admin_platform_knowledge_bases__base_id__search_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -16313,7 +16476,7 @@ export interface operations {
       };
     };
   };
-  versions_admin_riskcenter_knowledge_bases__base_id__versions_get: {
+  versions_admin_platform_knowledge_bases__base_id__versions_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -16349,7 +16512,7 @@ export interface operations {
       };
     };
   };
-  mcps_admin_riskcenter_mcp_connections_get: {
+  mcps_admin_platform_mcp_connections_get: {
     parameters: {
       query?: {
         include_deleted?: boolean;
@@ -16384,7 +16547,7 @@ export interface operations {
       };
     };
   };
-  create_mcp_admin_riskcenter_mcp_connections_post: {
+  create_mcp_admin_platform_mcp_connections_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -16419,7 +16582,7 @@ export interface operations {
       };
     };
   };
-  mcp_detail_admin_riskcenter_mcp_connections__asset_id__get: {
+  mcp_detail_admin_platform_mcp_connections__asset_id__get: {
     parameters: {
       query?: {
         metadata_only?: boolean;
@@ -16454,7 +16617,7 @@ export interface operations {
       };
     };
   };
-  delete_asset_admin_riskcenter_mcp_connections__asset_id__delete: {
+  delete_asset_admin_platform_mcp_connections__asset_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -16491,7 +16654,7 @@ export interface operations {
       };
     };
   };
-  update_mcp_admin_riskcenter_mcp_connections__asset_id__patch: {
+  update_mcp_admin_platform_mcp_connections__asset_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -16528,7 +16691,7 @@ export interface operations {
       };
     };
   };
-  mcp_catalog_admin_riskcenter_mcp_connections__asset_id__catalog_get: {
+  mcp_catalog_admin_platform_mcp_connections__asset_id__catalog_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -16565,7 +16728,7 @@ export interface operations {
       };
     };
   };
-  test_mcp_admin_riskcenter_mcp_connections__asset_id__test_post: {
+  test_mcp_admin_platform_mcp_connections__asset_id__test_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -16598,7 +16761,7 @@ export interface operations {
       };
     };
   };
-  mcp_connections_version_options_admin_riskcenter_mcp_connections__asset_id__version_options_get: {
+  mcp_connections_version_options_admin_platform_mcp_connections__asset_id__version_options_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -16634,7 +16797,7 @@ export interface operations {
       };
     };
   };
-  mcp_versions_admin_riskcenter_mcp_connections__asset_id__versions_get: {
+  mcp_versions_admin_platform_mcp_connections__asset_id__versions_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -16667,7 +16830,7 @@ export interface operations {
       };
     };
   };
-  mcp_connections_version_detail_admin_riskcenter_mcp_connections__asset_id__versions__revision__get: {
+  mcp_connections_version_detail_admin_platform_mcp_connections__asset_id__versions__revision__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -16701,7 +16864,7 @@ export interface operations {
       };
     };
   };
-  default_mcp_detail_admin_riskcenter_mcp_connections_default_get: {
+  default_mcp_detail_admin_platform_mcp_connections_default_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -16721,7 +16884,7 @@ export interface operations {
       };
     };
   };
-  test_default_mcp_admin_riskcenter_mcp_connections_default_test_post: {
+  test_default_mcp_admin_platform_mcp_connections_default_test_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -16741,7 +16904,7 @@ export interface operations {
       };
     };
   };
-  models_admin_riskcenter_model_connections_get: {
+  models_admin_platform_model_connections_get: {
     parameters: {
       query?: {
         include_cli?: boolean;
@@ -16777,7 +16940,7 @@ export interface operations {
       };
     };
   };
-  create_model_admin_riskcenter_model_connections_post: {
+  create_model_admin_platform_model_connections_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -16812,7 +16975,7 @@ export interface operations {
       };
     };
   };
-  model_admin_riskcenter_model_connections__asset_id__get: {
+  model_admin_platform_model_connections__asset_id__get: {
     parameters: {
       query?: {
         metadata_only?: boolean;
@@ -16847,7 +17010,7 @@ export interface operations {
       };
     };
   };
-  delete_asset_admin_riskcenter_model_connections__asset_id__delete: {
+  delete_asset_admin_platform_model_connections__asset_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -16884,7 +17047,7 @@ export interface operations {
       };
     };
   };
-  update_model_admin_riskcenter_model_connections__asset_id__patch: {
+  update_model_admin_platform_model_connections__asset_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -16921,7 +17084,7 @@ export interface operations {
       };
     };
   };
-  model_catalog_admin_riskcenter_model_connections__asset_id__catalog_get: {
+  model_catalog_admin_platform_model_connections__asset_id__catalog_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -16958,7 +17121,7 @@ export interface operations {
       };
     };
   };
-  test_model_admin_riskcenter_model_connections__asset_id__test_post: {
+  test_model_admin_platform_model_connections__asset_id__test_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -16995,7 +17158,7 @@ export interface operations {
       };
     };
   };
-  model_connections_version_options_admin_riskcenter_model_connections__asset_id__version_options_get: {
+  model_connections_version_options_admin_platform_model_connections__asset_id__version_options_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -17031,7 +17194,7 @@ export interface operations {
       };
     };
   };
-  model_versions_admin_riskcenter_model_connections__asset_id__versions_get: {
+  model_versions_admin_platform_model_connections__asset_id__versions_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -17064,7 +17227,7 @@ export interface operations {
       };
     };
   };
-  model_connections_version_detail_admin_riskcenter_model_connections__asset_id__versions__revision__get: {
+  model_connections_version_detail_admin_platform_model_connections__asset_id__versions__revision__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -17098,7 +17261,7 @@ export interface operations {
       };
     };
   };
-  model_providers_admin_riskcenter_model_providers_get: {
+  model_providers_admin_platform_model_providers_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -17118,7 +17281,7 @@ export interface operations {
       };
     };
   };
-  openrouter_models_admin_riskcenter_model_providers_openrouter_models_get: {
+  openrouter_models_admin_platform_model_providers_openrouter_models_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -17138,7 +17301,7 @@ export interface operations {
       };
     };
   };
-  policies_admin_riskcenter_policies_get: {
+  policies_admin_platform_policies_get: {
     parameters: {
       query?: {
         business?: string | null;
@@ -17176,7 +17339,7 @@ export interface operations {
       };
     };
   };
-  create_policy_admin_riskcenter_policies_post: {
+  create_policy_admin_platform_policies_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -17209,7 +17372,7 @@ export interface operations {
       };
     };
   };
-  policy_admin_riskcenter_policies__policy_id__get: {
+  policy_admin_platform_policies__policy_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -17240,7 +17403,7 @@ export interface operations {
       };
     };
   };
-  delete_policy_admin_riskcenter_policies__policy_id__delete: {
+  delete_policy_admin_platform_policies__policy_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -17275,7 +17438,7 @@ export interface operations {
       };
     };
   };
-  set_workflow_domain_admin_riskcenter_policies__policy_id__business_domain_patch: {
+  set_workflow_domain_admin_platform_policies__policy_id__business_domain_patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -17310,7 +17473,7 @@ export interface operations {
       };
     };
   };
-  create_change_admin_riskcenter_policies__policy_id__changes_post: {
+  create_change_admin_platform_policies__policy_id__changes_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -17345,7 +17508,7 @@ export interface operations {
       };
     };
   };
-  workflow_entrypoints_admin_riskcenter_policies__policy_id__entrypoints_get: {
+  workflow_entrypoints_admin_platform_policies__policy_id__entrypoints_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -17376,7 +17539,7 @@ export interface operations {
       };
     };
   };
-  workflow_operations_admin_riskcenter_policies__policy_id__operations_get: {
+  workflow_operations_admin_platform_policies__policy_id__operations_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -17410,7 +17573,7 @@ export interface operations {
       };
     };
   };
-  restore_policy_admin_riskcenter_policies__policy_id__restore_post: {
+  restore_policy_admin_platform_policies__policy_id__restore_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -17445,7 +17608,7 @@ export interface operations {
       };
     };
   };
-  rollback_admin_riskcenter_policies__policy_id__rollback_post: {
+  rollback_admin_platform_policies__policy_id__rollback_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -17480,7 +17643,7 @@ export interface operations {
       };
     };
   };
-  policy_rollout_admin_riskcenter_policies__policy_id__rollout_get: {
+  policy_rollout_admin_platform_policies__policy_id__rollout_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -17511,7 +17674,7 @@ export interface operations {
       };
     };
   };
-  update_rollout_admin_riskcenter_policies__policy_id__rollout_post: {
+  update_rollout_admin_platform_policies__policy_id__rollout_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -17546,7 +17709,7 @@ export interface operations {
       };
     };
   };
-  set_workflow_state_admin_riskcenter_policies__policy_id__state_patch: {
+  set_workflow_state_admin_platform_policies__policy_id__state_patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -17581,7 +17744,7 @@ export interface operations {
       };
     };
   };
-  versions_admin_riskcenter_policies__policy_id__versions_get: {
+  versions_admin_platform_policies__policy_id__versions_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -17615,7 +17778,7 @@ export interface operations {
       };
     };
   };
-  tools_admin_riskcenter_policy_llm_tools_get: {
+  tools_admin_platform_policy_llm_tools_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -17647,7 +17810,7 @@ export interface operations {
       };
     };
   };
-  replay_admin_riskcenter_replays_post: {
+  replay_admin_platform_replays_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -17682,7 +17845,7 @@ export interface operations {
       };
     };
   };
-  report_admin_riskcenter_replays__run_id__get: {
+  report_admin_platform_replays__run_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -17715,170 +17878,7 @@ export interface operations {
       };
     };
   };
-  evaluations_admin_riskcenter_risk_evaluations_get: {
-    parameters: {
-      query: {
-        business_id: string;
-        limit?: number;
-        offset?: number;
-        scenario: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["PageResponse_RunResponse_"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  evaluate_admin_riskcenter_risk_evaluations_post: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody: {
-      content: {
-        "application/json": components["schemas"]["EvaluationCommand"];
-      };
-    };
-    responses: {
-      /** @description Successful Response */
-      202: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["RunResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  run_admin_riskcenter_risk_evaluations__run_id__get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        run_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["RunResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  trace_admin_riskcenter_risk_evaluations__run_id__trace_get: {
-    parameters: {
-      query?: never;
-      header?: never;
-      path: {
-        run_id: string;
-      };
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": {
-            [key: string]: unknown;
-          };
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  latest_evaluation_admin_riskcenter_risk_evaluations_latest_get: {
-    parameters: {
-      query: {
-        business_id: string;
-        scenario: string;
-      };
-      header?: never;
-      path?: never;
-      cookie?: never;
-    };
-    requestBody?: never;
-    responses: {
-      /** @description Successful Response */
-      200: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["RunResponse"];
-        };
-      };
-      /** @description Validation Error */
-      422: {
-        headers: {
-          [name: string]: unknown;
-        };
-        content: {
-          "application/json": components["schemas"]["HTTPValidationError"];
-        };
-      };
-    };
-  };
-  preview_ruleset_node_admin_riskcenter_rulesets_preview_post: {
+  preview_ruleset_node_admin_platform_rulesets_preview_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -17911,7 +17911,7 @@ export interface operations {
       };
     };
   };
-  runs_admin_riskcenter_runs_get: {
+  runs_admin_platform_runs_get: {
     parameters: {
       query?: {
         business_id?: string | null;
@@ -17947,7 +17947,7 @@ export interface operations {
       };
     };
   };
-  run_admin_riskcenter_runs__run_id__get: {
+  run_admin_platform_runs__run_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -17978,7 +17978,7 @@ export interface operations {
       };
     };
   };
-  attempts_admin_riskcenter_runs__run_id__attempts_get: {
+  attempts_admin_platform_runs__run_id__attempts_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -18012,7 +18012,7 @@ export interface operations {
       };
     };
   };
-  cancel_admin_riskcenter_runs__run_id__cancel_post: {
+  cancel_admin_platform_runs__run_id__cancel_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -18043,7 +18043,7 @@ export interface operations {
       };
     };
   };
-  graph_admin_riskcenter_runs__run_id__graph_get: {
+  graph_admin_platform_runs__run_id__graph_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -18074,7 +18074,7 @@ export interface operations {
       };
     };
   };
-  run_messages_admin_riskcenter_runs__run_id__messages_get: {
+  run_messages_admin_platform_runs__run_id__messages_get: {
     parameters: {
       query?: {
         created_from?: string | null;
@@ -18117,7 +18117,7 @@ export interface operations {
       };
     };
   };
-  snapshots_admin_riskcenter_runs__run_id__snapshots_get: {
+  snapshots_admin_platform_runs__run_id__snapshots_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -18153,7 +18153,7 @@ export interface operations {
       };
     };
   };
-  trace_admin_riskcenter_runs__run_id__trace_get: {
+  trace_admin_platform_runs__run_id__trace_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -18186,7 +18186,7 @@ export interface operations {
       };
     };
   };
-  list_schedules_admin_riskcenter_schedules_get: {
+  list_schedules_admin_platform_schedules_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -18220,7 +18220,7 @@ export interface operations {
       };
     };
   };
-  create_admin_riskcenter_schedules_post: {
+  create_admin_platform_schedules_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -18255,7 +18255,7 @@ export interface operations {
       };
     };
   };
-  get_admin_riskcenter_schedules__schedule_id__get: {
+  get_admin_platform_schedules__schedule_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -18288,7 +18288,7 @@ export interface operations {
       };
     };
   };
-  update_admin_riskcenter_schedules__schedule_id__patch: {
+  update_admin_platform_schedules__schedule_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -18325,7 +18325,7 @@ export interface operations {
       };
     };
   };
-  pause_admin_riskcenter_schedules__schedule_id__pause_post: {
+  pause_admin_platform_schedules__schedule_id__pause_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -18358,7 +18358,7 @@ export interface operations {
       };
     };
   };
-  resume_admin_riskcenter_schedules__schedule_id__resume_post: {
+  resume_admin_platform_schedules__schedule_id__resume_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -18391,7 +18391,7 @@ export interface operations {
       };
     };
   };
-  trigger_admin_riskcenter_schedules__schedule_id__trigger_post: {
+  trigger_admin_platform_schedules__schedule_id__trigger_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -18428,7 +18428,7 @@ export interface operations {
       };
     };
   };
-  history_admin_riskcenter_schedules__schedule_id__triggers_get: {
+  history_admin_platform_schedules__schedule_id__triggers_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -18464,7 +18464,7 @@ export interface operations {
       };
     };
   };
-  report_admin_riskcenter_schedules__schedule_id__triggers__trigger_id__report_get: {
+  report_admin_platform_schedules__schedule_id__triggers__trigger_id__report_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -18496,7 +18496,7 @@ export interface operations {
       };
     };
   };
-  artifact_admin_riskcenter_schedules__schedule_id__triggers__trigger_id__reports__report_id__get: {
+  artifact_admin_platform_schedules__schedule_id__triggers__trigger_id__reports__report_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -18529,7 +18529,7 @@ export interface operations {
       };
     };
   };
-  preview_admin_riskcenter_schedules_preview_post: {
+  preview_admin_platform_schedules_preview_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -18564,7 +18564,7 @@ export interface operations {
       };
     };
   };
-  events_admin_riskcenter_security_events_get: {
+  events_admin_platform_security_events_get: {
     parameters: {
       query?: {
         action?: string | null;
@@ -18603,7 +18603,7 @@ export interface operations {
       };
     };
   };
-  policy_admin_riskcenter_security_policy_get: {
+  policy_admin_platform_security_policy_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -18623,7 +18623,7 @@ export interface operations {
       };
     };
   };
-  update_policy_admin_riskcenter_security_policy_put: {
+  update_policy_admin_platform_security_policy_put: {
     parameters: {
       query?: never;
       header?: never;
@@ -18656,7 +18656,7 @@ export interface operations {
       };
     };
   };
-  skills_admin_riskcenter_skills_get: {
+  skills_admin_platform_skills_get: {
     parameters: {
       query?: {
         include_deleted?: boolean;
@@ -18691,7 +18691,7 @@ export interface operations {
       };
     };
   };
-  create_skill_admin_riskcenter_skills_post: {
+  create_skill_admin_platform_skills_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -18726,7 +18726,7 @@ export interface operations {
       };
     };
   };
-  skill_admin_riskcenter_skills__asset_id__get: {
+  skill_admin_platform_skills__asset_id__get: {
     parameters: {
       query?: {
         metadata_only?: boolean;
@@ -18761,7 +18761,7 @@ export interface operations {
       };
     };
   };
-  delete_asset_admin_riskcenter_skills__asset_id__delete: {
+  delete_asset_admin_platform_skills__asset_id__delete: {
     parameters: {
       query?: never;
       header?: never;
@@ -18798,7 +18798,7 @@ export interface operations {
       };
     };
   };
-  update_skill_asset_admin_riskcenter_skills__asset_id__patch: {
+  update_skill_asset_admin_platform_skills__asset_id__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -18835,7 +18835,7 @@ export interface operations {
       };
     };
   };
-  revise_skill_admin_riskcenter_skills__asset_id__revisions_post: {
+  revise_skill_admin_platform_skills__asset_id__revisions_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -18872,7 +18872,7 @@ export interface operations {
       };
     };
   };
-  skills_version_options_admin_riskcenter_skills__asset_id__version_options_get: {
+  skills_version_options_admin_platform_skills__asset_id__version_options_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -18908,7 +18908,7 @@ export interface operations {
       };
     };
   };
-  skill_versions_admin_riskcenter_skills__asset_id__versions_get: {
+  skill_versions_admin_platform_skills__asset_id__versions_get: {
     parameters: {
       query?: never;
       header?: never;
@@ -18941,7 +18941,7 @@ export interface operations {
       };
     };
   };
-  skills_version_detail_admin_riskcenter_skills__asset_id__versions__revision__get: {
+  skills_version_detail_admin_platform_skills__asset_id__versions__revision__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -18975,7 +18975,7 @@ export interface operations {
       };
     };
   };
-  components_admin_riskcenter_system_components_get: {
+  components_admin_platform_system_components_get: {
     parameters: {
       query?: {
         include_async_roles?: boolean;
@@ -19006,7 +19006,7 @@ export interface operations {
       };
     };
   };
-  initialize_agent_persistence_admin_riskcenter_system_components_agent_persistence_initialize_post: {
+  initialize_agent_persistence_admin_platform_system_components_agent_persistence_initialize_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -19026,7 +19026,7 @@ export interface operations {
       };
     };
   };
-  directory_admin_riskcenter_workflow_triggers_get: {
+  directory_admin_platform_workflow_triggers_get: {
     parameters: {
       query: {
         kind: "HTTP" | "WEBSOCKET";
@@ -19059,7 +19059,7 @@ export interface operations {
       };
     };
   };
-  create_admin_riskcenter_workflow_triggers_post: {
+  create_admin_platform_workflow_triggers_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -19092,7 +19092,7 @@ export interface operations {
       };
     };
   };
-  detail_admin_riskcenter_workflow_triggers__uid__get: {
+  detail_admin_platform_workflow_triggers__uid__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -19123,7 +19123,7 @@ export interface operations {
       };
     };
   };
-  update_admin_riskcenter_workflow_triggers__uid__patch: {
+  update_admin_platform_workflow_triggers__uid__patch: {
     parameters: {
       query?: never;
       header?: never;
@@ -19158,7 +19158,7 @@ export interface operations {
       };
     };
   };
-  history_admin_riskcenter_workflow_triggers__uid__runs_get: {
+  history_admin_platform_workflow_triggers__uid__runs_get: {
     parameters: {
       query?: {
         limit?: number;
@@ -19238,7 +19238,7 @@ export interface operations {
       };
     };
   };
-  evaluations_rpc_api_riskcenter_evaluations_get: {
+  evaluations_rpc_api_platform_evaluations_get: {
     parameters: {
       query?: {
         business_id?: string | null;
@@ -19274,7 +19274,7 @@ export interface operations {
       };
     };
   };
-  evaluation_rpc_api_riskcenter_evaluations__run_id__get: {
+  evaluation_rpc_api_platform_evaluations__run_id__get: {
     parameters: {
       query?: never;
       header?: never;
@@ -19305,7 +19305,7 @@ export interface operations {
       };
     };
   };
-  evaluate_rpc_api_riskcenter_policies__policy_id__evaluations_post: {
+  evaluate_rpc_api_platform_policies__policy_id__evaluations_post: {
     parameters: {
       query?: never;
       header?: never;
@@ -19340,7 +19340,7 @@ export interface operations {
       };
     };
   };
-  invoke_rpc_api_riskcenter_workflow_triggers__uid__invoke_post: {
+  invoke_rpc_api_platform_workflow_triggers__uid__invoke_post: {
     parameters: {
       query?: never;
       header?: never;

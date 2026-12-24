@@ -1,4 +1,4 @@
-# 示例为现有风控 Deployment 的 strategic merge patch，镜像标签由发布流水线更新。
+# 示例为现有决策 Deployment 的 strategic merge patch，镜像标签由发布流水线更新。
 # 容器名必须与目标清单一致。由 HPA 管理副本数时，从此示例移除 replicas。
 apiVersion: apps/v1
 kind: Deployment

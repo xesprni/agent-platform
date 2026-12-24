@@ -15,7 +15,7 @@
 
 ## 账户入口与参数
 
-`/admin/riskcenter/accounts` 只列同租户人工账号，详情访问service或其他租户统一404；目录支持search、enabled、is_admin、mfa_enabled及有界limit/offset，items和total同谓词。默认25、最大100、offset最大100000；账号和MFA摘要批量投影，不逐账号查询角色。`/admin/riskcenter/roles`、`/admin/riskcenter/permissions` 及 `PUT /admin/riskcenter/accounts/:id/roles` 已关闭。
+`/admin/platform/accounts` 只列同租户人工账号，详情访问service或其他租户统一404；目录支持search、enabled、is_admin、mfa_enabled及有界limit/offset，items和total同谓词。默认25、最大100、offset最大100000；账号和MFA摘要批量投影，不逐账号查询角色。`/admin/platform/roles`、`/admin/platform/permissions` 及 `PUT /admin/platform/accounts/:id/roles` 已关闭。
 
 `CreateAccount` 输入username、display_name、is_admin（默认false）和operation_id，返回待激活账号与一次激活凭证，无长期公共初始密码。旧role_ids作为未知正文拒绝，不静默转换成管理员。`UpdateAccount` 输入display_name、expected_revision和可省略的is_admin；显式null无效。只有实际类型变化禁止本人操作，同类型重传或仅改显示名不撤销认证。类型变化使用稳定审计码 `security.account.type_changed`，记录前后布尔类型；纯资料更新仍为 `security.account.updated`。
 

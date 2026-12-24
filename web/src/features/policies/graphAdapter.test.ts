@@ -10,19 +10,19 @@ it("业务图通过编辑器往返后保留规则引用、质量与绑定", () =
   const graph: PolicyBundle["graph"] = {
     nodes: [
       {
-        id: "risk",
+        id: "review",
         kind: "ruleset",
-        config: { rule_ref: "risk.json", quality: { required: true } },
+        config: { rule_ref: "review.json", quality: { required: true } },
         bindings: { amount: "request.amount" },
       },
       {
         id: "result",
         kind: "output",
         config: {},
-        bindings: { decision: "nodes.risk.decision" },
+        bindings: { decision: "nodes.review.decision" },
       },
     ],
-    edges: [{ source: "risk", target: "result" }],
+    edges: [{ source: "review", target: "result" }],
   };
   expect(fromEditorGraph(toEditorGraph(graph))).toEqual(graph);
 });
@@ -332,7 +332,7 @@ it("分支与汇合往返保留版本、出口和逐路径映射", async () => {
   const view = toEditorGraph(graph);
   expect(
     view.edges.find((edge) => edge.id.startsWith("case:"))?.name,
-  ).toContain("风险条件命中");
+  ).toContain("分支条件命中");
   expect(fromEditorGraph(view)).toEqual(graph);
   expect(fromEditorGraph(view, graph)).toEqual(graph);
 });
@@ -340,21 +340,21 @@ it("相同端点的两个出口只删除选中出口，保留另一条及其汇�
   const { branchBundle } = await import("./branching.test-support");
   const graph = branchBundle().graph;
   graph.edges = graph.edges.map((edge) =>
-    edge.source === "risk_branch" ? { ...edge, target: "result_merge" } : edge,
+    edge.source === "eligibility_branch" ? { ...edge, target: "result_merge" } : edge,
   );
   const view = toEditorGraph(graph);
   const edited = fromEditorGraph(
     {
       ...view,
       edges: view.edges.filter(
-        (edge) => !edge.id.startsWith("case:risk_branch:blocked:"),
+        (edge) => !edge.id.startsWith("case:eligibility_branch:blocked:"),
       ),
     },
     graph,
   );
-  expect(edited.edges.filter((edge) => edge.source === "risk_branch")).toEqual([
+  expect(edited.edges.filter((edge) => edge.source === "eligibility_branch")).toEqual([
     {
-      source: "risk_branch",
+      source: "eligibility_branch",
       source_case: "continue",
       target: "result_merge",
     },
@@ -393,7 +393,7 @@ it("JDM复制的随机ID和边转为合法节点，区域内部配对和字段�
   const graph = branchBundle().graph;
   const view = toEditorGraph(graph);
   const selection = new Set([
-    "risk_branch",
+    "eligibility_branch",
     "reject",
     "signals",
     "normal_result",
@@ -437,7 +437,7 @@ it("JDM复制的随机ID和边转为合法节点，区域内部配对和字段�
   expect(
     edited.nodes.find((node) => node.id === "result_merge")?.config.merge
       ?.branch_ref,
-  ).toBe("risk_branch");
+  ).toBe("eligibility_branch");
   expect(edited.nodes.some((node) => node.id.startsWith("123"))).toBe(false);
 });
 it("不允许从分支节点拖出无出口身份的新控制边", async () => {
@@ -450,7 +450,7 @@ it("不允许从分支节点拖出无出口身份的新控制边", async () => {
         ...view,
         edges: [
           ...view.edges,
-          { id: "new", sourceId: "risk_branch", targetId: "output" },
+          { id: "new", sourceId: "eligibility_branch", targetId: "output" },
         ],
       },
       graph,
@@ -461,12 +461,12 @@ it("条件出口初始布局预留名称空间并显示命名连线", async () =
   const { branchBundle } = await import("./branching.test-support");
   const graph = branchBundle().graph;
   const view = toEditorGraph(graph);
-  const branch = view.nodes.find((node) => node.id === "risk_branch");
+  const branch = view.nodes.find((node) => node.id === "eligibility_branch");
   const reject = view.nodes.find((node) => node.id === "reject");
   expect((reject?.position.x ?? 0) - (branch?.position.x ?? 0)).toBe(380);
   expect(
-    view.edges.find((edge) => edge.id === "case:risk_branch:blocked:reject"),
-  ).toMatchObject({ name: "1. 风险条件命中", type: "default" });
+    view.edges.find((edge) => edge.id === "case:eligibility_branch:blocked:reject"),
+  ).toMatchObject({ name: "1. 分支条件命中", type: "default" });
 });
 
 it("坐标拖动不触发领域转换，复制后的配置与边变化仍可识别", () => {

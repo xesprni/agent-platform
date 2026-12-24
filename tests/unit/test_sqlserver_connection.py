@@ -37,7 +37,7 @@ def test_sqlserver_connection_configuration_is_strict_and_read_only() -> None:
     command = CreateConnectionCommand(
         name="SQL Server",
         kind="sqlserver",
-        config={"host": "sqlserver.example.invalid", "database": "risk"},
+        config={"host": "sqlserver.example.invalid", "database": "review"},
         credential={"username": "reader", "password": "secret"},
     )
     assert command.kind == "sqlserver"
@@ -52,7 +52,7 @@ def test_sqlserver_connection_configuration_is_strict_and_read_only() -> None:
         CreateConnectionCommand(
             name="bad-host",
             kind="sqlserver",
-            config={"host": "sqlserver.example.invalid;DROP DATABASE risk"},
+            config={"host": "sqlserver.example.invalid;DROP DATABASE review"},
             credential={"username": "reader", "password": "secret"},
         )
     with pytest.raises(ValidationError):

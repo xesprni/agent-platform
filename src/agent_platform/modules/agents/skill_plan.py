@@ -92,7 +92,7 @@ class SkillPresentationPlan:
                 name = cls._frontmatter_name(content)
             else:
                 name = f"skill-{identifier}"
-                content = f"---\nname: {name}\ndescription: 受管理的风控分析技能\n---\n{content}"
+                content = f"---\nname: {name}\ndescription: 受管理的数据分析技能\n---\n{content}"
             if not cls._safe_name(name):
                 raise DomainError(
                     "AGENT_SKILL_INVALID", "Skill name 必须为安全的小写名称并符合 SDK 规范"

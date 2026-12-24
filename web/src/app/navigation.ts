@@ -40,16 +40,16 @@ export const navigation: NavigationGroup[] = [
   {
     title: "工作空间",
     items: [
-      { path: "/agents", title: "Chat 聊天", icon: MessageSquare },
-      { path: "/agents/manage", title: "Agent管理", icon: Bot },
+      { path: "/agents", title: "Agent 对话", icon: MessageSquare },
+      { path: "/agents/manage", title: "Agent 管理", icon: Bot },
       { path: "/agent-cli", title: "Agent CLI 接入", icon: Terminal, permission: "connections.manage" },
     ],
   },
   {
-    title: "Workflow管理",
+    title: "工作流管理",
     items: [
-      { path: "/policies", title: "workflow 列表", icon: GitBranch },
-      { path: "/runs", title: "运行与Trace", icon: Activity },
+      { path: "/policies", title: "工作流列表", icon: GitBranch },
+      { path: "/runs", title: "运行与追踪", icon: Activity },
     ],
   },
   {
@@ -155,6 +155,7 @@ export function navigationMatches(path: string, pathname: string): boolean {
 
 /** 使用段边界匹配，详情路由仍显示所属模块名称。 */
 export function navigationTitle(pathname: string): string {
+  if (pathname === "/about") return "关于平台";
   return (
     navigation
       .flatMap((group) => group.items)

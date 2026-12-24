@@ -94,7 +94,7 @@ def example_inputs(*, matched: bool = True, needs_review: bool = False) -> JsonO
 
 
 @pytest.mark.parametrize("matched", [True, False])
-async def test_shipped_risk_branch_proves_source_call_count(matched: bool) -> None:
+async def test_shipped_eligibility_branch_proves_source_call_count(matched: bool) -> None:
     plan = PolicyCompiler().compile_snapshot(example_bundle())
     signals, snapshots = ExampleSignals(), ExampleSnapshots()
     result = await PolicyRunner(ConnectorRegistry({"http": signals})).evaluate(
@@ -102,7 +102,7 @@ async def test_shipped_risk_branch_proves_source_call_count(matched: bool) -> No
     )
     assert signals.calls == (0 if matched else 1)
     assert result.result == (
-        {"decision": "REJECT", "reason": "RISK_SIGNAL"}
+        {"decision": "REJECT", "reason": "REVIEW_SIGNAL"}
         if matched
         else {"decision": "REVIEW", "reason": "FOLLOW_UP"}
     )
@@ -116,8 +116,8 @@ async def test_shipped_risk_branch_proves_source_call_count(matched: bool) -> No
 @pytest.mark.parametrize(
     ("matched", "needs_review", "expected", "source_calls"),
     [
-        (True, True, {"decision": "REJECT", "reason": "RISK_SIGNAL"}, 0),
-        (True, False, {"decision": "REJECT", "reason": "RISK_SIGNAL"}, 0),
+        (True, True, {"decision": "REJECT", "reason": "REVIEW_SIGNAL"}, 0),
+        (True, False, {"decision": "REJECT", "reason": "REVIEW_SIGNAL"}, 0),
         (False, True, {"decision": "REVIEW", "reason": "MANUAL_REVIEW"}, 0),
         (False, False, {"decision": "REVIEW", "reason": "FOLLOW_UP"}, 1),
     ],
@@ -141,7 +141,7 @@ async def test_shipped_nested_branch_selects_only_active_path(
 async def test_first_matching_case_never_evaluates_later_condition(later_condition: str) -> None:
     """第二条件同时为真或非布尔，首条命中后都不执行，出口顺序不靠任务速度。"""
     bundle = PolicyCompiler().compile_snapshot(example_bundle()).bundle
-    branch = next(node for node in bundle.graph.nodes if node.id == "risk_branch")
+    branch = next(node for node in bundle.graph.nodes if node.id == "eligibility_branch")
     merge = next(node for node in bundle.graph.nodes if node.id == "result_merge")
     assert branch.config.branch is not None and merge.config.merge is not None
     branch.config.branch.cases.append(
@@ -172,7 +172,7 @@ async def test_first_matching_case_never_evaluates_later_condition(later_conditi
     ).evaluate(
         PolicyCompiler().compile(bundle), example_inputs(), example_context(), ExampleSnapshots()
     )
-    assert outcome.result == {"decision": "REJECT", "reason": "RISK_SIGNAL"}
+    assert outcome.result == {"decision": "REJECT", "reason": "REVIEW_SIGNAL"}
     assert signals.calls == 0
     assert (
         next(row for row in outcome.trace if row["node_id"] == "later_reject")["status"]
@@ -204,7 +204,7 @@ async def test_changed_replay_path_reports_missing_evidence_without_query() -> N
         plan, example_inputs(), context, snapshots
     )
     changed = plan.bundle
-    branch = next(node for node in changed.graph.nodes if node.id == "risk_branch")
+    branch = next(node for node in changed.graph.nodes if node.id == "eligibility_branch")
     assert branch.config.branch is not None
     branch.config.branch.cases[0].condition = "false"
     with pytest.raises(EvaluationError) as caught:

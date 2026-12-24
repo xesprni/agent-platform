@@ -19,7 +19,7 @@ from agent_platform.modules.schedules.schemas import (
 )
 from agent_platform.modules.schedules.service import ScheduleService
 
-router = APIRouter(prefix="/admin/riskcenter/schedules", tags=["定时任务"])
+router = APIRouter(prefix="/admin/platform/schedules", tags=["定时任务"])
 
 
 @router.post("/preview")

@@ -19,7 +19,7 @@ from agent_platform.modules.identity.access_schemas import (
 from agent_platform.modules.identity.account_reader import AccountQuery, AccountReader
 from agent_platform.modules.identity.account_service import AccountService
 
-router = APIRouter(prefix="/admin/riskcenter/accounts", tags=["账户"])
+router = APIRouter(prefix="/admin/platform/accounts", tags=["账户"])
 
 
 @router.get("", response_model=AccountPage)

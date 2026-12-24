@@ -93,7 +93,7 @@ it("展示来源、报告与草稿链接，不读取服务身份的通用运行"
   expect(
     screen.getByRole("link", { name: "查看草稿 draft-a" }),
   ).toHaveAttribute("href", "/policies/policy-a?change=draft-a");
-  expect(paths).toContain("/admin/riskcenter/schedules/schedule-a/triggers/trigger-a/report");
+  expect(paths).toContain("/admin/platform/schedules/schedule-a/triggers/trigger-a/report");
   expect(
     paths.some(
       (path) => path.includes("/runs/") || path.includes("/agent-runs/"),

@@ -407,7 +407,7 @@ it("测试默认连接后按实际可用工具筛选和查看参数，失败时�
     requests
       .filter((request) => request.method === "POST")
       .map((request) => request.path),
-  ).toEqual(Array(2).fill("/admin/riskcenter/mcp-connections/default/test"));
+  ).toEqual(Array(2).fill("/admin/platform/mcp-connections/default/test"));
 });
 it("探测进行中禁止重复请求，返回空交集时保留连接成功状态", async () => {
   identity.permissions.push("data.read");
@@ -474,8 +474,8 @@ it("按 MCP 独立探测，默认连接超时不影响自定义连接的工具�
   expect(
     requests.filter((r) => r.method === "POST").map((r) => r.path),
   ).toEqual([
-    "/admin/riskcenter/mcp-connections/asset/test",
-    "/admin/riskcenter/mcp-connections/default/test",
+    "/admin/platform/mcp-connections/asset/test",
+    "/admin/platform/mcp-connections/default/test",
   ]);
 });
 it.each([
@@ -690,7 +690,7 @@ it("在途资源创建确认离开后，旧完成不抢路由也不重读旧对�
   await act(async () => delayed?.(Response.json(asset)));
   expect(router.state.location.pathname).toBe("/skills");
   expect(
-    requests.some((entry) => entry.path === "/admin/riskcenter/skills/asset"),
+    requests.some((entry) => entry.path === "/admin/platform/skills/asset"),
   ).toBe(false);
 });
 it("权限不足的编辑深链不读取正文", () => {
@@ -814,8 +814,8 @@ it.each(["model-connections", "mcp-connections"] as const)(
         .filter((entry) => entry.method === "POST")
         .map((entry) => entry.path),
     ).toEqual([
-      `/admin/riskcenter/${kind}/asset/test`,
-      `/admin/riskcenter/${kind}/asset/test`,
+      `/admin/platform/${kind}/asset/test`,
+      `/admin/platform/${kind}/asset/test`,
     ]);
   },
 );
@@ -1040,7 +1040,7 @@ it.each(["model-connections", "mcp-connections", "skills"] as const)(
     );
     expect(deletionWrites).toEqual([
       {
-        path: `/admin/riskcenter/${kind}/asset`,
+        path: `/admin/platform/${kind}/asset`,
         body: { expected_revision: 4, reason: "已核实不再使用" },
       },
     ]);

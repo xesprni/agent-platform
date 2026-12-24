@@ -77,7 +77,7 @@ it("按账号模式添加固定连接和预算，移除保留其他用途权限�
   );
   expect(screen.queryByLabelText("Doris 数据库")).not.toBeInTheDocument();
   expect(paths).toContain(
-    "/admin/riskcenter/agent-resources/database?offset=0&limit=25&connection_id=mysql&revision=4",
+    "/admin/platform/agent-resources/database?offset=0&limit=25&connection_id=mysql&revision=4",
   );
   fireEvent.change(screen.getByLabelText("数据库返回行数上限（行）"), {
     target: { value: "25" },

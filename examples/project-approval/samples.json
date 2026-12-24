@@ -1,0 +1,2962 @@
+[
+  {
+    "id": "normal",
+    "inputs": {
+      "business_no": "PR-DEMO-normal",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-normal"
+    },
+    "expected_result": {
+      "decision": "PASS",
+      "review_score": 0,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-normal",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "E01",
+    "inputs": {
+      "business_no": "PR-DEMO-E01",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": true,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-E01"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "E01",
+          "decision": "REJECT",
+          "score": 100,
+          "reason": "项目命中暂停合作名单"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-E01",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "E02",
+    "inputs": {
+      "business_no": "PR-DEMO-E02",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "FROZEN",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-E02"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "E02",
+          "decision": "REJECT",
+          "score": 100,
+          "reason": "项目不可申请"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-E02",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "E03",
+    "inputs": {
+      "business_no": "PR-DEMO-E03",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "PENDING",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-E03"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "E03",
+          "decision": "REJECT",
+          "score": 100,
+          "reason": "立项审批未通过"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-E03",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "E04",
+    "inputs": {
+      "business_no": "PR-DEMO-E04",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": false,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-E04"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "E04",
+          "decision": "REJECT",
+          "score": 100,
+          "reason": "负责人信息不一致"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-E04",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "E05",
+    "inputs": {
+      "business_no": "PR-DEMO-E05",
+      "currency": "CNY",
+      "amount_cents": 10000001,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 3000000,
+      "business_id": "PR-VALIDATION-E05"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "E05",
+          "decision": "REJECT",
+          "score": 100,
+          "reason": "超过演示单笔10万元限额"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "M01",
+          "decision": "REVIEW",
+          "score": 50,
+          "reason": "单笔申请不少于5万元"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-E05",
+      "total_24h_cents": 10000001
+    }
+  },
+  {
+    "id": "E06",
+    "inputs": {
+      "business_no": "PR-DEMO-E06",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 99999,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-E06"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "E06",
+          "decision": "REJECT",
+          "score": 100,
+          "reason": "申请金额超过可用预算"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-E06",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "E07",
+    "inputs": {
+      "business_no": "PR-DEMO-E07",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 301,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-E07"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 60,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "E07",
+          "decision": "REVIEW",
+          "score": 60,
+          "reason": "审批资料超过5分钟需刷新核验"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-E07",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "A01",
+    "inputs": {
+      "business_no": "PR-DEMO-A01",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 23,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": true,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-A01"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 80,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "A01",
+          "decision": "REJECT",
+          "score": 80,
+          "reason": "变更范围不足24小时且使用新供应商"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-A01",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "A02",
+    "inputs": {
+      "business_no": "PR-DEMO-A02",
+      "currency": "CNY",
+      "amount_cents": 500000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 1,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-A02"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 55,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "A02",
+          "decision": "REVIEW",
+          "score": 55,
+          "reason": "指派负责人不足2小时且申请不少于5000元"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-A02",
+      "total_24h_cents": 500000
+    }
+  },
+  {
+    "id": "A03",
+    "inputs": {
+      "business_no": "PR-DEMO-A03",
+      "currency": "CNY",
+      "amount_cents": 500000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 6,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-A03"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 45,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "A03",
+          "decision": "REVIEW",
+          "score": 45,
+          "reason": "立项不足7天且申请不少于5000元"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-A03",
+      "total_24h_cents": 500000
+    }
+  },
+  {
+    "id": "A04",
+    "inputs": {
+      "business_no": "PR-DEMO-A04",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 5,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-A04"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 40,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "A04",
+          "decision": "REVIEW",
+          "score": 40,
+          "reason": "24小时申请退回不少于5次"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-A04",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "D01",
+    "inputs": {
+      "business_no": "PR-DEMO-D01",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": true,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-D01"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "D01",
+          "decision": "REJECT",
+          "score": 100,
+          "reason": "供应商命中暂停合作名单"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-D01",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "D02",
+    "inputs": {
+      "business_no": "PR-DEMO-D02",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": true,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 900,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-D02"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 85,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "D02",
+          "decision": "REJECT",
+          "score": 85,
+          "reason": "新供应商且积压任务数不少于900项"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-D02",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "D03",
+    "inputs": {
+      "business_no": "PR-DEMO-D03",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": true,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": true,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-D03"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 55,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "D03",
+          "decision": "REVIEW",
+          "score": 55,
+          "reason": "新供应商且存在交付延期"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-D03",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "D04",
+    "inputs": {
+      "business_no": "PR-DEMO-D04",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": true,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": true,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-D04"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 35,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "D04",
+          "decision": "REVIEW",
+          "score": 35,
+          "reason": "新供应商且IP需要外部审批"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-D04",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "V01",
+    "inputs": {
+      "business_no": "PR-DEMO-V01",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 5,
+      "requests_1h": 5,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-V01"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 80,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "V01",
+          "decision": "REJECT",
+          "score": 80,
+          "reason": "此前10分钟已申请不少于5次"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-V01",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "V02",
+    "inputs": {
+      "business_no": "PR-DEMO-V02",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 19900000,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-V02"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 80,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "V02",
+          "decision": "REJECT",
+          "score": 80,
+          "reason": "含本次24小时申请达到20万元"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-V02",
+      "total_24h_cents": 20000000
+    }
+  },
+  {
+    "id": "V03",
+    "inputs": {
+      "business_no": "PR-DEMO-V03",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 3,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-V03"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 45,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "V03",
+          "decision": "REVIEW",
+          "score": 45,
+          "reason": "此前1小时已申请不少于3次"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-V03",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "V04",
+    "inputs": {
+      "business_no": "PR-DEMO-V04",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 4,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-V04"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 45,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "V04",
+          "decision": "REVIEW",
+          "score": 45,
+          "reason": "供应商24小时关联不少于4个项目"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-V04",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "M01",
+    "inputs": {
+      "business_no": "PR-DEMO-M01",
+      "currency": "CNY",
+      "amount_cents": 5000000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-M01"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 50,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "M01",
+          "decision": "REVIEW",
+          "score": 50,
+          "reason": "单笔申请不少于5万元"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-M01",
+      "total_24h_cents": 5000000
+    }
+  },
+  {
+    "id": "M02",
+    "inputs": {
+      "business_no": "PR-DEMO-M02",
+      "currency": "CNY",
+      "amount_cents": 1000000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": true,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-M02"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 40,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "M02",
+          "decision": "REVIEW",
+          "score": 40,
+          "reason": "新团队且申请不少于1万元"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-M02",
+      "total_24h_cents": 1000000
+    }
+  },
+  {
+    "id": "M03",
+    "inputs": {
+      "business_no": "PR-DEMO-M03",
+      "currency": "CNY",
+      "amount_cents": 1000000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-M03"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 35,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "M03",
+          "decision": "REVIEW",
+          "score": 35,
+          "reason": "申请不少于5000元且达到历史均值5倍"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-M03",
+      "total_24h_cents": 1000000
+    }
+  },
+  {
+    "id": "M04",
+    "inputs": {
+      "business_no": "PR-DEMO-M04",
+      "currency": "CNY",
+      "amount_cents": 1000000,
+      "remaining_budget_cents": 1111111,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 300000,
+      "business_id": "PR-VALIDATION-M04"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 30,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "M04",
+          "decision": "REVIEW",
+          "score": 30,
+          "reason": "申请不少于1万元且占可用预算90%以上"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-M04",
+      "total_24h_cents": 1000000
+    }
+  },
+  {
+    "id": "C01",
+    "inputs": {
+      "business_no": "PR-DEMO-C01",
+      "currency": "CNY",
+      "amount_cents": 1000000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": true,
+      "is_new_team": true,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-C01"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "M02",
+          "decision": "REVIEW",
+          "score": 40,
+          "reason": "新团队且申请不少于1万元"
+        },
+        "compound": {
+          "rule_code": "C01",
+          "decision": "REJECT",
+          "score": 90,
+          "reason": "新供应商、新团队且申请不少于1万元"
+        }
+      },
+      "business_no": "PR-DEMO-C01",
+      "total_24h_cents": 1000000
+    }
+  },
+  {
+    "id": "C02",
+    "inputs": {
+      "business_no": "PR-DEMO-C02",
+      "currency": "CNY",
+      "amount_cents": 500000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 6,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 23,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-C02"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "A03",
+          "decision": "REVIEW",
+          "score": 45,
+          "reason": "立项不足7天且申请不少于5000元"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "C02",
+          "decision": "REVIEW",
+          "score": 60,
+          "reason": "新项目、新负责人且申请不少于5000元"
+        }
+      },
+      "business_no": "PR-DEMO-C02",
+      "total_24h_cents": 500000
+    }
+  },
+  {
+    "id": "C03",
+    "inputs": {
+      "business_no": "PR-DEMO-C03",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 3,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": true,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-C03"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 45,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "C03",
+          "decision": "REVIEW",
+          "score": 45,
+          "reason": "外包且24小时申请退回不少于3次"
+        }
+      },
+      "business_no": "PR-DEMO-C03",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "C04",
+    "inputs": {
+      "business_no": "PR-DEMO-C04",
+      "currency": "CNY",
+      "amount_cents": 1000000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 2,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 300000,
+      "business_id": "PR-VALIDATION-C04"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 40,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "C04",
+          "decision": "REVIEW",
+          "score": 40,
+          "reason": "此前1小时已申请不少于2次且本次不少于1万元"
+        }
+      },
+      "business_no": "PR-DEMO-C04",
+      "total_24h_cents": 1000000
+    }
+  },
+  {
+    "id": "multi_review",
+    "inputs": {
+      "business_no": "PR-DEMO-multi_review",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 5,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 4,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-multi_review"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 85,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "A04",
+          "decision": "REVIEW",
+          "score": 40,
+          "reason": "24小时申请退回不少于5次"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "V04",
+          "decision": "REVIEW",
+          "score": 45,
+          "reason": "供应商24小时关联不少于4个项目"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-multi_review",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "reject_over_review",
+    "inputs": {
+      "business_no": "PR-DEMO-reject_over_review",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": true,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 5,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-reject_over_review"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "E01",
+          "decision": "REJECT",
+          "score": 100,
+          "reason": "项目命中暂停合作名单"
+        },
+        "project": {
+          "rule_code": "A04",
+          "decision": "REVIEW",
+          "score": 40,
+          "reason": "24小时申请退回不少于5次"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-reject_over_review",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "first_match",
+    "inputs": {
+      "business_no": "PR-DEMO-first_match",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "FROZEN",
+      "approval_status": "VERIFIED",
+      "is_suspended": true,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-first_match"
+    },
+    "expected_result": {
+      "decision": "REJECT",
+      "review_score": 100,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "E01",
+          "decision": "REJECT",
+          "score": 100,
+          "reason": "项目命中暂停合作名单"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-first_match",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "freshness_boundary",
+    "inputs": {
+      "business_no": "PR-DEMO-freshness_boundary",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 300,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-freshness_boundary"
+    },
+    "expected_result": {
+      "decision": "PASS",
+      "review_score": 0,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-freshness_boundary",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "scope_boundary",
+    "inputs": {
+      "business_no": "PR-DEMO-scope_boundary",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 24,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": true,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-scope_boundary"
+    },
+    "expected_result": {
+      "decision": "PASS",
+      "review_score": 0,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-scope_boundary",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "owner_assignedary",
+    "inputs": {
+      "business_no": "PR-DEMO-owner_assignedary",
+      "currency": "CNY",
+      "amount_cents": 500000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 2,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-owner_assignedary"
+    },
+    "expected_result": {
+      "decision": "PASS",
+      "review_score": 0,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-owner_assignedary",
+      "total_24h_cents": 500000
+    }
+  },
+  {
+    "id": "project_boundary",
+    "inputs": {
+      "business_no": "PR-DEMO-project_boundary",
+      "currency": "CNY",
+      "amount_cents": 500000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 7,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-project_boundary"
+    },
+    "expected_result": {
+      "decision": "PASS",
+      "review_score": 0,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-project_boundary",
+      "total_24h_cents": 500000
+    }
+  },
+  {
+    "id": "daily_below_limit",
+    "inputs": {
+      "business_no": "PR-DEMO-daily_below_limit",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 19899999,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-daily_below_limit"
+    },
+    "expected_result": {
+      "decision": "PASS",
+      "review_score": 0,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-daily_below_limit",
+      "total_24h_cents": 19999999
+    }
+  },
+  {
+    "id": "single_limit_equal",
+    "inputs": {
+      "business_no": "PR-DEMO-single_limit_equal",
+      "currency": "CNY",
+      "amount_cents": 10000000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-single_limit_equal"
+    },
+    "expected_result": {
+      "decision": "REVIEW",
+      "review_score": 50,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "M01",
+          "decision": "REVIEW",
+          "score": 50,
+          "reason": "单笔申请不少于5万元"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-single_limit_equal",
+      "total_24h_cents": 10000000
+    }
+  },
+  {
+    "id": "no_history",
+    "inputs": {
+      "business_no": "PR-DEMO-no_history",
+      "currency": "CNY",
+      "amount_cents": 100000,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 0,
+      "business_id": "PR-VALIDATION-no_history"
+    },
+    "expected_result": {
+      "decision": "PASS",
+      "review_score": 0,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-no_history",
+      "total_24h_cents": 100000
+    }
+  },
+  {
+    "id": "almost_empty_budget",
+    "inputs": {
+      "business_no": "PR-DEMO-almost_empty_budget",
+      "currency": "CNY",
+      "amount_cents": 1000000,
+      "remaining_budget_cents": 1111112,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 300000,
+      "business_id": "PR-VALIDATION-almost_empty_budget"
+    },
+    "expected_result": {
+      "decision": "PASS",
+      "review_score": 0,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-almost_empty_budget",
+      "total_24h_cents": 1000000
+    }
+  },
+  {
+    "id": "minimum_amount",
+    "inputs": {
+      "business_no": "PR-DEMO-minimum_amount",
+      "currency": "CNY",
+      "amount_cents": 1,
+      "remaining_budget_cents": 20000000,
+      "project_status": "ACTIVE",
+      "approval_status": "VERIFIED",
+      "is_suspended": false,
+      "owner_matches": true,
+      "profile_age_seconds": 30,
+      "project_age_days": 180,
+      "scope_changed_hours": 720,
+      "owner_assigned_hours": 240,
+      "returns_24h": 0,
+      "is_new_supplier": false,
+      "is_new_team": false,
+      "supplier_suspended": false,
+      "is_delayed_supplier": false,
+      "is_outsourced": false,
+      "pending_tasks": 0,
+      "requests_10m": 0,
+      "requests_1h": 0,
+      "request_amount_24h_cents": 0,
+      "supplier_projects_24h": 1,
+      "average_request_30d_cents": 200000,
+      "business_id": "PR-VALIDATION-minimum_amount"
+    },
+    "expected_result": {
+      "decision": "PASS",
+      "review_score": 0,
+      "rule_sets": {
+        "eligibility": {
+          "rule_code": "ELIGIBILITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "基础准入未命中复核条件"
+        },
+        "project": {
+          "rule_code": "PROJECT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "项目状态未命中复核条件"
+        },
+        "supplier": {
+          "rule_code": "SUPPLIER_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "供应商未命中复核条件"
+        },
+        "velocity": {
+          "rule_code": "VELOCITY_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "申请频次未命中复核条件"
+        },
+        "amount": {
+          "rule_code": "AMOUNT_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "预算检查未命中复核条件"
+        },
+        "compound": {
+          "rule_code": "COMPOUND_PASS",
+          "decision": "PASS",
+          "score": 0,
+          "reason": "组合条件未命中复核条件"
+        }
+      },
+      "business_no": "PR-DEMO-minimum_amount",
+      "total_24h_cents": 1
+    }
+  }
+]

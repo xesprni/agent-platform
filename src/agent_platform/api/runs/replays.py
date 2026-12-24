@@ -12,7 +12,7 @@ from agent_platform.api.dependencies import (
 )
 from agent_platform.modules.runs.replay import ReplayCommand, ReplayService
 
-router = APIRouter(prefix="/admin/riskcenter/replays", tags=["快照回放"])
+router = APIRouter(prefix="/admin/platform/replays", tags=["快照回放"])
 
 
 @router.post("")

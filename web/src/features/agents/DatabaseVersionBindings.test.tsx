@@ -20,7 +20,7 @@ it("连接目录展示2/4，两连接添加后仍仅选择一次database.execute
     revision: 1,
     enabled: true,
     deleted: false,
-    default_database: "risk",
+    default_database: "review",
     can_execute: true,
   }));
   vi.stubGlobal(
@@ -54,7 +54,7 @@ it("连接目录展示2/4，两连接添加后仍仅选择一次database.execute
     ).toBeVisible();
     expect(
       await screen.findByText(
-        `Doris ${version} · 默认数据库：risk · 数据库账号权限`,
+        `Doris ${version} · 默认数据库：review · 数据库账号权限`,
       ),
     ).toBeVisible();
   }

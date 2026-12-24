@@ -63,7 +63,7 @@ async with database.sessions.begin() as session:
         UpsertRuleSetCommand(
             change_id=change_id,
             expected_revision=expected_revision,
-            rule_ref="risk_table",
+            rule_ref="review_table",
             content=jdm_document,
         ),
         actor,
@@ -88,7 +88,7 @@ async with database.sessions.begin() as session:
 
 ## 策略目录删除
 
-`DELETE /admin/riskcenter/policies/{id}` 要求 READ/EDIT、同租户和 `{expected_active_version,reason}`。
+`DELETE /admin/platform/policies/{id}` 要求 READ/EDIT、同租户和 `{expected_active_version,reason}`。
 `expected_active_version` 必须显式出现，尚未发布时传 null；它只对生效指针做 CAS，
 不证明所有草稿都未改变。原因限制5–2000字符。确认成功返回原策略投影及 `deleted_at`，
 不清空 active_version、不增加版本、不改候选/审核/发布/运行与固定快照。
@@ -113,8 +113,8 @@ RULE/SIMULATION/REPLAY/reprocess及计划最终接受均锁父策略。已成功
 
 ```json
 {
-  "name": "提现策略",
-  "scenario": "withdrawal",
+  "name": "申请策略",
+  "scenario": "approval",
   "check_requirements": {
     "fixed_samples_required": true,
     "historical_replay_required": true,
@@ -127,7 +127,7 @@ RULE/SIMULATION/REPLAY/reprocess及计划最终接受均锁父策略。已成功
 
 这只是 schema 示例，期望输出必须符合策略自身输出定义。新建策略时，每条固定样例的 `inputs.business_id` 必须满足模拟运行的编号要求，模拟时沿用该值才能匹配样例证据。历史配置保留原文，可通过已有的业务编号维护流程补齐。默认门禁仅要求编译，未运行的样例/历史回放始终显示 NOT_RUN。配置强制样例时至少有一条固定定义；最多50条样例和100个历史运行，整体配置受平台 JSON 大小限制。
 
-`POST /admin/riskcenter/changes/{id}/check` 接受 `expected_revision`、`fixed_sample_runs: {样例ID: 模拟run_id}` 与 `replay_run_ids: [回放run_id]`。先经 simulate 和 replays 接口生成真实证据，再提交引用；证据不是模型自报结果。`EvidenceChecker` 一次批量读本租户运行，验证 policy、candidate_change_id、candidate_revision 与 bundle_digest 完全匹配。提供证据还要求 data.read。保存或人工拒绝递增 revision，旧证据随之失效。
+`POST /admin/platform/changes/{id}/check` 接受 `expected_revision`、`fixed_sample_runs: {样例ID: 模拟run_id}` 与 `replay_run_ids: [回放run_id]`。先经 simulate 和 replays 接口生成真实证据，再提交引用；证据不是模型自报结果。`EvidenceChecker` 一次批量读本租户运行，验证 policy、candidate_change_id、candidate_revision 与 bundle_digest 完全匹配。提供证据还要求 data.read。保存或人工拒绝递增 revision，旧证据随之失效。
 
 固定样例要求 SIMULATION 成功、输入与定义完全匹配、结果与期望 JSON 完全匹配；执行成功但断言不符仍为 FAILED。回放要求来源样本唯一、执行成功、达到最低样本数与数据节点覆盖率；没有数据节点时数据覆盖为 NOT_APPLICABLE，不伪造取数。回放允许来源为已结束的 RULE 或 SIMULATION（沿用 ReplayService 契约），这些仍是历史执行证据，不能冒充已核实业务标签或收益指标。
 
@@ -135,7 +135,7 @@ Agent 调用 `rules.check` 时，证据引用不匹配或样例 ID 未定义会�
 
 报告绑定候选 revision、内容摘要、base_version、门禁配置摘要和证据引用。PASSED/FAILED/NOT_RUN/NOT_APPLICABLE 与 required 标记分别表达检查结果和是否必须通过；`passed` 仅由全部必需项计算。送审后不可重新 check 替换报告，需先保存新 revision。人工批准固定 Review 的 base_version、report_digest、decision=APPROVE；发布重新核对这些值。旧数据库审核记录缺少报告摘要时不再足以发布，必须保存新 revision 并重检/重审。
 
-`POST /admin/riskcenter/changes/{id}/reject {expected_revision, reason}` 仅 human + review，可拒绝 IN_REVIEW。服务保留旧 revision 的 REJECT 审核记录和原因，将候选递增 revision 回 DRAFT 并清空报告；不能把拒绝记录当批准。服务身份以及 Agent/MCP 工具均无批准/拒绝入口。
+`POST /admin/platform/changes/{id}/reject {expected_revision, reason}` 仅 human + review，可拒绝 IN_REVIEW。服务保留旧 revision 的 REJECT 审核记录和原因，将候选递增 revision 回 DRAFT 并清空报告；不能把拒绝记录当批准。服务身份以及 Agent/MCP 工具均无批准/拒绝入口。
 
 `Change.origin` 由可信入口派生：人工 HTTP 为 HUMAN_UI，Agent 对话/调试为 AGENT_CHAT，定时分析为 AGENT_SCHEDULE，对外 MCP 为 MCP_SERVICE，服务 HTTP 为 API_SERVICE。客户端没有设置此字段的业务参数。
 

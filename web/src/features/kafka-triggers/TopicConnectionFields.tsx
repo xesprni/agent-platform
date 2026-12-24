@@ -108,7 +108,7 @@ export function TopicConnectionFields({
             value={draft.topic}
             readOnly={Boolean(source)}
             maxLength={kafkaTriggerConstraints.topicMaxLength}
-            placeholder="例如 risk-events"
+            placeholder="例如 workflow-events"
             onChange={(event) =>
               onDraftChange({ ...draft, topic: event.target.value })
             }
@@ -123,7 +123,7 @@ export function TopicConnectionFields({
             value={value.consumerGroup}
             readOnly={Boolean(source)}
             maxLength={200}
-            placeholder="例如 risk-workflow-consumer"
+            placeholder="例如 workflow-consumer"
             onChange={(event) =>
               onChange({ ...value, consumerGroup: event.target.value })
             }

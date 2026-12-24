@@ -37,7 +37,7 @@ class ConditionInput {
         )
       )
         throw new Error(
-          '属于集合需要 JSON 数组，例如 ["withdrawal","deposit"]。',
+          '属于集合需要 JSON 数组，例如 ["approval","deposit"]。',
         );
     } else if (
       Array.isArray(value) ||

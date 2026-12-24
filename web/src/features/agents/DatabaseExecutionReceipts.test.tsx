@@ -70,8 +70,8 @@ it("按run发现执行编号后只GET核验，未知不提供重发且重读详�
   await open();
   await screen.findByText(/执行结果尚未确认，可能已经产生副作用/);
   expect(paths).toEqual([
-    "/admin/riskcenter/database-executions?run_id=run&offset=0&limit=25",
-    "/admin/riskcenter/database-executions/execution",
+    "/admin/platform/database-executions?run_id=run&offset=0&limit=25",
+    "/admin/platform/database-executions/execution",
   ]);
   expect(
     screen.queryByRole("button", { name: /重发|重新执行/ }),
@@ -315,9 +315,9 @@ it("内联目录自动分页，只有选择单项才读正文，关闭详情保�
   );
   expect(screen.getByText("第 2 页")).toBeInTheDocument();
   expect(paths).toEqual([
-    "/admin/riskcenter/database-executions?run_id=run&offset=0&limit=25",
-    "/admin/riskcenter/database-executions?run_id=run&offset=25&limit=25",
-    "/admin/riskcenter/database-executions/second",
+    "/admin/platform/database-executions?run_id=run&offset=0&limit=25",
+    "/admin/platform/database-executions?run_id=run&offset=25&limit=25",
+    "/admin/platform/database-executions/second",
   ]);
 });
 
@@ -402,10 +402,10 @@ it("失活清除详情选择并保留页码，返回后只读目录；详情Port
   expect(screen.getByText("第 2 页")).toBeInTheDocument();
   expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   expect(paths).toEqual([
-    "/admin/riskcenter/database-executions?run_id=run&offset=0&limit=25",
-    "/admin/riskcenter/database-executions?run_id=run&offset=25&limit=25",
-    "/admin/riskcenter/database-executions/execution",
-    "/admin/riskcenter/database-executions?run_id=run&offset=25&limit=25",
+    "/admin/platform/database-executions?run_id=run&offset=0&limit=25",
+    "/admin/platform/database-executions?run_id=run&offset=25&limit=25",
+    "/admin/platform/database-executions/execution",
+    "/admin/platform/database-executions?run_id=run&offset=25&limit=25",
   ]);
 });
 

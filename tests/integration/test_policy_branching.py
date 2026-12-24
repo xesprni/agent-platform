@@ -134,11 +134,11 @@ async def test_branch_canvas_http_roundtrip_and_stale_revision(core: Core) -> No
         headers={"Authorization": f"Bearer {token}"},
     ) as client:
         policy = await client.post(
-            "/admin/riskcenter/policies", json={"name": "分支持久化", "scenario": new_id()}
+            "/admin/platform/policies", json={"name": "分支持久化", "scenario": new_id()}
         )
         assert policy.status_code == 201
         created = await client.post(
-            f"/admin/riskcenter/policies/{policy.json()['id']}/changes", json={"bundle": empty_path_bundle()}
+            f"/admin/platform/policies/{policy.json()['id']}/changes", json={"bundle": empty_path_bundle()}
         )
         assert created.status_code == 201
         original = created.json()
@@ -147,14 +147,14 @@ async def test_branch_canvas_http_roundtrip_and_stale_revision(core: Core) -> No
         assert branch is not None
         branch.cases[0].label = "黑名单命中后返回"
         saved = await client.patch(
-            f"/admin/riskcenter/changes/{original['id']}",
+            f"/admin/platform/changes/{original['id']}",
             json={
                 "expected_revision": original["revision"],
                 "bundle": bundle.model_dump(mode="json"),
             },
         )
         assert saved.status_code == 200
-        reread = await client.get(f"/admin/riskcenter/changes/{original['id']}")
+        reread = await client.get(f"/admin/platform/changes/{original['id']}")
         assert reread.status_code == 200
         assert saved.json()["bundle"] == reread.json()["bundle"]
         assert reread.json()["revision"] == original["revision"] + 1
@@ -164,11 +164,11 @@ async def test_branch_canvas_http_roundtrip_and_stale_revision(core: Core) -> No
         assert persisted.graph.nodes[1].config.merge == bundle.graph.nodes[1].config.merge
         PolicyCompiler().compile(persisted)
         stale = await client.patch(
-            f"/admin/riskcenter/changes/{original['id']}",
+            f"/admin/platform/changes/{original['id']}",
             json={"expected_revision": original["revision"], "bundle": empty_path_bundle()},
         )
         assert stale.status_code == 409
-        assert (await client.get(f"/admin/riskcenter/changes/{original['id']}")).json()[
+        assert (await client.get(f"/admin/platform/changes/{original['id']}")).json()[
             "content_digest"
         ] == saved.json()["content_digest"]
 
@@ -318,7 +318,7 @@ async def publish_branch_policy(core: Core, source: SignalSource) -> BranchPolic
         await ListService(session).create_entry(
             listing.id,
             CreateListEntryCommand(
-                values={"merchant_id": "m1", "device_id": "blocked", "risk_level": 8}
+                values={"merchant_id": "m1", "device_id": "blocked", "priority_level": 8}
             ),
             actor,
         )

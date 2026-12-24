@@ -38,7 +38,7 @@
   "name": "订单风险触发器",
   "connection_id": "登记的Kafka连接ID",
   "connection_revision": 1,
-  "topic": "order-risk-events",
+  "topic": "order-workflow-events",
   "policy_id": "目标已发布策略ID",
   "initial_position": "LATEST",
   "enabled": true
@@ -51,9 +51,9 @@
 
 ## API、权限与恢复
 
-`/admin/riskcenter/kafka/triggers` 提供目录、创建、详情、PATCH、enabled 和 revisions；`/admin/riskcenter/kafka/subscriptions` 提供公开订阅查询和停用后的修订切换。读需要 read，变更需要 read + edit，创建/启用另需 execute。后台身份不包含审核、发布或身份管理权限。
+`/admin/platform/kafka/triggers` 提供目录、创建、详情、PATCH、enabled 和 revisions；`/admin/platform/kafka/subscriptions` 提供公开订阅查询和停用后的修订切换。读需要 read，变更需要 read + edit，创建/启用另需 execute。后台身份不包含审核、发布或身份管理权限。
 
-消息详情通过 `/admin/riskcenter/kafka/messages/{id}/routes` 分页查看各策略；尝试位于 `/routes/{route_id}/attempts`。恢复调用 `/routes/{route_id}/{retry,reprocess,replay}`，body 复用消息操作命令，要求 read + execute + data.read：
+消息详情通过 `/admin/platform/kafka/messages/{id}/routes` 分页查看各策略；尝试位于 `/routes/{route_id}/attempts`。恢复调用 `/routes/{route_id}/{retry,reprocess,replay}`，body 复用消息操作命令，要求 read + execute + data.read：
 
 - retry 只补该分支的首次接受，已接受时重读原 run。
 - reprocess 基于该分支正式终态运行，明确原版本/当前版，新建正式执行。
@@ -75,7 +75,7 @@
 
 平台持久化使用 SQLAlchemy ORM 和当前统一建表 SQL。不要在启动或请求中建表，不删除历史事实回退。验证使用隔离 MySQL/Kafka，`tests/integration/test_kafka_triggers.py` 覆盖接收前零误落表、并发启停、原子回滚、多策略独立恢复、固定起点、精确证据与权限；真实 broker 验证见 `test_external_adapters.py`，跳过不能算成功。精确命令和结果在 Trellis 任务 `research/backend-validation.md`。
 
-## 钱包提现订单输入
+## 历史订单输入
 
 策略的 Kafka 输入映射可用 `cashier_withdraw_v1_site` 固定钱包站点。来源修订声明 `CashierWithdrawOrderPO` 的字段类型，固定路径依次为 `request_id=/orderId`、`business_id=/orderId`、`subject_id=/userId`、`event_time=/createTime`，自定义 `data` 映射留空。接受前核对站点与 Java 正 Long 玩家 ID，跨站订单成为输入拒绝。支持带时区的 Instant、数值秒和创建时间缺失时的 `createTimeStamp` 毫秒值。
 

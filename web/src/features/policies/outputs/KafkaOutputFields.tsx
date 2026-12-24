@@ -35,7 +35,7 @@ export function KafkaOutputFields({ output, disabled, onChange }: Props) {
     <Disclosure title="Kafka 消息映射" deferMount>
       {environment && (
         <p>
-          此版本使用钱包提现 v1.0，消息环境为 <code>{environment}</code>。
+          此版本使用历史订单 v1.0，消息环境为 <code>{environment}</code>。
         </p>
       )}
       {environment && !disabled && (
