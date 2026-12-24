@@ -730,6 +730,7 @@ async def test_established_sse_rechecks_authentication(human_security, revoke_mo
     from agent_platform.modules.runs.models import Run, RunStatus
 
     database, settings, _, identity_id, _ = human_security
+    settings = settings.model_copy(update={"agent_stream_recheck_seconds": 1})
     grant = await enroll_test_account(
         database, settings,
         LoginCommand(username="person", password=PASSWORD, tenant_id=settings.bootstrap_tenant_id),
@@ -785,6 +786,8 @@ async def test_established_sse_rechecks_authentication(human_security, revoke_mo
                     request_key=new_id(),
                     input_digest="0" * 64,
                     profile_revision=1,
+                    # 父运行水位与同一事务写入的首帧保持一致，否则流不会发布该事件。
+                    event_sequence=1,
                 ),
                 AgentEvent(
                     run_id=run.id, sequence=1, type="message.delta", payload={"text": "first-frame"}

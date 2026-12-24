@@ -100,3 +100,16 @@ def test_platform_openapi_routes_only() -> None:
         path.startswith(("/admin/platform/", "/rpc-api/platform/", "/health/")) for path in paths
     )
     assert all("/risk/" not in path for path in paths)
+
+
+def test_audit_supplementary_unicode_fits_sqlserver() -> None:
+    """64 个码元的临界值、中间代理对和超限标识。"""
+    from starlette.requests import Request
+
+    from agent_platform.modules.audit.http_rejection import _rejection_resource
+    from agent_platform.modules.audit.models import AuditRecord
+
+    exact = "𠮷" * 32
+    assert AuditRecord(resource_id=exact).resource_id == exact
+    assert len(AuditRecord(resource_id=exact + "a").resource_id.encode("utf-16-le")) == 128
+    assert _rejection_resource(Request({"type": "http"}), "/" + exact) == "/" + "𠮷" * 31

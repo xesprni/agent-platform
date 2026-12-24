@@ -18,6 +18,14 @@ class AuditLimits:
     RESOURCE_ID_CHARS: Final = 64
     REJECTION_PATH_CHARS: Final = 160
 
+    @classmethod
+    def fits_resource(cls, value: str) -> bool:
+        """SQL Server 的 NVARCHAR 容量按 UTF-16 码元计，补充平面字符占两个。"""
+        return (
+            len(value) <= cls.RESOURCE_ID_CHARS
+            and len(value.encode("utf-16-le")) <= cls.RESOURCE_ID_CHARS * 2
+        )
+
 
 class AuditRecord(Base):
     """租户内可追踪的业务动作。"""
@@ -75,7 +83,7 @@ class AuditRecord(Base):
     @validates("resource_id")
     def bound_resource(self, key: str, value: str) -> str:
         """短标识原样保存。超长业务标识用完整摘要区分相同前缀，HTTP 已优先选择路由模板。"""
-        if len(value) <= AuditLimits.RESOURCE_ID_CHARS:
+        if AuditLimits.fits_resource(value):
             return value
         return sha256(value.encode()).hexdigest()
 

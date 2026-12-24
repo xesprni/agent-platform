@@ -58,7 +58,7 @@ beforeEach(() => {
               id: "two",
               profile_id: "p",
               profile_name: agent.name,
-              title: "提款分析",
+              title: "任务分析",
             },
           ],
           total: 2,

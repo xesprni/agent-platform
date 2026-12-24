@@ -59,7 +59,7 @@ export default defineConfig(({ mode }) => ({
       ],
     },
     proxy: Object.fromEntries(
-      ["/admin/platform", "/api/platform", "/rpc-api/platform"].map(
+      ["/admin/platform", "/rpc-api/platform"].map(
         (prefix) => [
           prefix,
           {

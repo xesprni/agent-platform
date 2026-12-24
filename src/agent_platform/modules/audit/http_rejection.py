@@ -35,12 +35,14 @@ async def record_acceptance_rollback(request: Request, application_uid: str) -> 
 
 def _rejection_resource(request: Request, path: str) -> str:
     """长路径优先用路由模板保留末尾动作。未匹配或模板仍过长时同样受索引长度约束。"""
-    if len(path) <= AuditLimits.RESOURCE_ID_CHARS:
+    if AuditLimits.fits_resource(path):
         return path
     route = getattr(request, "scope", {}).get("route")
     template = getattr(route, "path", None)
     resource = safe_request_path(template) if template else path
-    return resource[: AuditLimits.RESOURCE_ID_CHARS]
+    # 截断恰好落在代理对中间时丢弃最后的半个字符。
+    prefix = resource[: AuditLimits.RESOURCE_ID_CHARS].encode("utf-16-le")
+    return prefix[: AuditLimits.RESOURCE_ID_CHARS * 2].decode("utf-16-le", errors="ignore")
 
 
 async def record_http_rejection(

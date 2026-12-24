@@ -210,7 +210,7 @@ async def test_generic_requires_new_policy_id_without_changing_legacy_or_replay_
     assert loaded.business_id is None and loaded.inputs == {"original": True}
 
 
-async def test_http_latest_route_validation_and_sensitive_evidence_remain_separate(core) -> None:
+async def test_http_latest_route_validation_and_sensitive_evidence_remain_separate(core, monkeypatch) -> None:
     database, settings, actor = core
     policy, _ = await published(core)
     key_admin = await persisted_actor(
@@ -244,6 +244,12 @@ async def test_http_latest_route_validation_and_sensitive_evidence_remain_separa
         run_id = accepted.json()["id"]
         client.headers["Authorization"] = "Bearer " + str(read_key["api_key"])
         parameters = {"scenario": policy.scenario, "business_id": "Order-0007"}
+        # 管理台只接受人工会话。先验证服务身份被拒，再对真实人工会话收窄权限测试证据边界。
+        from agent_platform.modules.identity.schemas import HumanPermissions
+
+        assert (await client.get("/admin/platform/evaluations/latest", params=parameters)).status_code == 403
+        client.headers["Authorization"] = "Bearer " + str(key["api_key"])
+        monkeypatch.setattr(HumanPermissions, "STANDARD", frozenset({Permission.READ}))
         latest = await client.get("/admin/platform/evaluations/latest", params=parameters)
         assert latest.status_code == 200 and latest.json()["id"] == run_id
         history = await client.get("/admin/platform/evaluations", params=parameters)
