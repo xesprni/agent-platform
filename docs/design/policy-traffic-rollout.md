@@ -46,6 +46,6 @@ MySQL 的 `policy.active_version` 始终指向稳定版，`policy.rollout_public
 
 ## 部署与验证
 
-已有应用库先执行增量 SQL。待所有接受流量及管理发布的 API、Kafka 输入、计划和工具进程均升级后，再开始首轮灰度。回退到旧应用前先结束活动灰度，保留数据库列和历史记录。[增量 SQL](../../sql/alter_policy_traffic_rollout.sql)
+已有应用库按[启动迁移说明](../../sql/README.md)完成升级。待所有接受流量及管理发布的 API、Kafka 输入、计划和工具进程均升级后，再开始首轮灰度。回退到旧应用前先结束活动灰度，保留数据库列和历史记录。
 
 集成测试通过真实 MySQL 和 ASGI 入口验证同主体跨入口分桶、Kafka 映射、并发操作、终止后的幂等重取以及 Worker 继续执行原快照。前端测试覆盖百分比校验、只读权限和提交成功后只重读。[后端用例](../../tests/integration/test_policy_traffic_rollout.py) · [前端用例](../../web/src/features/policies/rollout/PolicyRolloutControl.test.tsx)

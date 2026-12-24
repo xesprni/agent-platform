@@ -1,13 +1,36 @@
-# Agent CLI 快速接入
+# Agent CLI 接入与受控更新
 
-## 在管理台创建 Agent
+## 接入、续登与切换
 
-1. 从 **工作空间 → Agent CLI 接入** 进入 `/agent-cli`。人工账号需要 `read` 和 `connections.manage`，创建草稿还需要 `edit`。服务身份不可操作。
-2. 选择已安装的预设并点击 **快速接入**。确认连接与 Agent 名称、模型 ID，填写该供应商独立的 API Key（仅限不含空格的可打印 ASCII）。模型 ID 最长 96 字符。默认模型只是建议值，需与实际账号权限一致。名称不要含秘密。
-3. 点击 **验证并保存**。平台用固定短消息请求模型回复 `OK`。通过后，在同一事务内加密保存租户连接并创建私有、未发布的 Agent 草稿。连接可供租户内其他获授权的 Agent 选用，私有可见性仅针对草稿。
-4. 从回执打开草稿，调试后按现有权限发布。已有 Agent 可在模型连接选择器中选择 CLI 和对应模型。使用只读工作区，关闭流式、重试、工具和技能，清空采样参数与结构化输出要求。CLI 不支持平台文件工具、交互登录、OAuth、宿主机项目和个人配置。
+1. 在管理台打开 **Agent CLI 接入**（`/agent-cli`）。人工账号需要 `read` 和 `connections.manage`，新建草稿还需要 `edit`。服务身份不可操作。选择已安装的预设，点击 **快速接入**。
+2. 确认连接与 Agent 名称、模型 ID 和认证方式。名称中不要填写秘密。模型 ID 最长 96 字符，建议值须与实际模型权限一致。**API Key** 仅接收该供应商独立的、不含空格的可打印 ASCII 密钥。点击 **验证并保存**。
+3. 对获准的镜像也可选择 **官方账号 · 设备码**。先确认自己正在受信的独占工作环境里启动 Codex，点击 **发起登录**。只在新窗口的官方授权页输入本次设备码，密码和 MFA 仅在官网填写。切勿替别人授权、分享代码、转发链接或粘贴回调。若有人引导你操作、账号策略不允许设备码或无法核对登录来源，请取消。
+4. 返回管理台，等待授权和固定短消息验证。仅当模型回复 `OK`，平台才会在同一事务内加密保存连接并创建本人私有的未发布 Agent 草稿。API Key 连接供租户内受权用户使用。官方账号仅授权本人可用，其他用户及无人值守服务不得借用该账号。
+5. 在已保存的连接上点击 **续登或切换**，可替换密钥、重新授权或切换认证方式。停用清除平台的当前密文，启用需要重新认证。成功换证后，旧 Agent 快照不能读取新凭据。重新保存草稿、发布，再新建或显式升级会话。平台不会撤销已发出的请求，需要全局撤销时还应在提供方操作。
+6. 从回执打开草稿，调试后按现有权限发布。已有 Agent 可在模型连接选择器中选择 CLI 和对应模型。使用只读工作区，关闭流式、重试、工具和技能，清空采样参数与结构化输出要求。推理不接收交互终端、宿主项目或个人配置。
 
-**验证并保存、验证连接、确认更新** 都会发送模型请求，可能计费。仅查看目录、重新检测和检查更新只在当前 API 节点离线验版。Worker 调用前会在自身节点复核。不同节点可能存在部署偏差。预设目录按进程合并并发请求，缓存一份不含身份或凭据的结果，默认 10 秒。重新检测可能在期限内复用目录。检查更新、验证连接和实际调用都重新验版。目录发现与单连接检查各有一个离线名额，验证及推理使用独立的业务并发额度。目录中出现异常时仅向本轮请求返回结果，不更新缓存或延长有效期，下一次请求可立即重试。
+登录中可关闭弹窗或按 Escape 取消。超时、授权失败或撤权后请重新发起。提交时断流先重新检测并核对修订，避免重复创建。**登录验证、验证并保存、验证连接、确认更新** 会发送模型请求，可能计费。浏览目录、重新检测与检查更新只在当前 API 节点离线验版。目录按进程合并请求，缓存不含身份或凭据的结果，默认 10 秒。异常不会延长缓存。检查更新、验证和实际调用均重新验版。不同节点的镜像可能不同。
+
+## 官方认证边界
+
+下表记录 2026-12-24 核对的 CLI 帮助、提供方文档与对应版本源码。版本用于识别协议，实际启用仍需逐镜像审批。不得采集个人已登录环境、共享订阅、导入现有文件或绕过工作区策略。
+
+| 预设与依据 | 平台支持 | 官方交互与限制 |
+| --- | --- | --- |
+| [Codex 0.180.0](https://developers.openai.com/codex/auth/) | API Key、本人设备码 | `codex login --device-auth` 需工作区允许设备码。官方另有浏览器本地回调和系统凭据库。平台只运行[设备码流程](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/login/src/device_code_auth.rs)，显式指定文件存储。令牌交换和 PKCE 由 CLI 完成，平台不开放回调入口 |
+| [Claude Code 2.1.357](https://code.claude.com/docs/en/authentication) | API Key | `claude auth login` 提供 Claude、Console、SSO 等浏览器登录选项。Linux 本地凭据可能位于 `~/.claude/.credentials.json`，macOS 可用钥匙串。按[使用限制](https://code.claude.com/docs/en/legal-and-compliance)不代管个人订阅 OAuth，不接收手工授权码 |
+| [Gemini CLI 0.74.1](https://geminicli.com/docs/get-started/authentication/) | Gemini API Key | Google 登录依赖交互和本地缓存，例如 `~/.gemini/oauth_creds.json`。本版本帮助未提供可独立托管的设备码子命令。无头运行选用 API Key，平台不接收浏览器回调，也不导入 Google 或 ADC 个人凭据 |
+| [OpenCode 2.5.1](https://opencode.ai/docs/providers/) | 仅 OpenAI API Key | [OpenAI 插件](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/core/src/plugin/provider/openai.ts)支持浏览器与 `opencode auth login openai --method chatgpt-headless`。此版[凭据实现](https://github.com/anomalyco/opencode/blob/v2.5.1/packages/core/src/credential.ts)使用多提供方共享的 SQLite 表。整库不符合单一授权文件边界，不套用旧版 auth.json 或其他插件协议 |
+| [Cursor CLI](https://cursor.com/docs/cli/reference/authentication)、[Aider](https://aider.chat/docs/config/api-keys.html) | 仅版本探测 | 未取得本机可验版本。Cursor 的可移植凭据协议未经核实，Aider 使用提供方 API Key 配置。两者都没有经审批的非交互执行和输出校验适配器 |
+
+### 设备码部署与凭据生命周期
+
+- 仅在提供方条款、组织授权及镜像审核都允许本人远程使用官方 CLI 时开启。默认 `device_images=[]`。在下节 `releases` 之外，将同一完整镜像 ID 单独登记到 `device_images`。每个版本独立批准。还需本地 crun、支持 `--preserve-fd` 的 Podman 与镜像内的 `/usr/bin/python3`（3.11+）。禁用进程转储及敏感流量记录。缺少条件时保留 API Key 模式。
+- 在受控出口按提供方和模式分别允许必要的 HTTPS 目的地。Codex 登录使用 `auth.openai.com`，ChatGPT 请求使用 `chatgpt.com`，OpenAI API Key 使用 `api.openai.com`，Claude API 使用 `api.anthropic.com`，Gemini 使用 `generativelanguage.googleapis.com`。部署时按已审核版本验证实际域名和 DNS。浏览器在容器外完成官网认证。不要开放任意重定向、宿主回环、整个公网或本地代理。
+- API 只展示匹配官方固定提示的 `https://auth.openai.com/codex/device` 与用户码。拒绝额外 URL、参数、片段、非标准端口与伪装域。CLI 在新容器中以 `-c 'cli_auth_credentials_store="file"'` 登录，读取独占 `CODEX_HOME` 内本次生成的 [auth.json](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/login/src/auth/storage.rs)。固定目录描述符、0700 目录、0600 单链接普通文件、24 KiB 上限和[字段白名单](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/login/src/token_data.rs)共同约束读取。私有套接字与进程标准流分离。关闭 CLI 继承，只在容器内解析提示，丢弃原始诊断。
+- 平台用 Fernet 封装租户、连接、凭据代数和官方账号授权人。仅在验证、推理、升级预检的独立临时 HOME 中还原本次凭据。容器销毁后不回写任何自动刷新结果，避免并发刷新覆盖停用或换证。提供方若轮换刷新令牌，原值可能提前失效，此时需手动续登。升级仅变更镜像修订，不替换认证。
+- 登录会话只保留在原 API 进程中。部署单进程或将同一租户的登录请求稳定路由至同一进程，以落实租户上限。进程重启后需重新发起。默认 `login_seconds=480`（300–600 秒，短于官方提示的 15 分钟）、`login_slots=4`（1–16）、`tenant_login_slots=2`（1–4）、`login_failure_seconds=10`（3–30 秒，仅保留失败状态）。并发额度按进程计，集群统一上限还需网关限流。
+- 在 `/admin/platform/agent-cli` 下用 `POST /logins` 发起，提供 `create` 或已有的 `connection_id` 和 `expected_revision`。原租户、操作者和会话通过 `GET /logins/{login_id}` 轮询，授权后继续轮询才会验证。可用 `DELETE /logins/{login_id}` 取消。验证就绪后 `POST /logins/{login_id}/finish` 一次性消费结果。替换密钥使用 `POST /connections/{asset_id}/api-key`。写事务内重新锁定会话，复核权限和修订。管理台按 `auth_modes`、`login_hint` 和 `device_available` 展示选项。
 
 ## 部署者准备执行环境
 
@@ -30,7 +53,7 @@
 4. 将完整镜像 ID 的 64 位小写十六进制部分及 CLI 输出的准确版本登记到所有节点，随后重启相关进程。下例的 ID 是占位值。每种 CLI 至多登记 8 个版本。并发名额按进程计，取值 1 到 8，目录缓存 `preset_ttl_seconds` 取值 1 到 60 秒，探测时限 1 到 15 秒，推理时限 1 到 90 秒。
 
 ```dotenv
-AGENT_PLATFORM_AGENT_CLI={"releases":{"codex":[{"version":"0.180.0","image_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]},"concurrency":3,"preset_ttl_seconds":10,"probe_seconds":6,"request_seconds":45}
+AGENT_PLATFORM_AGENT_CLI={"releases":{"codex":[{"version":"0.180.0","image_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]},"device_images":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"concurrency":3,"preset_ttl_seconds":10,"probe_seconds":6,"request_seconds":45}
 ```
 
 ### 适配器约定
@@ -76,9 +99,9 @@ Gemini 仅挂载包内 `adapters/agent_cli/gemini_policy` 到只读的 `/etc/gem
 ## 代码入口与验证
 
 - `api/agents/cli.py` 挂在 `/admin/platform/agent-cli`。读取 `GET /presets` 及分页 `GET /connections`，接入使用 `POST /connections`。对 `/connections/{asset_id}/verify|check|upgrade|enabled` 发送 POST，带 `expected_revision`，升级还需 `target_version`，启停还需 `enabled`。升级在响应头发出前完成授权、归属、启用、修订和目标预检，失败按实际 HTTP 状态拒绝并审计。成功握手返回 `application/x-ndjson`，每行是 OpenAPI 的 `CliProgress`。失败行包含 `error_code` 和 `status`，`CLI_UPGRADE_RESULT_UNKNOWN` 或断流时先重新检测并核实。只有最终 `receipt` 能确认提交。代理需要关闭缓冲。
-- `modules/agent_cli` 定义类型、版本和用例。复用 MySQL 的 Agent 连接、凭据、修订、审计和草稿，无建表变更。接入及升级在付费验证之后、写入前以短事务重新锁定账号和会话，复核有效期、撤销状态及当前权限。独立 `cli` 类型仅在 Agent 选择器显式请求 `include_cli=true` 时并入模型目录，隐藏内部镜像绑定。单条 `GET /model-connections/{id}?metadata_only=true` 可读取两种连接的标签，完整详情仅支持 HTTP 模型。已发布运行根据快照选择镜像并复核当前权限。
+- `modules/agent_cli` 定义类型、版本和用例。复用选定应用库中的 Agent 连接、凭据、修订、审计和草稿，无建表变更。接入及升级在付费验证之后、写入前以短事务重新锁定账号和会话，复核有效期、撤销状态及当前权限。独立 `cli` 类型仅在 Agent 选择器显式请求 `include_cli=true` 时并入模型目录，隐藏内部镜像绑定。单条 `GET /model-connections/{id}?metadata_only=true` 可读取两种连接的标签，完整详情仅支持 HTTP 模型。已发布运行根据快照选择镜像并复核当前权限。
 - `adapters/agent_cli` 的注册表按稳定 ID 装配参数与解析策略。新增实现需同步 `CliId`、注册项、版本和响应测试，运行 `pnpm --dir web api:generate`。页面的枚举和接入约束由 OpenAPI 生成。预设用 `connectable` 和可选 `model_hint` 控制接入能力与模型说明。前端入口为 `web/src/features/agent-cli/CliPage.tsx`。
-- `PodmanProcess` 使用参数数组和固定完整镜像 ID，禁止拉取与 shell 拼接。探测断网。推理时仅按名称传递单项供应商凭据，正文走标准输入。镜像与专用服务账号是信任边界，需限制进程、容器检查及日志访问。使用容器 init 回收子进程，禁止隐式可写 tmpfs 和额外交换空间。仅为 `/tmp` 和临时 HOME 各分配 128 MiB 不可执行 tmpfs。需要从临时目录运行辅助程序的镜像不受支持。超时或取消时终止进程组，使用独立的 10 秒清理期限调用 [podman rm --force --time=0](https://docs.podman.io/en/latest/markdown/podman-rm.1.html)。回收后最多再等待 10 秒排空输出管道。引擎失联时仍需运维人员检查遗留容器。输入最多 512 KiB，标准输出与错误流各最多 256 KiB，管理台仅显示受控阶段和错误提示。
+- `PodmanProcess` 使用参数数组和固定完整镜像 ID，禁止拉取与 shell 拼接。探测断网。API Key 推理时仅按名称传递单项供应商凭据，正文走标准输入。镜像与专用服务账号是信任边界，需限制进程、容器检查及日志访问。使用容器 init 回收子进程，禁止隐式可写 tmpfs 和额外交换空间。仅为 `/tmp` 和临时 HOME 各分配 128 MiB 不可执行 tmpfs。需要从临时目录运行辅助程序的镜像不受支持。超时或取消时终止进程组，使用独立的 10 秒清理期限调用 [podman rm --force --time=0](https://docs.podman.io/en/latest/markdown/podman-rm.1.html)。回收后最多再等待 10 秒排空输出管道。引擎失联时仍需运维人员检查遗留容器。输入最多 512 KiB，标准输出与错误流各最多 256 KiB，管理台仅显示受控阶段和错误提示。
 - `AgentWorker → ModelGateway → BudgetedCliChat` 复用现有预算和截止时间。一次 CLI 调用计一次平台模型尝试，默认输出预算为 160000 token，重试次数为 0。按每 token 估算 3 个 UTF-8 字节，进程输出硬限制仍然生效。上下文摘要超出 512 token 的预算时退回原有界归档索引，保留用户原文。供应商内部重试、多次请求、隐藏提示和计费无法逐项计量，需另设供应商额度。容器隔离和镜像策略对 CLI 内置能力仍然必要。
 
-在仓库根目录运行 `uv run --frozen pytest tests/unit/test_agent_cli.py -q` 与 `pnpm --dir web exec vitest run src/features/agent-cli`。仅在**隔离测试库**按项目集成测试要求配置环境，再运行 `uv run --frozen pytest tests/integration/test_agent_cli.py -q`。集成测试使用真实 MySQL 和 Agent 图、模拟 CLI 进程。真实部署需另用受控测试账号在 API 与 Worker 节点分别验证镜像、出口、模型回复和升级后的新会话。
+在仓库根目录运行 `uv run --frozen pytest tests/unit/test_agent_cli.py tests/unit/test_cli_device.py -q` 与 `pnpm --dir web exec vitest run src/features/agent-cli`。仅在**隔离测试库**按项目集成测试要求配置环境，再运行 `uv run --frozen pytest tests/integration/test_agent_cli.py -q`。集成测试使用真实应用库和 Agent 图、模拟 CLI 进程。真实部署需另用受控测试账号在 API 与 Worker 节点分别验证镜像、出口、模型回复和升级后的新会话。

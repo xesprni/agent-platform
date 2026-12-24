@@ -1,6 +1,6 @@
 # Agent Platform 方案
 
-更新日期：2026-10-26。版本存储按用户最新决定统一使用MySQL。
+本文记录 2026-10-26 的初期设计。当前平台已支持知识库和双引擎启动初始化，版本历史统一保存在选定的 MySQL 或 SQL Server 应用库。现行配置与使用入口见[文档索引](README.md)。
 
 本方案采用 **FastAPI 主服务 + Deep Agents 内置能力 + 可视化数据/特征/规则配置 + Python 规则执行 Worker + MySQL 持久化**。平台接收请求并输出决策结果，保留审计、版本、定时任务、分布式并行和扩展接口。
 
@@ -176,7 +176,7 @@ kind: DataOperation
 id: activity-last-24h
 revision: 2
 connector: sql
-connection_ref: risk-doris
+connection_ref: analytics-doris
 query_ref: sql/activity_last_24h.sql
 bindings:
   subject_id: request.subject_id
@@ -215,12 +215,12 @@ MySQL 保存 Connection 及不可变 ConnectionRevision，内容包括地址、�
 
 ```yaml
 kind: Connection
-id: risk-doris
+id: analytics-doris
 revision: 3
 type: doris
 endpoint: doris-fe.internal:9030
-database: risk_data
-secret_ref: risk/doris/readonly
+database: analytics_data
+secret_ref: analytics/doris/readonly
 pool:
   pool_size: 5
   max_overflow: 0
@@ -347,7 +347,7 @@ tenant_id、client_id 和数据访问范围由认证上下文确定。scenario �
 
 ```json
 {
-  "run_id": "risk-run-example",
+  "run_id": "example-run",
   "request_id": "req-example-001",
   "scenario": "account_behavior",
   "execution_status": "SUCCEEDED",
