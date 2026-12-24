@@ -17,7 +17,7 @@
 .venv/bin/python examples/project-approval/run_example.py --install
 ```
 
-安装只使用现有服务/API，通过MySQL保存策略、候选、运行及检查证据；不复制业务状态模型。脚本使用本机配置的 `AGENT_PLATFORM_BOOTSTRAP_USERNAME` 登录，从 `AGENT_PLATFORM_BOOTSTRAP_PASSWORD` 或终端隐藏输入读取密码。管理员和普通账号默认须先在管理台绑定 MFA，安装时按提示输入动态码。仅显式启用 `AGENT_PLATFORM_LOCAL_DEV_SKIP_MFA=true` 的本机开发环境可使用密码会话。凭据仅在内存使用。客户端禁用自动重试；发生错误保留已完成事实，后续运行重读校验。安装清单位于 `artifacts/project-approval-example/install.json`。只允许默认本机API，最多扫描1000条策略；重跑仅复用同一场景、相同内容的未发布草稿，内容冲突直接停止，不覆盖人工编辑。
+安装只使用现有服务/API，通过选定的应用数据库（MySQL 或 SQL Server）保存策略、候选、运行及检查证据；不复制业务状态模型。脚本使用本机配置的 `AGENT_PLATFORM_BOOTSTRAP_USERNAME` 登录，从 `AGENT_PLATFORM_BOOTSTRAP_PASSWORD` 或终端隐藏输入读取密码。管理员和普通账号默认须先在管理台绑定 MFA，安装时按提示输入动态码。仅显式启用 `AGENT_PLATFORM_LOCAL_DEV_SKIP_MFA=true` 的本机开发环境可使用密码会话。凭据仅在内存使用。客户端禁用自动重试；发生错误保留已完成事实，后续运行重读校验。安装清单位于 `artifacts/project-approval-example/install.json`。只允许默认本机API，最多扫描1000条策略；重跑仅复用同一场景、相同内容的未发布草稿，内容冲突直接停止，不覆盖人工编辑。
 
 成功后草稿仍为DRAFT，编译和固定样例门禁已通过，等待使用者查看模拟结果并按平台流程送审、批准和发布。此示例不生成审核批准或切换线上版本。真实历史回放未执行、不属于此例门禁，不应当作真实回放或收益验证。
 
