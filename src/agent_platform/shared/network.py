@@ -506,14 +506,14 @@ class PinnedHTTPTransport(httpx.AsyncBaseTransport):
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
         # 强制固定时连普通池的首次解析也不允许，不能在缺少凭据对应 Pin 时重新查询 DNS。
         if self._require_pin and not self.pins.get(request.url.host.lower().rstrip(".")):
-            raise DomainError("SSRF_BLOCKED","缺少已校验的固定地址",422)
+            raise DomainError("SSRF_BLOCKED", "缺少已校验的固定地址", 422)
         if self._origin is not None:
             await self._prepare(request, self._origin)
         addresses = self.pins.get(request.url.host.lower().rstrip("."))
         if self._require_pin and not addresses:
             raise DomainError("SSRF_BLOCKED", "缺少已校验的固定地址", 422)
         if addresses:
-            original_host = request.url.host
+            original_host = request.url.host.rstrip(".")
             pinned_url, host_header = pin_resolved_url(str(request.url), addresses)
             request.url = httpx.URL(pinned_url)
             request.headers["Host"] = host_header

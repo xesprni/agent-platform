@@ -2,6 +2,7 @@
 
 import asyncio
 import ipaddress
+import logging
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Final
@@ -12,6 +13,7 @@ import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from pydantic import Field, SecretStr, ValidationError
 from sqlalchemy import func, select
+from sqlalchemy.exc import SQLAlchemyError
 
 from agent_platform.bootstrap.database import Database, new_id
 from agent_platform.modules.agents.profile_access import AgentProfileAccess
@@ -117,6 +119,7 @@ class RemoteGateway:
     """远端发送前持久预留，未知结果永不自动重发。"""
 
     MAX_BYTES: Final = 65536
+    AUDIT_TIMEOUT_SECONDS: Final = 2
 
     def __init__(self, db: Database):
         self.db = db
@@ -256,24 +259,42 @@ class RemoteGateway:
             result = await self._submit(claim, command, key, attempt)
             outcome = "accepted"
             return result
-        except (DomainError, asyncio.CancelledError) as exc:
-            detail = exc.code if isinstance(exc, DomainError) else "CANCELED"
+        except BaseException as exc:
+            if isinstance(exc, DomainError):
+                detail = exc.code
+            elif isinstance(exc, asyncio.CancelledError):
+                detail = "CANCELED"
+            else:
+                detail = "UNEXPECTED"
+            # 发送后只有确切拒绝或传输层阻止连接能排除副作用，其他异常都不得重发。
             if attempt.sending and detail not in ("BOT_REMOTE_REFUSED", "SSRF_BLOCKED"):
                 outcome = "unknown"
             raise
         finally:
-            # 不再经过可撤销的授权路径，失权期间仍可归因。回执只记录请求号和固定分类。
-            async with self.db.sessions.begin() as session:
-                owner = await session.scalar(
-                    select(Identity).where(
-                        Identity.tenant_id == claim.context.tenant_id,
-                        Identity.uid == claim.context.actor_id,
-                    )
+            try:
+                async with asyncio.timeout(self.AUDIT_TIMEOUT_SECONDS):
+                    await self._record(claim, command.target, attempt.request_id, outcome, detail)
+            except (SQLAlchemyError, TimeoutError):
+                # 预留记录仍是防重凭据。审计库故障不能改写调用结果或取消信号。
+                logging.getLogger(__name__).warning(
+                    "远端委派审计未写入，回执号 %s", attempt.request_id
                 )
-                if owner:
-                    Repository(session, audit_actor(owner)).audit(
-                        "remote." + outcome, str(command.target), attempt.request_id + " " + detail
-                    )
+
+    async def _record(
+        self, claim: RunClaim, target: UUID, request_id: str, outcome: str, detail: str
+    ) -> None:
+        """独立短事务只作归因，即使原账号已停用也能保存结果。"""
+        async with self.db.sessions.begin() as session:
+            owner = await session.scalar(
+                select(Identity).where(
+                    Identity.tenant_id == claim.context.tenant_id,
+                    Identity.uid == claim.context.actor_id,
+                )
+            )
+            if owner:
+                Repository(session, audit_actor(owner)).audit(
+                    "remote." + outcome, str(target), request_id + " " + detail
+                )
 
     async def _submit(
         self, claim: RunClaim, command: RemoteSend, key: str, attempt: Submission

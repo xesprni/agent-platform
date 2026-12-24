@@ -25,11 +25,14 @@ def safe_error(exc: DomainError) -> OpenApiError:
         401: ("UNAUTHENTICATED", "应用凭据无效"),
         403: ("INSUFFICIENT_SCOPE", "应用无权执行此操作"),
         404: ("NOT_FOUND", "资源不存在"),
+        408: ("REQUEST_BODY_TIMEOUT", "读取请求超时"),
         409: ("CONFLICT", "任务状态或请求冲突"),
         413: ("PAYLOAD_TOO_LARGE", "内容超过应用预算"),
         422: ("INVALID_INPUT", "请求参数无效"),
         429: ("APPLICATION_RATE_LIMITED", "请求过于频繁，请稍后重试"),
     }
+    if exc.status_code == 413 and exc.code == "REQUEST_TOO_LARGE":
+        return OpenApiError("REQUEST_TOO_LARGE", "正文超出预算", 413)
     code, message = codes.get(exc.status_code, ("TASK_UNAVAILABLE", "服务暂不可用"))
     return OpenApiError(code, message, exc.status_code)
 
@@ -129,11 +132,11 @@ async def envelope(
     metrics: MetricsDep,
 ) -> JsonObject:
     """整个信封在业务服务的结果检查之外再次计量，错误响应也受同一上限约束。"""
+    result = await execute(bot_uid, request, database, access, metrics)
     try:
-        result = await execute(bot_uid, request, database, access, metrics)
         check_size(result, access.budgets.max_result_bytes)
     except DomainError as exc:
-        if exc.status_code != 413 and exc.status_code < 500:
+        if exc.status_code != 413:
             raise
         result = error(None, -32603, "任务服务错误")
         check_size(result, access.budgets.max_result_bytes)

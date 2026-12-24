@@ -5,14 +5,12 @@ from langchain_core.tools import BaseTool, StructuredTool
 from langgraph.types import interrupt
 
 from agent_platform.bootstrap.database import Database
-from agent_platform.modules.agents.profile_access import AgentProfileAccess
 from agent_platform.modules.runs.schemas import RunClaim
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.schemas import JsonObject
 
 from .collaboration import Collaboration, Delivery
 from .remote import RemoteGateway, RemoteSend
-from .repository import lock_claim
 from .runtime import Fixed
 from .schemas import Delegate, Limits, Question
 
@@ -26,9 +24,6 @@ def build_tools(db: Database, claim: RunClaim, fixed: Fixed) -> list[BaseTool]:
         return claim.run_id + ":" + runtime.tool_call_id
 
     async def delegate(runtime: ToolRuntime, **arguments: object) -> JsonObject:
-        async with db.sessions() as session:
-            await lock_claim(session, claim)
-            actor = await AgentProfileAccess.require_run(session, claim, database=db)
         command = Delivery(
             bot=fixed.bot,
             chat=fixed.chat,
@@ -36,7 +31,7 @@ def build_tools(db: Database, claim: RunClaim, fixed: Fixed) -> list[BaseTool]:
             message=Delegate.model_validate(arguments),
             claim=claim,
         )
-        receipt = await Collaboration(db).dispatch(command, actor)
+        receipt = await Collaboration(db).dispatch(command)
         return {"accepted": receipt.uid, "state": "等待自动回报"}
 
     async def decide(**arguments: object) -> str:

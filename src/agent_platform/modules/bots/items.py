@@ -60,6 +60,12 @@ class Progress:
         if current == State.NEEDS and change.state == State.ACTIVE and not change.note.strip():
             raise DomainError("BOT_ANSWER", "请填写回复", 422)
 
+    @classmethod
+    def start(cls, repo: Repository, item: Item | None) -> None:
+        """首次发言、直接委派或历史计划收到回报都要先进入执行态。"""
+        if item and item.state == State.PLANNED:
+            cls.apply(repo, item, Transition(revision=item.revision, state=State.ACTIVE))
+
     @staticmethod
     def record(repo: Repository, item: Item, note: str) -> None:
         """所有状态转换保存可追溯的执行身份。"""
@@ -140,8 +146,7 @@ class Tasks:
             task = await current_item(session, chat)
             if task and task.state in (State.NEEDS, State.DONE, State.CANCELED):
                 raise DomainError("BOT_STATE", "请先处理任务状态", 409)
-            if task and task.state == State.PLANNED:
-                Progress.apply(repo, task, Transition(revision=task.revision, state=State.ACTIVE))
+            Progress.start(repo, task)
             run = await Runtime(self.db, repo).accept(
                 bot, chat, Request(key=str(command.request_id), content=command.content)
             )

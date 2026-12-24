@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from sqlalchemy import case, func, or_, select, union_all
+from sqlalchemy import case, func, select, union_all
 from sqlalchemy.orm import aliased, load_only
 
 from agent_platform.bootstrap.database import Database, new_id
@@ -17,9 +17,11 @@ from agent_platform.modules.agents.profile_access import AgentProfileAccess
 from agent_platform.modules.applications.models import Application
 from agent_platform.modules.identity.schemas import Actor, Permission
 from agent_platform.modules.runs.models import Run
+from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import canonical_json
 
+from .cancellation import Cancellation
 from .models import Bot, Chain, Chat, Item, ItemEvent, Memory, Message, Remote, Turn
 from .repository import Repository, check_revision, missing
 from .schemas import (
@@ -217,41 +219,10 @@ class Fleet:
             return View(uid=bot.uid)
 
     async def archive(self, uid: str, revision: int) -> None:
-        """角色归档保留运行证据。"""
-        async with self.db.sessions.begin() as session:
-            repo = Repository(session, self.actor)
-            bot = await repo.bot(uid, write=True)
-            check_revision(bot.revision, revision)
-            if bot.external:
-                self.actor.require(Permission.APPLICATIONS_MANAGE)
-            # 涉及该角色的派发和回报都先锁它。仅收口消息，不反锁对端角色。
-            chats = select(Chat.id).where(Chat.bot_id == bot.id, Chat.tenant_id == repo.tenant)
-            while True:
-                messages = list(
-                    await session.scalars(
-                        select(Message)
-                        .where(
-                            Message.tenant_id == repo.tenant,
-                            Message.pending.is_(True),
-                            or_(
-                                Message.source_chat_id.in_(chats), Message.target_chat_id.in_(chats)
-                            ),
-                        )
-                        .order_by(Message.id)
-                        .limit(Limits.PAGE)
-                        .with_for_update()
-                    )
-                )
-                if not messages:
-                    break
-                for message in messages:
-                    message.pending = False
-                    repo.audit("reply.rejected", message.uid, "BOT_ARCHIVED")
-                await session.flush()
-            bot.archived = True
-            bot.enabled = False
-            bot.revision += 1
-            repo.audit("archive", bot.uid)
+        """在同一事务取消活跃会话和下游委派，再归档角色，保留历史证据。"""
+        await Cancellation(self.db, self.actor, RunService(self.db, self.db.settings)).archive(
+            uid, revision
+        )
 
     async def memory(self, uid: str, command: MemoryInput, record: str | None = None) -> View:
         """记忆与角色绑定，更新必须匹配原修订。"""

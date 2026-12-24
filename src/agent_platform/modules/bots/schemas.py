@@ -5,6 +5,7 @@ import unicodedata
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Final, Literal, Self
+from urllib.parse import unquote, urlsplit
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
@@ -92,10 +93,17 @@ def contains_secret(value: str) -> bool:
     clean = re.sub(r"\s+", " ", clean.strip())
     if Limits.SECRET.search(clean):
         return True
-    # 仅对非 URL 片段执行兜底长串检查，显式凭据模式始终检查完整内容。
+    # 普通链接的域名和路径可能很长。查询与片段仍可能携带未命名或编码过的凭据。
     for word in clean.split():
         if word.lower().startswith(("https://", "http://")):
-            continue
+            try:
+                url = urlsplit(word)
+            except ValueError:
+                return True
+            if url.hostname and url.username is None:
+                word = unquote(url.query + " " + url.fragment)
+                if Limits.SECRET.search(word):
+                    return True
         if any(not Limits.IDENTIFIER.fullmatch(m.group()) for m in Limits.OPAQUE.finditer(word)):
             return True
     return False

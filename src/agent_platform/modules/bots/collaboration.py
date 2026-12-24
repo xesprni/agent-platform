@@ -77,23 +77,25 @@ class Collaboration:
     def __init__(self, db: Database):
         self.db = db
 
-    async def dispatch(self, command: Delivery, actor: Actor) -> View:
+    async def dispatch(self, command: Delivery, actor: Actor | None = None) -> View:
         """同键同输入返回原投递，重试不多扣预算。"""
         try:
             async with self.db.sessions.begin() as session:
-                repo = Repository(session, actor)
                 message = command.message
                 if command.claim:
                     await lock_claim(session, command.claim, str(message.target))
                     current = await AgentProfileAccess.require_run(
                         session, command.claim, database=self.db
                     )
-                    if (
+                    if actor and (
                         current.internal_id != actor.internal_id
                         or current.tenant_id != actor.tenant_id
                     ):
                         raise missing()
-                    repo = Repository(session, current)
+                    actor = current
+                if actor is None:
+                    raise missing()
+                repo = Repository(session, actor)
                 roles = await repo.roles({command.bot, str(message.target)})
                 source = roles.get(command.bot)
                 target = roles.get(str(message.target))
@@ -133,6 +135,7 @@ class Collaboration:
                 item = await current_item(session, chat)
                 if item and item.state in (State.NEEDS, State.DONE, State.CANCELED):
                     raise DomainError("BOT_STATE", "请先处理任务状态", 409)
+                Progress.start(repo, item)
                 if turn:
                     chain = await session.get(Chain, turn.chain_id, with_for_update=True)
                     if not chain or chain.tenant_id != repo.tenant or turn.path[-1] != source.uid:
@@ -177,7 +180,19 @@ class Collaboration:
             return View(uid=row.uid)
         except DomainError as error:
             async with self.db.sessions.begin() as audit:
-                Repository(audit, actor).audit("dispatch.rejected", command.bot, error.code)
+                if actor is None and command.claim:
+                    # 授权前即失败也保留归因，仅使用领取凭证定位，不能用于继续执行。
+                    context = command.claim.context
+                    identity = await audit.scalar(
+                        select(Identity).where(
+                            Identity.uid == context.actor_id,
+                            Identity.tenant_id == context.tenant_id,
+                        )
+                    )
+                    if identity:
+                        actor = audit_actor(identity)
+                if actor:
+                    Repository(audit, actor).audit("dispatch.rejected", command.bot, error.code)
             raise
 
     async def _deliver(self, message_id: int, owner_id: int) -> None:
@@ -312,6 +327,7 @@ class Collaboration:
                         note="已回报",
                     ),
                 )
+            Progress.start(repo, parent)
             wake = await Runtime(self.db, repo).accept(
                 source,
                 chat,

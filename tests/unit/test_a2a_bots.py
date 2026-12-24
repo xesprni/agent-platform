@@ -416,3 +416,104 @@ def test_startup_credential_format() -> None:
     settings.credential_key = SecretStr("invalid")
     with pytest.raises(ValueError, match="Fernet"):
         Settings.validate_credentials(settings)
+
+
+@pytest.mark.parametrize("prefix", ["?q=", "#", "?x=1&foo=", "#a="])
+def test_url_secret_suffix(prefix: str) -> None:
+    """普通长路径可写入，但不能靠 URL 的查询或片段夹带无标识长串。"""
+    from agent_platform.modules.bots.schemas import contains_secret
+
+    path = "https://example.test/" + "documentation/" * 8
+    assert not contains_secret(path + "?lang=zh#section")
+    assert contains_secret(path + prefix + "AbCd0123" * 6)
+    assert contains_secret(path + prefix + "%41" * 40)
+    assert contains_secret("https://[broken" + prefix + "X" * 40)
+
+
+async def test_pinned_sni_normalized() -> None:
+    from agent_platform.shared.network import PinnedHTTPTransport
+
+    def echo(request: httpx.Request) -> httpx.Response:
+        assert request.url.host == "8.8.8.8"
+        assert request.extensions["sni_hostname"] == "example.test"
+        assert request.headers["host"] == "example.test.:8443"
+        return httpx.Response(204)
+
+    transport = PinnedHTTPTransport(
+        {"example.test": ("8.8.8.8",)}, require_pin=True, transport=httpx.MockTransport(echo)
+    )
+    async with httpx.AsyncClient(transport=transport) as client:
+        assert (await client.get("https://example.test.:8443/resource")).status_code == 204
+
+
+@pytest.mark.parametrize("external", [True, False])
+def test_external_mcp_snapshot(external: bool) -> None:
+    """即便身份具有数据读取权限且启用默认 MCP，外部任务也不能看到内部地址。"""
+    from unittest.mock import Mock
+
+    from agent_platform.modules.agents.grafana_mcp import GrafanaMCP
+    from agent_platform.modules.identity.schemas import Permission
+    from agent_platform.modules.runs.models import Run
+    from agent_platform.modules.runs.service import RunService
+
+    settings = Mock(grafana_mcp_enabled=True, grafana_mcp_url="https://internal.example/mcp")
+    session = Mock()
+    run = Run(
+        id=1,
+        kind="AGENT",
+        permissions=[Permission.DATA_READ],
+        bundle={Limits.SNAPSHOT: {"external": external}},
+    )
+    RunService(Mock(), settings)._pin_default_mcp(session, run)
+    if external:
+        session.add.assert_not_called()
+    else:
+        session.add.assert_called_once()
+        assert session.add.call_args.args[0].snapshot_key == GrafanaMCP.SNAPSHOT_KEY
+
+
+@pytest.mark.parametrize("sending", [False, True])
+@pytest.mark.parametrize("failure", ["unexpected", "canceled", "timeout"])
+@pytest.mark.parametrize("audit", ["saved", "failed", "stalled"])
+async def test_outbound_interruption(
+    monkeypatch: pytest.MonkeyPatch, sending: bool, failure: str, audit: str
+) -> None:
+    """无论回执审计能否落库，始终保留原始异常和取消，不因审计失败重发。"""
+    import asyncio
+    from unittest.mock import Mock
+    from uuid import uuid4
+
+    from cryptography.fernet import Fernet
+    from sqlalchemy.exc import SQLAlchemyError
+
+    db = Mock()
+    db.settings.credential_key.get_secret_value.return_value = Fernet.generate_key().decode()
+    gateway = remote.RemoteGateway(db)
+    cause = {
+        "unexpected": RuntimeError("模拟中断"),
+        "canceled": asyncio.CancelledError(),
+        "timeout": TimeoutError(),
+    }[failure]
+    outcomes = []
+
+    async def submit(claim, command, key, attempt):
+        attempt.sending = sending
+        raise cause
+
+    async def record(claim, target, request_id, outcome, detail):
+        outcomes.append(outcome)
+        if audit == "failed":
+            raise SQLAlchemyError("模拟审计中断")
+        if audit == "stalled":
+            await asyncio.Event().wait()
+
+    monkeypatch.setattr(gateway, "_submit", submit)
+    monkeypatch.setattr(gateway, "_record", record)
+    monkeypatch.setattr(gateway, "AUDIT_TIMEOUT_SECONDS", 0.02)
+    async with asyncio.timeout(1):
+        with pytest.raises(type(cause)) as original:
+            await gateway.invoke(
+                Mock(), remote.RemoteSend(target=uuid4(), content="报表"), "attempt"
+            )
+    assert original.value is cause
+    assert outcomes == ["unknown" if sending else "rejected"]

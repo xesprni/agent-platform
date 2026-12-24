@@ -1,5 +1,7 @@
 """工作台按租户和拥有者双重定位。写入按角色主键升序加锁，身份只由引用守卫取共享锁。"""
 
+from typing import Final
+
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -13,6 +15,9 @@ from agent_platform.shared.contracts import DomainError
 
 from .models import Bot, Chat, Item, Message, Turn
 from .schemas import Limits, State
+
+# 按 UID 定位时走唯一索引。按拥有者扫描会在 SQL Server 等待同一团队的无关写锁。
+ROLE_LOOKUP: Final = "WITH (FORCESEEK (uq_bot_profile_uid (uid)))"
 
 
 def missing() -> DomainError:
@@ -45,7 +50,9 @@ class Repository:
         self.actor.require(Permission.READ)
         self.actor.require(Permission.EDIT)
         ids = await self.session.scalars(
-            select(Bot.id).where(
+            select(Bot.id)
+            .with_hint(Bot, ROLE_LOOKUP, "mssql")
+            .where(
                 Bot.uid.in_([parse_public_uid(u) for u in uids]),
                 Bot.owner_id == self.actor.internal_id,
                 Bot.tenant_id == self.tenant,
@@ -127,7 +134,12 @@ async def require_independent(session: AsyncSession, chat: Chat) -> None:
 
 
 async def lock_roles(
-    session: AsyncSession, tenant: str, identifiers: set[int], owner: int | None = None
+    session: AsyncSession,
+    tenant: str,
+    identifiers: set[int],
+    owner: int | None = None,
+    *,
+    include_archived: bool = False,
 ) -> dict[str, Bot]:
     """只锁本次动作涉及的角色，单角色和跨角色使用同一主键路径。"""
     rows = {}
@@ -136,7 +148,7 @@ async def lock_roles(
         if (
             role
             and role.tenant_id == tenant
-            and not role.archived
+            and (include_archived or not role.archived)
             and (owner is None or role.owner_id == owner)
         ):
             rows[role.uid] = role
@@ -170,7 +182,11 @@ async def lock_claim(session: AsyncSession, claim: RunClaim, partner: str | None
     if partner:
         names.add(partner)
     ids = set(
-        await session.scalars(select(Bot.id).where(Bot.uid.in_(names), Bot.tenant_id == tenant))
+        await session.scalars(
+            select(Bot.id)
+            .with_hint(Bot, ROLE_LOOKUP, "mssql")
+            .where(Bot.uid.in_(names), Bot.tenant_id == tenant)
+        )
     )
     bots = await lock_roles(session, tenant, ids)
     if names != set(bots) or len({role.owner_id for role in bots.values()}) != 1:

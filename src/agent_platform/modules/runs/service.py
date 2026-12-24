@@ -168,6 +168,11 @@ class RunService:
 
     def _pin_default_mcp(self, session: AsyncSession, row: Run) -> None:
         """仅在接受新运行的同一事务固定非秘密授权，重试、回放和历史运行不补写。"""
+        from agent_platform.modules.bots.schemas import Limits
+
+        context = row.bundle.get(Limits.SNAPSHOT)
+        if isinstance(context, dict) and context.get("external") is True:
+            return
         if (
             not self.settings.grafana_mcp_enabled
             or self.settings.grafana_mcp_url is None
@@ -1273,6 +1278,7 @@ class RunService:
         *,
         transaction: AsyncSession | None = None,
         managed_chat_id: int | None = None,
+        managed_application_id: int | None = None,
     ) -> Run:
         """先阻止后续有效提交，再由 Worker 尽力停止 I/O；不宣称源端立即停止。"""
         actor.require(Permission.EXECUTE)
@@ -1283,10 +1289,24 @@ class RunService:
                 # 绑定失效时仅允许本人终止受托运行，不开放历史结果、恢复或新执行权限。
                 from agent_platform.modules.bots.models import Bot, Chat, Turn
 
+                if managed_application_id is None:
+                    identity = Run.actor_id == actor.internal_id
+                else:
+                    # 仅供归档事务取消本人角色的应用任务。不能以管理员身份读取或继续应用运行。
+                    from agent_platform.modules.applications.models import Application
+
+                    actor.require(Permission.APPLICATIONS_MANAGE)
+                    actor.require(Permission.EDIT)
+                    identity = select(Application.id).where(
+                        Application.id == managed_application_id,
+                        Application.tenant_id == actor.tenant_id,
+                        Application.service_identity_id == Run.actor_id,
+                        Run.client_id == Run.actor_id,
+                    ).exists()
                 visible = and_(
                     Run.tenant_id == actor.tenant_id,
                     Run.kind == "AGENT",
-                    Run.actor_id == actor.internal_id,
+                    identity,
                     select(Turn.id)
                     .join(Chat, Chat.id == Turn.chat_id)
                     .join(Bot, Bot.id == Chat.bot_id)
@@ -1295,7 +1315,7 @@ class RunService:
                         Turn.tenant_id == actor.tenant_id,
                         Chat.id == managed_chat_id,
                         Chat.last_run_id == Run.id,
-                        Chat.application_id.is_(None),
+                        Chat.application_id == managed_application_id,
                         Chat.tenant_id == actor.tenant_id,
                         Bot.owner_id == actor.internal_id,
                         Bot.tenant_id == actor.tenant_id,

@@ -70,7 +70,7 @@ class Runtime:
     async def _fixed(self, bot: Bot, chat: Chat) -> Fixed:
         external = chat.application_id is not None
         prompt = f"\n角色任务：{bot.description}\n角色规范：{bot.soul_prompt}"
-        partners: dict[str, str] = {}
+        partner_ids = [] if external else list(bot.partners)
         remotes: dict[str, str] = {}
         if not external:
             facts = list(
@@ -91,7 +91,7 @@ class Runtime:
                 + memory_prompt(facts)
                 + "\n<记忆结束>"
             )
-            partners = {
+            names = {
                 uid: name
                 for uid, name in await self.session.execute(
                     # 此处仅为提示词投影，跳过正在更新的伙伴，执行仍须锁内重新授权。
@@ -102,7 +102,7 @@ class Runtime:
                         Bot.owner_id == bot.owner_id,
                         Bot.enabled.is_(True),
                         Bot.archived.is_(False),
-                        Bot.uid.in_(bot.partners),
+                        Bot.uid.in_(partner_ids),
                     )
                 )
             }
@@ -121,7 +121,7 @@ class Runtime:
                 }
             prompt += (
                 "\n关键决策用 bot_decide 单独提问。委派后等待回报再汇总。伙伴编号和名称："
-                + canonical_json(partners)
+                + canonical_json({uid: names.get(uid, "名称暂不可用") for uid in partner_ids})
                 + "。远端："
                 + canonical_json(remotes)
             )
@@ -134,7 +134,7 @@ class Runtime:
             bot=bot.uid,
             chat=chat.uid,
             prompt=prompt,
-            partners=list(partners),
+            partners=partner_ids,
             remotes=list(remotes),
             external=external,
         )

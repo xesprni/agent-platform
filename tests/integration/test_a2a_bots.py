@@ -58,10 +58,15 @@ from agent_platform.modules.bots.collaboration import Collaboration, Delivery
 from agent_platform.modules.bots.fleet import Fleet
 from agent_platform.modules.bots.items import Tasks
 from agent_platform.modules.bots.models import (
+    Bot,
     Chain,
+    Chat,
+    Item,
+    Message,
     Remote,
     Turn,
 )
+from agent_platform.modules.bots.runtime import Fixed
 from agent_platform.modules.bots.schemas import (
     BotInput,
     ChatInput,
@@ -72,6 +77,7 @@ from agent_platform.modules.bots.schemas import (
     State,
     Transition,
 )
+from agent_platform.modules.bots.tools import build_tools
 from agent_platform.modules.identity.access_bootstrap import AccessBootstrapService
 from agent_platform.modules.identity.models import Identity
 from agent_platform.modules.policies.models import Policy
@@ -306,7 +312,7 @@ async def test_delegation(env):
         assert (await fleet.history(a, "home")).turns[-1].status == RunStatus.SUCCEEDED
 
 
-async def test_public(env):
+async def test_public(env, monkeypatch):
     db, actor, client, auth, worker, model, command = env
 
     async def register():
@@ -372,7 +378,40 @@ async def test_public(env):
         assert response.headers["cache-control"] == "no-store"
         return response.json()
 
-    first, repeated = await asyncio.gather(rpc("send", params), rpc("send", params))
+    headers = {**access, "Content-Type": "application/json"}
+    # 收紧应用预算而保留全局中间件，确保走到协议层的逐块限制。
+    from agent_platform.modules.applications import access as application_access
+    from agent_platform.modules.applications.schemas import ApplicationBudgets
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            application_access,
+            "ApplicationBudgets",
+            lambda: ApplicationBudgets(max_body_bytes=1024),
+        )
+        oversized = await client.post(path, headers=headers, content=b"x" * 1025)
+    assert oversized.status_code == 413 and oversized.json()["error"]["code"] == "REQUEST_TOO_LARGE"
+    assert oversized.headers["cache-control"] == "no-store"
+
+    async def delayed():
+        await asyncio.sleep(1)
+        yield b"{}"
+
+    with monkeypatch.context() as patch:
+        patch.setattr(ApplicationLimits, "BODY_TIMEOUT_SECONDS", 0.05)
+        slow = await client.post(path, headers=headers, content=delayed())
+    assert slow.status_code == 408 and slow.json()["error"]["code"] == "REQUEST_BODY_TIMEOUT"
+    assert slow.headers["cache-control"] == "no-store"
+    from pydantic import SecretStr
+
+    from agent_platform.modules.agents.grafana_mcp import GrafanaMCP
+    from agent_platform.modules.runs.models import RunSnapshot
+
+    with monkeypatch.context() as patch:
+        patch.setattr(db.settings, "grafana_mcp_url", "https://internal.example/mcp")
+        patch.setattr(db.settings, "grafana_mcp_token", SecretStr(new_id()))
+        assert db.settings.grafana_mcp_enabled
+        first, repeated = await asyncio.gather(rpc("send", params), rpc("send", params))
     assert first == repeated and first["result"]["status"]["state"] == "submitted", first
     assert "error" in await rpc("send", {**params, "sessionId": "s2"})
     assert "error" in await rpc("get", {"id": "task1"}, foreign)
@@ -387,6 +426,12 @@ async def test_public(env):
     assert (
         run.bundle["skills"] == run.bundle["mcps"] == run.bundle["config"]["tools"]["builtin"] == []
     )
+    async with db.sessions() as session:
+        assert not await session.scalar(
+            select(RunSnapshot.id).where(
+                RunSnapshot.run_id == run.id, RunSnapshot.snapshot_key == GrafanaMCP.SNAPSHOT_KEY
+            )
+        )
     assert not run.inputs["policy_id"] and "policy_context" not in run.inputs
     assert not run.bundle["config"]["basic"]["default_policy_id"]
     await worker.execute(run.uid)
@@ -497,6 +542,18 @@ async def test_public(env):
         and limited.headers["retry-after"]
         and limited.headers["cache-control"] == "no-store"
     )
+
+    # 即使开放开关已关闭，归档仍须在管理权限下逐一终止原应用的在途运行。
+    await Fleet(db, actor).archive(uid, 6)
+    async with db.sessions() as session:
+        assert (
+            await session.scalar(
+                select(func.count(Run.id)).where(
+                    Run.tenant_id == actor.tenant_id, Run.status == RunStatus.CANCELLED
+                )
+            )
+            == ApplicationLimits.DEFAULT_CONCURRENT + 1
+        )
 
 
 async def test_home_can_repeat_and_revoke(env):
@@ -912,7 +969,7 @@ async def test_poison_fairness_and_archive(env, monkeypatch):
 
 async def test_limits_and_windows(env):
     """大量会话与高频进展不会挤掉低频任务自己的时间线。"""
-    from agent_platform.modules.bots.models import Bot, Chat, Item, ItemEvent, Memory, Remote
+    from agent_platform.modules.bots.models import Bot, Item, ItemEvent, Memory, Remote
 
     db, actor, client, auth, worker, model, command = env
     fleet, tasks = Fleet(db, actor), Tasks(db, actor)
@@ -1107,3 +1164,259 @@ async def test_reconcile_during_role_write(env):
     history = await fleet.history(source, "home")
     assert [message.kind for message in history.messages] == ["handoff", "reply"]
     assert (await fleet.workspace(target)).items[0].state == State.DONE
+
+
+async def test_partner_snapshot_under_write_lock(env):
+    """伙伴 B 一直持写锁时，A 的发言和来自 C 的回报都不能丢失对 B 的授权快照。"""
+    db, actor, client, auth, worker, model, command = env
+    fleet, tasks = Fleet(db, actor), Tasks(db, actor)
+    a, b = await delegation_pair(db, actor, command)
+    c = (await fleet.save(command.model_copy(update={"name": "回报方"}))).uid
+    collab = Collaboration(db)
+    runs = RunService(db, db.settings)
+
+    async def snapshot(uid, expected):
+        claim = await runs.claim(uid, kind="AGENT")
+        fixed = Fixed.model_validate(claim.bundle[Limits.SNAPSHOT])
+        assert fixed.partners == expected
+        assert Limits.DELEGATE in {tool.name for tool in build_tools(db, claim, fixed)}
+        assert b in fixed.prompt
+        return claim
+
+    started = perf_counter()
+    async with asyncio.timeout(30):
+        async with db.sessions.begin() as session:
+            key = await session.scalar(select(Bot.id).where(Bot.uid == b))
+            locked = await session.get(Bot, key, with_for_update=True)
+            locked.name = "并发编辑"
+            await session.flush()
+            first = await tasks.send(a, "home", Send(content="开始", request_id=UUID(new_id())))
+        initial = await snapshot(first.uid, [b])
+        # 授权快照不会赋予执行权。禁用后须锁内拒绝。
+        await fleet.save(command.model_copy(update={"revision": 1, "enabled": False}), b)
+        with pytest.raises(DomainError) as denied:
+            await collab.dispatch(request(a, b, claim=initial))
+        assert denied.value.code == "BOT_DISABLED"
+        await ConversationService(db, db.settings).cancel(first.uid, actor)
+        await fleet.save(command.model_copy(update={"revision": 2}), b)
+        await fleet.save(command.model_copy(update={"revision": 1, "partners": [b, c]}), a)
+        chat = (await tasks.create(a, ChatInput(title="汇总"))).uid
+        await collab.dispatch(request(a, c, chat=chat), actor)
+        child = (await fleet.workspace(c)).items[0]
+        await worker.execute((await fleet.history(c, child.chat_uid)).turns[0].uid)
+        async with db.sessions.begin() as session:
+            locked = await session.get(Bot, key, with_for_update=True)
+            locked.name = "再次编辑"
+            await session.flush()
+            await collab.reconcile()
+        wake = (await fleet.history(a, chat)).turns[-1]
+        resumed = await snapshot(wake.uid, [b, c])
+        await fleet.archive(b, 3)
+        with pytest.raises(DomainError) as archived:
+            await collab.dispatch(request(a, b, chat=chat, claim=resumed))
+        assert archived.value.status_code == 404
+        await ConversationService(db, db.settings).cancel(wake.uid, actor)
+    print(
+        f"partner-write n=2 rounds=2 deadline=30 send=1 wake=1 tools=2 revoked=2 elapsed={perf_counter() - started:.3f}"
+    )
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+async def test_planned_direct_handoff_and_decide(env, legacy):
+    """直接委派后可在回报轮询问用户，并恢复同一批次。兼容旧版已派发但仍在计划的任务。"""
+    db, actor, client, auth, worker, model, command = env
+    fleet, tasks, collab = Fleet(db, actor), Tasks(db, actor), Collaboration(db)
+    target = (await fleet.save(command.model_copy(update={"name": "请确认"}))).uid
+    source = (await fleet.save(command.model_copy(update={"partners": [target]}))).uid
+    chat = (await tasks.create(source, ChatInput(title="制定计划", done_means="经本人核可"))).uid
+    plan = (await fleet.workspace(source)).items[0]
+    assert plan.state == State.PLANNED
+    await collab.dispatch(request(source, target, chat=chat), actor)
+    assert (await fleet.workspace(source)).items[0].state == State.ACTIVE
+    if legacy:
+        async with db.sessions.begin() as session:
+            row = await session.scalar(select(Item).where(Item.uid == plan.uid))
+            row.state = State.PLANNED
+    child = (await fleet.workspace(target)).items[0]
+    await worker.execute((await fleet.history(target, child.chat_uid)).turns[0].uid)
+    await collab.reconcile()
+    assert (await fleet.workspace(source)).items[0].state == State.ACTIVE
+    wake = (await fleet.history(source, chat)).turns[-1]
+    await worker.execute(wake.uid)
+    question = (await fleet.workspace(source)).items[0]
+    assert question.uid == plan.uid and question.state == State.NEEDS
+    await tasks.transition(
+        source, plan.uid, Transition(revision=question.revision, state=State.ACTIVE, note="暂缓")
+    )
+    await worker.execute(wake.uid)
+    result = (await fleet.history(source, chat)).turns[-1]
+    assert (
+        result.uid == wake.uid and result.status == RunStatus.SUCCEEDED and "暂缓" in result.output
+    )
+    print(f"planned legacy={legacy} active->needs_you->in_progress resumed=1")
+
+
+async def test_archive_branches_and_legacy_owner(env):
+    """一次归档多根，覆盖待决、排队、多个子节点、嵌套和其他身份越权。"""
+    db, actor, client, auth, worker, model, command = env
+    fleet, tasks, collab = Fleet(db, actor), Tasks(db, actor), Collaboration(db)
+    b, c = await delegation_pair(db, actor, command)
+    a = (await fleet.save(command.model_copy(update={"partners": [b]}))).uid
+    chat = (await tasks.create(a, ChatInput(title="多项委派", done_means="交付"))).uid
+    queued = await tasks.send(a, chat, Send(content="开始", request_id=UUID(new_id())))
+    paused = await tasks.send(a, "home", Send(content="请确认", request_id=UUID(new_id())))
+    await worker.execute(paused.uid)
+    assert (await fleet.history(a, "home")).turns[-1].status == RunStatus.WAITING_APPROVAL
+    model.target = c
+    for prompt in ("请委派", "请确认"):
+        await collab.dispatch(
+            Delivery(
+                bot=a,
+                chat=chat,
+                key=new_id(),
+                message=Delegate(target=UUID(b), kind="handoff", content=prompt),
+            ),
+            actor,
+        )
+        child = (await fleet.workspace(b)).items[0]
+        await worker.execute((await fleet.history(b, child.chat_uid)).turns[0].uid)
+    assert {item.state for item in (await fleet.workspace(b)).items} == {State.ACTIVE, State.NEEDS}
+    assert (await fleet.workspace(c)).items[0].state == State.ACTIVE
+    with pytest.raises(DomainError) as stale:
+        await fleet.archive(a, 2)
+    assert stale.value.code == "BOT_CONFLICT"
+    started = perf_counter()
+    async with asyncio.timeout(30):
+        await fleet.archive(a, 1)
+    async with db.sessions() as session:
+        states = list(
+            await session.scalars(select(Item.state).where(Item.tenant_id == actor.tenant_id))
+        )
+        assert len(states) == 5 and set(states) == {State.CANCELED}
+        outcomes = dict(
+            (
+                await session.execute(
+                    select(Run.uid, Run.status).where(Run.tenant_id == actor.tenant_id)
+                )
+            ).all()
+        )
+        assert outcomes[queued.uid] == outcomes[paused.uid] == RunStatus.CANCELLED
+        assert list(outcomes.values()).count(RunStatus.CANCELLED) == 4
+        assert list(outcomes.values()).count(RunStatus.SUCCEEDED) == 1
+        assert not await session.scalar(
+            select(Message.id).where(
+                Message.tenant_id == actor.tenant_id, Message.pending.is_(True)
+            )
+        )
+        assert not await session.scalar(
+            select(AgentThread.id).where(
+                AgentThread.tenant_id == actor.tenant_id, AgentThread.active_run_id.is_not(None)
+            )
+        )
+        assert (
+            await session.scalar(
+                select(func.count(AuditRecord.id)).where(
+                    AuditRecord.tenant_id == actor.tenant_id,
+                    AuditRecord.action == "bot.reply.rejected",
+                )
+            )
+            == 3
+        )
+    print(
+        f"archive roots=2 edges=3 canceled_runs=4 canceled_items=5 elapsed={perf_counter() - started:.3f}"
+    )
+    # 模拟旧版归档留下的排队运行，仅原发起人可取消。
+    orphan = await tasks.send(c, "home", Send(content="存量", request_id=UUID(new_id())))
+    async with db.sessions.begin() as session:
+        role = await session.scalar(select(Bot).where(Bot.uid == c))
+        role.archived = True
+        role.enabled = False
+    service = ConversationService(db, db.settings)
+    other = await persisted_actor(
+        db, ActorFixtureOptions(tenant_id=actor.tenant_id, username="other-owner", is_admin=True)
+    )
+    with pytest.raises(DomainError) as denied:
+        await service.cancel(orphan.uid, other)
+    assert denied.value.status_code == 404
+    assert (await service.cancel(orphan.uid, actor))["status"] == RunStatus.CANCELLED
+
+
+async def test_archive_with_unrelated_pending_lock(env):
+    """另一个租户仍持有消息写锁时完成本租户归档，且不关闭对方的委派。"""
+    db, actor, client, auth, worker, model, command = env
+    other = await persisted_actor(
+        db, ActorFixtureOptions(tenant_id=new_id(), is_admin=True, password_hash="fixture")
+    )
+    async with db.sessions.begin() as session:
+        await AccessBootstrapService(session).ensure_admin(
+            await session.get(Identity, other.internal_id)
+        )
+    foreign = command.model_copy(update={"agent_uid": UUID(await seed(db, db.settings, other))})
+    x, y = await delegation_pair(db, other, foreign)
+    a, b = await delegation_pair(db, actor, command)
+    collab = Collaboration(db)
+    pending = await collab.dispatch(request(x, y), other)
+    await collab.dispatch(request(a, b), actor)
+    started = perf_counter()
+    async with asyncio.timeout(15):
+        async with db.sessions.begin() as session:
+            key = await session.scalar(select(Message.id).where(Message.uid == pending.uid))
+            held = await session.get(Message, key, with_for_update=True)
+            assert held.pending
+            await Fleet(db, actor).archive(a, 1)
+    async with db.sessions() as session:
+        assert (await session.get(Message, key)).pending
+        assert not await session.scalar(
+            select(Message.id).where(
+                Message.tenant_id == actor.tenant_id, Message.pending.is_(True)
+            )
+        )
+    print(f"archive+foreign X-lock n=2 deadline=15 elapsed={perf_counter() - started:.3f}")
+    await Fleet(db, other).archive(x, 1)
+
+
+async def test_cancel_during_outbound_audit(env, monkeypatch):
+    """真实取消信号和发送后非业务异常都要单独落库，审计不可保存异常原文。"""
+    db, actor, client, auth, worker, model, command = env
+    bot = (await Fleet(db, actor).save(command)).uid
+    turn = await Tasks(db, actor).send(bot, "home", Send(content="开始", request_id=UUID(new_id())))
+    claim = await RunService(db, db.settings).claim(turn.uid, kind="AGENT")
+    gateway = remote.RemoteGateway(db)
+    message = remote.RemoteSend(target=UUID(new_id()), content="摘要")
+    entered = asyncio.Event()
+
+    async def submit(claim, command, key, attempt):
+        attempt.sending = key != "before"
+        if key == "cancel":
+            entered.set()
+            await asyncio.Event().wait()
+        raise RuntimeError("不应落库的错误正文")
+
+    monkeypatch.setattr(gateway, "_submit", submit)
+    for key in ("before", "after"):
+        with pytest.raises(RuntimeError):
+            await gateway.invoke(claim, message, key)
+    async with asyncio.timeout(10):
+        task = asyncio.create_task(gateway.invoke(claim, message, "cancel"))
+        await entered.wait()
+        task.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+    async with db.sessions() as session:
+        records = list(
+            await session.scalars(
+                select(AuditRecord)
+                .where(
+                    AuditRecord.tenant_id == actor.tenant_id,
+                    AuditRecord.action.like("bot.remote.%"),
+                )
+                .order_by(AuditRecord.id)
+            )
+        )
+        assert [r.action for r in records] == [
+            "bot.remote.rejected",
+            "bot.remote.unknown",
+            "bot.remote.unknown",
+        ]
+        assert all("不应落库" not in str(r.payload) for r in records)
+    await ConversationService(db, db.settings).cancel(turn.uid, actor)
