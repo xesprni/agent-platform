@@ -9,6 +9,7 @@ def load_models() -> None:
     from agent_platform.modules.agents import usage_models  # noqa: F401
     from agent_platform.modules.applications import models as applications  # noqa: F401
     from agent_platform.modules.audit import models as audit  # noqa: F401
+    from agent_platform.modules.bots import models as bots  # noqa: F401
     from agent_platform.modules.changes import models as changes  # noqa: F401
     from agent_platform.modules.connections import (
         doris_models,  # noqa: F401

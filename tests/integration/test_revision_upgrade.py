@@ -169,7 +169,7 @@ async def test_original_receipts_and_graph_survive_retry() -> None:
             assert "ix_lg_store_namespace_updated" not in (await layout())[2]
         await asyncio.gather(db.prepare(), db.prepare())
         upgraded = await records()
-        assert len(upgraded) == 7 and upgraded[:6] == original
+        assert len(upgraded) == 8 and upgraded[:6] == original
         await db.prepare()
         assert await records() == upgraded
         await _assert_history(db, history)

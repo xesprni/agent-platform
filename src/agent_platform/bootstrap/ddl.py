@@ -35,11 +35,15 @@ from agent_platform.bootstrap.models import load_models
 
 
 @lru_cache(maxsize=1)
-def sqlserver_metadata() -> MetaData:
+def sqlserver_metadata(*, bots_only: bool = False) -> MetaData:
     """仅投影 DDL 副本，不影响同一进程的 MySQL 编译和平台 Session 引用检查。"""
     load_models()
     metadata = MetaData(naming_convention=Base.metadata.naming_convention)
+    from agent_platform.modules.bots.models import BOT_TABLES
+
     for original in Base.metadata.sorted_tables:
+        if bots_only and original.name not in BOT_TABLES:
+            continue
         table = original.to_metadata(metadata)
         for column in table.columns:
             kind = column.type
@@ -256,3 +260,17 @@ def _filter(index: Index) -> str:
         .translate(str.maketrans("", "", "[]()"))
         .lower()
     )
+
+
+def bot_metadata(sqlserver: bool) -> MetaData:
+    """只投影 v8 新增的表。旧表即使缺失也不能在增量步骤中静默重建。"""
+    from agent_platform.modules.bots.models import BOT_TABLES
+
+    load_models()
+    if sqlserver:
+        return sqlserver_metadata(bots_only=True)
+    source = Base.metadata
+    metadata = MetaData(naming_convention=Base.metadata.naming_convention)
+    for name in BOT_TABLES:
+        source.tables[name].to_metadata(metadata)
+    return metadata
