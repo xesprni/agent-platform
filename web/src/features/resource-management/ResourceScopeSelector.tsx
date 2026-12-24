@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** 共享资源范围选择；翻页与目录失败不移除已选范围，空选不授予权限。 */
 import { useCallback } from "react";
 import { z } from "zod";
@@ -85,7 +86,9 @@ export function ResourceScopeSelector({
             }
             description={
               <>
-                <code>{item.id}</code>
+                <code>
+                  <Reference value={item.id} />
+                </code>
                 {kind === "connections" && ` · ${executionStatus(item.id)}`}
               </>
             }

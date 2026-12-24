@@ -5,6 +5,7 @@ from langchain_core.messages import ToolMessage
 
 from agent_platform.modules.agents.tools.revision_errors import CandidateRevisionArgumentMismatch
 from agent_platform.modules.connections.doris_schemas import DorisBindingMismatch
+from agent_platform.modules.knowledge.resources import KnowledgeTool
 from agent_platform.shared.contracts import DomainError, ToolFeedbackError
 from agent_platform.shared.json import canonical_json
 
@@ -23,7 +24,11 @@ class RecoverableToolErrors:
     def message(cls, error: Exception, *, name: str, tool_call_id: str) -> ToolMessage | None:
         """保持原调用ID；模型可以修正参数后建立新的明确调用，平台不自动执行工具。"""
         next_action = "检查参数和源端能力，必要时修正后重新调用；不要假定已执行或回滚"
-        if isinstance(error, CandidateRevisionArgumentMismatch):
+        if (name in KnowledgeTool and isinstance(error, DomainError)
+                and error.code in KnowledgeTool.recoverable_codes() and error.status_code < 500):
+            code, message = error.code, "知识资源路径或查询不可用"
+            next_action = "请在当前授权库中重新浏览目录，使用返回的路径或修正查询参数。"
+        elif isinstance(error, CandidateRevisionArgumentMismatch):
             code, message = error.code, error.message
             next_action = (
                 "先读取当前绑定候选及已成功工具结果，保留已有修改；根据读取返回的revision重新评估剩余修改，"

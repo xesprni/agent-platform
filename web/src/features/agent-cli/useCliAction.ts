@@ -26,7 +26,10 @@ export function useCliAction() {
         mode !== "read" &&
         (!(cause instanceof ApiError) || cause.status >= 500);
       const message = unknown
-        ? "提交结果未知。请关闭此窗口并重新检测，核对连接修订后再操作。"
+        ? errorMessage(
+            cause,
+            "提交结果未知。请关闭此窗口并重新检测，核对连接修订后再操作。",
+          )
         : errorMessage(cause);
       if (unknown) setUncertain(true);
       setError(message);

@@ -1,3 +1,4 @@
+import { Reference, DebugOnly } from "../../components/DebugMode";
 /** 持久回执事实分组；仅展示已校验的数据，不负责请求或推断源端影响。 */
 import { Disclosure, JsonDetails } from "../../components/ui";
 import type { DatabaseReceipt } from "./databaseReceiptContracts";
@@ -77,72 +78,98 @@ export function DatabaseReceiptFacts({
           </p>
         )}
       </section>
-      {(platformError || hasSourceError) && (
-        <section
-          aria-label="错误信息"
-          className="database-receipt-section database-receipt-errors"
-        >
-          <h3>错误信息</h3>
-          <ReceiptFields
-            items={[
-              ...(platformError
-                ? [{ label: "平台错误码", value: <code>{platformError}</code> }]
-                : []),
-              ...(hasSourceError
-                ? [{ label: "源端错误码", value: <code>{sourceError}</code> }]
-                : []),
-            ]}
-          />
-        </section>
-      )}
-      <div className="database-receipt-technical">
-        <Disclosure
-          title="技术信息"
-          description="完整执行标识、固定连接与源端追踪证据。"
-          keepMounted={false}
-        >
-          <ReceiptFields
-            items={[
-              { label: "执行编号", value: <code>{receipt.execution_id}</code> },
-              { label: "运行编号", value: <code>{receipt.run_id}</code> },
-              {
-                label: "固定连接",
-                value: (
-                  <code>
-                    {receipt.connection_id} · r{receipt.connection_revision}
-                  </code>
-                ),
-              },
-              ...(result
-                ? [
-                    {
-                      label: "源端查询编号",
-                      value: <code>{result.source_query_id ?? "未提供"}</code>,
-                    },
-                    {
-                      label: "源端任务编号",
-                      value: <code>{result.source_job_id ?? "未提供"}</code>,
-                    },
-                    {
-                      label: "凭据代次",
-                      value: (
-                        <code>{result.credential_generation ?? "未提供"}</code>
-                      ),
-                    },
-                    {
-                      label: "证据引用",
-                      value: <code>{result.evidence_ref}</code>,
-                    },
-                    {
-                      label: "采集时间",
-                      value: <ReceiptTime value={result.captured_at} />,
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        </Disclosure>
-      </div>
+      <DebugOnly>
+        {(platformError || hasSourceError) && (
+          <section
+            aria-label="错误信息"
+            className="database-receipt-section database-receipt-errors"
+          >
+            <h3>错误信息</h3>
+            <ReceiptFields
+              items={[
+                ...(platformError
+                  ? [
+                      {
+                        label: "平台错误码",
+                        value: <code>{platformError}</code>,
+                      },
+                    ]
+                  : []),
+                ...(hasSourceError
+                  ? [{ label: "源端错误码", value: <code>{sourceError}</code> }]
+                  : []),
+              ]}
+            />
+          </section>
+        )}
+        <div className="database-receipt-technical">
+          <Disclosure
+            title="技术信息"
+            description="完整执行标识、固定连接与源端追踪证据。"
+            keepMounted={false}
+          >
+            <ReceiptFields
+              items={[
+                {
+                  label: "执行编号",
+                  value: (
+                    <code>
+                      <Reference value={receipt.execution_id} />
+                    </code>
+                  ),
+                },
+                {
+                  label: "运行编号",
+                  value: (
+                    <code>
+                      <Reference value={receipt.run_id} />
+                    </code>
+                  ),
+                },
+                {
+                  label: "固定连接",
+                  value: (
+                    <code>
+                      <Reference value={receipt.connection_id} /> · r
+                      {receipt.connection_revision}
+                    </code>
+                  ),
+                },
+                ...(result
+                  ? [
+                      {
+                        label: "源端查询编号",
+                        value: (
+                          <code>{result.source_query_id ?? "未提供"}</code>
+                        ),
+                      },
+                      {
+                        label: "源端任务编号",
+                        value: <code>{result.source_job_id ?? "未提供"}</code>,
+                      },
+                      {
+                        label: "凭据代次",
+                        value: (
+                          <code>
+                            {result.credential_generation ?? "未提供"}
+                          </code>
+                        ),
+                      },
+                      {
+                        label: "证据引用",
+                        value: <code>{result.evidence_ref}</code>,
+                      },
+                      {
+                        label: "采集时间",
+                        value: <ReceiptTime value={result.captured_at} />,
+                      },
+                    ]
+                  : []),
+              ]}
+            />
+          </Disclosure>
+        </div>
+      </DebugOnly>
       <JsonDetails title="完整回执原文" value={receipt} />
     </>
   );

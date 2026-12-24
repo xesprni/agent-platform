@@ -242,6 +242,9 @@ class AgentListGateway:
 
     async def _authorize(self, session: AsyncSession, call: ListToolCall, claim: RunClaim) -> Actor:
         """固定范围只限制资源，不携带或替代模型不可填写的可信租户。"""
+        from agent_platform.modules.bots.repository import lock_claim
+
+        await lock_claim(session, claim)
         await RunService.fenced(session, claim)
         actor = await self.execution_access.authorize(session, claim)
         for permission in ListToolPermissions.required(call.name):

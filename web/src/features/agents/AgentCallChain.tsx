@@ -1,3 +1,4 @@
+import { DiagnosticText, DebugOnly } from "../../components/DebugMode";
 /** 当前响应进度保持可见；完整步骤和原始证据使用共享折叠组件按需挂载。 */
 import { displayTime } from "../../components/date-time/displayTime";
 import {
@@ -107,7 +108,9 @@ function ChainSteps({
               <StepTime step={step} />
             </div>
             {step.detail && (
-              <p className="agent-call-chain__detail">{step.detail}</p>
+              <p className="agent-call-chain__detail">
+                <DiagnosticText value={step.detail} />
+              </p>
             )}
           </div>
         </li>
@@ -163,19 +166,21 @@ export function AgentCallChain({
         keepMounted={false}
       >
         <ChainSteps steps={chain.steps} label="完整调用步骤" />
-        <Disclosure
-          title={`原始事件（${chain.rawEvents.length}）`}
-          keepMounted={false}
-        >
-          {chain.rawEvents.map((event) => (
-            <div className="agent-call-chain__event" key={event.id}>
-              <JsonDetails
-                title={`事件 ${event.sequence} · ${event.type}`}
-                value={event}
-              />
-            </div>
-          ))}
-        </Disclosure>
+        <DebugOnly>
+          <Disclosure
+            title={`原始事件（${chain.rawEvents.length}）`}
+            keepMounted={false}
+          >
+            {chain.rawEvents.map((event) => (
+              <div className="agent-call-chain__event" key={event.id}>
+                <JsonDetails
+                  title={`事件 ${event.sequence} · ${event.type}`}
+                  value={event}
+                />
+              </div>
+            ))}
+          </Disclosure>
+        </DebugOnly>
       </Disclosure>
     </section>
   );

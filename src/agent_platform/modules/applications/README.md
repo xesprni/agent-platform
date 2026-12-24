@@ -1,6 +1,6 @@
 # 应用长期凭证与开放接口
 
-应用只向外提供策略执行和本应用运行读取。管理员创建应用后颁发一把长期凭证，调用方直接使用 `Authorization: Bearer <credential>`；无需OAuth换票、scope、逐策略/字段授权或用户配置预算。凭证只在首次签发显示，后续仅能查元数据或禁用。
+应用提供策略执行、本应用运行读取及显式授权的 [A2A 角色任务](../../../../docs/a2a-bots.md)。管理员创建应用后颁发一把长期凭证，调用方直接使用 `Authorization: Bearer <credential>`；无需OAuth换票、scope、逐策略/字段授权或用户配置预算。凭证只在首次签发显示，后续仅能查元数据或禁用。
 
 ## 模块入口与信任边界
 
@@ -10,13 +10,14 @@
 - `ApplicationEvaluationService` 复用 `RunService.accept_evaluation` 和可信路径目标，固定同租户已发布版本。Run、应用归属、显式结果模式、内部预算、固定deadline、派发意图与审计同事务接受。
 - `ApplicationExecutionGuard` 在Worker领取后及外部来源实际借用前复验当前应用、service、未删除且仍有发布版本的策略、接受快照和deadline。`PoolRegistry` 在来源门禁与池名额等待之后、交付资源之前再次检查；拒绝会归还已取得的门禁。
 
-凭证只能访问以下三个业务入口，不能成为 `/admin/platform` 后台、MCP、Agent或人工会话身份：
+凭证可访问下表中的业务入口。它不能成为 `/admin/platform` 后台、MCP、通用 Agent 或人工会话身份。
 
 | 方法与路径 | 行为 |
 | --- | --- |
 | `POST /rpc-api/platform/policies/{policy_id}/evaluations` | 仅接受同租户已发布策略，202与Location表示持久接受，幂等重取仍不返回result |
 | `GET /rpc-api/platform/evaluations` | 分页查询本应用正式RULE/ONLINE运行摘要，过滤/计数使用同一租户及归属条件 |
 | `GET /rpc-api/platform/evaluations/{run_id}` | 仅本应用固定归属，返回状态和业务结果，失败只给稳定分类 |
+| `/rpc-api/platform/a2a/bots/{bot_uid}` 及其卡片、任务子路径 | 按角色应用名单鉴权，JSON-RPC 与 REST 使用同一应用、租户和全局并发门，具体方法见 [A2A 接入](../../../../docs/a2a-bots.md) |
 
 旧 `/oauth/token` 和 `/open/v1` 路径不再登记；应用 `grants`、`budgets`、`policy-options` 的公开管理入口已移除。历史表、JWT结构、scope和有限投影解释器保留，避免改写历史事实。
 

@@ -124,7 +124,7 @@ function mount(path: string, kind: "HTTP" | "WEBSOCKET" = "HTTP") {
   );
   return router;
 }
-it("一级分组位于工作空间和连接资源之间，四种触发入口顺序固定", () => {
+it("自动化任务在主导航，高级触发器分组与顺序固定", () => {
   expect(navigation.map((group) => group.title).slice(0, 5)).toEqual([
     "工作空间",
     "工作流管理",
@@ -136,16 +136,12 @@ it("一级分组位于工作空间和连接资源之间，四种触发入口顺�
     navigation
       .find((group) => group.title === "任务与触发器管理")
       ?.items.map((item) => item.title),
-  ).toEqual([
-    "定时任务",
-    "Kafka 消费触发器",
-    "HTTP API 触发器",
-    "WebSocket 触发器",
-  ]);
+  ).toEqual(["Kafka 消费触发器", "HTTP API 触发器", "WebSocket 触发器"]);
   expect(
-    navigation[0].items.some(
-      (item) => item.path === "/schedules" || item.path === "/kafka-triggers",
-    ),
+    navigation[0].items.find((item) => item.path === "/schedules")?.title,
+  ).toBe("自动化任务");
+  expect(
+    navigation[0].items.some((item) => item.path === "/kafka-triggers"),
   ).toBe(false);
 });
 it("HTTP目录使用服务端类别过滤并链接固定Workflow", async () => {

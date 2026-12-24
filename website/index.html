@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      name="description"
+      content="健豪企业咨询有限公司为中小企业提供智能业务协作平台。了解经营报表、多助手协作、企业知识库和私有部署的流程与使用条件。"
+    />
+    <title>健豪企业咨询有限公司 · 中小企业智能协作平台</title>
+    <link rel="icon" href="./favicon.ico" sizes="any" />
+    <link rel="icon" href="./mark.svg" type="image/svg+xml" />
+    <script>
+      // 在首个样式表之前应用偏好。禁止本地存储时仍能按系统配色首绘。
+      (() => {
+        let mode = "system";
+        try {
+          const saved = localStorage.getItem("jianhao-theme");
+          if (saved === "light" || saved === "dark") mode = saved;
+        } catch {}
+        const root = document.documentElement;
+        const theme =
+          mode === "system"
+            ? matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light"
+            : mode;
+        root.dataset.mode = mode;
+        root.dataset.theme = theme;
+        root.style.colorScheme = theme;
+      })();
+    </script>
+    <link rel="stylesheet" href="./app.css" />
+    <script defer src="./app.js"></script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <noscript
+      >请启用 JavaScript
+      查看健豪企业咨询有限公司的业务流程与部署说明。</noscript
+    >
+  </body>
+</html>

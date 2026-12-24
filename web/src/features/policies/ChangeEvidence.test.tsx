@@ -1,14 +1,12 @@
 /** 验证证据页签不会串用结果，Agent 刷新前的本地修改可显式保留或放弃。 */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  act,
+import { act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
-  within,
-} from "@testing-library/react";
+  within } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { MemoryRouter } from "react-router-dom";
 import { ChangeEditor } from "./ChangeEditor";
 import { emptyBundle, policyApi } from "./api";

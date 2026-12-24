@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../components/DebugMode";
 import { usePagination } from "../../hooks/usePagination";
 import { RefreshCw } from "lucide-react";
 /** 人工审核事实独立于当前状态；旧批准可追溯，但不能作为当前版本的发布授权。 */
@@ -114,28 +115,34 @@ export function ChangeHistory({
                       : "历史记录，与当前内容绑定不匹配"}
                   </p>
                   <dl>
-                    <div>
-                      <dt>审核人</dt>
-                      <dd>{item.reviewer_id}</dd>
-                    </div>
+                    <DebugOnly>
+                      {" "}
+                      <div>
+                        <dt>审核人</dt>
+                        <dd>{item.reviewer_id}</dd>
+                      </div>
+                    </DebugOnly>
                     <div>
                       <dt>基线版本</dt>
                       <dd>{item.base_version ?? "首次发布"}</dd>
                     </div>
-                    <div>
-                      <dt>内容摘要</dt>
-                      <dd>
-                        <code>{item.content_digest}</code>
-                      </dd>
-                    </div>
-                    <div>
-                      <dt>报告摘要</dt>
-                      <dd>
-                        <code>
-                          {item.report_digest ?? "旧记录未保存，不作为有效绑定"}
-                        </code>
-                      </dd>
-                    </div>
+                    <DebugOnly>
+                      <div>
+                        <dt>内容摘要</dt>
+                        <dd>
+                          <code>{item.content_digest}</code>
+                        </dd>
+                      </div>
+                      <div>
+                        <dt>报告摘要</dt>
+                        <dd>
+                          <code>
+                            {item.report_digest ??
+                              "旧记录未保存，不作为有效绑定"}
+                          </code>
+                        </dd>
+                      </div>
+                    </DebugOnly>
                   </dl>
                   {item.reason && (
                     <p className="review-reason">审核原因：{item.reason}</p>

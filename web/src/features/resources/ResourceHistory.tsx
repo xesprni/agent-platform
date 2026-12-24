@@ -1,3 +1,4 @@
+import { DebugOnly, useDebugMode } from "../../components/DebugMode";
 /** 完整资源历史按元数据分页；正文只加载用户选定版本，不将当前配置冒充历史。 */
 import { usePagination } from "../../hooks/usePagination";
 import {
@@ -55,7 +56,9 @@ export function ResourceHistory({
                 <tr>
                   <th>修订</th>
                   <th>创建时间（UTC）</th>
-                  <th>摘要</th>
+                  <DebugOnly>
+                    <th>摘要</th>
+                  </DebugOnly>
                   <th>内容</th>
                 </tr>
               </thead>
@@ -66,11 +69,14 @@ export function ResourceHistory({
                     <td>
                       <time>{item.created_at}</time>
                     </td>
-                    <td>
-                      <Tooltip content={item.digest}>
-                        <code tabIndex={0}>{item.digest.slice(0, 12)}</code>
-                      </Tooltip>
-                    </td>
+                    <DebugOnly>
+                      {" "}
+                      <td>
+                        <Tooltip content={item.digest}>
+                          <code tabIndex={0}>{item.digest.slice(0, 12)}</code>
+                        </Tooltip>
+                      </td>
+                    </DebugOnly>
                     <td>
                       <Button
                         type="button"
@@ -149,6 +155,7 @@ export function ResourceRevisionContent({
   assetId,
   revision,
 }: AssetVersionSelection) {
+  const { enabled } = useDebugMode();
   const query = useRequest(
     useCallback(
       (signal: AbortSignal) =>
@@ -169,9 +176,12 @@ export function ResourceRevisionContent({
       <Loading {...query} retry={query.reload} />
       {query.data && (
         <>
-          <p className="muted">
-            摘要 <code>{query.data.digest}</code>
-          </p>
+          <DebugOnly>
+            {" "}
+            <p className="muted">
+              摘要 <code>{query.data.digest}</code>
+            </p>
+          </DebugOnly>
           {skillPackage?.success && (
             <SkillContentView
               text={skillPackage.data.content}
@@ -180,10 +190,11 @@ export function ResourceRevisionContent({
             />
           )}
           {skillPackage && !skillPackage.success && (
-            <p role="alert">文件包格式无法解析，请查看原始配置。</p>
+            <p role="alert">文件包格式无法解析，请查看配置内容。</p>
           )}
           <JsonDetails
-            title={`查看修订 ${revision} 原始配置`}
+            business
+            title={`查看修订 ${revision} ${enabled ? "原始配置" : "配置内容"}`}
             value={query.data.config}
           />
         </>

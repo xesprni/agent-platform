@@ -90,7 +90,7 @@ def _trim_generated_layout(sql: bytes) -> bytes:
     return "".join(fragments).encode()
 
 
-def compile_schema(metadata: MetaData) -> bytes:
+def compile_schema(metadata: MetaData, *, incremental: bool = False) -> bytes:
     """使用 MySQL 官方 SQLAlchemy 方言编译模型，词法整理环境属性，保留全部索引。"""
     dialect = mysql.dialect()
     comments = {name: table.comment for name, table in metadata.tables.items() if table.comment}
@@ -99,9 +99,13 @@ def compile_schema(metadata: MetaData) -> bytes:
         compiled = str(CreateTable(table).compile(dialect=dialect)).strip() + ";"
         statements = list(iter_statements(io.BytesIO(compiled.encode())))
         definitions.append(format_create(statements[0], comments))
+    description = (
+        "-- 自动生成的增量结构，仅供对应版本升级核对。请由启动迁移器登记回执。"
+        if incremental
+        else "-- 自动生成：全部项目表共用一个数据库；仅用于明确选定的全新空库。"
+    )
     chunks = [
-        "-- 自动生成：全部项目表共用一个数据库；仅用于明确选定的全新空库。\n"
-        "-- 来源为当前 ORM，继承目标环境默认引擎、字符集和排序规则。".encode()
+        (description + "\n-- 来源为当前 ORM，继承目标环境默认引擎、字符集和排序规则。").encode()
     ]
     for definition in ordered_creates(definitions):
         chunks.append(_trim_generated_layout(definition.sql))

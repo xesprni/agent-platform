@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from builtins import list as list_type
+from contextlib import nullcontext
 from copy import deepcopy
 from dataclasses import dataclass
 from datetime import UTC
@@ -128,8 +129,15 @@ class ConversationService:
         """公开运行身份只用于定位父 Run，扩展仍共享数字主键。"""
         return await session.scalar(select(AgentRun).join(Run, Run.id == AgentRun.run_id).where(Run.uid == parse_public_uid(run_uid)))
 
-    async def create(self, command: CreateThreadCommand, actor: Actor) -> JsonObject:
-        """创建服务端身份；Profile 锁串行同作用域创建，重试不追踪新发布指针。
+    async def create(
+        self,
+        command: CreateThreadCommand,
+        actor: Actor,
+        *,
+        transaction: AsyncSession | None = None,
+        external_bot: bool = False,
+    ) -> JsonObject:
+        """传入事务由调用方提交。创建服务端身份；Profile 锁串行同作用域创建，重试不追踪新发布指针。
 
         可选键只保存摘要，与原请求摘要及会话同事务提交。返回旧会话前仍检查
         当前访问权和清理状态；不锁旧会话，避免与发送的 thread→Profile 锁序反转。
@@ -139,7 +147,7 @@ class ConversationService:
             actor.require(Permission.EDIT)
         creation_key_digest = digest(command.idempotency_key) if command.idempotency_key else None
         creation_input_digest = digest(command.model_dump(mode="json")) if creation_key_digest else None
-        async with self.database.sessions.begin() as session:
+        async with (nullcontext(transaction) if transaction is not None else self.database.sessions.begin()) as session:
             profiles = AgentProfileService(session, self.settings)
             profile = await AgentProfileAccess.require(session, command.profile_id, actor, execution=True, lock=True)
             if creation_key_digest:
@@ -168,7 +176,12 @@ class ConversationService:
                 raise DomainError("POLICY_CONTEXT_MISMATCH", "策略上下文与 policy_id 不一致", 409)
             if context is None and command.policy_id:
                 context = AgentPolicyContext(policy_id=command.policy_id)
-            if context is None and config.basic and config.basic.default_policy_id:
+            if (
+                not external_bot
+                and context is None
+                and config.basic
+                and config.basic.default_policy_id
+            ):
                 context = AgentPolicyContext(policy_id=config.basic.default_policy_id)
             await self.validate_policy_context(session, context, config, actor)
             row = AgentThread(uid=new_id(), tenant_id=actor.tenant_id, actor_id=actor.internal_id,
@@ -228,20 +241,27 @@ class ConversationService:
         actor: Actor,
         *,
         workflow_parent: WorkflowParentBinding | None = None,
+        transaction: AsyncSession | None = None,
+        bot_context: JsonObject | None = None,
+        bot_deadline: int | None = None,
     ) -> JsonObject:
         """原子接受消息及显式调试采用；已接受运行与恢复始终使用原快照。
 
-        查重先于版本 CAS：响应丢失后的原请求仍返回原运行。未显式提供所见版本
+        Bot 上下文只由受信应用服务注入，传入事务时由调用方提交后唤醒。查重先于版本 CAS：响应丢失后的原请求仍返回原运行。未显式提供所见版本
         保持旧协议；调试采用不更换 thread 或 checkpoint generation。
         """
         actor.require(Permission.EXECUTE)
         input_digest = digest(command.idempotency_payload())
-        async with self.database.sessions.begin() as session:
+        async with (nullcontext(transaction) if transaction is not None else self.database.sessions.begin()) as session:
             if workflow_parent is not None:
                 # 父 fence、子运行、父快照和应用固定授权必须同事务提交，
                 # 防止 Worker 在两阶段写入之间抢先领取子运行。
                 await self.runs.lock_attempt(session, workflow_parent.claim)
             thread = await self.thread(session, thread_id, actor, lock=True)
+            if bot_context is None:
+                from agent_platform.modules.bots.access import require_unmanaged_thread
+
+                await require_unmanaged_thread(session, thread.id)
             previous = await session.scalar(select(AgentRun).where(AgentRun.thread_id == thread.id,
                 AgentRun.request_key == command.idempotency_key))
             if previous:
@@ -267,12 +287,19 @@ class ConversationService:
             revision_number = self._message_revision(thread, command, actor)
             if not revision_number:
                 raise DomainError("THREAD_PROFILE_REQUIRED", "会话尚未绑定配置，请显式采用已发布版本或选择草稿调试修订", 409)
-            snapshot = await profiles.snapshot(profile, revision_number, actor, debug=bool(command.debug_revision))
+            external_bot = bool(bot_context and bot_context.get("external") is True)
+            snapshot = await profiles.snapshot(
+                profile,
+                revision_number,
+                actor,
+                debug=bool(command.debug_revision),
+                external_bot=external_bot,
+            )
             config = AgentConfigLoader.load(snapshot["config"]).config
             thread.profile_revision = revision_number
             stored_context = AgentPolicyContext.model_validate(thread.policy_context) if thread.policy_context else (
                 AgentPolicyContext(policy_id=await session.scalar(select(Policy.uid).where(Policy.id == thread.policy_id))) if thread.policy_id else None)
-            context = command.policy_context or stored_context
+            context = None if external_bot else command.policy_context or stored_context
             if command.policy_context and (stored_context is None or
                     (command.policy_context.policy_id, command.policy_context.change_id) != (stored_context.policy_id, stored_context.change_id)):
                 raise DomainError("POLICY_CONTEXT_MISMATCH", "切换策略或候选需要新建会话", 409)
@@ -286,6 +313,8 @@ class ConversationService:
             PromptContractService.input(config, value)
             if command.structured_input is not None:
                 inputs["structured_input"] = command.structured_input
+            if bot_context is not None:
+                snapshot["bot_context"] = bot_context
             row = await self.runs.accept_generic(
                 session,
                 GenericRunCommand(
@@ -297,7 +326,7 @@ class ConversationService:
                     payload=inputs,
                     snapshot=snapshot,
                     policy_id=context.policy_id if context else None,
-                    deadline_seconds=config.execution.timeout_seconds,
+                    deadline_seconds=min(bot_deadline, config.execution.timeout_seconds or bot_deadline) if bot_deadline else config.execution.timeout_seconds,
                 ),
                 actor,
                 origin=(
@@ -321,7 +350,8 @@ class ConversationService:
                 payload={"thread_id": thread.uid, "profile_revision": revision_number}))
             await session.flush()
             result = await self._describe_run(session, extension)
-        self.database.wake_run(row.kind, row.uid)
+        if transaction is None:
+            self.database.wake_run(row.kind, row.uid)
         return result
 
     @staticmethod
@@ -379,6 +409,9 @@ class ConversationService:
         actor.require(Permission.EXECUTE)
         async with self.database.sessions.begin() as session:
             thread = await self.thread(session, thread_id, actor, lock=True)
+            from agent_platform.modules.bots.access import require_unmanaged_thread
+
+            await require_unmanaged_thread(session, thread.id)
             await self._release_terminal_locked(session, thread)
             if thread.active_run_id:
                 raise DomainError("THREAD_BUSY", "请先结束当前运行并确认停写，再采用新配置", 409)
@@ -467,6 +500,11 @@ class ConversationService:
 
     async def cancel(self, run_id: str, actor: Actor) -> JsonObject:
         """先撤销令牌，已执行的 thread 需等本地执行器确认退出。"""
+        from agent_platform.modules.bots.cancellation import Cancellation
+
+        managed = await Cancellation(self.database, actor, self.runs).run(run_id)
+        if managed is not None:
+            return managed
         await self.get_run(run_id, actor)
         await self.runs.cancel(run_id, actor)
         async with self.database.sessions.begin() as session:
@@ -476,11 +514,11 @@ class ConversationService:
                 await self._release_terminal_locked(session, thread)
         return await self.get_run(run_id, actor)
 
-    async def resume(self, run_id: str, command: ResumeAgentCommand, actor: Actor) -> JsonObject:
+    async def resume(self, run_id: str, command: ResumeAgentCommand, actor: Actor, *, transaction: AsyncSession | None = None, bot_answer: str | None = None) -> JsonObject:
         """在同一事务核对所见批次并恢复。publish 必须已有匹配内容的人工审批。"""
         if actor.kind != "human":
             raise DomainError("HUMAN_REQUIRED", "人工中断只能由登录用户恢复", 403)
-        async with self.database.sessions.begin() as session:
+        async with (nullcontext(transaction) if transaction is not None else self.database.sessions.begin()) as session:
             extension = await self.extension(session, run_id)
             if extension is None:
                 raise DomainError("RUN_NOT_FOUND", "Agent 运行不存在", 404)
@@ -495,6 +533,12 @@ class ConversationService:
                 run.attempt != command.expected_attempt or run.status != RunStatus.WAITING_APPROVAL
             ):
                 raise DomainError("APPROVAL_ATTEMPT_CONFLICT", "待确认操作已变更，请刷新后查看当前运行。", 409)
+            # 自由文本只能回答单个角色问题，不得转换为任意工具批准或批量批准。
+            batch = (run.pause_payload or {}).get("interrupts", [])
+            questions = [item for item in batch if isinstance(item, dict) and "bot_question" in item]
+            if questions or bot_answer is not None:
+                if len(questions) != 1 or len(batch) != 1 or not bot_answer or transaction is None:
+                    raise DomainError("BOT_DECISION_REQUIRED", "请在角色任务中回答当前问题", 409)
             if command.decision == "approve":
                 await self._validate_reviews(session, run, command, actor)
             config = AgentConfigLoader.load(run.bundle["config"]).config
@@ -503,10 +547,13 @@ class ConversationService:
             extension.resume_payload = {"decision": command.decision, "review_id": command.review_id,
                 "checkpoint_id": extension.checkpoint_id,
                 "interrupt_bindings": bindings}
+            if bot_answer is not None:
+                extension.resume_payload["bot_answer"] = bot_answer
             # 恢复只是重新排队；新执行器须先持有效 fencing 注册自身，再置为 False。
             # 这样等待态或恢复排队态取消不依赖一个尚不存在的执行器释放占用。
             result = await self._describe_run(session, extension)
-        self.database.wake_run(resumed.kind, resumed.uid)
+        if transaction is None:
+            self.database.wake_run(resumed.kind, resumed.uid)
         return result
 
     @staticmethod
@@ -592,7 +639,7 @@ class ConversationService:
     @staticmethod
     async def _describe_run(session: AsyncSession, extension: AgentRun) -> JsonObject:
         row = await session.get(Run, extension.run_id, options=[load_only(
-            Run.uid, Run.status, Run.result, Run.error, Run.attempt, Run.pause_payload
+            Run.uid, Run.status, Run.result, Run.error, Run.attempt, Run.pause_payload, Run.request_trace_id
         )])
         if row is None:
             raise DomainError("RUN_NOT_FOUND", "Agent 运行不存在", 404)
@@ -600,6 +647,9 @@ class ConversationService:
         detail: JsonObject = {"id": row.uid, "run_id": row.uid, "thread_id": thread_uid,
             "status": row.status, "profile_revision": extension.profile_revision,
             "writer_stopped": extension.writer_stopped, "result": row.result, "error": row.error}
+        # 只返回首次受理时的服务端追踪号，历史任务和非 HTTP 运行可以没有该值。
+        if row.request_trace_id:
+            detail["request_trace_id"] = row.request_trace_id
         if row.status == RunStatus.WAITING_APPROVAL:
             approval = pending_approval(row.attempt, row.pause_payload, extension.tool_catalog)
             detail["pending_approval"] = approval.model_dump(mode="json", exclude_defaults=True)

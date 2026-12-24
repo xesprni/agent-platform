@@ -61,6 +61,9 @@ class AgentThreadPurgeService:
                 AgentThread.tenant_id == actor.tenant_id, AgentThread.actor_id == actor.internal_id).with_for_update())
             if thread is None:
                 raise DomainError("THREAD_NOT_FOUND", "会话不存在", 404)
+            from agent_platform.modules.bots.access import require_unmanaged_thread
+
+            await require_unmanaged_thread(session, thread.id)
             if thread.purge_state != PurgeState.ACTIVE:
                 # 请求不替换原确认原因；后台任务会使用原授权持续完成已冻结清理。
                 return self.describe(thread)

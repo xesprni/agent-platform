@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** Agent/运行页共用只读回执目录；只在活动入口读取，详情按明确执行编号独立展示。 */
 import { useCallback, useState } from "react";
 import { RefreshCw } from "lucide-react";
@@ -139,9 +140,12 @@ function ReceiptList({
                 {query.data.items.map((item) => (
                   <tr key={item.execution_id}>
                     <td>
-                      <code>{item.execution_id}</code>
+                      <code>
+                        <Reference value={item.execution_id} />
+                      </code>
                       <small>
-                        {item.connection_id} · r{item.connection_revision}
+                        <Reference value={item.connection_id} /> · r
+                        {item.connection_revision}
                       </small>
                     </td>
                     <td>

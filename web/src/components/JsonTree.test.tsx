@@ -1,5 +1,6 @@
 /** 结构视图的折叠不能改变复制内容；编辑器收起仍保留未应用文本。 */
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { JsonEditor, JsonView } from "./json";

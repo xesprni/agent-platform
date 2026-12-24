@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** 计划只加载有界报告摘要，显式展开后才读取所选正文。 */
 import { OverlayPresence } from "../../components/overlay/OverlayPresence";
 import { useState } from "react";
@@ -41,11 +42,14 @@ export function ReportArtifacts({
               {items.map((item) => (
                 <tr key={item.id}>
                   <th scope="row">
-                    {item.id}
+                    <Reference value={item.id} />
                     <small>{item.created_at}</small>
                   </th>
                   <td>
-                    {item.sample_count} 个<small>策略 {item.policy_id}</small>
+                    {item.sample_count} 个
+                    <small>
+                      策略 <Reference value={item.policy_id} />
+                    </small>
                   </td>
                   <td>
                     {item.comparison_mode === "CANDIDATE"
@@ -60,7 +64,8 @@ export function ReportArtifacts({
                           setSelected(visibleId === item.id ? null : item.id)
                         }
                       >
-                        {visibleId === item.id ? "收起" : "查看"}报告 {item.id}
+                        {visibleId === item.id ? "收起" : "查看"}报告{" "}
+                        <Reference value={item.id} />
                       </Button>
                     </RowActions>
                   </td>

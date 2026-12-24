@@ -1,3 +1,4 @@
+import { DiagnosticText } from "../../components/DebugMode";
 import { useListPagination, usePagination } from "../../hooks/usePagination";
 import { useDirectoryPageBounds } from "../resource-management/useDirectoryPageBounds";
 /** 策略投递目录和运行内投递目录共用摘要查询及操作组件。 */
@@ -187,7 +188,10 @@ function DeliveryDirectory() {
     >
       <Panel className="directory-panel">
         {destination.error && (
-          <p role="alert">目标信息加载失败：{destination.error}</p>
+          <p role="alert">
+            目标信息加载失败：
+            <DiagnosticText value={destination.error} />
+          </p>
         )}
         <Loading
           {...query}

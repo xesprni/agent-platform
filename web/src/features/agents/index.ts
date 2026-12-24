@@ -12,3 +12,4 @@ export {
   listResourceScopeSchema,
   skillResourceScopeSchema,
 } from "./types";
+export { useAgentEvents } from "./useAgentEvents";

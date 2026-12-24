@@ -1,14 +1,12 @@
 /** 只读回执核验：真实运行发现、状态区别、权限/身份校验和迟到结果隔离。 */
 import { afterEach, expect, it, vi } from "vitest";
-import {
-  act,
+import { act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
-  within,
-} from "@testing-library/react";
+  within } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { OverlayActivityScope } from "../../components/ui";
 import { DatabaseExecutionReceipts } from "./DatabaseExecutionReceipts";

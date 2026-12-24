@@ -1,3 +1,4 @@
+import { DiagnosticText } from "../../components/DebugMode";
 import "./knowledge.css";
 import { useCallback, useState } from "react";
 import { type PolicyNode } from "../../api/contracts";
@@ -55,7 +56,11 @@ export function KnowledgeNodeFields({
             {current.data && !current.data.enabled ? " · 已停止" : ""}
           </p>
         )}
-        {current.error && <p role="alert">{current.error}</p>}
+        {current.error && (
+          <p role="alert">
+            <DiagnosticText value={current.error} />
+          </p>
+        )}
         <Button disabled={disabled} onClick={() => setOpen(true)}>
           {ref?.base_id ? "更换知识库" : "选择知识库"}
         </Button>

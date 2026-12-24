@@ -1,3 +1,4 @@
+import { Reference } from "../DebugMode";
 /** 站内异步确认：绑定展示时的对象版本，失败保留，提交期间防重且不可关闭。 */
 import {
   useEffect,
@@ -110,11 +111,17 @@ function ConfirmationSession({
         {tone === "danger" && (
           <AlertTriangle className="danger-icon" size={22} aria-hidden="true" />
         )}
-        <h2 id={`${id}-title`}>{title}</h2>
+        <h2 id={`${id}-title`}>
+          <Reference value={title} />
+        </h2>
       </header>
       {description && (
         <div id={`${id}-description`} className="dialog-description">
-          {description}
+          {typeof description === "string" ? (
+            <Reference value={description} />
+          ) : (
+            description
+          )}
         </div>
       )}
       {children && <div className="dialog-context">{children}</div>}

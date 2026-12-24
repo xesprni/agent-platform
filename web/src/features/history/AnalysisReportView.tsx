@@ -1,3 +1,4 @@
+import { useDebugMode, DebugOnly } from "../../components/DebugMode";
 /** 展示服务端持久统计，模型文字不能覆盖这里的事实或固定摘要。 */
 import { useEffect, useState } from "react";
 import { useLocation, useSearchParams } from "react-router-dom";
@@ -22,11 +23,14 @@ function VersionDescription({ version }: { version: ReportVersion }) {
         {version.candidate_change_id && (
           <>
             {" "}
-            · 候选 {version.candidate_change_id} r{version.candidate_revision}
+            · 候选 <DebugOnly>{version.candidate_change_id}</DebugOnly> r
+            {version.candidate_revision}
           </>
         )}
       </p>
-      <code className="report-digest">{version.bundle_digest}</code>
+      <DebugOnly>
+        <code className="report-digest">{version.bundle_digest}</code>
+      </DebugOnly>
     </>
   );
 }
@@ -36,13 +40,14 @@ export function AnalysisReportView({ document }: { document: HistoryReport }) {
   const [search, setSearch] = useSearchParams();
   const [localSection, setLocalSection] = useState("overview");
   const routeReport = location.pathname.startsWith("/history/reports/");
+  const { enabled } = useDebugMode();
   const sections = [
     { value: "overview", label: "范围与版本" },
     { value: "behavior", label: "行为变化" },
     { value: "quality", label: "数据质量" },
     { value: "timing", label: "耗时口径" },
     { value: "evidence", label: "样本与证据" },
-    { value: "raw", label: "完整原文" },
+    ...(enabled ? [{ value: "raw", label: "完整原文" }] : []),
   ];
   const requested = routeReport
     ? (search.get("section") ?? "overview")

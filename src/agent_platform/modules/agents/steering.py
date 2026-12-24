@@ -61,6 +61,10 @@ class AgentSteeringService:
         actor.require(Permission.EXECUTE)
         key_digest, input_digest = digest(command.idempotency_key), digest(command.content)
         async with self.database.sessions.begin() as session:
+            from agent_platform.modules.bots.access import require_unmanaged_thread
+
+            _, extension = await self._visible(session, run_id, actor)
+            await require_unmanaged_thread(session, extension.thread_id)
             run, extension = await self._visible(session, run_id, actor, lock=True)
             identity = await session.scalar(select(Identity).where(
                 Identity.id == actor.internal_id, Identity.uid == parse_public_uid(actor.id),
@@ -110,6 +114,9 @@ class AgentSteeringService:
     async def pending(self, claim: RunClaim, sequence: int) -> SteeringBatch:
         """模型边界读取；返回前复验活动fence和live权限，取消后不注入。"""
         async with self.database.sessions.begin() as session:
+            from agent_platform.modules.bots.repository import lock_claim
+
+            await lock_claim(session, claim)
             await RunService.lock_attempt(session, claim)
             await AgentProfileAccess.require_run(session, claim, database=self.database)
             events = await self._queued(session, claim.internal_id, sequence)
@@ -126,6 +133,9 @@ class AgentSteeringService:
         if sequence <= 0:
             return
         async with self.database.sessions.begin() as session:
+            from agent_platform.modules.bots.repository import lock_claim
+
+            await lock_claim(session, claim)
             await RunService.lock_attempt(session, claim)
             await AgentProfileAccess.require_run(session, claim, database=self.database)
             if sequence <= await self._applied_through(session, claim.internal_id):

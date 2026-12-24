@@ -383,6 +383,30 @@
         "title": "AgentBasicOptions",
         "type": "object"
       },
+      "AgentChoice": {
+        "description": "选择具体已发布版本。",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "name",
+          "revision"
+        ],
+        "title": "AgentChoice",
+        "type": "object"
+      },
       "AgentConfig": {
         "additionalProperties": false,
         "description": "唯一可执行配置；版本历史读取使用原始JSON，不通过本类型补字段升级。",
@@ -706,6 +730,17 @@
           "profile_revision": {
             "title": "Profile Revision",
             "type": "integer"
+          },
+          "request_trace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Request Trace Id"
           },
           "result": {
             "anyOf": [
@@ -1369,6 +1404,35 @@
         "title": "ApplicationView",
         "type": "object"
       },
+      "ApplyUpdate": {
+        "additionalProperties": false,
+        "description": "人机确认时绑定版本、完整摘要以及检查时的执行器代号。",
+        "properties": {
+          "digest": {
+            "pattern": "^sha256:[0-9a-f]{64}$",
+            "title": "Digest",
+            "type": "string"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "version": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "digest",
+          "generation"
+        ],
+        "title": "ApplyUpdate",
+        "type": "object"
+      },
       "AuthMode": {
         "description": "仅标识已实现的官方交互。设备码流程不接收浏览器回调或授权码。",
         "enum": [
@@ -1409,6 +1473,100 @@
           "lease_seconds"
         ],
         "title": "BeatActivity",
+        "type": "object"
+      },
+      "Body": {
+        "maxLength": 8000,
+        "minLength": 1,
+        "type": "string"
+      },
+      "BotInput": {
+        "additionalProperties": false,
+        "description": "完整替换设置，编辑须提交原修订。",
+        "properties": {
+          "agent_revision": {
+            "minimum": 1.0,
+            "title": "Agent Revision",
+            "type": "integer"
+          },
+          "agent_uid": {
+            "format": "uuid",
+            "title": "Agent Uid",
+            "type": "string"
+          },
+          "applications": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 24,
+            "title": "Applications",
+            "type": "array"
+          },
+          "avatar": {
+            "default": "协",
+            "maxLength": 6,
+            "minLength": 1,
+            "title": "Avatar",
+            "type": "string"
+          },
+          "color": {
+            "default": "primary",
+            "enum": [
+              "primary",
+              "success",
+              "info",
+              "warning"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "description": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "external": {
+            "default": false,
+            "title": "External",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "partners": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 24,
+            "title": "Partners",
+            "type": "array"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "soul_prompt": {
+            "$ref": "#/components/schemas/Body"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "soul_prompt",
+          "agent_uid",
+          "agent_revision"
+        ],
+        "title": "BotInput",
         "type": "object"
       },
       "BoundedFreshness": {
@@ -1463,6 +1621,124 @@
           }
         },
         "title": "BrokerNodeMetrics",
+        "type": "object"
+      },
+      "Browse": {
+        "additionalProperties": false,
+        "description": "分页列出一层或树状目录。",
+        "properties": {
+          "limit": {
+            "default": 50,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "path": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Path",
+            "type": "string"
+          },
+          "tree": {
+            "default": false,
+            "title": "Tree",
+            "type": "boolean"
+          }
+        },
+        "title": "Browse",
+        "type": "object"
+      },
+      "Card": {
+        "description": "无凭据及内部提示词的发现卡片。",
+        "properties": {
+          "authentication": {
+            "additionalProperties": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Authentication",
+            "type": "object"
+          },
+          "capabilities": {
+            "additionalProperties": {
+              "type": "boolean"
+            },
+            "title": "Capabilities",
+            "type": "object"
+          },
+          "defaultInputModes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Defaultinputmodes",
+            "type": "array"
+          },
+          "defaultOutputModes": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Defaultoutputmodes",
+            "type": "array"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "skills": {
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Skills",
+            "type": "array"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "url",
+          "version",
+          "capabilities",
+          "skills",
+          "authentication",
+          "defaultInputModes",
+          "defaultOutputModes"
+        ],
+        "title": "Card",
         "type": "object"
       },
       "ChangePasswordCommand": {
@@ -1688,6 +1964,66 @@
         "title": "ChannelWorkflow",
         "type": "object"
       },
+      "ChatInput": {
+        "additionalProperties": false,
+        "description": "任务对话可单独创建或附带完成标准。",
+        "properties": {
+          "done_means": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Body"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "title": {
+            "$ref": "#/components/schemas/Title"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "ChatInput",
+        "type": "object"
+      },
+      "ChatView": {
+        "description": "逻辑会话身份跨版本稳定。",
+        "properties": {
+          "home": {
+            "title": "Home",
+            "type": "boolean"
+          },
+          "thread_uid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Uid"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "title",
+          "home",
+          "thread_uid"
+        ],
+        "title": "ChatView",
+        "type": "object"
+      },
       "CheckCommand": {
         "additionalProperties": false,
         "description": "校验输入携带运行证据引用，不接受客户端传来的 passed/report。",
@@ -1759,6 +2095,16 @@
         },
         "title": "CheckRequirements",
         "type": "object"
+      },
+      "CleanupState": {
+        "description": "只对已撤权且不可恢复的空间记录远端清理进度。",
+        "enum": [
+          "pending",
+          "failed",
+          "cleaned"
+        ],
+        "title": "CleanupState",
+        "type": "string"
       },
       "CliCheck": {
         "additionalProperties": false,
@@ -5529,6 +5875,69 @@
         "title": "DiscoveredMCPTool",
         "type": "object"
       },
+      "Dispatch": {
+        "additionalProperties": false,
+        "description": "浏览器生成幂等键，工具入口从运行及调用标识推导。",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "kind": {
+            "enum": [
+              "handoff",
+              "question"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          },
+          "target": {
+            "format": "uuid",
+            "title": "Target",
+            "type": "string"
+          }
+        },
+        "required": [
+          "target",
+          "kind",
+          "content",
+          "request_id"
+        ],
+        "title": "Dispatch",
+        "type": "object"
+      },
+      "Document": {
+        "additionalProperties": false,
+        "description": "只接收本地 UTF-8 文本。路径只用于库内目标，不能传地址或服务端文件。",
+        "properties": {
+          "content": {
+            "maxLength": 262144,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "path": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "content"
+        ],
+        "title": "Document",
+        "type": "object"
+      },
       "DorisBinding": {
         "additionalProperties": false,
         "description": "Profile 的固定引用；真实授权还必须与管理员配置的 Grant 取交集。",
@@ -5679,6 +6088,31 @@
           "expires_at"
         ],
         "title": "EnrollmentView",
+        "type": "object"
+      },
+      "Entry": {
+        "additionalProperties": false,
+        "description": "目录成员，名称从通过校验的 URI 提取。",
+        "properties": {
+          "abstract": {
+            "default": "",
+            "title": "Abstract",
+            "type": "string"
+          },
+          "directory": {
+            "title": "Directory",
+            "type": "boolean"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri",
+          "directory"
+        ],
+        "title": "Entry",
         "type": "object"
       },
       "EvaluationCommand": {
@@ -6157,6 +6591,39 @@
         "title": "FeatureDefinition",
         "type": "object"
       },
+      "Find": {
+        "additionalProperties": false,
+        "description": "语义检索或按名称查找，路径模式不接受用户通配符。",
+        "properties": {
+          "limit": {
+            "default": 10,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "mode": {
+            "default": "semantic",
+            "enum": [
+              "semantic",
+              "path"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "query": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "Find",
+        "type": "object"
+      },
       "FixedSample": {
         "additionalProperties": false,
         "description": "固定样例由策略配置管理，期望业务输出不从模拟结果反向自动填充。",
@@ -6366,6 +6833,70 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Health": {
+        "additionalProperties": false,
+        "description": "脱敏的当前租户可用状态。",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "unconfigured",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "Health",
+        "type": "object"
+      },
+      "History": {
+        "description": "会话内按时间顺序展示运行和协作。",
+        "properties": {
+          "chat": {
+            "$ref": "#/components/schemas/ChatView"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageView"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "messages_truncated": {
+            "default": false,
+            "title": "Messages Truncated",
+            "type": "boolean"
+          },
+          "turns": {
+            "items": {
+              "$ref": "#/components/schemas/TurnView"
+            },
+            "title": "Turns",
+            "type": "array"
+          },
+          "turns_truncated": {
+            "default": false,
+            "title": "Turns Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "turns",
+          "messages",
+          "chat"
+        ],
+        "title": "History",
         "type": "object"
       },
       "HistoryReportDocument": {
@@ -6685,6 +7216,57 @@
         "title": "HistoryWindow",
         "type": "object"
       },
+      "Hit": {
+        "additionalProperties": false,
+        "description": "匹配度与片段只取真实返回值，路径查找没有分数。",
+        "properties": {
+          "abstract": {
+            "default": "",
+            "title": "Abstract",
+            "type": "string"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overview": {
+            "default": "",
+            "title": "Overview",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "snippet": {
+            "default": "",
+            "title": "Snippet",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri"
+        ],
+        "title": "Hit",
+        "type": "object"
+      },
       "HumanWaitInterval": {
         "additionalProperties": false,
         "description": "由同一attempt的pause/resume审计配对；展示已记录时间，不推断真实操作时刻。",
@@ -6723,6 +7305,31 @@
         "title": "HumanWaitInterval",
         "type": "object"
       },
+      "Imported": {
+        "additionalProperties": false,
+        "description": "只在语义处理与向量队列均确认后报告完成。",
+        "properties": {
+          "state": {
+            "enum": [
+              "indexed",
+              "pending",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri",
+          "state"
+        ],
+        "title": "Imported",
+        "type": "object"
+      },
       "InitialPosition": {
         "description": "仅首次初始化分区时使用，之后始终沿用持久位置。",
         "enum": [
@@ -6753,6 +7360,75 @@
           "operation_id"
         ],
         "title": "IssueCredential",
+        "type": "object"
+      },
+      "ItemView": {
+        "description": "待确认卡与进度。",
+        "properties": {
+          "chat_uid": {
+            "title": "Chat Uid",
+            "type": "string"
+          },
+          "choices": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Choices",
+            "type": "array"
+          },
+          "context": {
+            "title": "Context",
+            "type": "string"
+          },
+          "done_means": {
+            "title": "Done Means",
+            "type": "string"
+          },
+          "events": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Events",
+            "type": "array"
+          },
+          "events_truncated": {
+            "default": false,
+            "title": "Events Truncated",
+            "type": "boolean"
+          },
+          "question": {
+            "title": "Question",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "title",
+          "chat_uid",
+          "state",
+          "revision",
+          "done_means",
+          "context",
+          "question",
+          "choices",
+          "events"
+        ],
+        "title": "ItemView",
         "type": "object"
       },
       "JsonValue": {},
@@ -7550,6 +8226,26 @@
         "title": "KafkaTriggerRevisionResponse",
         "type": "object"
       },
+      "Kind": {
+        "description": "答复只能由受信的完成处理器产生。",
+        "enum": [
+          "handoff",
+          "question",
+          "reply"
+        ],
+        "title": "Kind",
+        "type": "string"
+      },
+      "Layer": {
+        "description": "摘要、概览与文件内容。",
+        "enum": [
+          "L0",
+          "L1",
+          "L2"
+        ],
+        "title": "Layer",
+        "type": "string"
+      },
       "ListResourceScope": {
         "additionalProperties": false,
         "description": "名单范围由固定 Profile 授予；空选不授权，tenant 仅指当前可信租户。",
@@ -7573,6 +8269,58 @@
           }
         },
         "title": "ListResourceScope",
+        "type": "object"
+      },
+      "Listing": {
+        "additionalProperties": false,
+        "description": "目录顺序与下一页信息由上游确定。",
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ],
+        "title": "Listing",
+        "type": "object"
+      },
+      "LogPage": {
+        "description": "最新记录在前，空页也可能有后续检索窗口。",
+        "properties": {
+          "before": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Before"
+          },
+          "lines": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines",
+          "before"
+        ],
+        "title": "LogPage",
         "type": "object"
       },
       "LoginCommand": {
@@ -8023,6 +8771,45 @@
         "title": "MeView",
         "type": "object"
       },
+      "MemoryInput": {
+        "additionalProperties": false,
+        "description": "对所有可写字段执行相同秘密检测，正文不进入拒绝日志。",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "content": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Title",
+            "default": "手动记录"
+          },
+          "topic": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "content"
+        ],
+        "title": "MemoryInput",
+        "type": "object"
+      },
       "MemoryOptions": {
         "additionalProperties": false,
         "description": "保留期由平台清理而非Store隐式TTL；缺失预算保留历史默认，新建工厂另行指定。",
@@ -8060,6 +8847,56 @@
           }
         },
         "title": "MemoryOptions",
+        "type": "object"
+      },
+      "MemoryView": {
+        "additionalProperties": false,
+        "description": "人工维护的记录时间。",
+        "properties": {
+          "active": {
+            "default": true,
+            "title": "Active",
+            "type": "boolean"
+          },
+          "content": {
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "source": {
+            "$ref": "#/components/schemas/Title",
+            "default": "手动记录"
+          },
+          "topic": {
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Topic",
+            "type": "string"
+          },
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "topic",
+          "content",
+          "uid",
+          "created_at"
+        ],
+        "title": "MemoryView",
         "type": "object"
       },
       "MessageAttemptResponse": {
@@ -9117,6 +9954,54 @@
         "title": "MessageStatistics",
         "type": "object"
       },
+      "MessageView": {
+        "description": "有向消息与同链回报。",
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "correlation_id": {
+            "title": "Correlation Id",
+            "type": "string"
+          },
+          "hop_depth": {
+            "title": "Hop Depth",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/Kind"
+          },
+          "pending": {
+            "title": "Pending",
+            "type": "boolean"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "target": {
+            "title": "Target",
+            "type": "string"
+          },
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "source",
+          "target",
+          "kind",
+          "pending",
+          "content",
+          "correlation_id",
+          "hop_depth"
+        ],
+        "title": "MessageView",
+        "type": "object"
+      },
       "MfaRequired": {
         "description": "密码成功仅产生限定MFA挑战，不能用于业务访问。",
         "properties": {
@@ -9519,6 +10404,25 @@
         "title": "ModelRetryOptions",
         "type": "object"
       },
+      "Named": {
+        "description": "可见伙伴或应用标识。",
+        "properties": {
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "name"
+        ],
+        "title": "Named",
+        "type": "object"
+      },
       "NoWindow": {
         "additionalProperties": false,
         "description": "无统计窗口不代表无限历史。",
@@ -9793,6 +10697,21 @@
         "title": "Permission",
         "type": "string"
       },
+      "Phase": {
+        "description": "执行器持久化的唯一更新状态集合。",
+        "enum": [
+          "idle",
+          "checking",
+          "pulling",
+          "restarting",
+          "verifying",
+          "succeeded",
+          "rolled_back",
+          "failed"
+        ],
+        "title": "Phase",
+        "type": "string"
+      },
       "PolicyResponse": {
         "description": "策略目录与当前发布指针。",
         "properties": {
@@ -9993,6 +10912,45 @@
         "title": "PolicyToolOption",
         "type": "object"
       },
+      "Preview": {
+        "additionalProperties": false,
+        "description": "source_uri 标明文件 L1 来自父目录。",
+        "properties": {
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          },
+          "source_uri": {
+            "title": "Source Uri",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "available",
+              "missing",
+              "directory"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri",
+          "layer",
+          "source_uri",
+          "state"
+        ],
+        "title": "Preview",
+        "type": "object"
+      },
       "PreviewMessageRoute": {
         "additionalProperties": false,
         "properties": {
@@ -10064,6 +11022,155 @@
           "routes"
         ],
         "title": "PreviewMessageRoutesCommand",
+        "type": "object"
+      },
+      "ProfileView": {
+        "additionalProperties": false,
+        "description": "工作台角色和待办总数。",
+        "properties": {
+          "agent_revision": {
+            "minimum": 1.0,
+            "title": "Agent Revision",
+            "type": "integer"
+          },
+          "agent_uid": {
+            "format": "uuid",
+            "title": "Agent Uid",
+            "type": "string"
+          },
+          "applications": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 24,
+            "title": "Applications",
+            "type": "array"
+          },
+          "avatar": {
+            "default": "协",
+            "maxLength": 6,
+            "minLength": 1,
+            "title": "Avatar",
+            "type": "string"
+          },
+          "color": {
+            "default": "primary",
+            "enum": [
+              "primary",
+              "success",
+              "info",
+              "warning"
+            ],
+            "title": "Color",
+            "type": "string"
+          },
+          "description": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "external": {
+            "default": false,
+            "title": "External",
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "needs": {
+            "title": "Needs",
+            "type": "integer"
+          },
+          "partners": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "maxItems": 24,
+            "title": "Partners",
+            "type": "array"
+          },
+          "restricted": {
+            "default": false,
+            "title": "Restricted",
+            "type": "boolean"
+          },
+          "revision": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "soul_prompt": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "description",
+          "soul_prompt",
+          "agent_uid",
+          "agent_revision",
+          "uid",
+          "needs"
+        ],
+        "title": "ProfileView",
+        "type": "object"
+      },
+      "Progress": {
+        "additionalProperties": false,
+        "description": "每次受理更换代号。执行器不可达时 API 返回空进度，避免误报空闲。",
+        "properties": {
+          "events": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 16,
+            "title": "Events",
+            "type": "array"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "manual_recovery": {
+            "default": false,
+            "title": "Manual Recovery",
+            "type": "boolean"
+          },
+          "phase": {
+            "$ref": "#/components/schemas/Phase"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target"
+          }
+        },
+        "required": [
+          "generation",
+          "phase"
+        ],
+        "title": "Progress",
         "type": "object"
       },
       "PromptExample": {
@@ -10356,6 +11463,32 @@
         "title": "QualityPolicy",
         "type": "object"
       },
+      "Question": {
+        "additionalProperties": false,
+        "description": "关键决策所需上下文与可选短答案。",
+        "properties": {
+          "choices": {
+            "items": {
+              "$ref": "#/components/schemas/Title"
+            },
+            "maxItems": 6,
+            "title": "Choices",
+            "type": "array"
+          },
+          "context": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "question": {
+            "$ref": "#/components/schemas/Title"
+          }
+        },
+        "required": [
+          "question",
+          "context"
+        ],
+        "title": "Question",
+        "type": "object"
+      },
       "QueueDepth": {
         "description": "待领取消息数；null 表示本次无法获得该队列全部优先级桶的长度。",
         "properties": {
@@ -10380,6 +11513,26 @@
           "pending"
         ],
         "title": "QueueDepth",
+        "type": "object"
+      },
+      "ReadLayer": {
+        "additionalProperties": false,
+        "description": "按需读取一层，目录不提供全文。",
+        "properties": {
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          },
+          "path": {
+            "maxLength": 1024,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "layer"
+        ],
+        "title": "ReadLayer",
         "type": "object"
       },
       "ReauthenticateCommand": {
@@ -10471,6 +11624,31 @@
         "title": "RecoverMfaCommand",
         "type": "object"
       },
+      "Register": {
+        "additionalProperties": false,
+        "description": "令牌只在登记时提交，以后只可停用并重新登记。",
+        "properties": {
+          "token": {
+            "format": "password",
+            "maxLength": 2048,
+            "minLength": 1,
+            "title": "Token",
+            "type": "string",
+            "writeOnly": true
+          },
+          "url": {
+            "maxLength": 2048,
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "token"
+        ],
+        "title": "Register",
+        "type": "object"
+      },
       "RejectCommand": {
         "description": "人工拒绝必须说明原因，拒绝后新 revision 重新检查。",
         "properties": {
@@ -10491,6 +11669,87 @@
           "reason"
         ],
         "title": "RejectCommand",
+        "type": "object"
+      },
+      "Release": {
+        "additionalProperties": false,
+        "description": "签名覆盖所有字段。日期使用 ISO 8601 日历日期。",
+        "properties": {
+          "changelog": {
+            "maxLength": 12000,
+            "minLength": 1,
+            "title": "Changelog",
+            "type": "string"
+          },
+          "database_backward_compatible": {
+            "const": true,
+            "title": "Database Backward Compatible",
+            "type": "boolean"
+          },
+          "expires_at": {
+            "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "image": {
+            "maxLength": 350,
+            "title": "Image",
+            "type": "string"
+          },
+          "minimum_version": {
+            "maxLength": 64,
+            "title": "Minimum Version",
+            "type": "string"
+          },
+          "published": {
+            "maxLength": 10,
+            "title": "Published",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 1,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "security_required": {
+            "title": "Security Required",
+            "type": "boolean"
+          },
+          "version": {
+            "maxLength": 64,
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "schema_version",
+          "expires_at",
+          "version",
+          "minimum_version",
+          "image",
+          "published",
+          "changelog",
+          "security_required",
+          "database_backward_compatible"
+        ],
+        "title": "Release",
+        "type": "object"
+      },
+      "RemoveResource": {
+        "additionalProperties": false,
+        "description": "只能删除指定资源，整库删除需额外的修订检查。",
+        "properties": {
+          "path": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "RemoveResource",
         "type": "object"
       },
       "ReplayCommand": {
@@ -12810,6 +14069,16 @@
             "title": "Doris Connections",
             "type": "array"
           },
+          "knowledge_base_ids": {
+            "items": {
+              "maxLength": 36,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Knowledge Base Ids",
+            "type": "array"
+          },
           "mcp_connections": {
             "items": {
               "$ref": "#/components/schemas/MCPBinding"
@@ -13066,6 +14335,26 @@
           }
         },
         "title": "SecurityPolicyView",
+        "type": "object"
+      },
+      "Send": {
+        "additionalProperties": false,
+        "description": "请求键在同一逻辑会话内唯一。",
+        "properties": {
+          "content": {
+            "$ref": "#/components/schemas/Body"
+          },
+          "request_id": {
+            "format": "uuid",
+            "title": "Request Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "content",
+          "request_id"
+        ],
+        "title": "Send",
         "type": "object"
       },
       "SendMessageCommand": {
@@ -13564,6 +14853,82 @@
         "title": "SourceFeatureTime",
         "type": "object"
       },
+      "Space": {
+        "additionalProperties": false,
+        "description": "平台授权目录项，根 URI 永远由平台推导。",
+        "properties": {
+          "cleanup_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CleanupState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "root": {
+            "title": "Root",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "revision",
+          "root"
+        ],
+        "title": "Space",
+        "type": "object"
+      },
+      "Spaces": {
+        "additionalProperties": false,
+        "description": "租户范围内的空间分页。",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Space"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Spaces",
+        "type": "object"
+      },
       "SqlExecutionResult": {
         "additionalProperties": false,
         "description": "持久执行事实；unknown 禁止自动重发，先凭 execution_id 核验源端状态。",
@@ -13734,6 +15099,19 @@
         ],
         "title": "StartRolloutCommand",
         "type": "object"
+      },
+      "State": {
+        "description": "任务的权威状态。",
+        "enum": [
+          "planned",
+          "in_progress",
+          "waiting",
+          "needs_you",
+          "done",
+          "canceled"
+        ],
+        "title": "State",
+        "type": "string"
       },
       "SteerAgentCommand": {
         "additionalProperties": false,
@@ -13972,6 +15350,59 @@
         "title": "TaskQueue",
         "type": "string"
       },
+      "Team": {
+        "description": "角色目录与已授权的可选依赖。",
+        "properties": {
+          "admin": {
+            "title": "Admin",
+            "type": "boolean"
+          },
+          "agents": {
+            "items": {
+              "$ref": "#/components/schemas/AgentChoice"
+            },
+            "title": "Agents",
+            "type": "array"
+          },
+          "agents_truncated": {
+            "default": false,
+            "title": "Agents Truncated",
+            "type": "boolean"
+          },
+          "applications": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "Applications",
+            "type": "array"
+          },
+          "applications_truncated": {
+            "default": false,
+            "title": "Applications Truncated",
+            "type": "boolean"
+          },
+          "bots": {
+            "items": {
+              "$ref": "#/components/schemas/ProfileView"
+            },
+            "title": "Bots",
+            "type": "array"
+          },
+          "bots_truncated": {
+            "default": false,
+            "title": "Bots Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "bots",
+          "agents",
+          "applications",
+          "admin"
+        ],
+        "title": "Team",
+        "type": "object"
+      },
       "TemporalParameter": {
         "additionalProperties": false,
         "description": "可信执行时间注入外部源参数；同名用户绑定必须拒绝。",
@@ -14144,6 +15575,11 @@
         "title": "TimetableSpec",
         "type": "object"
       },
+      "Title": {
+        "maxLength": 120,
+        "minLength": 1,
+        "type": "string"
+      },
       "TrafficCounts": {
         "description": "按唯一已受理运行计数，失败及超时均取持久终态。",
         "properties": {
@@ -14164,6 +15600,92 @@
           }
         },
         "title": "TrafficCounts",
+        "type": "object"
+      },
+      "Transition": {
+        "additionalProperties": false,
+        "description": "所有状态变更使用所见修订，待确认只能回答或取消。",
+        "properties": {
+          "note": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Note",
+            "type": "string"
+          },
+          "prompt": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Question"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "revision": {
+            "minimum": 1.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "state": {
+            "$ref": "#/components/schemas/State"
+          }
+        },
+        "required": [
+          "revision",
+          "state"
+        ],
+        "title": "Transition",
+        "type": "object"
+      },
+      "TurnView": {
+        "description": "运行真实状态与消息。",
+        "properties": {
+          "agent_uid": {
+            "title": "Agent Uid",
+            "type": "string"
+          },
+          "attempt": {
+            "title": "Attempt",
+            "type": "integer"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "output": {
+            "title": "Output",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "thread_uid": {
+            "title": "Thread Uid",
+            "type": "string"
+          },
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid",
+          "agent_uid",
+          "status",
+          "content",
+          "output",
+          "attempt",
+          "thread_uid",
+          "created_at"
+        ],
+        "title": "TurnView",
         "type": "object"
       },
       "UpdateAccount": {
@@ -14473,6 +15995,50 @@
           "expected_revision"
         ],
         "title": "UpdateBase",
+        "type": "object"
+      },
+      "UpdateCheck": {
+        "description": "仅返回已验签且兼容的发布内容。",
+        "properties": {
+          "available": {
+            "title": "Available",
+            "type": "boolean"
+          },
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "executor_configured": {
+            "title": "Executor Configured",
+            "type": "boolean"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Progress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "release": {
+            "$ref": "#/components/schemas/Release"
+          },
+          "server_configured": {
+            "title": "Server Configured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "server_configured",
+          "executor_configured",
+          "progress",
+          "release",
+          "available"
+        ],
+        "title": "UpdateCheck",
         "type": "object"
       },
       "UpdateDestinationCommand": {
@@ -15309,6 +16875,41 @@
         "title": "UpdateSkillCommand",
         "type": "object"
       },
+      "UpdateStatus": {
+        "description": "允许离线查看配置，进度缺失表示状态未知。",
+        "properties": {
+          "current": {
+            "title": "Current",
+            "type": "string"
+          },
+          "executor_configured": {
+            "title": "Executor Configured",
+            "type": "boolean"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Progress"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "server_configured": {
+            "title": "Server Configured",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "current",
+          "server_configured",
+          "executor_configured",
+          "progress"
+        ],
+        "title": "UpdateStatus",
+        "type": "object"
+      },
       "UpdateWorkflowTrigger": {
         "additionalProperties": false,
         "description": "编辑资料及启停必须匹配修订，不覆盖并发更新。",
@@ -15505,6 +17106,20 @@
           "created_at"
         ],
         "title": "VersionResponse",
+        "type": "object"
+      },
+      "View": {
+        "description": "只投影公开字段。",
+        "properties": {
+          "uid": {
+            "title": "Uid",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uid"
+        ],
+        "title": "View",
         "type": "object"
       },
       "WorkerLoad": {
@@ -15796,6 +17411,67 @@
         "title": "WorkflowTriggerView",
         "type": "object"
       },
+      "Workspace": {
+        "description": "详情只包含个人会话，外部应用任务不可混入。",
+        "properties": {
+          "chats": {
+            "items": {
+              "$ref": "#/components/schemas/ChatView"
+            },
+            "title": "Chats",
+            "type": "array"
+          },
+          "chats_truncated": {
+            "default": false,
+            "title": "Chats Truncated",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ItemView"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "items_truncated": {
+            "default": false,
+            "title": "Items Truncated",
+            "type": "boolean"
+          },
+          "memories": {
+            "items": {
+              "$ref": "#/components/schemas/MemoryView"
+            },
+            "title": "Memories",
+            "type": "array"
+          },
+          "memories_truncated": {
+            "default": false,
+            "title": "Memories Truncated",
+            "type": "boolean"
+          },
+          "remotes": {
+            "items": {
+              "$ref": "#/components/schemas/Named"
+            },
+            "title": "Remotes",
+            "type": "array"
+          },
+          "remotes_truncated": {
+            "default": false,
+            "title": "Remotes Truncated",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "chats",
+          "items",
+          "memories",
+          "remotes"
+        ],
+        "title": "Workspace",
+        "type": "object"
+      },
       "WorkspaceOptions": {
         "additionalProperties": false,
         "description": "只作用于 SDK StateBackend；不提供主机路径、shell 或共享文件系统。",
@@ -15864,7 +17540,7 @@
     "description": "管理台通过 /admin/platform 管理 Agent、技能、知识库、CLI 连接、工作流、规则与运行证据。Agent CLI 支持 API Key 和经批准的官方设备码登录，验版后显式更新。规则引擎支持定时扫描、Kafka 与结果投递。外部应用通过 /rpc-api/platform 提交决策请求并读取本应用结果。两类身份独立授权。平台支持 MySQL 与 SQL Server 自动初始化。",
     "summary": "企业级 Agent 编排、对话与工作流决策平台",
     "title": "Agent Platform",
-    "version": "0.1.0"
+    "version": "1.0.1"
   },
   "openapi": "3.1.0",
   "paths": {
@@ -20747,6 +22423,885 @@
         ]
       }
     },
+    "/admin/platform/bots": {
+      "get": {
+        "description": "工作台目录。",
+        "operationId": "team_admin_platform_bots_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Team"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Team",
+        "tags": [
+          "角色团队"
+        ]
+      },
+      "post": {
+        "description": "创建角色和唯一主页。",
+        "operationId": "create_admin_platform_bots_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}": {
+      "delete": {
+        "description": "归档角色。",
+        "operationId": "archive_admin_platform_bots__uid__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "title": "Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Archive",
+        "tags": [
+          "角色团队"
+        ]
+      },
+      "get": {
+        "description": "读取任务、会话和记忆。",
+        "operationId": "workspace_admin_platform_bots__uid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Workspace"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Workspace",
+        "tags": [
+          "角色团队"
+        ]
+      },
+      "put": {
+        "description": "更新设置和发布修订。",
+        "operationId": "update_admin_platform_bots__uid__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BotInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}/agent.json": {
+      "get": {
+        "description": "预览卡片不代表已经对外开放。",
+        "operationId": "preview_admin_platform_bots__uid__agent_json_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Card"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Preview",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}/chats": {
+      "post": {
+        "description": "新建任务对话。",
+        "operationId": "chat_admin_platform_bots__uid__chats_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChatInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Chat",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}/chats/{chat_uid}": {
+      "get": {
+        "description": "查看运行和协作。",
+        "operationId": "history_admin_platform_bots__uid__chats__chat_uid__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chat_uid",
+            "required": true,
+            "schema": {
+              "title": "Chat Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/History"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "History",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}/chats/{chat_uid}/delegate": {
+      "post": {
+        "description": "发起受控交接或提问。",
+        "operationId": "delegate_admin_platform_bots__uid__chats__chat_uid__delegate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chat_uid",
+            "required": true,
+            "schema": {
+              "title": "Chat Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Dispatch"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delegate",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}/chats/{chat_uid}/send": {
+      "post": {
+        "description": "提交个人消息。",
+        "operationId": "send_admin_platform_bots__uid__chats__chat_uid__send_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "chat_uid",
+            "required": true,
+            "schema": {
+              "title": "Chat Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Send"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Send",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}/items/{item}": {
+      "post": {
+        "description": "记录进展或回答确认问题。",
+        "operationId": "change_admin_platform_bots__uid__items__item__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item",
+            "required": true,
+            "schema": {
+              "title": "Item",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Transition"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Change",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}/memories": {
+      "post": {
+        "description": "新增记忆。",
+        "operationId": "add_memory_admin_platform_bots__uid__memories_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Add Memory",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}/memories/{record}": {
+      "delete": {
+        "description": "遗忘单条记忆。",
+        "operationId": "forget_admin_platform_bots__uid__memories__record__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record",
+            "required": true,
+            "schema": {
+              "title": "Record",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "title": "Revision",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Forget",
+        "tags": [
+          "角色团队"
+        ]
+      },
+      "put": {
+        "description": "修改记忆。",
+        "operationId": "edit_memory_admin_platform_bots__uid__memories__record__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "record",
+            "required": true,
+            "schema": {
+              "title": "Record",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MemoryInput"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Memory",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}/remotes": {
+      "post": {
+        "description": "登记远端卡片。",
+        "operationId": "register_admin_platform_bots__uid__remotes_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Register"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/View"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Register",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
+    "/admin/platform/bots/{uid}/remotes/{remote}": {
+      "delete": {
+        "description": "关闭远端。",
+        "operationId": "disable_admin_platform_bots__uid__remotes__remote__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "uid",
+            "required": true,
+            "schema": {
+              "title": "Uid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "remote",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Remote",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Disable",
+        "tags": [
+          "角色团队"
+        ]
+      }
+    },
     "/admin/platform/changes": {
       "get": {
         "description": "分页候选，可按策略过滤。",
@@ -23474,6 +26029,223 @@
         "summary": "Restore",
         "tags": [
           "独立投递目标"
+        ]
+      }
+    },
+    "/admin/platform/diagnostics/logs": {
+      "get": {
+        "description": "列出授权目录的当前及历史角色日志。",
+        "operationId": "list_logs_admin_platform_diagnostics_logs_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response List Logs Admin Platform Diagnostics Logs Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Logs",
+        "tags": [
+          "系统维护"
+        ]
+      }
+    },
+    "/admin/platform/diagnostics/logs/download": {
+      "get": {
+        "description": "打开后才构造文件名响应头，不重开用户可替换的路径。",
+        "operationId": "download_log_admin_platform_diagnostics_logs_download_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "File",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "format": "binary",
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Download Log",
+        "tags": [
+          "系统维护"
+        ]
+      }
+    },
+    "/admin/platform/diagnostics/logs/search": {
+      "get": {
+        "description": "按字节游标从新向旧检索。",
+        "operationId": "search_logs_admin_platform_diagnostics_logs_search_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "file",
+            "required": true,
+            "schema": {
+              "maxLength": 40,
+              "title": "File",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "level",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "DEBUG",
+                    "INFO",
+                    "WARNING",
+                    "ERROR",
+                    "CRITICAL"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Level"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keyword",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 128,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Keyword"
+            }
+          },
+          {
+            "in": "query",
+            "name": "trace_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maxLength": 64,
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Trace Id"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 9223372036854775807,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Before"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Search Logs",
+        "tags": [
+          "系统维护"
         ]
       }
     },
@@ -26734,6 +29506,648 @@
           }
         ],
         "summary": "Create",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces": {
+      "get": {
+        "description": "当前租户知识空间分页。",
+        "operationId": "list_spaces_admin_platform_knowledge_bases_spaces_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_cleanup",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Cleanup",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Spaces"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Spaces",
+        "tags": [
+          "知识库"
+        ]
+      },
+      "post": {
+        "description": "新建独立空间根目录。",
+        "operationId": "create_space_admin_platform_knowledge_bases_spaces_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Space",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/health": {
+      "get": {
+        "description": "检查当前租户认证和服务就绪状态。",
+        "operationId": "health_admin_platform_knowledge_bases_spaces_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Health",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}": {
+      "delete": {
+        "description": "整库撤权并删除。",
+        "operationId": "delete_space_admin_platform_knowledge_bases_spaces__base_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Space",
+        "tags": [
+          "知识库"
+        ]
+      },
+      "get": {
+        "description": "查看空间元信息。",
+        "operationId": "space_admin_platform_knowledge_bases_spaces__base_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Space",
+        "tags": [
+          "知识库"
+        ]
+      },
+      "patch": {
+        "description": "更新空间启停及名称。",
+        "operationId": "edit_space_admin_platform_knowledge_bases_spaces__base_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Space",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/browse": {
+      "post": {
+        "description": "浏览当前目录或子树。",
+        "operationId": "browse_admin_platform_knowledge_bases_spaces__base_id__browse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Browse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Browse",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/cleanup": {
+      "post": {
+        "description": "幂等清理已撤权知识库，未撤权的库不能调用。",
+        "operationId": "retry_cleanup_admin_platform_knowledge_bases_spaces__base_id__cleanup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retry Cleanup",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/content": {
+      "post": {
+        "description": "读取摘要、概览或全文。",
+        "operationId": "content_admin_platform_knowledge_bases_spaces__base_id__content_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadLayer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Content",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/documents": {
+      "delete": {
+        "description": "递归删除指定文档或目录。",
+        "operationId": "remove_resource_admin_platform_knowledge_bases_spaces__base_id__documents_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveResource"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Resource",
+        "tags": [
+          "知识库"
+        ]
+      },
+      "post": {
+        "description": "上传 Markdown 或纯文本。",
+        "operationId": "upload_admin_platform_knowledge_bases_spaces__base_id__documents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Document"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Imported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/search": {
+      "post": {
+        "description": "语义或路径查找。",
+        "operationId": "find_admin_platform_knowledge_bases_spaces__base_id__search_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Find"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Hit"
+                  },
+                  "title": "Response Find Admin Platform Knowledge Bases Spaces  Base Id  Search Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Find",
         "tags": [
           "知识库"
         ]
@@ -32118,6 +35532,107 @@
         ]
       }
     },
+    "/admin/platform/system/updates/apply": {
+      "post": {
+        "description": "清单复验后再次锁定会话、提交批准审计，再发送一次指令。回执丢失只能核验。",
+        "operationId": "apply_update_admin_platform_system_updates_apply_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplyUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Progress"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Apply Update",
+        "tags": [
+          "系统维护"
+        ]
+      }
+    },
+    "/admin/platform/system/updates/check": {
+      "post": {
+        "description": "用户显式请求才检查更新。",
+        "operationId": "check_update_admin_platform_system_updates_check_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateCheck"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Check Update",
+        "tags": [
+          "系统维护"
+        ]
+      }
+    },
+    "/admin/platform/system/updates/status": {
+      "get": {
+        "description": "只查询本机进度，不访问发布站。",
+        "operationId": "update_status_admin_platform_system_updates_status_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpdateStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Update Status",
+        "tags": [
+          "系统维护"
+        ]
+      }
+    },
     "/admin/platform/workflow-triggers": {
       "get": {
         "description": "每个类别只显示本租户的实例。",
@@ -32464,6 +35979,280 @@
         "summary": "Ready",
         "tags": [
           "健康"
+        ]
+      }
+    },
+    "/rpc-api/platform/a2a/bots/{bot_uid}": {
+      "post": {
+        "description": "单请求 JSON-RPC 2.0，鉴权、限流错误保持 HTTP 语义。",
+        "operationId": "rpc_rpc_api_platform_a2a_bots__bot_uid__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bot_uid",
+            "required": true,
+            "schema": {
+              "title": "Bot Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JsonValue"
+                  },
+                  "title": "Response Rpc Rpc Api Platform A2A Bots  Bot Uid  Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApplicationBearer": []
+          }
+        ],
+        "summary": "Rpc",
+        "tags": [
+          "A2A"
+        ]
+      }
+    },
+    "/rpc-api/platform/a2a/bots/{bot_uid}/agent.json": {
+      "get": {
+        "description": "受限发现。",
+        "operationId": "discover_rpc_api_platform_a2a_bots__bot_uid__agent_json_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bot_uid",
+            "required": true,
+            "schema": {
+              "title": "Bot Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Card"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApplicationBearer": []
+          }
+        ],
+        "summary": "Discover",
+        "tags": [
+          "A2A"
+        ]
+      }
+    },
+    "/rpc-api/platform/a2a/bots/{bot_uid}/tasks": {
+      "post": {
+        "description": "提交任务。",
+        "operationId": "send_rpc_api_platform_a2a_bots__bot_uid__tasks_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bot_uid",
+            "required": true,
+            "schema": {
+              "title": "Bot Uid",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JsonValue"
+                  },
+                  "title": "Response Send Rpc Api Platform A2A Bots  Bot Uid  Tasks Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApplicationBearer": []
+          }
+        ],
+        "summary": "Send",
+        "tags": [
+          "A2A"
+        ]
+      }
+    },
+    "/rpc-api/platform/a2a/bots/{bot_uid}/tasks/{task_id}": {
+      "get": {
+        "description": "查询本应用任务。",
+        "operationId": "get_rpc_api_platform_a2a_bots__bot_uid__tasks__task_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bot_uid",
+            "required": true,
+            "schema": {
+              "title": "Bot Uid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JsonValue"
+                  },
+                  "title": "Response Get Rpc Api Platform A2A Bots  Bot Uid  Tasks  Task Id  Get",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApplicationBearer": []
+          }
+        ],
+        "summary": "Get",
+        "tags": [
+          "A2A"
+        ]
+      }
+    },
+    "/rpc-api/platform/a2a/bots/{bot_uid}/tasks/{task_id}/cancel": {
+      "post": {
+        "description": "取消底层运行。",
+        "operationId": "cancel_rpc_api_platform_a2a_bots__bot_uid__tasks__task_id__cancel_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "bot_uid",
+            "required": true,
+            "schema": {
+              "title": "Bot Uid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JsonValue"
+                  },
+                  "title": "Response Cancel Rpc Api Platform A2A Bots  Bot Uid  Tasks  Task Id  Cancel Post",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "ApplicationBearer": []
+          }
+        ],
+        "summary": "Cancel",
+        "tags": [
+          "A2A"
         ]
       }
     },

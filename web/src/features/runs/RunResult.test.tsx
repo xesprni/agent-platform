@@ -1,6 +1,7 @@
 /** 兜底不能掩盖真实失败；兼容旧结果并区分空对象与缺失结果。 */
 import { afterEach, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { RunSummary } from "./RunSummary";
 
 afterEach(cleanup);

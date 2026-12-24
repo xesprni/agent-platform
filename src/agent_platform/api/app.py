@@ -11,8 +11,9 @@ from fastapi.responses import JSONResponse
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from starlette.exceptions import HTTPException
 
+from agent_platform import __version__
 from agent_platform.adapters.openrouter_catalog import OpenRouterCatalog
-from agent_platform.api import metrics
+from agent_platform.api import bots, maintenance, metrics
 from agent_platform.api.accounts import router as accounts
 from agent_platform.api.agents import cli, conversations, profiles, purge, resources
 from agent_platform.api.applications import router as applications
@@ -35,6 +36,7 @@ from agent_platform.api.middleware.request_logging import RequestLoggingMiddlewa
 from agent_platform.api.model_connections import providers as model_providers
 from agent_platform.api.model_connections import public_catalog
 from agent_platform.api.model_connections import router as model_connections
+from agent_platform.api.open import a2a
 from agent_platform.api.open import router as open_api
 from agent_platform.api.open.dependencies import OpenApiError, open_error
 from agent_platform.api.policies import llm as policy_llm
@@ -50,6 +52,7 @@ from agent_platform.bootstrap.broker import BrokerOptions
 from agent_platform.bootstrap.component_status import ComponentMonitor
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
+from agent_platform.bootstrap.file_logging import role_logging
 from agent_platform.bootstrap.runtime import Runtime
 from agent_platform.bootstrap.schema import check_schema
 from agent_platform.entrypoints.runtime_health import RuntimeHealth
@@ -57,8 +60,10 @@ from agent_platform.entrypoints.worker.dispatch import attach_dispatch
 from agent_platform.modules.applications.budgets import RedisBudget
 from agent_platform.modules.applications.schemas import ExternalEvaluationCommand
 from agent_platform.modules.audit.http_rejection import record_http_rejection
+from agent_platform.modules.diagnostics.logs import LogRole
 from agent_platform.modules.identity.constants import ConsoleSessionError
 from agent_platform.modules.identity.tokens import SigningKeyProvider
+from agent_platform.modules.updates.service import UpdateService
 from agent_platform.modules.workflow_triggers.schemas import TriggerLimits
 from agent_platform.shared.branding import ProductBrand
 from agent_platform.shared.contracts import DomainError
@@ -102,45 +107,48 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # 这些状态只在启动阶段设置。迁移检查和签名密钥校验是启动契约，
         # 就绪探针无需在每次请求重复执行昂贵的全库反射。
         app.state.schema_ready = False
-        app.state.auth_ready = False
-        signing_provider = SigningKeyProvider(configuration)
-        signing_provider.validate()
-        app.state.auth_ready = True
-        database = Database(configuration)
-        dispatch = attach_dispatch(database)
-        runtime = Runtime(database, configuration, role=ProcessRole.API)
-        runtime.start_metrics()
-        app.state.redis_budget = RedisBudget(configuration, BrokerOptions())
-        app.state.database = database
-        app.state.runtime = runtime
-        app.state.policy_runner = runtime.policy_runner
-        monitor = ComponentMonitor(
-            database, configuration, app.state.role_health, app.state.http_metrics
-        )
-        app.state.component_monitor = monitor
-        app.state.redis_probe = monitor.broker_ready
+        async with role_logging(configuration, LogRole.API):
+            app.state.auth_ready = False
+            signing_provider = SigningKeyProvider(configuration)
+            signing_provider.validate()
+            app.state.auth_ready = True
+            database = Database(configuration)
+            dispatch = attach_dispatch(database)
+            runtime = Runtime(database, configuration, role=ProcessRole.API)
+            runtime.start_metrics()
+            app.state.redis_budget = RedisBudget(configuration, BrokerOptions())
+            app.state.database = database
+            app.state.updates = UpdateService(configuration)
+            app.state.runtime = runtime
+            app.state.policy_runner = runtime.policy_runner
+            monitor = ComponentMonitor(
+                database, configuration, app.state.role_health, app.state.http_metrics
+            )
+            app.state.component_monitor = monitor
+            app.state.redis_probe = monitor.broker_ready
 
-        async def check_schema_dependency() -> None:
-            """检查当前应用库结构，避免数据库只响应探针却缺少业务表。"""
-            async with database.engine.connect() as connection:
-                await connection.run_sync(check_schema)
+            async def check_schema_dependency() -> None:
+                """检查当前应用库结构，避免数据库只响应探针却缺少业务表。"""
+                async with database.engine.connect() as connection:
+                    await connection.run_sync(check_schema)
 
-        app.state.signing_key_provider = signing_provider
-        app.state.check_schema_dependency = check_schema_dependency
-        try:
-            await database.prepare()
-            app.state.schema_ready = True
-            yield
-        finally:
+            app.state.signing_key_provider = signing_provider
+            app.state.check_schema_dependency = check_schema_dependency
             try:
-                await monitor.close()
-                await app.state.redis_budget.close()
+                await database.prepare()
+                app.state.schema_ready = True
+                yield
             finally:
                 try:
-                    await runtime.close()
+                    await app.state.updates.close()
+                    await monitor.close()
+                    await app.state.redis_budget.close()
                 finally:
-                    await dispatch.close()
-                    await database.close()
+                    try:
+                        await runtime.close()
+                    finally:
+                        await dispatch.close()
+                        await database.close()
 
     app = PlatformApi(
         title=ProductBrand.NAME,
@@ -152,7 +160,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "外部应用通过 /rpc-api/platform 提交决策请求并读取本应用结果。"
             "两类身份独立授权。平台支持 MySQL 与 SQL Server 自动初始化。"
         ),
-        version="0.1.0",
+        version=__version__,
         lifespan=lifespan,
         docs_url="/docs" if configuration.api_docs_enabled else None,
         redoc_url="/redoc" if configuration.api_docs_enabled else None,
@@ -248,6 +256,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.workflow_socket_slots = asyncio.Semaphore(TriggerLimits.SOCKETS)
     for router in (
         health.router,
+        maintenance.router,
         components.router,
         metrics.router,
         deliveries.router,
@@ -258,6 +267,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         security.router,
         applications.router,
         open_api.router,
+        bots.router,
+        a2a.router,
         workflow_triggers.router,
         workflow_inbound.router,
         policies.router,

@@ -1,3 +1,4 @@
+import { DiagnosticText } from "./DebugMode";
 /** 浮动反馈共用主题和模态宿主；错误保留到显式关闭，不占业务布局。 */
 import {
   createContext,
@@ -199,7 +200,9 @@ function ToastNotice({
         <CircleCheck size={18} aria-hidden="true" />
       )}
       <div className="toast-notice__content">
-        <span>{item.message}</span>
+        <span>
+          <DiagnosticText value={item.message} />
+        </span>
         {item.action && (
           <Button
             variant="quiet"

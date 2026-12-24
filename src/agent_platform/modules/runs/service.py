@@ -3,12 +3,13 @@
 import asyncio
 import json
 import secrets
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import ColumnElement, and_, false, func, or_, select
+from sqlalchemy import ColumnElement, and_, event, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -167,6 +168,11 @@ class RunService:
 
     def _pin_default_mcp(self, session: AsyncSession, row: Run) -> None:
         """仅在接受新运行的同一事务固定非秘密授权，重试、回放和历史运行不补写。"""
+        from agent_platform.modules.bots.schemas import Limits
+
+        context = row.bundle.get(Limits.SNAPSHOT)
+        if isinstance(context, dict) and context.get("external") is True:
+            return
         if (
             not self.settings.grafana_mcp_enabled
             or self.settings.grafana_mcp_url is None
@@ -1265,16 +1271,62 @@ class RunService:
                 raise DomainError("NOT_FOUND", "运行不存在", 404)
             return row
 
-    async def cancel(self, run_id: str, actor: Actor) -> Run:
+    async def cancel(
+        self,
+        run_id: str,
+        actor: Actor,
+        *,
+        transaction: AsyncSession | None = None,
+        managed_chat_id: int | None = None,
+        managed_application_id: int | None = None,
+    ) -> Run:
         """先阻止后续有效提交，再由 Worker 尽力停止 I/O；不宣称源端立即停止。"""
         actor.require(Permission.EXECUTE)
         receipt = RunMetricReceipt()
-        async with self.database.sessions.begin() as session:
+        async with (nullcontext(transaction) if transaction is not None else self.database.sessions.begin()) as session:
+            visible = self.visible_condition(actor, allow_unbound_legacy=False)
+            if managed_chat_id is not None and transaction is not None:
+                # 绑定失效时仅允许本人终止受托运行，不开放历史结果、恢复或新执行权限。
+                from agent_platform.modules.bots.models import Bot, Chat, Turn
+
+                if managed_application_id is None:
+                    identity = Run.actor_id == actor.internal_id
+                else:
+                    # 仅供归档事务取消本人角色的应用任务。不能以管理员身份读取或继续应用运行。
+                    from agent_platform.modules.applications.models import Application
+
+                    actor.require(Permission.APPLICATIONS_MANAGE)
+                    actor.require(Permission.EDIT)
+                    identity = select(Application.id).where(
+                        Application.id == managed_application_id,
+                        Application.tenant_id == actor.tenant_id,
+                        Application.service_identity_id == Run.actor_id,
+                        Run.client_id == Run.actor_id,
+                    ).exists()
+                visible = and_(
+                    Run.tenant_id == actor.tenant_id,
+                    Run.kind == "AGENT",
+                    identity,
+                    select(Turn.id)
+                    .join(Chat, Chat.id == Turn.chat_id)
+                    .join(Bot, Bot.id == Chat.bot_id)
+                    .where(
+                        Turn.run_id == Run.id,
+                        Turn.tenant_id == actor.tenant_id,
+                        Chat.id == managed_chat_id,
+                        Chat.last_run_id == Run.id,
+                        Chat.application_id == managed_application_id,
+                        Chat.tenant_id == actor.tenant_id,
+                        Bot.owner_id == actor.internal_id,
+                        Bot.tenant_id == actor.tenant_id,
+                    )
+                    .exists(),
+                )
             row = await session.scalar(
                 select(Run)
                 .where(
                     Run.uid == parse_public_uid(run_id),
-                    self.visible_condition(actor, allow_unbound_legacy=False),
+                    visible,
                 )
                 .with_for_update()
             )
@@ -1284,13 +1336,25 @@ class RunService:
                 receipt = await self._terminal(
                     session, row, RunStatus.CANCELLED, await database_now(session)
                 )
-        receipt.emit(self.metrics)
+        if transaction is None:
+            receipt.emit(self.metrics)
+        elif receipt.observations:
+            # 只在调用方的同一外层事务提交后计量，不把回滚或随后复用会话的提交算进来。
+            from sqlalchemy.orm import Session
+
+            outer = transaction.sync_session.get_transaction()
+
+            def emit_after_commit(committed: Session) -> None:
+                if committed.get_transaction() is outer and not committed.in_nested_transaction():
+                    receipt.emit(self.metrics)
+
+            event.listen(transaction.sync_session, "after_commit", emit_after_commit, once=True)
         return row
 
-    async def pause(self, claim: RunClaim, payload: dict[str, Any]) -> None:
-        """有效 Agent attempt 因人工中断进入等待，令牌立即失效，不依赖 SSE 事件。"""
+    async def pause(self, claim: RunClaim, payload: dict[str, Any], *, transaction: AsyncSession | None = None) -> None:
+        """若传入事务则与任务卡一起提交。有效 Agent attempt 因人工中断进入等待，令牌立即失效，不依赖 SSE 事件。"""
         check_size(payload, self.settings.payload_max_bytes)
-        async with self.database.sessions.begin() as session:
+        async with (nullcontext(transaction) if transaction is not None else self.database.sessions.begin()) as session:
             row = await self.fenced(session, claim)
             if row.kind != "AGENT":
                 raise DomainError("INVALID_STATE", "只有 Agent 可以等待人工确认", 409)

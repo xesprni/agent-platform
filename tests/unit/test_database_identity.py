@@ -28,12 +28,12 @@ def test_uuid_storage_roundtrip_is_binary_and_public_string() -> None:
 def test_complete_identity_plan_and_chinese_comments() -> None:
     load_models()
     tables = list(Base.metadata.tables.values())
-    assert len(tables) == 67
-    assert sum(any(column.autoincrement is True for column in table.c) for table in tables) == 61
+    assert len(tables) == 76
+    assert sum(any(column.autoincrement is True for column in table.c) for table in tables) == 70
     assert all(len(table.primary_key.columns) == 1 for table in tables)
-    assert sum("uid" in table.c for table in tables) == 38
+    assert sum("uid" in table.c for table in tables) == 47
     assert not any(table.foreign_keys for table in tables)
-    assert sum("reference" in column.info for table in tables for column in table.c) == 110
+    assert sum("reference" in column.info for table in tables for column in table.c) == 130
     assert Base.metadata.tables["run_access_context"].c.run_id.autoincrement is False
     assert all(
         table.comment and table.dialect_options["mysql"]["charset"] == "utf8mb4" for table in tables

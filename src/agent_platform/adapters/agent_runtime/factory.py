@@ -56,6 +56,7 @@ from agent_platform.adapters.agent_runtime.context_projection import (
 )
 from agent_platform.adapters.agent_runtime.event_payloads import EventPayloadSnapshot
 from agent_platform.adapters.agent_runtime.file_limits import StateFileLimits
+from agent_platform.adapters.agent_runtime.knowledge import KnowledgeTool
 from agent_platform.adapters.agent_runtime.managed_filesystem import ManagedFilesystemMiddleware
 from agent_platform.adapters.agent_runtime.model_attempts import (
     BudgetedChatAnthropic,
@@ -173,7 +174,7 @@ class ModelGateway:
         if not isinstance(managed, (BudgetedChatOpenAI, BudgetedChatAnthropic, BudgetedCliChat)):
             raise DomainError("AGENT_CONFIG_INCOMPLETE", "模型请求适配器装配失败", 409)
         managed.configure_attempts(ModelAttemptController(budget=budget, selection=self.config.model,
-            deadline=self.claim.context.deadline, build_model=build, emit=emit, window=self.window(), purpose=purpose))
+            deadline=self.claim.context.deadline, protect_knowledge=bool(self.config.tools.knowledge_base_ids), build_model=build, emit=emit, window=self.window(), purpose=purpose))
         return managed
 
     async def _pin_model_endpoint(self) -> None:
@@ -401,9 +402,10 @@ class GuardedExecution(AgentMiddleware):
         bound = (len(canonical_json(payload).encode()) + skills_bound
                  + RuntimeLimits.MESSAGE_ENVELOPE_TOKENS * (len(request.messages) + 2))
         reservation = await self.budget.reserve_model(bound)
+        private = bool(self.gateway.config.tools.knowledge_base_ids) or any(name in KnowledgeTool for name in self.allowed_tools)
         await self.conversations.append_event(self.claim, "model.attempt.started", {
             "call_index": reservation.call_index, "reserved_tokens": reservation.tokens,
-            "input": EventPayloadSnapshot.capture(payload)})
+            "input": EventPayloadSnapshot.capture(payload, private=private)})
         try:
             model = await self.gateway.model(self.budget)
             response = await handler(request.override(tools=tools, model=model))
@@ -415,7 +417,7 @@ class GuardedExecution(AgentMiddleware):
         actual = sum(item["total_tokens"] for item in usages if item is not None) if usages and all(usages) else None
         await self.budget.settle_model(reservation, actual)
         await self.conversations.append_event(self.claim, "model.attempt.completed", {
-            "call_index": reservation.call_index, "output": EventPayloadSnapshot.capture(response.result)})
+            "call_index": reservation.call_index, "output": EventPayloadSnapshot.capture(response.result, private=private)})
         return response
 
     @staticmethod
@@ -443,7 +445,7 @@ class GuardedExecution(AgentMiddleware):
             await self.budget.reserve_tool()
             identifier = request.runtime.tool_call_id
             await self.conversations.append_event(self.claim, "tool.started", {"name": name, "tool_call_id": identifier,
-                "input": EventPayloadSnapshot.capture(request.tool_call["args"])})
+                "input": EventPayloadSnapshot.capture({} if name in KnowledgeTool else request.tool_call["args"])})
             try:
                 if name in RuntimeLimits.FILE_TOOLS:
                     if name not in RuntimeLimits.file_tools(self.gateway.config):
@@ -460,10 +462,14 @@ class GuardedExecution(AgentMiddleware):
                     raise
                 result = recovered
             await self.gateway.access.authorize()
-            # 完整正文保留于工具回执/SDK；事件只含脱敏有界I/O快照并明确截断。
+            # 知识工具只在 SDK 中使用结果，诊断事件与业务审计均不复制提问和正文。
+            evidence: object = result
+            if name in KnowledgeTool:
+                evidence = {}
+            elif not isinstance(result, ToolMessage):
+                evidence = result.update.get("messages", []) if isinstance(result.update, dict) else []
             await self.conversations.append_event(self.claim, "tool.completed", {"name": name, "tool_call_id": identifier,
-                "output": EventPayloadSnapshot.capture(result if isinstance(result, ToolMessage) else
-                    result.update.get("messages", []) if isinstance(result.update, dict) else []),
+                "output": EventPayloadSnapshot.capture(evidence),
                 "status": self._tool_status(result, identifier)})
             return result
 
@@ -515,13 +521,24 @@ class AgentFactory:
         if self.persistence.checkpointer is None or self.persistence.store is None:
             raise DomainError("AGENT_PERSISTENCE_CLOSED", "Agent 持久化尚未打开", 503)
         backend = StateBackend()
-        sources = SkillPresentationPlan.create(JSON_OBJECT_LIST_ADAPTER.validate_python(build.claim.bundle.get("skills", []))).sources
+        sources = (
+            SkillPresentationPlan.create(
+                JSON_OBJECT_LIST_ADAPTER.validate_python(build.claim.bundle.get("skills", []))
+            ).sources
+            if build.middleware.allowed_tools
+            else None
+        )
         filesystem = (
             DisabledFilesystem()
-            if isinstance(build.model, CliChat) and not build.middleware.allowed_tools
-            else cast(AgentMiddleware, ManagedFilesystemMiddleware(
-                backend=backend, tools=sorted(RuntimeLimits.file_tools(build.config)),
-                guard=build.middleware.execute_tool_call))
+            if not build.middleware.allowed_tools
+            else cast(
+                AgentMiddleware,
+                ManagedFilesystemMiddleware(
+                    backend=backend,
+                    tools=sorted(RuntimeLimits.file_tools(build.config)),
+                    guard=build.middleware.execute_tool_call,
+                ),
+            )
         )
         return create_deep_agent(model=build.model, tools=build.tools,
             system_prompt=build.config.prompt.system_prompt,

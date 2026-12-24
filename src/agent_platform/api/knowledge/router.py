@@ -1,4 +1,4 @@
-"""知识库管理、逐条维护问答和只读检索。"""
+"""知识空间管理入口。保留历史 Workflow 问答修订路由，与新空间按资源类型隔离。"""
 
 from typing import Annotated
 
@@ -6,6 +6,7 @@ from fastapi import APIRouter, Query
 
 from agent_platform.api.common.pagination import Limit, Offset
 from agent_platform.api.dependencies import ActorDep, SessionDep
+from agent_platform.api.knowledge.spaces import router as space_router
 from agent_platform.modules.knowledge.schemas import (
     CreateArticle,
     CreateBase,
@@ -18,6 +19,7 @@ from agent_platform.modules.knowledge.service import KnowledgeService
 from agent_platform.shared.schemas import JsonObject
 
 router = APIRouter(prefix="/admin/platform/knowledge-bases", tags=["知识库"])
+router.include_router(space_router)
 Keyword = Annotated[str, Query(max_length=500)]
 Revision = Annotated[int | None, Query(ge=1)]
 

@@ -2,7 +2,7 @@
   "name": "agent-platform-web",
   "private": true,
   "sideEffects": ["**/*.css", "src/features/policies/jdmSetup.ts"],
-  "version": "0.1.0",
+  "version": "1.0.1",
   "type": "module",
   "engines": {
     "node": "^22.22.2 || ^24.15.0 || >=26.0.0"

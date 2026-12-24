@@ -1,3 +1,4 @@
+import { Reference } from "./DebugMode";
 /** 业务 ID 的共享输入及完整值展示；权限、请求与来源继承由功能模块负责。 */
 import { Field, Input } from "./ui";
 import "./business-identity.css";
@@ -41,7 +42,9 @@ export function BusinessIdValue({
   value: string | null | undefined;
 }) {
   return value ? (
-    <code className="business-id-value">{value}</code>
+    <code className="business-id-value">
+      <Reference value={value} />
+    </code>
   ) : (
     <span className="muted">未提供</span>
   );

@@ -1,5 +1,6 @@
 import { expect, it, vi } from "vitest";
-import { fireEvent, render, screen, cleanup } from "@testing-library/react";
+import { fireEvent, screen, cleanup } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { afterEach } from "vitest";
 import { JsonEditor } from "./ui";
 afterEach(cleanup);

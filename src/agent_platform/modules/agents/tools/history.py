@@ -254,6 +254,9 @@ class AgentHistoryGateway:
             )
             result = document.model_dump(mode="json")
             self._save(session, call, claim, result)
+            from agent_platform.modules.bots.repository import lock_claim
+
+            await lock_claim(session, claim)
             await RunService.fenced(session, claim)
             return result
 
@@ -261,6 +264,9 @@ class AgentHistoryGateway:
         self, session: AsyncSession, call: HistoryToolCall, claim: RunClaim
     ) -> tuple[Actor, HistoryAccessScope]:
         """缓存与迟到回放结果均先执行同一授权路径，不能由旧回执恢复已撤销能力。"""
+        from agent_platform.modules.bots.repository import lock_claim
+
+        await lock_claim(session, claim)
         await RunService.fenced(session, claim)
         actor = await self.execution_access.authorize(session, claim)
         actor.require(Permission.READ)
@@ -331,6 +337,9 @@ class AgentHistoryGateway:
                         "POLICY_CONTEXT_MISMATCH", "报告不能混入其他会话候选", 409,
                         correction="本次未创建报告。只选择本会话固定候选或原始版本对应的回放事实，不自动修改绑定或重做回放。",
                     )
+            from agent_platform.modules.bots.repository import lock_claim
+
+            await lock_claim(session, claim)
             await RunService.fenced(session, claim)
         return scope
 

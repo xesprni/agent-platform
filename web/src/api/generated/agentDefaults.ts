@@ -50,6 +50,7 @@ export const agentConfigDefaults: components["schemas"]["AgentConfig"] = {
     builtin: [],
     database_connections: [],
     doris_connections: [],
+    knowledge_base_ids: [],
     mcp_connections: [],
   },
   workspace: { mode: "thread_draft" },

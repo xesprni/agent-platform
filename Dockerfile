@@ -13,6 +13,7 @@ COPY sql/ sql/
 RUN uv sync --locked --no-dev --no-editable --no-cache
 
 FROM ${PYTHON_IMAGE} AS runtime
+LABEL org.opencontainers.image.version="1.0.1"
 WORKDIR /app
 ENV PATH="/app/.venv/bin:${PATH}" \
     PYTHONUNBUFFERED=1 \
@@ -50,6 +51,7 @@ RUN set -eu; for policy in gemini_policy qwen_policy kimi_policy; do \
     done
 COPY sql/ sql/
 
+RUN mkdir -p /app/var/logs && chown appuser /app/var/logs && chmod 700 /app/var/logs
 USER appuser
 EXPOSE 8080
 ENTRYPOINT ["/app/.venv/bin/python", "-m", "agent_platform.entrypoints.apollo_start"]

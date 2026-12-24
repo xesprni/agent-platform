@@ -8,6 +8,7 @@ from pydantic import ValidationError
 from sqlalchemy import select
 
 from agent_platform.adapters.agent_runtime.access import RuntimeAssetAccess
+from agent_platform.adapters.agent_runtime.knowledge import KnowledgeTools
 from agent_platform.adapters.agent_runtime.mcp import MCPDeadline, MCPRemoteClient
 from agent_platform.adapters.agent_runtime.run_mcp import RunMCPSessions
 from agent_platform.bootstrap.config import Settings
@@ -60,6 +61,8 @@ class AgentToolFactory:
     async def build(self) -> list[BaseTool]:
         """创建经过配置筛选的工具；文件工具由 DeepAgents 统一装配和预算。"""
         result: list[BaseTool] = []
+        if self.config.tools.knowledge_base_ids:
+            result.extend(KnowledgeTools(self.database, self.runtime.openviking, self.claim).build())
         for name in self.config.tools.builtin:
             if not AgentExecutionPolicy.allows(self.claim, name):
                 continue

@@ -1,5 +1,6 @@
 /** 显式修订选择保留离页绑定；取消后的迟到响应不可覆盖新页或新正文。 */
 import { act, cleanup, render, screen } from "@testing-library/react";
+import { renderWithDiagnostics } from "../../test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import { ResourceRevisionContent } from "./ResourceHistory";
@@ -39,7 +40,7 @@ it("固定旧修订在第101条之后仍保留，翻页不调用更换绑定", a
     }),
   );
   const user = userEvent.setup();
-  render(
+  renderWithDiagnostics(
     <ResourceRevisionPicker
       kind="skills"
       assetId="skill-a"
@@ -142,4 +143,27 @@ it("固定版本不可用时保持错误，重试仍请求同版本而非当前�
     "/admin/platform/skills/skill-a/versions/1",
     "/admin/platform/skills/skill-a/versions/1",
   ]);
+});
+
+it("普通模式按修订号选择，不展示摘要", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => Response.json({ items: [version(7)], total: 1 })),
+  );
+  const user = userEvent.setup();
+  const changed = vi.fn();
+  render(
+    <ResourceRevisionPicker
+      kind="skills"
+      assetId="skill-a"
+      revision={1}
+      label="固定修订"
+      onChange={changed}
+    />,
+  );
+  await user.click(screen.getByRole("combobox", { name: "固定修订" }));
+  const option = await screen.findByRole("option", { name: "r7" });
+  expect(document.body).not.toHaveTextContent("digest-7");
+  await user.click(option);
+  expect(changed).toHaveBeenCalledExactlyOnceWith(7);
 });

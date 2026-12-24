@@ -1,3 +1,4 @@
+import { useDebugMode } from "../../components/DebugMode";
 /** HTTP 回执优先呈现响应摘要，长证据按需展开；历史回执不虚构缺失内容。 */
 import { z } from "zod";
 import { Disclosure, JsonDetails } from "../../components/ui";
@@ -21,10 +22,20 @@ export function DeliveryReceipt({
   receipt: Record<string, unknown> | null;
   attempt: number;
 }) {
+  const { enabled } = useDebugMode();
   const parsed = httpReceiptSchema.safeParse(receipt);
   if (!parsed.success)
     return <JsonDetails title={`第 ${attempt} 次回执`} value={receipt} />;
   const response = parsed.data;
+  if (!enabled) {
+    const success = response.http_status >= 200 && response.http_status < 300;
+    return (
+      <p>
+        第 {attempt} 次回执 ·{" "}
+        {success ? "接收方已确认" : "尚未确认，请核对接收服务后再操作。"}
+      </p>
+    );
+  }
   return (
     <Disclosure title={`第 ${attempt} 次回执`} keepMounted={false}>
       <div className="http-receipt">

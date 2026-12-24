@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** 读取本人运行的服务端分页；只在选择后查询单次用量，避免每行额外请求。 */
 import { OverlayPresence } from "../../components/overlay/OverlayPresence";
 import { usePagination } from "../../hooks/usePagination";
@@ -146,7 +147,9 @@ function RunHistorySession({ profileId }: { profileId: string }) {
                 {query.data.items.map((run) => (
                   <li className="agent-run-row" key={run.run_id}>
                     <div className="agent-record-identity">
-                      <code className="agent-record-id">{run.run_id}</code>
+                      <code className="agent-record-id">
+                        <Reference value={run.run_id} />
+                      </code>
                       <span className="agent-record-secondary">
                         <AgentHistoryTime value={run.created_at} />
                       </span>
@@ -217,7 +220,11 @@ function RunHistorySession({ profileId }: { profileId: string }) {
             open
             title="所选运行用量"
             size="large"
-            description={<code className="agent-record-id">{selectedRun}</code>}
+            description={
+              <code className="agent-record-id">
+                <Reference value={selectedRun} />
+              </code>
+            }
             onClose={() => setSelectedRun(null)}
             footer={
               <Link

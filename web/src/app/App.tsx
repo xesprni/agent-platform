@@ -13,6 +13,11 @@ import { Suspense, type ReactNode } from "react";
 import { Skeleton } from "../components/feedback";
 import {
   AboutPage,
+  Dashboard,
+  ConnectPage,
+  SettingsPage,
+  UpdatesPage,
+  LogsPage,
   CliPage,
   WorkflowTriggersPage,
   WorkflowTriggerCreatePage,
@@ -20,6 +25,7 @@ import {
   PolicyList,
   PolicyDetail,
   KnowledgeDirectory,
+  KnowledgeWorkspace,
   PolicyCreatePage,
   ConnectionsPage,
   ConnectionCreatePage,
@@ -42,6 +48,7 @@ import {
   ChatListPage,
   ChatConversationPage,
   AgentsPage,
+  BotsPage,
   AgentEditPage,
   SchedulesPage,
   ScheduleCreatePage,
@@ -65,6 +72,7 @@ import {
   ApplicationCreatePage,
   ApplicationDetailPage,
 } from "./pages";
+import { DebugModeProvider } from "../components/DebugMode";
 import { Layout } from "./Layout";
 import { AuthProvider, useAuth } from "../features/auth/AuthProvider";
 import { ConsoleEntry } from "../features/auth/ConsoleEntry";
@@ -135,9 +143,11 @@ export function applicationRoutes() {
   return createRoutesFromElements(
     <Route
       element={
-        <AuthProvider>
-          <ThemedRoutes />
-        </AuthProvider>
+        <DebugModeProvider>
+          <AuthProvider>
+            <ThemedRoutes />
+          </AuthProvider>
+        </DebugModeProvider>
       }
     >
       <Route
@@ -167,7 +177,11 @@ export function applicationRoutes() {
       <Route element={<AuthenticatedRoutes />}>
         <Route path="/setup" element={<Navigate to="/" replace />} />
         <Route element={<Layout />}>
-          <Route path="/" element={<Navigate to="/policies" replace />} />
+          <Route path="/" element={<Dashboard />} />
+          <Route path="/connect" element={<ConnectPage />} />
+          <Route path="/settings" element={<SettingsPage />} />
+          <Route path="/system/logs" element={<LogsPage />} />
+          <Route path="/system/updates" element={<UpdatesPage />} />
           <Route path="/settings/security" element={<PersonalSecurityPage />} />
           <Route path="/settings/theme" element={<ThemePage />} />
           <Route path="/system/components" element={<ComponentStatusPage />} />
@@ -188,6 +202,7 @@ export function applicationRoutes() {
             path="/system/security/audits"
             element={<SecurityAuditPage />}
           />
+          <Route path="/knowledge" element={<KnowledgeWorkspace />} />
           <Route path="/knowledge-bases" element={<KnowledgeDirectory />} />
           <Route path="/knowledge-bases/:id" element={<KnowledgeDirectory />} />
           <Route path="/policies" element={<PolicyList />} />
@@ -273,10 +288,8 @@ export function applicationRoutes() {
           <Route path="/about" element={<AboutPage />} />
           <Route path="/agent-cli" element={<CliPage />} />
           <Route path="/agents" element={<ChatListPage />} />
-          <Route
-            path="/agents/manage"
-            element={<AgentsPage />}
-          />
+          <Route path="/bots" element={<BotsPage />} />
+          <Route path="/agents/manage" element={<AgentsPage />} />
           <Route path="/agents/:id" element={<ChatConversationPage />} />
           <Route path="/agents/:id/edit" element={<AgentEditPage />} />
           <Route path="/schedules" element={<SchedulesPage />} />
@@ -316,7 +329,7 @@ export function applicationRoutes() {
             element={
               <div className="empty">
                 <h1>页面不存在</h1>
-                <NavLink to="/policies">返回Workflow</NavLink>
+                <NavLink to="/">返回工作台</NavLink>
               </div>
             }
           />

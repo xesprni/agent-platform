@@ -12,7 +12,6 @@ from agent_platform.entrypoints.container_start import ContainerOptions
 from agent_platform.entrypoints.worker.dispatch import ControlDispatcher, ImmediateDispatch
 from agent_platform.modules.agents.models import AgentThread
 from agent_platform.modules.applications.budgets import ApplicationBudgetService, BucketCharge
-from agent_platform.modules.applications.evaluations import ApplicationEvaluationService
 from agent_platform.modules.applications.models import RunAccessContext
 from agent_platform.modules.deliveries.destination_binding import DestinationBindings
 from agent_platform.modules.runs.models import Run
@@ -56,12 +55,13 @@ async def test_single_aggregate_after_commit_gate(counts):
         budgets=SimpleNamespace(max_concurrent=10),
     )
     with pytest.raises(DomainError, match="并发上限"):
-        await ApplicationEvaluationService._check_capacity(session, access, 1)
+        await ApplicationBudgetService.check_capacity(session, access, 1)
     statements = [
         str(call.args[0].compile(dialect=mysql.dialect()))
         for call in session.execute.await_args_list
     ]
     assert len(statements) == 2 and "ON DUPLICATE KEY UPDATE" in statements[0]
+    assert "UNION ALL" in statements[1] and "bot_chat" in statements[1]
     assert statements[1].count("count(") == 3 and statements[1].count("CASE WHEN") == 2
 
 

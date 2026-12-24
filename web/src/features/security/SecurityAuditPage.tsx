@@ -1,3 +1,4 @@
+import { useDebugMode, DebugOnly, TraceId } from "../../components/DebugMode";
 /** 安全审计只读取脱敏事件；匿名登录尝试不伪造已认证主体。 */
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
@@ -32,6 +33,7 @@ export function SecurityAuditPage() {
   );
 }
 function Directory() {
+  const { enabled } = useDebugMode();
   const [params, setParams] = useSearchParams();
   const [action, setAction] = useState(params.get("action") ?? "");
   const [outcome, setOutcome] = useState(params.get("outcome") ?? "");
@@ -56,9 +58,7 @@ function Directory() {
   for (const key of [
     "action",
     "outcome",
-    "actor_id",
-    "application_id",
-    "trace_id",
+    ...(enabled ? ["actor_id", "application_id", "trace_id"] : []),
     "created_from",
     "created_to",
   ])
@@ -108,7 +108,8 @@ function Directory() {
               created_from: start,
               created_to: end,
             })) {
-              if (value) next.set(key, value);
+              if (value && (enabled || key.startsWith("created_")))
+                next.set(key, value);
               else next.delete(key);
             }
             setParams(next);
@@ -132,24 +133,26 @@ function Directory() {
               )}
             </Select>
           </Field>
-          <Field label="主体账号 UUID">
-            <Input
-              value={actorId}
-              onChange={(e) => setActorId(e.target.value)}
-            />
-          </Field>
-          <Field label="应用 UUID">
-            <Input
-              value={applicationId}
-              onChange={(e) => setApplicationId(e.target.value)}
-            />
-          </Field>
-          <Field label="Trace ID">
-            <Input
-              value={traceId}
-              onChange={(e) => setTraceId(e.target.value)}
-            />
-          </Field>
+          <DebugOnly>
+            <Field label="主体账号 UUID">
+              <Input
+                value={actorId}
+                onChange={(e) => setActorId(e.target.value)}
+              />
+            </Field>
+            <Field label="应用 UUID">
+              <Input
+                value={applicationId}
+                onChange={(e) => setApplicationId(e.target.value)}
+              />
+            </Field>
+            <Field label="Trace ID">
+              <Input
+                value={traceId}
+                onChange={(e) => setTraceId(e.target.value)}
+              />
+            </Field>
+          </DebugOnly>
           <Field label="发生时间（本地时间）" error={timeError}>
             <DateTimeRangePicker value={range} onChange={setRange} />
           </Field>
@@ -185,7 +188,9 @@ function Directory() {
                 <th>主体</th>
                 <th>动作</th>
                 <th>结果</th>
-                <th>对象 / Trace</th>
+                <DebugOnly>
+                  <th>对象 / Trace</th>
+                </DebugOnly>
               </tr>
             </thead>
             <tbody>
@@ -194,18 +199,23 @@ function Directory() {
                   <td>{localTime(event.created_at)}</td>
                   <td>
                     {event.actor_id
-                      ? (event.actor_name ?? event.actor_id)
+                      ? (event.actor_name ??
+                        (enabled ? event.actor_id : "已登录成员"))
                       : "未认证尝试"}
-                    {event.application_id && (
+                    {enabled && event.application_id && (
                       <p>应用：{event.application_id}</p>
                     )}
                   </td>
                   <td>{SecurityAuditLabels.action(event.action)}</td>
                   <td>{SecurityAuditLabels.outcome(event.outcome)}</td>
-                  <td>
-                    {event.resource_id ?? "—"}
-                    <p>{event.trace_id ?? "未记录 Trace"}</p>
-                  </td>
+                  <DebugOnly>
+                    <td>
+                      {event.resource_id ?? "—"}
+                      <p>
+                        <TraceId value={event.trace_id} />
+                      </p>
+                    </td>
+                  </DebugOnly>
                 </tr>
               ))}
             </tbody>

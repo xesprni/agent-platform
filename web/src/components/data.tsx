@@ -91,6 +91,8 @@ export interface TabItem<T extends string> {
   disabled?: boolean;
 }
 export interface TabsProps<T extends string> {
+  /** 多个页签共用动态内容区时关联同一面板。 */
+  panelId?: string;
   items: TabItem<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -102,6 +104,7 @@ export function Tabs<T extends string>({
   value,
   onChange,
   label = "内容页签",
+  panelId,
 }: TabsProps<T>) {
   const id = useId();
   const container = useRef<HTMLDivElement>(null);
@@ -167,6 +170,7 @@ export function Tabs<T extends string>({
             value={item.value}
             id={`${id}-${item.value}`}
             key={item.value}
+            {...(panelId ? { "aria-controls": panelId } : {})}
             aria-selected={value === item.value}
             tabIndex={value === item.value ? 0 : -1}
             disabled={item.disabled}

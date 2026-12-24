@@ -64,6 +64,9 @@ async def test_failed_queue_observation_does_not_block_control_dispatch(
         async def tick(self):
             return 0
 
+        async def reconcile(self):
+            return None
+
         async def reconcile_terminal(self):
             return 0
 
@@ -106,6 +109,7 @@ async def test_failed_queue_observation_does_not_block_control_dispatch(
     monkeypatch.setattr(celery_app.options, "queue_sample_timeout_seconds", 0.1)
     for name in ("RunService", "ScheduleService", "ConversationService"):
         monkeypatch.setattr(celery_app, name, Service)
+    monkeypatch.setattr("agent_platform.modules.bots.collaboration.Collaboration", Service)
     monkeypatch.setattr(celery_app, "RunQueueSampler", BrokenSampler)
     monkeypatch.setattr(celery_app, "CeleryTaskSender", Sender)
     monkeypatch.setattr(celery_app, "_cleanup_memory", cleanup)

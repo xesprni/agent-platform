@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../components/DebugMode";
 /** 分页读取完整配置历史；发布事实与当前生效指针独立表达。 */
 import { OverlayPresence } from "../../components/overlay/OverlayPresence";
 import { usePagination } from "../../hooks/usePagination";
@@ -105,8 +106,10 @@ function VersionHistorySession({
           <div className="agent-version-columns" aria-hidden="true">
             <span>配置修订</span>
             <span>发布状态</span>
-            <span>内容摘要</span>
-            <span>原始配置</span>
+            <DebugOnly>
+              <span>内容摘要</span>
+              <span>原始配置</span>
+            </DebugOnly>
           </div>
           <ul className="agent-history-list">
             {history.items.map((item, index) => {
@@ -146,30 +149,32 @@ function VersionHistorySession({
                       }
                     />
                   </div>
-                  <div className="agent-version-digest">
-                    <Tooltip content={revision.digest}>
-                      <code
-                        tabIndex={0}
-                        aria-label={`配置摘要 ${revision.digest}`}
+                  <DebugOnly>
+                    <div className="agent-version-digest">
+                      <Tooltip content={revision.digest}>
+                        <code
+                          tabIndex={0}
+                          aria-label={`配置摘要 ${revision.digest}`}
+                        >
+                          {revision.digest.slice(0, 12)}
+                        </code>
+                      </Tooltip>
+                    </div>
+                    <div className="agent-version-actions">
+                      <Button
+                        onClick={() =>
+                          setSelected({
+                            revision: revision.revision,
+                            digest: revision.digest,
+                            published: revision.published,
+                            value: item,
+                          })
+                        }
                       >
-                        {revision.digest.slice(0, 12)}
-                      </code>
-                    </Tooltip>
-                  </div>
-                  <div className="agent-version-actions">
-                    <Button
-                      onClick={() =>
-                        setSelected({
-                          revision: revision.revision,
-                          digest: revision.digest,
-                          published: revision.published,
-                          value: item,
-                        })
-                      }
-                    >
-                      查看配置
-                    </Button>
-                  </div>
+                        查看配置
+                      </Button>
+                    </div>
+                  </DebugOnly>
                 </li>
               );
             })}
@@ -192,37 +197,39 @@ function VersionHistorySession({
           setPage(next);
         }}
       />
-      <OverlayPresence>
-        {selected && (
-          <Drawer
-            open
-            title={`修订 ${selected.revision} 原始配置`}
-            size="large"
-            onClose={() => setSelected(null)}
-          >
-            <div className="agent-version-detail">
-              <MetadataList
-                items={[
-                  { label: "配置修订", value: `r${selected.revision}` },
-                  {
-                    label: "发布事实",
-                    value: selected.published ? "曾发布" : "未发布",
-                  },
-                  {
-                    label: "内容摘要",
-                    value: (
-                      <code className="agent-management-digest">
-                        {selected.digest}
-                      </code>
-                    ),
-                  },
-                ]}
-              />
-              <JsonView value={selected.value} />
-            </div>
-          </Drawer>
-        )}
-      </OverlayPresence>
+      <DebugOnly>
+        <OverlayPresence>
+          {selected && (
+            <Drawer
+              open
+              title={`修订 ${selected.revision} 原始配置`}
+              size="large"
+              onClose={() => setSelected(null)}
+            >
+              <div className="agent-version-detail">
+                <MetadataList
+                  items={[
+                    { label: "配置修订", value: `r${selected.revision}` },
+                    {
+                      label: "发布事实",
+                      value: selected.published ? "曾发布" : "未发布",
+                    },
+                    {
+                      label: "内容摘要",
+                      value: (
+                        <code className="agent-management-digest">
+                          {selected.digest}
+                        </code>
+                      ),
+                    },
+                  ]}
+                />
+                <JsonView value={selected.value} />
+              </div>
+            </Drawer>
+          )}
+        </OverlayPresence>
+      </DebugOnly>
     </div>
   );
 }

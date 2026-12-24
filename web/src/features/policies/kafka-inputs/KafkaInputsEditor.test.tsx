@@ -5,13 +5,11 @@ import { ChangeEditor } from "../ChangeEditor";
 import { policyApi } from "../api";
 import { Button, Drawer } from "../../../components/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import {
-  cleanup,
+import { cleanup,
   fireEvent,
-  render,
   screen,
-  waitFor,
-} from "@testing-library/react";
+  waitFor } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import {
   bundleSchema,
   type PolicyBundle,

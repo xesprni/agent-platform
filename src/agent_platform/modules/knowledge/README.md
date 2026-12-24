@@ -1,4 +1,8 @@
-# 客服知识库
+# 知识库
+
+新管理台和 Agent 使用 [OpenViking 知识空间](../../../../docs/knowledge-openviking.md)。空间用例入口为 `spaces.SpaceService`，内容仓库契约和路径边界见 `resources.py`。下文描述为保留既有 Workflow 引用和审计而维护的旧版问答接口。
+
+## 历史客服问答
 
 知识库是租户管理的问答资源。管理台负责维护标准问题、答复原文、其他问法、来源说明和启用状态。Workflow 引用知识库 ID 和固定修订，从本节点输入取得一段问题文本。
 

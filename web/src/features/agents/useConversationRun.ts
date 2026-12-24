@@ -9,6 +9,8 @@ import { useAgentEvents } from "./useAgentEvents";
 
 const conversationRunSchema = agentRunSchema.extend({
   writer_stopped: z.boolean(),
+  trace_id: z.string().nullish(),
+  request_trace_id: z.string().nullish(),
   error: z
     .object({ code: z.string(), message: z.string() })
     .nullable()

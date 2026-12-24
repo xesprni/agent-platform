@@ -3,15 +3,14 @@ import {
   Activity,
   BookOpen,
   Bot,
-  Terminal,
+  Settings,
+  LayoutDashboard,
   MessageSquare,
   CalendarClock,
   Cable,
   Database,
   Globe,
-  FileCode,
   GitBranch,
-  Sparkles,
   Send,
   Radio,
   Users,
@@ -19,32 +18,37 @@ import {
   Shield,
   ScrollText,
   ServerCog,
-  Palette,
-  UserRound,
   type LucideIcon,
 } from "lucide-react";
 
-interface NavigationItem {
+export interface NavigationItem {
   path: string;
   title: string;
   icon: LucideIcon;
   permission?: string;
 }
-interface NavigationGroup {
+export interface NavigationGroup {
   title: string;
   items: NavigationItem[];
 }
 
-/** 按编排、自动触发和执行追踪排序；桌面与手机共用同一顺序。 */
-export const navigation: NavigationGroup[] = [
-  {
-    title: "工作空间",
-    items: [
-      { path: "/agents", title: "Agent 对话", icon: MessageSquare },
-      { path: "/agents/manage", title: "Agent 管理", icon: Bot },
-      { path: "/agent-cli", title: "Agent CLI 接入", icon: Terminal, permission: "connections.manage" },
-    ],
-  },
+/** 助手团队与智能对话共用日常工作区入口。 */
+export const botNavigation: NavigationItem[] = [
+  { path: "/bots", title: "助手团队", icon: Users },
+];
+export const primary: NavigationGroup = {
+  title: "工作空间",
+  items: [
+    { path: "/", title: "工作台", icon: LayoutDashboard },
+    { path: "/agents", title: "智能对话", icon: MessageSquare },
+    { path: "/connect", title: "Agent 与 CLI 接入", icon: Bot },
+    ...botNavigation,
+    { path: "/knowledge", title: "知识与技能", icon: BookOpen },
+    { path: "/schedules", title: "自动化任务", icon: CalendarClock },
+    { path: "/settings", title: "系统设置", icon: Settings },
+  ],
+};
+export const advanced: NavigationGroup[] = [
   {
     title: "工作流管理",
     items: [
@@ -55,7 +59,6 @@ export const navigation: NavigationGroup[] = [
   {
     title: "任务与触发器管理",
     items: [
-      { path: "/schedules", title: "定时任务", icon: CalendarClock },
       { path: "/kafka-triggers", title: "Kafka 消费触发器", icon: Radio },
       { path: "/http-triggers", title: "HTTP API 触发器", icon: Globe },
       { path: "/websocket-triggers", title: "WebSocket 触发器", icon: Cable },
@@ -69,7 +72,11 @@ export const navigation: NavigationGroup[] = [
         title: "Kafka Producer",
         icon: Radio,
       },
-      { path: "/delivery-channels/http", title: "Http API Callback", icon: Globe },
+      {
+        path: "/delivery-channels/http",
+        title: "Http API Callback",
+        icon: Globe,
+      },
       {
         path: "/delivery-channels/websocket",
         title: "WebSocket Push",
@@ -84,9 +91,6 @@ export const navigation: NavigationGroup[] = [
       { path: "/connections", title: "数据库连接管理", icon: Database },
       { path: "/http-apis", title: "Http API 管理", icon: Globe },
       { path: "/mcp-connections", title: "MCP 连接管理", icon: Cable },
-      { path: "/knowledge-bases", title: "知识库管理", icon: BookOpen },
-      { path: "/skills", title: "技能管理", icon: FileCode },
-      { path: "/model-connections", title: "大模型管理", icon: Sparkles },
     ],
   },
   {
@@ -124,17 +128,30 @@ export const navigation: NavigationGroup[] = [
       },
     ],
   },
-  {
-    title: "个人设置",
-    items: [
-      { path: "/settings/theme", title: "主题管理", icon: Palette },
-      { path: "/settings/security", title: "个人安全", icon: UserRound },
-    ],
-  },
 ];
+export const navigation = [primary, ...advanced];
+const sections: Record<string, string[]> = {
+  "/connect": ["/agents/manage", "/agent-cli", "/model-connections"],
+  "/knowledge": ["/knowledge-bases", "/skills"],
+  "/settings": ["/system/updates", "/about"],
+};
 
 /** 历史报告归属运行证据，Kafka 消息日志和详情归属触发器。 */
 export function navigationMatches(path: string, pathname: string): boolean {
+  if (path === "/") return pathname === "/";
+  if (
+    path === "/agents" &&
+    (pathname.startsWith("/agents/manage") || pathname.endsWith("/edit"))
+  )
+    return false;
+  if (path === "/connect" && /^\/agents\/[^/]+\/edit$/.test(pathname))
+    return true;
+  if (
+    sections[path]?.some(
+      (section) => pathname === section || pathname.startsWith(section + "/"),
+    )
+  )
+    return true;
   const moreSpecific = navigation
     .flatMap((group) => group.items)
     .some(
@@ -155,6 +172,7 @@ export function navigationMatches(path: string, pathname: string): boolean {
 
 /** 使用段边界匹配，详情路由仍显示所属模块名称。 */
 export function navigationTitle(pathname: string): string {
+  if (pathname === "/system/logs") return "系统日志排查";
   if (pathname === "/about") return "关于平台";
   return (
     navigation

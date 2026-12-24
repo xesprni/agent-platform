@@ -1,3 +1,4 @@
+import { DiagnosticText } from "../../components/DebugMode";
 /** 投递逐次回执按访问加载；与详情装配分离，分页不拉取全量历史。 */
 import { usePagination } from "../../hooks/usePagination";
 import { useCallback } from "react";
@@ -53,7 +54,9 @@ export function DeliveryAttempts({ id }: { id: string }) {
                 <td>
                   <DeliveryStatus value={item.status} />
                   <small className="delivery-secondary">
-                    {item.error_code}
+                    {item.error_code && (
+                      <DiagnosticText value={item.error_code} />
+                    )}
                   </small>
                 </td>
                 <td className="delivery-time-cell">

@@ -19,7 +19,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from ipaddress import IPv4Address, IPv6Address
 from pathlib import Path
-from typing import Any
+from typing import Any, Final
 from urllib.parse import urlsplit, urlunsplit
 
 import httpx
@@ -30,7 +30,14 @@ from agent_platform.shared.contracts import DomainError
 # 显式列出 IPv6 变体以避免不同 Python/ipaddress 版本的分类差异。
 IPAddress = IPv4Address | IPv6Address
 
-_METADATA_ADDRESSES: frozenset[IPAddress] = frozenset({
+# 域名和解析后的地址都要校验，防止在不同出站适配器间留下例外。
+_METADATA_HOSTS: Final = frozenset({
+    "metadata", "metadata.google.internal", "metadata.google", "instance-data",
+    "instance-data.ec2.internal", "metadata.azure.internal", "metadata.aws.internal",
+    "metadata.tencentyun.com", "metadata.aliyun.com",
+})
+_METADATA_ADDRESSES: Final[frozenset[IPAddress]] = frozenset({
+    ipaddress.ip_address("100.100.100.200"),
     ipaddress.ip_address("169.254.169.254"),
     ipaddress.ip_address("fd00:ec2::254"),
 })
@@ -46,6 +53,8 @@ _SPECIAL_USE_NETWORKS: tuple[ipaddress.IPv4Network | ipaddress.IPv6Network, ...]
     ipaddress.ip_network("198.51.100.0/24"),
     ipaddress.ip_network("203.0.113.0/24"),
     ipaddress.ip_network("2001:db8::/32"),
+    ipaddress.ip_network("64:ff9b::/96"),
+    ipaddress.ip_network("64:ff9b:1::/48"),
 )
 
 _SCOPED_RESOLVER_STATE = "_agent_platform_scoped_resolver"
@@ -252,9 +261,11 @@ def validate_literal_host(host: str, allowlist: Iterable[str] = ()) -> None:
         raise DomainError("INVALID_ENDPOINT", "出站 IPv6 地址格式无效", 422)
     normalized = _strip_brackets(raw.lower().rstrip("."))
     entries = _normalized_allowlist(allowlist)
-    if normalized in entries:
-        return
+    if normalized in _METADATA_HOSTS:
+        raise DomainError("SSRF_BLOCKED", "出站地址属于受限制的网络范围", 422)
     if normalized in {"localhost", "localhost.localdomain"} or normalized.endswith(".localhost"):
+        if normalized in entries:
+            return
         raise DomainError("SSRF_BLOCKED", "出站地址属于受限制的网络范围", 422)
     try:
         address = ipaddress.ip_address(normalized)
@@ -263,6 +274,9 @@ def validate_literal_host(host: str, allowlist: Iterable[str] = ()) -> None:
         # （例如 cafe.de、ab.cd、feed.be、dead.beef、0x.example.com）。
         if _NON_CANONICAL_IPV4_RE.fullmatch(normalized):
             raise DomainError("SSRF_BLOCKED", "出站地址的文字IP格式不受支持", 422) from None
+        return
+    if normalized in entries and address.is_loopback:
+        # 本机显式许可仍须通过连接前的全量地址复验。
         return
     if _hard_blocked_address(address):
         raise DomainError("SSRF_BLOCKED", "出站地址属于受限制的网络范围", 422)
@@ -457,8 +471,10 @@ class PinnedHTTPTransport(httpx.AsyncBaseTransport):
         transport: httpx.AsyncBaseTransport | None = None,
         *,
         origin: str | None = None,
+        require_pin: bool = False,
         allowed_hosts: tuple[str, ...] = (),
     ) -> None:
+        self._require_pin = require_pin
         self._origin = httpx.URL(origin) if origin else None
         self._allowed_hosts = allowed_hosts
         self._resolve_lock = asyncio.Lock()
@@ -502,11 +518,16 @@ class PinnedHTTPTransport(httpx.AsyncBaseTransport):
                     )
 
     async def handle_async_request(self, request: httpx.Request) -> httpx.Response:
+        # 强制固定时连普通池的首次解析也不允许，不能在缺少凭据对应 Pin 时重新查询 DNS。
+        if self._require_pin and not self.pins.get(request.url.host.lower().rstrip(".")):
+            raise DomainError("SSRF_BLOCKED", "缺少已校验的固定地址", 422)
         if self._origin is not None:
             await self._prepare(request, self._origin)
         addresses = self.pins.get(request.url.host.lower().rstrip("."))
+        if self._require_pin and not addresses:
+            raise DomainError("SSRF_BLOCKED", "缺少已校验的固定地址", 422)
         if addresses:
-            original_host = request.url.host
+            original_host = request.url.host.rstrip(".")
             pinned_url, host_header = pin_resolved_url(str(request.url), addresses)
             request.url = httpx.URL(pinned_url)
             request.headers["Host"] = host_header

@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** 有界证据分页；只有授权报告中的固定引用可链接，原数据仍走原权限入口。 */
 import { usePagination } from "../../hooks/usePagination";
 import { Link, useLocation } from "react-router-dom";
@@ -51,7 +52,7 @@ export function ReportEvidenceList({
                     returnTo,
                   )}
                 >
-                  {item.source_run_id}
+                  <Reference value={item.source_run_id} />
                 </Link>
                 <small>
                   <Status value={item.source_status} /> ·{" "}
@@ -65,7 +66,7 @@ export function ReportEvidenceList({
                     returnTo,
                   )}
                 >
-                  {item.replay_run_id}
+                  <Reference value={item.replay_run_id} />
                 </Link>
                 <small>
                   <Status value={item.replay_status} /> ·{" "}

@@ -1439,6 +1439,262 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/platform/bots": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Team
+     * @description 工作台目录。
+     */
+    get: operations["team_admin_platform_bots_get"];
+    put?: never;
+    /**
+     * Create
+     * @description 创建角色和唯一主页。
+     */
+    post: operations["create_admin_platform_bots_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Workspace
+     * @description 读取任务、会话和记忆。
+     */
+    get: operations["workspace_admin_platform_bots__uid__get"];
+    /**
+     * Update
+     * @description 更新设置和发布修订。
+     */
+    put: operations["update_admin_platform_bots__uid__put"];
+    post?: never;
+    /**
+     * Archive
+     * @description 归档角色。
+     */
+    delete: operations["archive_admin_platform_bots__uid__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}/agent.json": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Preview
+     * @description 预览卡片不代表已经对外开放。
+     */
+    get: operations["preview_admin_platform_bots__uid__agent_json_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}/chats": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Chat
+     * @description 新建任务对话。
+     */
+    post: operations["chat_admin_platform_bots__uid__chats_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}/chats/{chat_uid}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * History
+     * @description 查看运行和协作。
+     */
+    get: operations["history_admin_platform_bots__uid__chats__chat_uid__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}/chats/{chat_uid}/delegate": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Delegate
+     * @description 发起受控交接或提问。
+     */
+    post: operations["delegate_admin_platform_bots__uid__chats__chat_uid__delegate_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}/chats/{chat_uid}/send": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send
+     * @description 提交个人消息。
+     */
+    post: operations["send_admin_platform_bots__uid__chats__chat_uid__send_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}/items/{item}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Change
+     * @description 记录进展或回答确认问题。
+     */
+    post: operations["change_admin_platform_bots__uid__items__item__post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}/memories": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Add Memory
+     * @description 新增记忆。
+     */
+    post: operations["add_memory_admin_platform_bots__uid__memories_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}/memories/{record}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Edit Memory
+     * @description 修改记忆。
+     */
+    put: operations["edit_memory_admin_platform_bots__uid__memories__record__put"];
+    post?: never;
+    /**
+     * Forget
+     * @description 遗忘单条记忆。
+     */
+    delete: operations["forget_admin_platform_bots__uid__memories__record__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}/remotes": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Register
+     * @description 登记远端卡片。
+     */
+    post: operations["register_admin_platform_bots__uid__remotes_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/bots/{uid}/remotes/{remote}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Disable
+     * @description 关闭远端。
+     */
+    delete: operations["disable_admin_platform_bots__uid__remotes__remote__delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/platform/changes": {
     parameters: {
       query?: never;
@@ -2134,6 +2390,66 @@ export interface paths {
     put?: never;
     /** Restore */
     post: operations["restore_admin_platform_delivery_destinations__identifier__restore_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/diagnostics/logs": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Logs
+     * @description 列出授权目录的当前及历史角色日志。
+     */
+    get: operations["list_logs_admin_platform_diagnostics_logs_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/diagnostics/logs/download": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Download Log
+     * @description 打开后才构造文件名响应头，不重开用户可替换的路径。
+     */
+    get: operations["download_log_admin_platform_diagnostics_logs_download_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/diagnostics/logs/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Search Logs
+     * @description 按字节游标从新向旧检索。
+     */
+    get: operations["search_logs_admin_platform_diagnostics_logs_search_get"];
+    put?: never;
+    post?: never;
     delete?: never;
     options?: never;
     head?: never;
@@ -2916,6 +3232,182 @@ export interface paths {
      * @description 列出供流程固定引用的修订元数据。
      */
     get: operations["versions_admin_platform_knowledge_bases__base_id__versions_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/knowledge-bases/spaces": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * List Spaces
+     * @description 当前租户知识空间分页。
+     */
+    get: operations["list_spaces_admin_platform_knowledge_bases_spaces_get"];
+    put?: never;
+    /**
+     * Create Space
+     * @description 新建独立空间根目录。
+     */
+    post: operations["create_space_admin_platform_knowledge_bases_spaces_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/knowledge-bases/spaces/{base_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Space
+     * @description 查看空间元信息。
+     */
+    get: operations["space_admin_platform_knowledge_bases_spaces__base_id__get"];
+    put?: never;
+    post?: never;
+    /**
+     * Delete Space
+     * @description 整库撤权并删除。
+     */
+    delete: operations["delete_space_admin_platform_knowledge_bases_spaces__base_id__delete"];
+    options?: never;
+    head?: never;
+    /**
+     * Edit Space
+     * @description 更新空间启停及名称。
+     */
+    patch: operations["edit_space_admin_platform_knowledge_bases_spaces__base_id__patch"];
+    trace?: never;
+  };
+  "/admin/platform/knowledge-bases/spaces/{base_id}/browse": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Browse
+     * @description 浏览当前目录或子树。
+     */
+    post: operations["browse_admin_platform_knowledge_bases_spaces__base_id__browse_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/knowledge-bases/spaces/{base_id}/cleanup": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Retry Cleanup
+     * @description 幂等清理已撤权知识库，未撤权的库不能调用。
+     */
+    post: operations["retry_cleanup_admin_platform_knowledge_bases_spaces__base_id__cleanup_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/knowledge-bases/spaces/{base_id}/content": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Content
+     * @description 读取摘要、概览或全文。
+     */
+    post: operations["content_admin_platform_knowledge_bases_spaces__base_id__content_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/knowledge-bases/spaces/{base_id}/documents": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Upload
+     * @description 上传 Markdown 或纯文本。
+     */
+    post: operations["upload_admin_platform_knowledge_bases_spaces__base_id__documents_post"];
+    /**
+     * Remove Resource
+     * @description 递归删除指定文档或目录。
+     */
+    delete: operations["remove_resource_admin_platform_knowledge_bases_spaces__base_id__documents_delete"];
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/knowledge-bases/spaces/{base_id}/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Find
+     * @description 语义或路径查找。
+     */
+    post: operations["find_admin_platform_knowledge_bases_spaces__base_id__search_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/knowledge-bases/spaces/health": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Health
+     * @description 检查当前租户认证和服务就绪状态。
+     */
+    get: operations["health_admin_platform_knowledge_bases_spaces_health_get"];
     put?: never;
     post?: never;
     delete?: never;
@@ -4136,6 +4628,66 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  "/admin/platform/system/updates/apply": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Apply Update
+     * @description 清单复验后再次锁定会话、提交批准审计，再发送一次指令。回执丢失只能核验。
+     */
+    post: operations["apply_update_admin_platform_system_updates_apply_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/system/updates/check": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Check Update
+     * @description 用户显式请求才检查更新。
+     */
+    post: operations["check_update_admin_platform_system_updates_check_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/admin/platform/system/updates/status": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Update Status
+     * @description 只查询本机进度，不访问发布站。
+     */
+    get: operations["update_status_admin_platform_system_updates_status_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
   "/admin/platform/workflow-triggers": {
     parameters: {
       query?: never;
@@ -4241,6 +4793,106 @@ export interface paths {
     get: operations["ready_health_ready_get"];
     put?: never;
     post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/rpc-api/platform/a2a/bots/{bot_uid}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Rpc
+     * @description 单请求 JSON-RPC 2.0，鉴权、限流错误保持 HTTP 语义。
+     */
+    post: operations["rpc_rpc_api_platform_a2a_bots__bot_uid__post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/rpc-api/platform/a2a/bots/{bot_uid}/agent.json": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Discover
+     * @description 受限发现。
+     */
+    get: operations["discover_rpc_api_platform_a2a_bots__bot_uid__agent_json_get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/rpc-api/platform/a2a/bots/{bot_uid}/tasks": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Send
+     * @description 提交任务。
+     */
+    post: operations["send_rpc_api_platform_a2a_bots__bot_uid__tasks_post"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/rpc-api/platform/a2a/bots/{bot_uid}/tasks/{task_id}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Get
+     * @description 查询本应用任务。
+     */
+    get: operations["get_rpc_api_platform_a2a_bots__bot_uid__tasks__task_id__get"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/rpc-api/platform/a2a/bots/{bot_uid}/tasks/{task_id}/cancel": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Cancel
+     * @description 取消底层运行。
+     */
+    post: operations["cancel_rpc_api_platform_a2a_bots__bot_uid__tasks__task_id__cancel_post"];
     delete?: never;
     options?: never;
     head?: never;
@@ -4533,6 +5185,18 @@ export interface components {
       scenario?: string;
     };
     /**
+     * AgentChoice
+     * @description 选择具体已发布版本。
+     */
+    AgentChoice: {
+      /** Name */
+      name: string;
+      /** Revision */
+      revision: number;
+      /** Uid */
+      uid: string;
+    };
+    /**
      * AgentConfig
      * @description 唯一可执行配置；版本历史读取使用原始JSON，不通过本类型补字段升级。
      */
@@ -4682,6 +5346,8 @@ export interface components {
       pending_approval?: components["schemas"]["PendingAgentApproval"] | null;
       /** Profile Revision */
       profile_revision: number;
+      /** Request Trace Id */
+      request_trace_id?: string | null;
       /** Result */
       result: {
         [key: string]: components["schemas"]["JsonValue"];
@@ -4952,6 +5618,21 @@ export interface components {
       service_identity_id: string;
     };
     /**
+     * ApplyUpdate
+     * @description 人机确认时绑定版本、完整摘要以及检查时的执行器代号。
+     */
+    ApplyUpdate: {
+      /** Digest */
+      digest: string;
+      /**
+       * Generation
+       * Format: uuid
+       */
+      generation: string;
+      /** Version */
+      version: string;
+    };
+    /**
      * AuthMode
      * @description 仅标识已实现的官方交互。设备码流程不接收浏览器回调或授权码。
      * @enum {string}
@@ -4968,6 +5649,54 @@ export interface components {
       lease_seconds: number;
       /** Tick Interval Seconds */
       tick_interval_seconds: number;
+    };
+    Body: string;
+    /**
+     * BotInput
+     * @description 完整替换设置，编辑须提交原修订。
+     */
+    BotInput: {
+      /** Agent Revision */
+      agent_revision: number;
+      /**
+       * Agent Uid
+       * Format: uuid
+       */
+      agent_uid: string;
+      /** Applications */
+      applications?: string[];
+      /**
+       * Avatar
+       * @default 协
+       */
+      avatar?: string;
+      /**
+       * Color
+       * @default primary
+       * @enum {string}
+       */
+      color?: "primary" | "success" | "info" | "warning";
+      description: components["schemas"]["Body"];
+      /**
+       * Enabled
+       * @default true
+       */
+      enabled?: boolean;
+      /**
+       * External
+       * @default false
+       */
+      external?: boolean;
+      /** Name */
+      name: string;
+      /** Partners */
+      partners?: string[];
+      /**
+       * Revision
+       * @default 0
+       */
+      revision?: number;
+      soul_prompt: components["schemas"]["Body"];
     };
     /**
      * BoundedFreshness
@@ -4991,6 +5720,62 @@ export interface components {
       connected_clients?: number | null;
       /** Used Memory Bytes */
       used_memory_bytes?: number | null;
+    };
+    /**
+     * Browse
+     * @description 分页列出一层或树状目录。
+     */
+    Browse: {
+      /**
+       * Limit
+       * @default 50
+       */
+      limit?: number;
+      /**
+       * Offset
+       * @default 0
+       */
+      offset?: number;
+      /**
+       * Path
+       * @default
+       */
+      path?: string;
+      /**
+       * Tree
+       * @default false
+       */
+      tree?: boolean;
+    };
+    /**
+     * Card
+     * @description 无凭据及内部提示词的发现卡片。
+     */
+    Card: {
+      /** Authentication */
+      authentication: {
+        [key: string]: string[];
+      };
+      /** Capabilities */
+      capabilities: {
+        [key: string]: boolean;
+      };
+      /** Defaultinputmodes */
+      defaultInputModes: string[];
+      /** Defaultoutputmodes */
+      defaultOutputModes: string[];
+      /** Description */
+      description: string;
+      /** Name */
+      name: string;
+      /** Skills */
+      skills: {
+        [key: string]: string | string[];
+      }[];
+      /** Url */
+      url: string;
+      /** Version */
+      version: string;
     };
     /**
      * ChangePasswordCommand
@@ -5075,6 +5860,28 @@ export interface components {
       version: number;
     };
     /**
+     * ChatInput
+     * @description 任务对话可单独创建或附带完成标准。
+     */
+    ChatInput: {
+      done_means?: components["schemas"]["Body"] | null;
+      title: components["schemas"]["Title"];
+    };
+    /**
+     * ChatView
+     * @description 逻辑会话身份跨版本稳定。
+     */
+    ChatView: {
+      /** Home */
+      home: boolean;
+      /** Thread Uid */
+      thread_uid: string | null;
+      /** Title */
+      title: string;
+      /** Uid */
+      uid: string;
+    };
+    /**
      * CheckCommand
      * @description 校验输入携带运行证据引用，不接受客户端传来的 passed/report。
      */
@@ -5116,6 +5923,12 @@ export interface components {
        */
       minimum_replay_samples?: number;
     };
+    /**
+     * CleanupState
+     * @description 只对已撤权且不可恢复的空间记录远端清理进度。
+     * @enum {string}
+     */
+    CleanupState: "pending" | "failed" | "cleaned";
     /**
      * CliCheck
      * @description 检查只执行无网络的版本探测。
@@ -6742,6 +7555,43 @@ export interface components {
       name: string;
     };
     /**
+     * Dispatch
+     * @description 浏览器生成幂等键，工具入口从运行及调用标识推导。
+     */
+    Dispatch: {
+      content: components["schemas"]["Body"];
+      /**
+       * Kind
+       * @enum {string}
+       */
+      kind: "handoff" | "question";
+      /**
+       * Request Id
+       * Format: uuid
+       */
+      request_id: string;
+      /**
+       * Target
+       * Format: uuid
+       */
+      target: string;
+    };
+    /**
+     * Document
+     * @description 只接收本地 UTF-8 文本。路径只用于库内目标，不能传地址或服务端文件。
+     */
+    Document: {
+      /** Content */
+      content: string;
+      /** Filename */
+      filename: string;
+      /**
+       * Path
+       * @default
+       */
+      path?: string;
+    };
+    /**
      * DorisBinding
      * @description Profile 的固定引用；真实授权还必须与管理员配置的 Grant 取交集。
      */
@@ -6817,6 +7667,21 @@ export interface components {
       otpauth_uri: string;
       /** Secret */
       secret: string;
+    };
+    /**
+     * Entry
+     * @description 目录成员，名称从通过校验的 URI 提取。
+     */
+    Entry: {
+      /**
+       * Abstract
+       * @default
+       */
+      abstract?: string;
+      /** Directory */
+      directory: boolean;
+      /** Uri */
+      uri: string;
     };
     /**
      * EvaluationCommand
@@ -7021,6 +7886,25 @@ export interface components {
         | components["schemas"]["RollingWindow"];
     };
     /**
+     * Find
+     * @description 语义检索或按名称查找，路径模式不接受用户通配符。
+     */
+    Find: {
+      /**
+       * Limit
+       * @default 10
+       */
+      limit?: number;
+      /**
+       * Mode
+       * @default semantic
+       * @enum {string}
+       */
+      mode?: "semantic" | "path";
+      /** Query */
+      query: string;
+    };
+    /**
      * FixedSample
      * @description 固定样例由策略配置管理，期望业务输出不从模拟结果反向自动填充。
      */
@@ -7120,6 +8004,40 @@ export interface components {
       policy_id: string;
       /** Policy Name */
       policy_name: string;
+    };
+    /**
+     * Health
+     * @description 脱敏的当前租户可用状态。
+     */
+    Health: {
+      /** Message */
+      message: string;
+      /**
+       * Status
+       * @enum {string}
+       */
+      status: "ready" | "unconfigured" | "unavailable";
+    };
+    /**
+     * History
+     * @description 会话内按时间顺序展示运行和协作。
+     */
+    History: {
+      chat: components["schemas"]["ChatView"];
+      /** Messages */
+      messages: components["schemas"]["MessageView"][];
+      /**
+       * Messages Truncated
+       * @default false
+       */
+      messages_truncated?: boolean;
+      /** Turns */
+      turns: components["schemas"]["TurnView"][];
+      /**
+       * Turns Truncated
+       * @default false
+       */
+      turns_truncated?: boolean;
     };
     /**
      * HistoryReportDocument
@@ -7276,6 +8194,32 @@ export interface components {
        */
       start: string;
     };
+    /**
+     * Hit
+     * @description 匹配度与片段只取真实返回值，路径查找没有分数。
+     */
+    Hit: {
+      /**
+       * Abstract
+       * @default
+       */
+      abstract?: string;
+      layer?: components["schemas"]["Layer"] | null;
+      /**
+       * Overview
+       * @default
+       */
+      overview?: string;
+      /** Score */
+      score?: number | null;
+      /**
+       * Snippet
+       * @default
+       */
+      snippet?: string;
+      /** Uri */
+      uri: string;
+    };
     /** HTTPValidationError */
     HTTPValidationError: {
       /** Detail */
@@ -7308,6 +8252,19 @@ export interface components {
       started_at: string;
     };
     /**
+     * Imported
+     * @description 只在语义处理与向量队列均确认后报告完成。
+     */
+    Imported: {
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "indexed" | "pending" | "failed";
+      /** Uri */
+      uri: string;
+    };
+    /**
      * InitialPosition
      * @description 仅首次初始化分区时使用，之后始终沿用持久位置。
      * @enum {string}
@@ -7325,6 +8282,36 @@ export interface components {
        * Format: uuid
        */
       operation_id: string;
+    };
+    /**
+     * ItemView
+     * @description 待确认卡与进度。
+     */
+    ItemView: {
+      /** Chat Uid */
+      chat_uid: string;
+      /** Choices */
+      choices: string[];
+      /** Context */
+      context: string;
+      /** Done Means */
+      done_means: string;
+      /** Events */
+      events: string[];
+      /**
+       * Events Truncated
+       * @default false
+       */
+      events_truncated?: boolean;
+      /** Question */
+      question: string;
+      /** Revision */
+      revision: number;
+      state: components["schemas"]["State"];
+      /** Title */
+      title: string;
+      /** Uid */
+      uid: string;
     };
     JsonValue: unknown;
     /** KafkaConnectionInput */
@@ -7641,6 +8628,28 @@ export interface components {
       trigger_id: string;
     };
     /**
+     * Kind
+     * @description 答复只能由受信的完成处理器产生。
+     * @enum {string}
+     */
+    Kind: "handoff" | "question" | "reply";
+    /**
+     * Layer
+     * @description 摘要、概览与文件内容。
+     * @enum {string}
+     */
+    Layer: "L0" | "L1" | "L2";
+    /**
+     * Listing
+     * @description 目录顺序与下一页信息由上游确定。
+     */
+    Listing: {
+      /** Has More */
+      has_more: boolean;
+      /** Items */
+      items: components["schemas"]["Entry"][];
+    };
+    /**
      * ListResourceScope
      * @description 名单范围由固定 Profile 授予；空选不授权，tenant 仅指当前可信租户。
      */
@@ -7729,6 +8738,16 @@ export interface components {
       verification_url?: components["schemas"]["VerificationUrl"] | null;
     };
     /**
+     * LogPage
+     * @description 最新记录在前，空页也可能有后续检索窗口。
+     */
+    LogPage: {
+      /** Before */
+      before: number | null;
+      /** Lines */
+      lines: string[];
+    };
+    /**
      * ManualTriggerCommand
      * @description 手动补跑独立幂等标识；显式时间窗必须完整并带原因。
      */
@@ -7809,6 +8828,28 @@ export interface components {
       tools: components["schemas"]["DiscoveredMCPTool"][];
     };
     /**
+     * MemoryInput
+     * @description 对所有可写字段执行相同秘密检测，正文不进入拒绝日志。
+     */
+    MemoryInput: {
+      /**
+       * Active
+       * @default true
+       */
+      active?: boolean;
+      /** Content */
+      content: string;
+      /**
+       * Revision
+       * @default 0
+       */
+      revision?: number;
+      /** @default 手动记录 */
+      source?: components["schemas"]["Title"];
+      /** Topic */
+      topic: string;
+    };
+    /**
      * MemoryOptions
      * @description 保留期由平台清理而非Store隐式TTL；缺失预算保留历史默认，新建工厂另行指定。
      */
@@ -7833,6 +8874,35 @@ export interface components {
        * @default 30
        */
       retention_days?: number;
+    };
+    /**
+     * MemoryView
+     * @description 人工维护的记录时间。
+     */
+    MemoryView: {
+      /**
+       * Active
+       * @default true
+       */
+      active?: boolean;
+      /** Content */
+      content: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /**
+       * Revision
+       * @default 0
+       */
+      revision?: number;
+      /** @default 手动记录 */
+      source?: components["schemas"]["Title"];
+      /** Topic */
+      topic: string;
+      /** Uid */
+      uid: string;
     };
     /**
      * MessageAttemptResponse
@@ -8207,6 +9277,27 @@ export interface components {
       unavailable_payloads: number;
     };
     /**
+     * MessageView
+     * @description 有向消息与同链回报。
+     */
+    MessageView: {
+      /** Content */
+      content: string;
+      /** Correlation Id */
+      correlation_id: string;
+      /** Hop Depth */
+      hop_depth: number;
+      kind: components["schemas"]["Kind"];
+      /** Pending */
+      pending: boolean;
+      /** Source */
+      source: string;
+      /** Target */
+      target: string;
+      /** Uid */
+      uid: string;
+    };
+    /**
      * MeView
      * @description 当前固定账号类型、能力和本人安全摘要。
      */
@@ -8437,6 +9528,16 @@ export interface components {
       max_retries?: number;
     };
     /**
+     * Named
+     * @description 可见伙伴或应用标识。
+     */
+    Named: {
+      /** Name */
+      name: string;
+      /** Uid */
+      uid: string;
+    };
+    /**
      * NoWindow
      * @description 无统计窗口不代表无限历史。
      */
@@ -8551,6 +9652,20 @@ export interface components {
       | "security.manage"
       | "security.audit.read";
     /**
+     * Phase
+     * @description 执行器持久化的唯一更新状态集合。
+     * @enum {string}
+     */
+    Phase:
+      | "idle"
+      | "checking"
+      | "pulling"
+      | "restarting"
+      | "verifying"
+      | "succeeded"
+      | "rolled_back"
+      | "failed";
+    /**
      * PolicyResponse
      * @description 策略目录与当前发布指针。
      */
@@ -8630,6 +9745,27 @@ export interface components {
       /** Unavailable Reason */
       unavailable_reason: string | null;
     };
+    /**
+     * Preview
+     * @description source_uri 标明文件 L1 来自父目录。
+     */
+    Preview: {
+      layer: components["schemas"]["Layer"];
+      /** Source Uri */
+      source_uri: string;
+      /**
+       * State
+       * @enum {string}
+       */
+      state: "available" | "missing" | "directory";
+      /**
+       * Text
+       * @default
+       */
+      text?: string;
+      /** Uri */
+      uri: string;
+    };
     /** PreviewMessageRoute */
     PreviewMessageRoute: {
       /** Name */
@@ -8651,6 +9787,86 @@ export interface components {
       routes: components["schemas"]["PreviewMessageRoute"][];
       /** Sample */
       sample: string;
+    };
+    /**
+     * ProfileView
+     * @description 工作台角色和待办总数。
+     */
+    ProfileView: {
+      /** Agent Revision */
+      agent_revision: number;
+      /**
+       * Agent Uid
+       * Format: uuid
+       */
+      agent_uid: string;
+      /** Applications */
+      applications?: string[];
+      /**
+       * Avatar
+       * @default 协
+       */
+      avatar?: string;
+      /**
+       * Color
+       * @default primary
+       * @enum {string}
+       */
+      color?: "primary" | "success" | "info" | "warning";
+      description: components["schemas"]["Body"];
+      /**
+       * Enabled
+       * @default true
+       */
+      enabled?: boolean;
+      /**
+       * External
+       * @default false
+       */
+      external?: boolean;
+      /** Name */
+      name: string;
+      /** Needs */
+      needs: number;
+      /** Partners */
+      partners?: string[];
+      /**
+       * Restricted
+       * @default false
+       */
+      restricted?: boolean;
+      /**
+       * Revision
+       * @default 0
+       */
+      revision?: number;
+      soul_prompt: components["schemas"]["Body"];
+      /** Uid */
+      uid: string;
+    };
+    /**
+     * Progress
+     * @description 每次受理更换代号。执行器不可达时 API 返回空进度，避免误报空闲。
+     */
+    Progress: {
+      /**
+       * Events
+       * @default []
+       */
+      events?: string[];
+      /**
+       * Generation
+       * Format: uuid
+       */
+      generation: string;
+      /**
+       * Manual Recovery
+       * @default false
+       */
+      manual_recovery?: boolean;
+      phase: components["schemas"]["Phase"];
+      /** Target */
+      target?: string | null;
     };
     /**
      * PromptExample
@@ -8774,6 +9990,16 @@ export interface components {
       watermark_path?: string | null;
     };
     /**
+     * Question
+     * @description 关键决策所需上下文与可选短答案。
+     */
+    Question: {
+      /** Choices */
+      choices?: components["schemas"]["Title"][];
+      context: components["schemas"]["Body"];
+      question: components["schemas"]["Title"];
+    };
+    /**
      * QueueDepth
      * @description 待领取消息数；null 表示本次无法获得该队列全部优先级桶的长度。
      */
@@ -8781,6 +10007,15 @@ export interface components {
       name: components["schemas"]["TaskQueue"];
       /** Pending */
       pending: number | null;
+    };
+    /**
+     * ReadLayer
+     * @description 按需读取一层，目录不提供全文。
+     */
+    ReadLayer: {
+      layer: components["schemas"]["Layer"];
+      /** Path */
+      path: string;
     };
     /**
      * ReauthenticateCommand
@@ -8818,6 +10053,19 @@ export interface components {
       token: string;
     };
     /**
+     * Register
+     * @description 令牌只在登记时提交，以后只可停用并重新登记。
+     */
+    Register: {
+      /**
+       * Token
+       * Format: password
+       */
+      token: string;
+      /** Url */
+      url: string;
+    };
+    /**
      * RejectCommand
      * @description 人工拒绝必须说明原因，拒绝后新 revision 重新检查。
      */
@@ -8826,6 +10074,44 @@ export interface components {
       expected_revision: number;
       /** Reason */
       reason: string;
+    };
+    /**
+     * Release
+     * @description 签名覆盖所有字段。日期使用 ISO 8601 日历日期。
+     */
+    Release: {
+      /** Changelog */
+      changelog: string;
+      /**
+       * Database Backward Compatible
+       * @constant
+       */
+      database_backward_compatible: true;
+      /** Expires At */
+      expires_at: string;
+      /** Image */
+      image: string;
+      /** Minimum Version */
+      minimum_version: string;
+      /** Published */
+      published: string;
+      /**
+       * Schema Version
+       * @constant
+       */
+      schema_version: 1;
+      /** Security Required */
+      security_required: boolean;
+      /** Version */
+      version: string;
+    };
+    /**
+     * RemoveResource
+     * @description 只能删除指定资源，整库删除需额外的修订检查。
+     */
+    RemoveResource: {
+      /** Path */
+      path: string;
     };
     /**
      * ReplayCommand
@@ -9699,6 +10985,8 @@ export interface components {
       database_connections?: components["schemas"]["DatabaseExecutionBinding"][];
       /** Doris Connections */
       doris_connections?: components["schemas"]["DorisBinding"][];
+      /** Knowledge Base Ids */
+      knowledge_base_ids?: string[];
       /** Mcp Connections */
       mcp_connections?: components["schemas"]["MCPBinding"][];
     };
@@ -9811,6 +11099,18 @@ export interface components {
        * @default 172800
        */
       session_absolute_seconds?: number;
+    };
+    /**
+     * Send
+     * @description 请求键在同一逻辑会话内唯一。
+     */
+    Send: {
+      content: components["schemas"]["Body"];
+      /**
+       * Request Id
+       * Format: uuid
+       */
+      request_id: string;
     };
     /**
      * SendMessageCommand
@@ -10033,6 +11333,41 @@ export interface components {
       window_start_path?: string | null;
     };
     /**
+     * Space
+     * @description 平台授权目录项，根 URI 永远由平台推导。
+     */
+    Space: {
+      cleanup_state?: components["schemas"]["CleanupState"] | null;
+      /**
+       * Description
+       * @default
+       */
+      description?: string;
+      /**
+       * Enabled
+       * @default true
+       */
+      enabled?: boolean;
+      /** Id */
+      id: string;
+      /** Name */
+      name: string;
+      /** Revision */
+      revision: number;
+      /** Root */
+      root: string;
+    };
+    /**
+     * Spaces
+     * @description 租户范围内的空间分页。
+     */
+    Spaces: {
+      /** Items */
+      items: components["schemas"]["Space"][];
+      /** Total */
+      total: number;
+    };
+    /**
      * SqlExecutionResult
      * @description 持久执行事实；unknown 禁止自动重发，先凭 execution_id 核验源端状态。
      */
@@ -10098,6 +11433,18 @@ export interface components {
       /** Idempotency Key */
       idempotency_key: string;
     };
+    /**
+     * State
+     * @description 任务的权威状态。
+     * @enum {string}
+     */
+    State:
+      | "planned"
+      | "in_progress"
+      | "waiting"
+      | "needs_you"
+      | "done"
+      | "canceled";
     /**
      * SteerAgentCommand
      * @description 仅提交自然语言纠正；同一运行内同键同文幂等，原文按UTF-8最多8KiB。
@@ -10221,6 +11568,35 @@ export interface components {
      */
     TaskQueue: "rule" | "agent" | "control";
     /**
+     * Team
+     * @description 角色目录与已授权的可选依赖。
+     */
+    Team: {
+      /** Admin */
+      admin: boolean;
+      /** Agents */
+      agents: components["schemas"]["AgentChoice"][];
+      /**
+       * Agents Truncated
+       * @default false
+       */
+      agents_truncated?: boolean;
+      /** Applications */
+      applications: components["schemas"]["Named"][];
+      /**
+       * Applications Truncated
+       * @default false
+       */
+      applications_truncated?: boolean;
+      /** Bots */
+      bots: components["schemas"]["ProfileView"][];
+      /**
+       * Bots Truncated
+       * @default false
+       */
+      bots_truncated?: boolean;
+    };
+    /**
      * TemporalParameter
      * @description 可信执行时间注入外部源参数；同名用户绑定必须拒绝。
      */
@@ -10315,6 +11691,7 @@ export interface components {
        */
       timezone?: string;
     };
+    Title: string;
     /**
      * TrafficCounts
      * @description 按唯一已受理运行计数，失败及超时均取持久终态。
@@ -10335,6 +11712,46 @@ export interface components {
        * @default 0
        */
       timed_out?: number;
+    };
+    /**
+     * Transition
+     * @description 所有状态变更使用所见修订，待确认只能回答或取消。
+     */
+    Transition: {
+      /**
+       * Note
+       * @default
+       */
+      note?: string;
+      prompt?: components["schemas"]["Question"] | null;
+      /** Revision */
+      revision: number;
+      state: components["schemas"]["State"];
+    };
+    /**
+     * TurnView
+     * @description 运行真实状态与消息。
+     */
+    TurnView: {
+      /** Agent Uid */
+      agent_uid: string;
+      /** Attempt */
+      attempt: number;
+      /** Content */
+      content: string;
+      /**
+       * Created At
+       * Format: date-time
+       */
+      created_at: string;
+      /** Output */
+      output: string;
+      /** Status */
+      status: string;
+      /** Thread Uid */
+      thread_uid: string;
+      /** Uid */
+      uid: string;
     };
     /**
      * UpdateAccount
@@ -10417,6 +11834,22 @@ export interface components {
       expected_revision: number;
       /** Name */
       name?: string | null;
+    };
+    /**
+     * UpdateCheck
+     * @description 仅返回已验签且兼容的发布内容。
+     */
+    UpdateCheck: {
+      /** Available */
+      available: boolean;
+      /** Current */
+      current: string;
+      /** Executor Configured */
+      executor_configured: boolean;
+      progress: components["schemas"]["Progress"] | null;
+      release: components["schemas"]["Release"];
+      /** Server Configured */
+      server_configured: boolean;
     };
     /** UpdateDestinationCommand */
     UpdateDestinationCommand: {
@@ -10658,6 +12091,19 @@ export interface components {
       files?: components["schemas"]["SkillTextFile"][];
     };
     /**
+     * UpdateStatus
+     * @description 允许离线查看配置，进度缺失表示状态未知。
+     */
+    UpdateStatus: {
+      /** Current */
+      current: string;
+      /** Executor Configured */
+      executor_configured: boolean;
+      progress: components["schemas"]["Progress"] | null;
+      /** Server Configured */
+      server_configured: boolean;
+    };
+    /**
      * UpdateWorkflowTrigger
      * @description 编辑资料及启停必须匹配修订，不覆盖并发更新。
      */
@@ -10749,6 +12195,14 @@ export interface components {
       policy_id: string;
       /** Version */
       version: number;
+    };
+    /**
+     * View
+     * @description 只投影公开字段。
+     */
+    View: {
+      /** Uid */
+      uid: string;
     };
     /**
      * WorkerLoad
@@ -10891,6 +12345,40 @@ export interface components {
        * Format: date-time
        */
       updated_at: string;
+    };
+    /**
+     * Workspace
+     * @description 详情只包含个人会话，外部应用任务不可混入。
+     */
+    Workspace: {
+      /** Chats */
+      chats: components["schemas"]["ChatView"][];
+      /**
+       * Chats Truncated
+       * @default false
+       */
+      chats_truncated?: boolean;
+      /** Items */
+      items: components["schemas"]["ItemView"][];
+      /**
+       * Items Truncated
+       * @default false
+       */
+      items_truncated?: boolean;
+      /** Memories */
+      memories: components["schemas"]["MemoryView"][];
+      /**
+       * Memories Truncated
+       * @default false
+       */
+      memories_truncated?: boolean;
+      /** Remotes */
+      remotes: components["schemas"]["Named"][];
+      /**
+       * Remotes Truncated
+       * @default false
+       */
+      remotes_truncated?: boolean;
     };
     /**
      * WorkspaceOptions
@@ -13741,6 +15229,530 @@ export interface operations {
       };
     };
   };
+  team_admin_platform_bots_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Team"];
+        };
+      };
+    };
+  };
+  create_admin_platform_bots_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BotInput"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["View"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  workspace_admin_platform_bots__uid__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Workspace"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  update_admin_platform_bots__uid__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["BotInput"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["View"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  archive_admin_platform_bots__uid__delete: {
+    parameters: {
+      query: {
+        revision: number;
+      };
+      header?: never;
+      path: {
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  preview_admin_platform_bots__uid__agent_json_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Card"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  chat_admin_platform_bots__uid__chats_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ChatInput"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["View"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  history_admin_platform_bots__uid__chats__chat_uid__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        chat_uid: string;
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["History"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delegate_admin_platform_bots__uid__chats__chat_uid__delegate_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        chat_uid: string;
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Dispatch"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["View"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  send_admin_platform_bots__uid__chats__chat_uid__send_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        chat_uid: string;
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Send"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["View"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  change_admin_platform_bots__uid__items__item__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        item: string;
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Transition"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["View"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  add_memory_admin_platform_bots__uid__memories_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MemoryInput"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["View"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  edit_memory_admin_platform_bots__uid__memories__record__put: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        record: string;
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MemoryInput"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["View"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  forget_admin_platform_bots__uid__memories__record__delete: {
+    parameters: {
+      query: {
+        revision: number;
+      };
+      header?: never;
+      path: {
+        record: string;
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  register_admin_platform_bots__uid__remotes_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Register"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["View"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  disable_admin_platform_bots__uid__remotes__remote__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        remote: string;
+        uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
   changes_admin_platform_changes_get: {
     parameters: {
       query?: {
@@ -15181,6 +17193,93 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["DestinationResponse"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_logs_admin_platform_diagnostics_logs_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": string[];
+        };
+      };
+    };
+  };
+  download_log_admin_platform_diagnostics_logs_download_get: {
+    parameters: {
+      query: {
+        file: string;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/x-ndjson": string;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  search_logs_admin_platform_diagnostics_logs_search_get: {
+    parameters: {
+      query: {
+        before?: number | null;
+        file: string;
+        keyword?: string | null;
+        level?: ("DEBUG" | "INFO" | "WARNING" | "ERROR" | "CRITICAL") | null;
+        limit?: number;
+        trace_id?: string | null;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LogPage"];
         };
       };
       /** @description Validation Error */
@@ -16857,6 +18956,399 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  list_spaces_admin_platform_knowledge_bases_spaces_get: {
+    parameters: {
+      query?: {
+        include_cleanup?: boolean;
+        limit?: number;
+        offset?: number;
+      };
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Spaces"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  create_space_admin_platform_knowledge_bases_spaces_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["CreateBase"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Space"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  space_admin_platform_knowledge_bases_spaces__base_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        base_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Space"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  delete_space_admin_platform_knowledge_bases_spaces__base_id__delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        base_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ExpectedRevision"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Space"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  edit_space_admin_platform_knowledge_bases_spaces__base_id__patch: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        base_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["UpdateBase"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Space"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  browse_admin_platform_knowledge_bases_spaces__base_id__browse_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        base_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Browse"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Listing"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  retry_cleanup_admin_platform_knowledge_bases_spaces__base_id__cleanup_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        base_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Space"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  content_admin_platform_knowledge_bases_spaces__base_id__content_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        base_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ReadLayer"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Preview"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  upload_admin_platform_knowledge_bases_spaces__base_id__documents_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        base_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Document"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      201: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Imported"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  remove_resource_admin_platform_knowledge_bases_spaces__base_id__documents_delete: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        base_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RemoveResource"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": unknown;
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  find_admin_platform_knowledge_bases_spaces__base_id__search_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        base_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["Find"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Hit"][];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  health_admin_platform_knowledge_bases_spaces_health_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Health"];
         };
       };
     };
@@ -19375,6 +21867,79 @@ export interface operations {
       };
     };
   };
+  apply_update_admin_platform_system_updates_apply_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ApplyUpdate"];
+      };
+    };
+    responses: {
+      /** @description Successful Response */
+      202: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Progress"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  check_update_admin_platform_system_updates_check_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UpdateCheck"];
+        };
+      };
+    };
+  };
+  update_status_admin_platform_system_updates_status_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["UpdateStatus"];
+        };
+      };
+    };
+  };
   directory_admin_platform_workflow_triggers_get: {
     parameters: {
       query: {
@@ -19583,6 +22148,171 @@ export interface operations {
           "application/json": {
             [key: string]: string;
           };
+        };
+      };
+    };
+  };
+  rpc_rpc_api_platform_a2a_bots__bot_uid__post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: components["schemas"]["JsonValue"];
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  discover_rpc_api_platform_a2a_bots__bot_uid__agent_json_get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Card"];
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  send_rpc_api_platform_a2a_bots__bot_uid__tasks_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_uid: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: components["schemas"]["JsonValue"];
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  get_rpc_api_platform_a2a_bots__bot_uid__tasks__task_id__get: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_uid: string;
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: components["schemas"]["JsonValue"];
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
+        };
+      };
+    };
+  };
+  cancel_rpc_api_platform_a2a_bots__bot_uid__tasks__task_id__cancel_post: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        bot_uid: string;
+        task_id: string;
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description Successful Response */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": {
+            [key: string]: components["schemas"]["JsonValue"];
+          };
+        };
+      };
+      /** @description Validation Error */
+      422: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["HTTPValidationError"];
         };
       };
     };

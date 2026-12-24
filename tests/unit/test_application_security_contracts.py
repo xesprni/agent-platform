@@ -354,8 +354,8 @@ async def test_application_authentication_rejects_jwt_and_internal_keys_before_q
     session.execute.assert_not_called()
 
 
-def test_simple_openapi_only_exposes_workflow_business_endpoints(token_settings):
-    """真实装配仅公布评估、结果与Workflow事件入口，旧OAuth/字段授权/预算管理不再发布。"""
+def test_simple_openapi_only_exposes_workflow_and_a2a_business_endpoints(token_settings):
+    """真实装配仅公布评估、结果、Workflow事件与A2A入口，旧OAuth/字段授权/预算管理不再发布。"""
     from agent_platform.api.app import create_app
 
     paths = create_app(token_settings).openapi()["paths"]
@@ -364,6 +364,11 @@ def test_simple_openapi_only_exposes_workflow_business_endpoints(token_settings)
         "/rpc-api/platform/evaluations",
         "/rpc-api/platform/evaluations/{run_id}",
         "/rpc-api/platform/workflow-triggers/{uid}/invoke",
+        "/rpc-api/platform/a2a/bots/{bot_uid}",
+        "/rpc-api/platform/a2a/bots/{bot_uid}/agent.json",
+        "/rpc-api/platform/a2a/bots/{bot_uid}/tasks",
+        "/rpc-api/platform/a2a/bots/{bot_uid}/tasks/{task_id}",
+        "/rpc-api/platform/a2a/bots/{bot_uid}/tasks/{task_id}/cancel",
     }
     assert not any(path.startswith("/open/v1") for path in paths)
     assert "/oauth/token" not in paths

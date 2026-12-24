@@ -17,6 +17,7 @@ from agent_platform.bootstrap.db_errors import DatabaseErrors
 from agent_platform.bootstrap.ddl import (
     UPGRADES,
     Upgrade,
+    bot_metadata,
     check_sqlserver,
     sqlserver_metadata,
     upgrade_steps,
@@ -219,7 +220,12 @@ class SchemaMigrator:
         if revision.name == "baseline":
             metadata = sqlserver_metadata() if self.sqlserver else Base.metadata
             await connection.run_sync(_create_missing, metadata)
+        elif revision.name == "bot_fleet":
+            await connection.run_sync(_create_missing, bot_metadata(self.sqlserver))
+            await connection.run_sync(check_schema)
         elif revision.name == "perf_backfill":
+            # 旧库可能从中间版本恢复，完整校验前只补齐独立的新增表。
+            await connection.run_sync(_create_missing, bot_metadata(self.sqlserver))
             await connection.run_sync(check_schema)
             await connection.commit()
             await Backfill.apply(connection)

@@ -275,7 +275,36 @@ it("浮动模式下顶栏不显示侧栏按钮，边缘悬停滑出，点击固�
   ).toBeInTheDocument();
 });
 
-it("侧栏页脚提供平台说明入口", async () => {
+it("系统设置提供平台说明入口", async () => {
   renderDraftPage();
-  expect(await screen.findByRole("link", { name: "关于 Agent Platform" })).toHaveAttribute("href", "/about");
+  expect(await screen.findByRole("link", { name: "系统设置" })).toHaveAttribute(
+    "href",
+    "/settings",
+  );
+});
+
+it.each([
+  ["/bots", "助手团队"],
+  ["/knowledge", "知识与技能"],
+  ["/knowledge-bases/old", "知识与技能"],
+  ["/system/updates", "系统设置"],
+])("常用入口 %s 单独高亮且不展开高级能力", (path, title) => {
+  render(
+    <MemoryRouter initialEntries={[path]}>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route path="*" element={<h1>内容</h1>} />
+        </Route>
+      </Routes>
+    </MemoryRouter>,
+  );
+  expect(screen.getByRole("link", { name: title })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  expect(screen.getAllByRole("link", { current: "page" })).toHaveLength(1);
+  expect(screen.getByRole("button", { name: "高级能力" })).toHaveAttribute(
+    "aria-expanded",
+    "false",
+  );
 });

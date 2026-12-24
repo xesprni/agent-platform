@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../components/DebugMode";
 /** Chat 首页按真实会话分页；每行直达指定会话，不把 Agent 配置当成聊天记录。 */
 import { useCallback, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
@@ -65,7 +66,7 @@ function ChatListSession() {
         header={
           <PageHeader
             title="Agent 对话"
-            description="每一条记录都是一段独立聊天，选择会话继续交流，或开启新的对话。"
+            description="选择一段对话继续交流，或点击“新建聊天”选择已发布的助手。"
             actions={
               <>
                 {can("execute") && (
@@ -143,7 +144,9 @@ function ChatListSession() {
                           {thread.profile_revision
                             ? ` · r${thread.profile_revision}`
                             : ""}
-                          <span>会话 {thread.id.slice(0, 8)}</span>
+                          <DebugOnly>
+                            <span>会话 {thread.id.slice(0, 8)}</span>
+                          </DebugOnly>
                         </p>
                       </td>
                       <td>

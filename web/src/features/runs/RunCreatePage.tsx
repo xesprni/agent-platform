@@ -1,3 +1,4 @@
+import { DebugOnly } from "../../components/DebugMode";
 import { RefreshCw } from "lucide-react";
 /** 评估任务保留同次请求 ID；真实 RunResponse 经解析后定位实际运行。 */
 import "./run-task.css";
@@ -120,7 +121,7 @@ function RunCreateTask({ identity }: { identity: string }) {
         />
       }
       backTo={backTo}
-      description="使用固定请求 ID 提交评估；失败重试保留同一 ID，结果由服务端生成。"
+      description="提交评估后可查看结果。失败重试会保留原编号，避免重复执行。"
       footer={
         can("execute") && (
           <div className="task-form-actions">
@@ -213,38 +214,40 @@ function RunCreateTask({ identity }: { identity: string }) {
                     }
                   />
                 </div>
-                <Disclosure
-                  title="高级请求参数"
-                  description="请求编号已自动生成，失败重试会保留同一编号。"
-                >
-                  <Field
-                    label="请求编号"
-                    help="同一次评估使用相同编号防止重复执行；只有发起新评估才重新生成。"
+                <DebugOnly>
+                  <Disclosure
+                    title="高级请求参数"
+                    description="请求编号已自动生成，失败重试会保留同一编号。"
                   >
-                    <Input
-                      required
-                      value={requestId}
-                      onChange={(event) => {
-                        setRequestId(event.target.value);
-                        setRequestChanged(true);
-                      }}
-                    />
-                  </Field>
-                  <div className="run-request-meta">
-                    <p className="muted">事件时间：{eventTime}</p>
-                    <IconButton
-                      label="生成新请求 ID"
-                      type="button"
-                      onClick={() => {
-                        setRequestId(crypto.randomUUID());
-                        setEventTime(new Date().toISOString());
-                        setRequestChanged(true);
-                      }}
+                    <Field
+                      label="请求编号"
+                      help="同一次评估使用相同编号防止重复执行；只有发起新评估才重新生成。"
                     >
-                      <RefreshCw size={16} aria-hidden="true" />
-                    </IconButton>
-                  </div>
-                </Disclosure>
+                      <Input
+                        required
+                        value={requestId}
+                        onChange={(event) => {
+                          setRequestId(event.target.value);
+                          setRequestChanged(true);
+                        }}
+                      />
+                    </Field>
+                    <div className="run-request-meta">
+                      <p className="muted">事件时间：{eventTime}</p>
+                      <IconButton
+                        label="生成新请求 ID"
+                        type="button"
+                        onClick={() => {
+                          setRequestId(crypto.randomUUID());
+                          setEventTime(new Date().toISOString());
+                          setRequestChanged(true);
+                        }}
+                      >
+                        <RefreshCw size={16} aria-hidden="true" />
+                      </IconButton>
+                    </div>
+                  </Disclosure>
+                </DebugOnly>
               </div>
               <div hidden={section !== "content"} data-task-section="content">
                 <JsonEditor

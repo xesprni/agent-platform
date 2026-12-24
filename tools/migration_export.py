@@ -9,7 +9,13 @@ from sqlalchemy.dialects import mssql, mysql
 
 from agent_platform.adapters.agent_runtime.sqlserver_models import StateBase
 from agent_platform.bootstrap import backfill
-from agent_platform.bootstrap.ddl import UPGRADES, render_ddl, sqlserver_metadata, upgrade_steps
+from agent_platform.bootstrap.ddl import (
+    UPGRADES,
+    bot_metadata,
+    render_ddl,
+    sqlserver_metadata,
+    upgrade_steps,
+)
 from agent_platform.bootstrap.migration_plan import MigrationBase, frozen_resources, sources
 from agent_platform.bootstrap.schema import SchemaError
 
@@ -56,4 +62,13 @@ def migration_artifacts(mysql_schema: bytes) -> dict[str, bytes]:
     result.update(frozen_resources(root))
     if result["revisions/v7/backfill.py.txt"] != content["backfill.py"]:
         raise SchemaError("当前回填实现已改变，请先追加不可变迁移版本")
+    from tools.schema_export import compile_schema
+
+    expected = {
+        "mysql": compile_schema(bot_metadata(False), incremental=True),
+        "sqlserver": FILTERED_INDEX_OPTIONS + render_ddl(bot_metadata(True), mssql.dialect()),
+    }
+    for engine, script in expected.items():
+        if result[f"revisions/v8/{engine}.sql"] != script:
+            raise SchemaError(f"v8 {engine} 与 ORM 不一致，请核对升级计划")
     return result

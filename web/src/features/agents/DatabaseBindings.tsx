@@ -1,3 +1,4 @@
+import { Reference } from "../../components/DebugMode";
 /** 新绑定只固定账号连接、修订和预算；数据库账号决定 SQL 权限，不维护表列矩阵。 */
 import { usePagination } from "../../hooks/usePagination";
 import { useCallback, useState } from "react";
@@ -51,7 +52,9 @@ function DatabaseBindingFields({
       <h4>
         {resource?.name ?? "固定数据库连接"} · r{binding.revision}
       </h4>
-      <code>{binding.connection_id}</code>
+      <code>
+        <Reference value={binding.connection_id} />
+      </code>
       <Loading {...query} retry={query.reload} />
       {resource && (
         <p className="muted">
@@ -106,7 +109,9 @@ function DatabaseBindingFields({
           />
         </Field>
       </div>
-      <Button onClick={onRemove}>移除数据库绑定 {binding.connection_id}</Button>
+      <Button onClick={onRemove}>
+        移除数据库绑定 <Reference value={binding.connection_id} />
+      </Button>
     </section>
   );
 }

@@ -1,12 +1,10 @@
 /** 消息增量连续呈现，已持久回复不重复，未知事件仍保留原始证据。 */
 import { afterEach, expect, it } from "vitest";
-import {
-  cleanup,
+import { cleanup,
   fireEvent,
-  render,
   screen,
-  within,
-} from "@testing-library/react";
+  within } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { AgentEventTimeline } from "./AgentEventTimeline";
 import type { AgentEvent } from "./types";

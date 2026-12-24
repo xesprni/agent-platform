@@ -110,7 +110,7 @@ def test_manifest_has_one_database_and_no_migration_state():
     assert len(manifest["artifacts"]) == 1
     entry = manifest["artifacts"][0]
     assert entry["target"] == "application"
-    assert len(entry["tables"]) == 67 and "risk_policy_result" in entry["tables"]
+    assert len(entry["tables"]) == 76 and "risk_policy_result" in entry["tables"]
     assert "version_table" not in entry and "revision" not in entry
     assert b"alembic_version" not in generated["schema.sql"]
     assert b"INSERT INTO" not in generated["schema.sql"]

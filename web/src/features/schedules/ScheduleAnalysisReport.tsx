@@ -1,3 +1,4 @@
+import { Reference, DebugOnly } from "../../components/DebugMode";
 import { RefreshCw } from "lucide-react";
 /** 计划报告使用专用受限投影；不绕过会话所有权读取通用 run 或 checkpoint。 */
 import { useCallback } from "react";
@@ -65,7 +66,9 @@ function ScheduleReportRequest({ scheduleId, triggerId }: ReportProps) {
   return (
     <Panel title="计划分析报告">
       <p>
-        来源计划：{scheduleId} · 触发：{triggerId}
+        来源计划：
+        <Reference value={scheduleId} /> · 触发：
+        <Reference value={triggerId} />
       </p>
       {!allowed ? (
         <p>读取分析报告需要 read、edit 和 data.read 权限。</p>
@@ -79,10 +82,14 @@ function ScheduleReportRequest({ scheduleId, triggerId }: ReportProps) {
             <>
               <p>
                 固定计划修订 r{query.data.schedule_revision} · 运行{" "}
-                {query.data.run_id} · <Status value={query.data.status} />
+                <Reference value={query.data.run_id} /> ·{" "}
+                <Status value={query.data.status} />
               </p>
               {query.data.error_code && (
-                <p role="alert">运行错误码：{query.data.error_code}</p>
+                <p role="alert">
+                  任务运行失败，请检查任务设置。
+                  <DebugOnly>运行错误码：{query.data.error_code}</DebugOnly>
+                </p>
               )}
               <ReportArtifacts
                 key={`${scheduleId}:${triggerId}`}
@@ -96,6 +103,7 @@ function ScheduleReportRequest({ scheduleId, triggerId }: ReportProps) {
                 </p>
               ) : (
                 <JsonDetails
+                  business
                   title="查看模型最终输出（非确定性统计）"
                   value={query.data.result}
                 />
@@ -111,7 +119,7 @@ function ScheduleReportRequest({ scheduleId, triggerId }: ReportProps) {
                       <Link
                         to={`/policies/${encodeURIComponent(draft.policy_id)}?change=${encodeURIComponent(draft.id)}`}
                       >
-                        查看草稿 {draft.id}
+                        查看草稿 <Reference value={draft.id} />
                       </Link>{" "}
                       · r{draft.revision} · <Status value={draft.status} />
                     </li>

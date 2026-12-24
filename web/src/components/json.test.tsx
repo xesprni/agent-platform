@@ -1,7 +1,8 @@
 /** 原始 JSON 的未应用文本独立于业务草稿，权威更新不能静默覆盖本地输入。 */
 import { useState } from "react";
 import { afterEach, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import userEvent from "@testing-library/user-event";
 import { CodeBlock, JsonEditor, JsonView } from "./json";
 import type { JsonObject } from "../api/contracts";

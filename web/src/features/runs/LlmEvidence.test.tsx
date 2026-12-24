@@ -1,6 +1,7 @@
 /** 原始回执、未知状态和历史复用均作为证据事实展示，不伪造成功或 usage。 */
 import { afterEach, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, screen } from "@testing-library/react";
+import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { chooseSelect } from "../../test-support/select";
 import { NodeTrace } from "./NodeTrace";
 afterEach(cleanup);
