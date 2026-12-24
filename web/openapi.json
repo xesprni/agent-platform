@@ -1623,6 +1623,39 @@
         "title": "BrokerNodeMetrics",
         "type": "object"
       },
+      "Browse": {
+        "additionalProperties": false,
+        "description": "分页列出一层或树状目录。",
+        "properties": {
+          "limit": {
+            "default": 50,
+            "maximum": 50.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "maximum": 100000.0,
+            "minimum": 0.0,
+            "title": "Offset",
+            "type": "integer"
+          },
+          "path": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Path",
+            "type": "string"
+          },
+          "tree": {
+            "default": false,
+            "title": "Tree",
+            "type": "boolean"
+          }
+        },
+        "title": "Browse",
+        "type": "object"
+      },
       "Card": {
         "description": "无凭据及内部提示词的发现卡片。",
         "properties": {
@@ -2062,6 +2095,16 @@
         },
         "title": "CheckRequirements",
         "type": "object"
+      },
+      "CleanupState": {
+        "description": "只对已撤权且不可恢复的空间记录远端清理进度。",
+        "enum": [
+          "pending",
+          "failed",
+          "cleaned"
+        ],
+        "title": "CleanupState",
+        "type": "string"
       },
       "CliCheck": {
         "additionalProperties": false,
@@ -5867,6 +5910,34 @@
         "title": "Dispatch",
         "type": "object"
       },
+      "Document": {
+        "additionalProperties": false,
+        "description": "只接收本地 UTF-8 文本。路径只用于库内目标，不能传地址或服务端文件。",
+        "properties": {
+          "content": {
+            "maxLength": 262144,
+            "minLength": 1,
+            "title": "Content",
+            "type": "string"
+          },
+          "filename": {
+            "title": "Filename",
+            "type": "string"
+          },
+          "path": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filename",
+          "content"
+        ],
+        "title": "Document",
+        "type": "object"
+      },
       "DorisBinding": {
         "additionalProperties": false,
         "description": "Profile 的固定引用；真实授权还必须与管理员配置的 Grant 取交集。",
@@ -6017,6 +6088,31 @@
           "expires_at"
         ],
         "title": "EnrollmentView",
+        "type": "object"
+      },
+      "Entry": {
+        "additionalProperties": false,
+        "description": "目录成员，名称从通过校验的 URI 提取。",
+        "properties": {
+          "abstract": {
+            "default": "",
+            "title": "Abstract",
+            "type": "string"
+          },
+          "directory": {
+            "title": "Directory",
+            "type": "boolean"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri",
+          "directory"
+        ],
+        "title": "Entry",
         "type": "object"
       },
       "EvaluationCommand": {
@@ -6495,6 +6591,39 @@
         "title": "FeatureDefinition",
         "type": "object"
       },
+      "Find": {
+        "additionalProperties": false,
+        "description": "语义检索或按名称查找，路径模式不接受用户通配符。",
+        "properties": {
+          "limit": {
+            "default": 10,
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "mode": {
+            "default": "semantic",
+            "enum": [
+              "semantic",
+              "path"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "query": {
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "title": "Find",
+        "type": "object"
+      },
       "FixedSample": {
         "additionalProperties": false,
         "description": "固定样例由策略配置管理，期望业务输出不从模拟结果反向自动填充。",
@@ -6704,6 +6833,31 @@
           }
         },
         "title": "HTTPValidationError",
+        "type": "object"
+      },
+      "Health": {
+        "additionalProperties": false,
+        "description": "脱敏的当前租户可用状态。",
+        "properties": {
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ready",
+              "unconfigured",
+              "unavailable"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "message"
+        ],
+        "title": "Health",
         "type": "object"
       },
       "History": {
@@ -7062,6 +7216,57 @@
         "title": "HistoryWindow",
         "type": "object"
       },
+      "Hit": {
+        "additionalProperties": false,
+        "description": "匹配度与片段只取真实返回值，路径查找没有分数。",
+        "properties": {
+          "abstract": {
+            "default": "",
+            "title": "Abstract",
+            "type": "string"
+          },
+          "layer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Layer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "overview": {
+            "default": "",
+            "title": "Overview",
+            "type": "string"
+          },
+          "score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Score"
+          },
+          "snippet": {
+            "default": "",
+            "title": "Snippet",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri"
+        ],
+        "title": "Hit",
+        "type": "object"
+      },
       "HumanWaitInterval": {
         "additionalProperties": false,
         "description": "由同一attempt的pause/resume审计配对；展示已记录时间，不推断真实操作时刻。",
@@ -7098,6 +7303,31 @@
           "seconds"
         ],
         "title": "HumanWaitInterval",
+        "type": "object"
+      },
+      "Imported": {
+        "additionalProperties": false,
+        "description": "只在语义处理与向量队列均确认后报告完成。",
+        "properties": {
+          "state": {
+            "enum": [
+              "indexed",
+              "pending",
+              "failed"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri",
+          "state"
+        ],
+        "title": "Imported",
         "type": "object"
       },
       "InitialPosition": {
@@ -8006,6 +8236,16 @@
         "title": "Kind",
         "type": "string"
       },
+      "Layer": {
+        "description": "摘要、概览与文件内容。",
+        "enum": [
+          "L0",
+          "L1",
+          "L2"
+        ],
+        "title": "Layer",
+        "type": "string"
+      },
       "ListResourceScope": {
         "additionalProperties": false,
         "description": "名单范围由固定 Profile 授予；空选不授权，tenant 仅指当前可信租户。",
@@ -8029,6 +8269,29 @@
           }
         },
         "title": "ListResourceScope",
+        "type": "object"
+      },
+      "Listing": {
+        "additionalProperties": false,
+        "description": "目录顺序与下一页信息由上游确定。",
+        "properties": {
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Entry"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "required": [
+          "items",
+          "has_more"
+        ],
+        "title": "Listing",
         "type": "object"
       },
       "LogPage": {
@@ -10649,6 +10912,45 @@
         "title": "PolicyToolOption",
         "type": "object"
       },
+      "Preview": {
+        "additionalProperties": false,
+        "description": "source_uri 标明文件 L1 来自父目录。",
+        "properties": {
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          },
+          "source_uri": {
+            "title": "Source Uri",
+            "type": "string"
+          },
+          "state": {
+            "enum": [
+              "available",
+              "missing",
+              "directory"
+            ],
+            "title": "State",
+            "type": "string"
+          },
+          "text": {
+            "default": "",
+            "title": "Text",
+            "type": "string"
+          },
+          "uri": {
+            "title": "Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "uri",
+          "layer",
+          "source_uri",
+          "state"
+        ],
+        "title": "Preview",
+        "type": "object"
+      },
       "PreviewMessageRoute": {
         "additionalProperties": false,
         "properties": {
@@ -11213,6 +11515,26 @@
         "title": "QueueDepth",
         "type": "object"
       },
+      "ReadLayer": {
+        "additionalProperties": false,
+        "description": "按需读取一层，目录不提供全文。",
+        "properties": {
+          "layer": {
+            "$ref": "#/components/schemas/Layer"
+          },
+          "path": {
+            "maxLength": 1024,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "layer"
+        ],
+        "title": "ReadLayer",
+        "type": "object"
+      },
       "ReauthenticateCommand": {
         "additionalProperties": false,
         "description": "按本人当前启用方式重新认证。",
@@ -11411,6 +11733,23 @@
           "database_backward_compatible"
         ],
         "title": "Release",
+        "type": "object"
+      },
+      "RemoveResource": {
+        "additionalProperties": false,
+        "description": "只能删除指定资源，整库删除需额外的修订检查。",
+        "properties": {
+          "path": {
+            "maxLength": 1024,
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "RemoveResource",
         "type": "object"
       },
       "ReplayCommand": {
@@ -13730,6 +14069,16 @@
             "title": "Doris Connections",
             "type": "array"
           },
+          "knowledge_base_ids": {
+            "items": {
+              "maxLength": 36,
+              "minLength": 1,
+              "type": "string"
+            },
+            "maxItems": 10,
+            "title": "Knowledge Base Ids",
+            "type": "array"
+          },
           "mcp_connections": {
             "items": {
               "$ref": "#/components/schemas/MCPBinding"
@@ -14502,6 +14851,82 @@
           "watermark_path"
         ],
         "title": "SourceFeatureTime",
+        "type": "object"
+      },
+      "Space": {
+        "additionalProperties": false,
+        "description": "平台授权目录项，根 URI 永远由平台推导。",
+        "properties": {
+          "cleanup_state": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CleanupState"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "description": {
+            "default": "",
+            "maxLength": 2000,
+            "title": "Description",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "revision": {
+            "title": "Revision",
+            "type": "integer"
+          },
+          "root": {
+            "title": "Root",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "id",
+          "revision",
+          "root"
+        ],
+        "title": "Space",
+        "type": "object"
+      },
+      "Spaces": {
+        "additionalProperties": false,
+        "description": "租户范围内的空间分页。",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/Space"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "Spaces",
         "type": "object"
       },
       "SqlExecutionResult": {
@@ -29081,6 +29506,648 @@
           }
         ],
         "summary": "Create",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces": {
+      "get": {
+        "description": "当前租户知识空间分页。",
+        "operationId": "list_spaces_admin_platform_knowledge_bases_spaces_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 25,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "include_cleanup",
+            "required": false,
+            "schema": {
+              "default": false,
+              "title": "Include Cleanup",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Spaces"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "List Spaces",
+        "tags": [
+          "知识库"
+        ]
+      },
+      "post": {
+        "description": "新建独立空间根目录。",
+        "operationId": "create_space_admin_platform_knowledge_bases_spaces_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Create Space",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/health": {
+      "get": {
+        "description": "检查当前租户认证和服务就绪状态。",
+        "operationId": "health_admin_platform_knowledge_bases_spaces_health_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Health",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}": {
+      "delete": {
+        "description": "整库撤权并删除。",
+        "operationId": "delete_space_admin_platform_knowledge_bases_spaces__base_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExpectedRevision"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Delete Space",
+        "tags": [
+          "知识库"
+        ]
+      },
+      "get": {
+        "description": "查看空间元信息。",
+        "operationId": "space_admin_platform_knowledge_bases_spaces__base_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Space",
+        "tags": [
+          "知识库"
+        ]
+      },
+      "patch": {
+        "description": "更新空间启停及名称。",
+        "operationId": "edit_space_admin_platform_knowledge_bases_spaces__base_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBase"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Space",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/browse": {
+      "post": {
+        "description": "浏览当前目录或子树。",
+        "operationId": "browse_admin_platform_knowledge_bases_spaces__base_id__browse_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Browse"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Listing"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Browse",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/cleanup": {
+      "post": {
+        "description": "幂等清理已撤权知识库，未撤权的库不能调用。",
+        "operationId": "retry_cleanup_admin_platform_knowledge_bases_spaces__base_id__cleanup_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Space"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Retry Cleanup",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/content": {
+      "post": {
+        "description": "读取摘要、概览或全文。",
+        "operationId": "content_admin_platform_knowledge_bases_spaces__base_id__content_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReadLayer"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Preview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Content",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/documents": {
+      "delete": {
+        "description": "递归删除指定文档或目录。",
+        "operationId": "remove_resource_admin_platform_knowledge_bases_spaces__base_id__documents_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RemoveResource"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Remove Resource",
+        "tags": [
+          "知识库"
+        ]
+      },
+      "post": {
+        "description": "上传 Markdown 或纯文本。",
+        "operationId": "upload_admin_platform_knowledge_bases_spaces__base_id__documents_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Document"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Imported"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Upload",
+        "tags": [
+          "知识库"
+        ]
+      }
+    },
+    "/admin/platform/knowledge-bases/spaces/{base_id}/search": {
+      "post": {
+        "description": "语义或路径查找。",
+        "operationId": "find_admin_platform_knowledge_bases_spaces__base_id__search_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "base_id",
+            "required": true,
+            "schema": {
+              "title": "Base Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Find"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/Hit"
+                  },
+                  "title": "Response Find Admin Platform Knowledge Bases Spaces  Base Id  Search Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Find",
         "tags": [
           "知识库"
         ]

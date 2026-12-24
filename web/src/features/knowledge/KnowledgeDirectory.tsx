@@ -139,7 +139,7 @@ function Directory({
         ? "停止"
         : "启用";
   const object = base ? "知识条目" : "知识库";
-  const title = base?.name ?? "知识库管理";
+  const title = base?.name ?? "历史 Workflow 问答库";
   return (
     <WorkspaceFrame
       label={title}
@@ -149,7 +149,7 @@ function Directory({
           description={
             base
               ? base.description || undefined
-              : "维护客服问答及资料来源，供 Workflow 知识检索节点引用。"
+              : "保留固定修订的客服答复和引用。新文档请在知识库管理中导入 OpenViking。"
           }
           actions={
             <>
@@ -166,7 +166,8 @@ function Directory({
                   </Button>
                 </>
               )}
-              {editable && (
+              {!base && <Link className="ui-button" to="/knowledge">打开知识库管理</Link>}
+              {editable && base && (
                 <Button variant="primary" onClick={() => requestEdit()}>
                   新建{object}
                 </Button>

@@ -104,6 +104,7 @@ class ModelAttemptController:
     emit: Callable[[str, JsonObject], Awaitable[None]]
     window: ContextWindow | None = None
     purpose: str = "response"
+    protect_knowledge: bool = False
 
     async def _prepare(
         self, messages: list[BaseMessage], stop: list[str] | None, kwargs: dict[str, Any]
@@ -168,7 +169,7 @@ class ModelAttemptController:
                     "retry_index": index,
                     "reserved_tokens": reservation.tokens,
                     "purpose": self.purpose,
-                    "input": EventPayloadSnapshot.capture(payload),
+                    "input": EventPayloadSnapshot.capture(payload, private=self.protect_knowledge),
                 },
             )
             try:
@@ -223,7 +224,7 @@ class ModelAttemptController:
                     "usage_known": actual is not None,
                     "reported_tokens": actual,
                     "elapsed_seconds": time.monotonic() - started,
-                    "output": EventPayloadSnapshot.capture([item.message for item in result.generations]),
+                    "output": EventPayloadSnapshot.capture([item.message for item in result.generations], private=self.protect_knowledge),
                 },
             )
             return result
@@ -248,11 +249,11 @@ class ModelAttemptController:
                     "retry_index": index,
                     "reserved_tokens": reservation.tokens,
                     "purpose": self.purpose,
-                    "input": EventPayloadSnapshot.capture(payload),
+                    "input": EventPayloadSnapshot.capture(payload, private=self.protect_knowledge),
                 },
             )
             emitted = False
-            output = EventOutputBuffer()
+            output = EventOutputBuffer(private=self.protect_knowledge)
             actual: int | None = None
             reported: ReportedModelUsage | None = None
             try:

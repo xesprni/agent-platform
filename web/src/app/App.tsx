@@ -15,7 +15,6 @@ import {
   AboutPage,
   Dashboard,
   ConnectPage,
-  KnowledgePage,
   SettingsPage,
   UpdatesPage,
   LogsPage,
@@ -26,6 +25,7 @@ import {
   PolicyList,
   PolicyDetail,
   KnowledgeDirectory,
+  KnowledgeWorkspace,
   PolicyCreatePage,
   ConnectionsPage,
   ConnectionCreatePage,
@@ -179,7 +179,6 @@ export function applicationRoutes() {
         <Route element={<Layout />}>
           <Route path="/" element={<Dashboard />} />
           <Route path="/connect" element={<ConnectPage />} />
-          <Route path="/knowledge" element={<KnowledgePage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/system/logs" element={<LogsPage />} />
           <Route path="/system/updates" element={<UpdatesPage />} />
@@ -203,6 +202,7 @@ export function applicationRoutes() {
             path="/system/security/audits"
             element={<SecurityAuditPage />}
           />
+          <Route path="/knowledge" element={<KnowledgeWorkspace />} />
           <Route path="/knowledge-bases" element={<KnowledgeDirectory />} />
           <Route path="/knowledge-bases/:id" element={<KnowledgeDirectory />} />
           <Route path="/policies" element={<PolicyList />} />

@@ -12,6 +12,9 @@ export const ComponentStatusPage = lazy(() =>
 export const KnowledgeDirectory = lazy(
   () => import("../features/knowledge/KnowledgeDirectory"),
 );
+export const KnowledgeWorkspace = lazy(
+  () => import("../features/knowledge/KnowledgeWorkspace"),
+);
 export const PolicyList = lazy(() =>
   import("../features/policies/PolicyList").then((module) => ({
     default: module.PolicyList,
@@ -267,11 +270,6 @@ export const Dashboard = lazy(() =>
 export const ConnectPage = lazy(() =>
   import("../features/workspace/Workspaces").then((module) => ({
     default: module.ConnectPage,
-  })),
-);
-export const KnowledgePage = lazy(() =>
-  import("../features/workspace/Workspaces").then((module) => ({
-    default: module.KnowledgePage,
   })),
 );
 export const SettingsPage = lazy(() =>

@@ -7,7 +7,6 @@ import {
   MessagesSquare,
   Sparkles,
   Terminal,
-  Library,
   UserRound,
   Palette,
   Users,
@@ -247,35 +246,6 @@ export function ConnectPage() {
             description: "授权命令行工具并检查版本",
             icon: Terminal,
             permission: "connections.manage",
-          },
-        ]}
-      />
-    </WorkspaceFrame>
-  );
-}
-export function KnowledgePage() {
-  return (
-    <WorkspaceFrame
-      header={
-        <PageHeader
-          title="知识与技能"
-          description="整理团队经验，让助手按统一标准完成工作。"
-        />
-      }
-    >
-      <Destinations
-        items={[
-          {
-            to: "/knowledge-bases",
-            name: "知识库管理",
-            description: "维护产品资料、常见问题与参考文档",
-            icon: Library,
-          },
-          {
-            to: "/skills",
-            name: "技能管理",
-            description: "把常用的处理步骤保存成可复用的技能",
-            icon: Sparkles,
           },
         ]}
       />

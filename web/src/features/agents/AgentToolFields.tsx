@@ -20,6 +20,7 @@ import {
 } from "./toolContracts";
 import { AgentSelectionDrawer } from "./AgentSelectionDrawer";
 import { MCPBindings } from "./MCPBindings";
+import { KnowledgeBindings } from "./KnowledgeBindings";
 import { databaseBindingsSchema } from "./databaseContracts";
 import { DatabaseBindings } from "./DatabaseBindings";
 import { DorisBindings } from "./DorisBindings";
@@ -247,6 +248,9 @@ export function AgentToolFields({
             />
           ))}
       </section>
+      <Disclosure title="知识库绑定" deferMount description={`已绑定 ${config.tools.knowledge_base_ids?.length ?? 0} 个库`}>
+        <KnowledgeBindings config={config} onChange={onChange} disabled={disabled} />
+      </Disclosure>
       {layered ? (
         <>
           <AgentSelectionDrawer

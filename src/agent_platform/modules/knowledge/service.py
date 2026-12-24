@@ -1,4 +1,4 @@
-"""在受管理资产的既有不可变 MySQL 修订中维护知识库和引用。"""
+"""兼容旧 Workflow 的固定 FAQ 答复及引用。新知识空间使用 spaces.SpaceService。"""
 
 from typing import Final
 
