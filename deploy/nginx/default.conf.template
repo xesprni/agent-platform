@@ -29,11 +29,17 @@ server {
     index index.html;
     access_log /var/log/nginx/access.log platform_safe_json;
 
+    # location 匹配的是归一化路径，转发前还要检查原始路径，避免跨前缀穿越。
+    # 查询串不参与判断，路径拒绝编码分隔符、编码点和二次编码。
+    if ($request_uri ~* "^[^?]*(?:/\\.\\.(?:/|\\?|$)|%2e|%2f|%5c|%25|\\x5c)") {
+        return 404;
+    }
+
     # 规则编辑器的 WASM 需要页面处于跨源隔离环境。
     add_header Cross-Origin-Opener-Policy same-origin always;
     add_header Cross-Origin-Embedder-Policy require-corp always;
 
-    location ~ ^/(v1|openapi)(/|$) {
+    location ~* ^/(v1|openapi)(/|$) {
         return 404;
     }
 
@@ -51,7 +57,7 @@ server {
     }
 
     # 过期或拼错的 API 前缀不能落入单页应用并误报成功。
-    location ~ ^/(admin|rpc-api|api)(/|$) {
+    location ~* ^/(admin|rpc-api|api)(/|$) {
         return 404;
     }
 

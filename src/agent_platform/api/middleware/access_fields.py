@@ -25,11 +25,14 @@ class AccessLogLimits:
 
 def safe_request_path(path: str) -> str:
     """解析一次编码识别敏感片段；控制字符编码，超长片段截断且不当指标标签。"""
-    parts = path.split("/")
+    parts = unquote(path).split("/")
     result = []
     redact = False
-    for part in parts:
-        decoded = unquote(part)
+    for decoded in parts:
+        # 代理与路由器可能合并连续分隔符，空段不能消费待脱敏标记。
+        if not decoded:
+            result.append("")
+            continue
         sensitive = (
             redact
             or "@" in decoded

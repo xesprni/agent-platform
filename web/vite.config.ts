@@ -5,6 +5,7 @@ import { defineConfig } from "vitest/config";
 import react from "@vitejs/plugin-react";
 import { loadEnv, type Plugin } from "vite";
 import tailwindcss from "@tailwindcss/vite";
+import { platformProxy } from "./scripts/platform-proxy.mjs";
 import { consoleBuildMetaName } from "./src/app/buildIdentity";
 
 const persistenceSqlPath = fileURLToPath(
@@ -58,18 +59,8 @@ export default defineConfig(({ mode }) => ({
         `${persistenceSqlPath}?url&no-inline`,
       ],
     },
-    proxy: Object.fromEntries(
-      ["/admin/platform", "/rpc-api/platform"].map(
-        (prefix) => [
-          prefix,
-          {
-            target:
-              loadEnv(mode, ".", "VITE_").VITE_API_TARGET ||
-              "http://127.0.0.1:8080",
-            ws: prefix === "/rpc-api/platform",
-          },
-        ],
-      ),
+    proxy: platformProxy(
+      loadEnv(mode, ".", "VITE_").VITE_API_TARGET || "http://127.0.0.1:8080",
     ),
     headers: {
       "Cross-Origin-Opener-Policy": "same-origin",

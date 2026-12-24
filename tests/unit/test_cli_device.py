@@ -206,6 +206,10 @@ def test_login_session_reference_redacted_from_access_and_audit() -> None:
 
     prefix = "/admin/platform/agent-cli/logins/"
     assert safe_request_path(prefix + "a" * 32 + "/finish") == prefix + "[redacted]/finish"
+    for separator in ("/", "//", "///", "%2f", "%2f%2F", "/%2f/"):
+        path = prefix.rstrip("/") + separator + "a" * 32 + "%2Ffinish"
+        assert "a" * 32 not in safe_request_path(path)
+        assert safe_request_path(path).endswith("/[redacted]/finish")
     config = Path("deploy/nginx/default.conf.template").read_text()
     assert '~*/agent-cli/logins/ "[redacted-path]"' in config
     assert config.index("admin/platform|rpc-api/platform") < config.index("admin|rpc-api|api")
@@ -373,3 +377,30 @@ async def test_login_revocation_matches_tenant_operator_and_session():
     assert {item.owner for item in sessions.items.values()} == set(owners[2:])
     await sessions.close()
     assert stopped == set(owners)
+
+
+@pytest.mark.parametrize(
+    ("path", "expected"),
+    [
+        ("/admin/platform/agent-cli", "proxy"),
+        ("/rpc-api/platform", "proxy"),
+        ("/admin/platform-tools", "reject"),
+        ("/RPC-API/Platform/events", "reject"),
+        ("/V1/users", "reject"),
+        ("/OpenApi", "reject"),
+        ("/API/other", "reject"),
+        ("/agent-cli", "spa"),
+    ],
+)
+def test_nginx_api_prefixes(path, expected):
+    """按模板中正则位置的顺序验证旧前缀拦截与合法代理各自的大小写规则。"""
+    import re
+    from pathlib import Path
+
+    config = Path("deploy/nginx/default.conf.template").read_text()
+    result = "spa"
+    for flag, pattern, body in re.findall(r"location (~\*?) (\S+) \{([^}]+)", config):
+        if re.search(pattern, path, re.I if flag == "~*" else 0):
+            result = "proxy" if "proxy_pass" in body else "reject"
+            break
+    assert result == expected
