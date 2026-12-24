@@ -2,19 +2,66 @@
 
 import asyncio
 import json
-from typing import Final
+from collections.abc import Callable, Coroutine
+from typing import Final, Never
 
 from fastapi import APIRouter, Request, Response
+from fastapi.routing import APIRoute
 from pydantic import ValidationError
+from sqlalchemy.exc import SQLAlchemyError
 
-from agent_platform.api.dependencies import DatabaseDep
+from agent_platform.api.dependencies import DatabaseDep, MetricsDep
 from agent_platform.api.open.dependencies import ApplicationDep, OpenApiError
 from agent_platform.modules.applications.constants import ApplicationLimits
 from agent_platform.modules.bots.protocol import Card, Method, Protocol, Rpc, TaskKey, TaskSend
 from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.json import check_size
 from agent_platform.shared.schemas import JsonObject
 
-router = APIRouter(prefix="/rpc-api/platform/a2a/bots/{bot_uid}", tags=["A2A"])
+
+def safe_error(exc: DomainError) -> OpenApiError:
+    """仅公开固定状态语义，不回显内部授权、引擎和资源错误。"""
+    codes = {
+        401: ("UNAUTHENTICATED", "应用凭据无效"),
+        403: ("INSUFFICIENT_SCOPE", "应用无权执行此操作"),
+        404: ("NOT_FOUND", "资源不存在"),
+        409: ("CONFLICT", "任务状态或请求冲突"),
+        413: ("PAYLOAD_TOO_LARGE", "内容超过应用预算"),
+        422: ("INVALID_INPUT", "请求参数无效"),
+        429: ("APPLICATION_RATE_LIMITED", "请求过于频繁，请稍后重试"),
+    }
+    code, message = codes.get(exc.status_code, ("TASK_UNAVAILABLE", "服务暂不可用"))
+    return OpenApiError(code, message, exc.status_code)
+
+
+class ProtectedRoute(APIRoute):
+    """统一覆盖鉴权依赖、正文解析及五个处理器的错误边界。"""
+
+    def get_route_handler(self) -> Callable[[Request], Coroutine[object, object, Response]]:
+        """失败由平台 open_error 设置认证、重试和缓存头。"""
+        handle = super().get_route_handler()
+
+        async def protected(request: Request) -> Response:
+            try:
+                response = await handle(request)
+                response.headers["Cache-Control"] = "no-store"
+                return response
+            except DomainError as exc:
+                raise safe_error(exc) from None
+            except SQLAlchemyError:
+                raise OpenApiError("TASK_UNAVAILABLE", "服务暂不可用", 503) from None
+
+        return protected
+
+
+def reject_constant(value: str) -> Never:
+    """阻止非 JSON 数值进入可扩展参数。"""
+    raise ValueError
+
+
+router = APIRouter(
+    route_class=ProtectedRoute, prefix="/rpc-api/platform/a2a/bots/{bot_uid}", tags=["A2A"]
+)
 
 
 async def body(request: Request, access: ApplicationDep) -> bytes:
@@ -54,7 +101,7 @@ async def discover(
 ) -> Card:
     """受限发现。"""
     response.headers["Cache-Control"] = "no-store"
-    return await Protocol(database, access).discover(bot_uid, str(request.base_url))
+    return await Protocol(database, access).discover(bot_uid, "")
 
 
 def error(identifier: str | int | None, code: int, message: str) -> JsonObject:
@@ -68,12 +115,41 @@ async def rpc(
     request: Request,
     database: DatabaseDep,
     access: ApplicationDep,
-    response: Response,
+    metrics: MetricsDep,
 ) -> JsonObject:
     """单请求 JSON-RPC 2.0，鉴权、限流错误保持 HTTP 语义。"""
-    response.headers["Cache-Control"] = "no-store"
+    return await envelope(bot_uid, request, database, access, metrics)
+
+
+async def envelope(
+    bot_uid: str,
+    request: Request,
+    database: DatabaseDep,
+    access: ApplicationDep,
+    metrics: MetricsDep,
+) -> JsonObject:
+    """整个信封在业务服务的结果检查之外再次计量，错误响应也受同一上限约束。"""
     try:
-        raw = json.loads(await body(request, access))
+        result = await execute(bot_uid, request, database, access, metrics)
+        check_size(result, access.budgets.max_result_bytes)
+    except DomainError as exc:
+        if exc.status_code != 413 and exc.status_code < 500:
+            raise
+        result = error(None, -32603, "任务服务错误")
+        check_size(result, access.budgets.max_result_bytes)
+    return result
+
+
+async def execute(
+    bot_uid: str,
+    request: Request,
+    database: DatabaseDep,
+    access: ApplicationDep,
+    metrics: MetricsDep,
+) -> JsonObject:
+    """区分请求格式、任务冲突和服务器错误。"""
+    try:
+        raw = json.loads(await body(request, access), parse_constant=reject_constant)
     except (ValueError, RecursionError):
         return error(None, -32700, "解析失败")
     try:
@@ -86,13 +162,19 @@ async def rpc(
         return error(call.id, -32601, "方法不存在")
     try:
         command = (TaskSend if method == Method.SEND else TaskKey).model_validate(call.params)
-        result = await Protocol(database, access).task(bot_uid, method, command)
-        return {"jsonrpc": "2.0", "id": call.id, "result": result}
+        result = await Protocol(database, access, metrics).task(bot_uid, method, command)
+        response: JsonObject = {"jsonrpc": "2.0", "id": call.id, "result": result}
+        check_size(response, access.budgets.max_result_bytes)
+        return response
+    except SQLAlchemyError:
+        return error(call.id, -32603, "任务服务错误")
     except ValidationError:
         return error(call.id, -32602, "参数无效，仅支持文本任务")
     except DomainError as exc:
         if exc.status_code in (401, 403, 429):
-            raise OpenApiError(exc.code, "应用无法访问当前任务", exc.status_code) from None
+            raise safe_error(exc) from None
+        if exc.status_code == 413 or exc.status_code >= 500:
+            return error(call.id, -32603, "任务服务错误")
         if exc.status_code == 404:
             return error(call.id, -32001, "任务不存在")
         if exc.code == "NOT_CANCELABLE":
@@ -123,7 +205,7 @@ async def get(
 
 @router.post("/tasks/{task_id}/cancel", openapi_extra=APPLICATION)
 async def cancel(
-    bot_uid: str, task_id: str, database: DatabaseDep, access: ApplicationDep
+    bot_uid: str, task_id: str, database: DatabaseDep, access: ApplicationDep, metrics: MetricsDep
 ) -> JsonObject:
     """取消底层运行。"""
-    return await Protocol(database, access).task(bot_uid, Method.CANCEL, task_key(task_id))
+    return await Protocol(database, access, metrics).task(bot_uid, Method.CANCEL, task_key(task_id))

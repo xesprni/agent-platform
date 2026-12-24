@@ -12,6 +12,7 @@ from agent_platform.shared.schemas import JsonObject
 
 from .collaboration import Collaboration, Delivery
 from .remote import RemoteGateway, RemoteSend
+from .repository import lock_claim
 from .runtime import Fixed
 from .schemas import Delegate, Limits, Question
 
@@ -26,6 +27,7 @@ def build_tools(db: Database, claim: RunClaim, fixed: Fixed) -> list[BaseTool]:
 
     async def delegate(runtime: ToolRuntime, **arguments: object) -> JsonObject:
         async with db.sessions() as session:
+            await lock_claim(session, claim)
             actor = await AgentProfileAccess.require_run(session, claim, database=db)
         command = Delivery(
             bot=fixed.bot,

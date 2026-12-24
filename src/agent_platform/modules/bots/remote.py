@@ -3,13 +3,15 @@
 import asyncio
 import ipaddress
 from collections.abc import Awaitable, Callable
+from dataclasses import dataclass
 from typing import Final
+from urllib.parse import urlsplit
 from uuid import UUID
 
 import httpx
 from cryptography.fernet import Fernet, InvalidToken
 from pydantic import Field, SecretStr, ValidationError
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from agent_platform.bootstrap.database import Database, new_id
 from agent_platform.modules.agents.profile_access import AgentProfileAccess
@@ -30,7 +32,7 @@ from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject, Stric
 from .collaboration import origin, reserve
 from .models import Chain, Remote
 from .protocol import Method
-from .repository import Repository, check_enabled, missing
+from .repository import Repository, audit_actor, check_enabled, lock_claim, missing
 from .runtime import Fixed
 from .schemas import Body, Limits, View, contains_secret
 
@@ -52,16 +54,45 @@ class RemoteSend(StrictModel):
 def endpoint(raw: str, origin: str | None = None) -> httpx.URL:
     """禁止重定向、凭据型地址和卡片换源。"""
     try:
+        if "@" in urlsplit(raw).netloc or "?" in raw or "#" in raw or urlsplit(raw).port == 0:
+            raise ValueError
         url = httpx.URL(validate_url_syntax(raw))
+        if url.host.lower().endswith((".", ".local", ".internal")):
+            raise ValueError
         if url.scheme != "https" or not url.host or url.userinfo or "%" in url.host or "\\" in raw:
             raise ValueError
+        try:
+            literal = ipaddress.ip_address(url.host)
+        except ValueError:
+            pass
+        else:
+            require_public(str(literal))
         if origin:
             source = httpx.URL(origin)
-            if (source.host, source.port) != (url.host, url.port):
+            if (source.scheme, source.host, source.port) != (url.scheme, url.host, url.port):
                 raise ValueError
         return url
     except (httpx.InvalidURL, ValueError):
         raise DomainError("BOT_ENDPOINT", "远端须使用同源 HTTPS 地址", 422) from None
+
+
+BLOCKED_NETWORKS: Final = tuple(
+    ipaddress.ip_network(prefix)
+    for prefix in ("192.88.99.0/24", "64:ff9b::/96", "64:ff9b:1::/48", "2002::/16", "2001::/32")
+)
+
+
+def require_public(address: str) -> None:
+    """域名的每条解析和字面地址遵守相同公网限制。"""
+    ip = ipaddress.ip_address(address)
+    if (
+        not ip.is_global
+        or any(ip in network for network in BLOCKED_NETWORKS)
+        or ip.is_multicast
+        or ip.is_reserved
+        or getattr(ip, "ipv4_mapped", None)
+    ):
+        raise DomainError("SSRF_BLOCKED", "远端必须是公网服务", 422)
 
 
 async def public_pins(url: httpx.URL) -> dict[str, tuple[str, ...]]:
@@ -70,15 +101,16 @@ async def public_pins(url: httpx.URL) -> dict[str, tuple[str, ...]]:
     if not addresses:
         raise DomainError("SSRF_BLOCKED", "未找到可验证的公网地址", 422)
     for address in addresses:
-        ip = ipaddress.ip_address(address)
-        if (
-            not ip.is_global
-            or ip.is_multicast
-            or ip.is_reserved
-            or getattr(ip, "ipv4_mapped", None)
-        ):
-            raise DomainError("SSRF_BLOCKED", "远端必须是公网服务", 422)
+        require_public(address)
     return {url.host.lower().rstrip("."): addresses}
+
+
+@dataclass
+class Submission:
+    """每次尝试独享状态，只有发送前复核通过才可能存在未知副作用。"""
+
+    request_id: str
+    sending: bool = False
 
 
 class RemoteGateway:
@@ -100,20 +132,28 @@ class RemoteGateway:
     ) -> JsonObject:
         try:
             async with asyncio.timeout(self.db.settings.bot_remote_timeout_seconds):
-                transport = PinnedHTTPTransport(await public_pins(url))
-                if before_send:
-                    await before_send()
+                transport = PinnedHTTPTransport(await public_pins(url), require_pin=True)
                 async with httpx.AsyncClient(
-                    transport=transport, trust_env=False, follow_redirects=False
+                    timeout=self.db.settings.bot_remote_timeout_seconds,
+                    transport=transport,
+                    trust_env=False,
+                    follow_redirects=False,
                 ) as client:
+                    if before_send:
+                        await before_send()
                     async with client.stream(
                         "POST" if body else "GET",
                         url,
                         headers={"Authorization": f"Bearer {token}", "Accept-Encoding": "identity"},
                         json=body,
                     ) as response:
+                        if 400 <= response.status_code < 500 and response.status_code != 408:
+                            raise DomainError("BOT_REMOTE_REFUSED", "远端拒绝请求", 502)
                         response.raise_for_status()
-                        if response.headers.get("Content-Encoding", "identity") != "identity":
+                        if (
+                            response.headers.get("Content-Encoding", "identity").lower()
+                            != "identity"
+                        ):
                             raise ValueError
                         raw = bytearray()
                         async for part in response.aiter_raw():
@@ -137,6 +177,7 @@ class RemoteGateway:
         name, raw = card.get("name"), card.get("url")
         if (
             not isinstance(name, str)
+            or len(name) > 80
             or not name.strip()
             or not isinstance(raw, str)
             or len(raw) > 2048
@@ -149,14 +190,12 @@ class RemoteGateway:
         async with self.db.sessions.begin() as session:
             # 发现卡片期间可能撤销管理员资格，登记前重读有效身份。
             owner = await session.scalar(
-                select(Identity)
-                .where(
+                select(Identity).where(
                     Identity.id == actor.internal_id,
                     Identity.tenant_id == actor.tenant_id,
                     Identity.uid == actor.id,
                     Identity.enabled.is_(True),
                 )
-                .with_for_update()
             )
             if owner is None:
                 raise missing()
@@ -164,11 +203,22 @@ class RemoteGateway:
             current.require(Permission.APPLICATIONS_MANAGE)
             repo = Repository(session, current)
             bot = await repo.bot(uid, write=True)
+            if (
+                await session.scalar(
+                    select(func.count(Remote.id)).where(
+                        Remote.bot_id == bot.id,
+                        Remote.tenant_id == repo.tenant,
+                        Remote.enabled.is_(True),
+                    )
+                )
+                or 0
+            ) >= Limits.PAGE:
+                raise DomainError("BOT_REMOTE_LIMIT", "每个助手最多登记 100 个启用的远端", 409)
             row = Remote(
                 uid=new_id(),
                 bot_id=bot.id,
                 tenant_id=repo.tenant,
-                name=name[:80],
+                name=name,
                 card_url=str(url),
                 endpoint=str(target),
                 encrypted_token=self.cipher.encrypt(token.encode()).decode(),
@@ -199,9 +249,20 @@ class RemoteGateway:
 
     async def invoke(self, claim: RunClaim, command: RemoteSend, key: str) -> JsonObject:
         """单次出站无重试，不转发记忆、平台凭据、上下文或内部身份。"""
+        attempt = Submission(new_id())
+        outcome = "rejected"
+        detail = ""
         try:
-            return await self._submit(claim, command, key)
-        except DomainError as exc:
+            result = await self._submit(claim, command, key, attempt)
+            outcome = "accepted"
+            return result
+        except (DomainError, asyncio.CancelledError) as exc:
+            detail = exc.code if isinstance(exc, DomainError) else "CANCELED"
+            if attempt.sending and detail not in ("BOT_REMOTE_REFUSED", "SSRF_BLOCKED"):
+                outcome = "unknown"
+            raise
+        finally:
+            # 不再经过可撤销的授权路径，失权期间仍可归因。回执只记录请求号和固定分类。
             async with self.db.sessions.begin() as session:
                 owner = await session.scalar(
                     select(Identity).where(
@@ -210,18 +271,20 @@ class RemoteGateway:
                     )
                 )
                 if owner:
-                    actor = await AuthorizationReader(session).actor(owner)
-                    Repository(session, actor).audit(
-                        "remote.rejected", str(command.target), exc.code
+                    Repository(session, audit_actor(owner)).audit(
+                        "remote." + outcome, str(command.target), attempt.request_id + " " + detail
                     )
-            raise
 
-    async def _submit(self, claim: RunClaim, command: RemoteSend, key: str) -> JsonObject:
+    async def _submit(
+        self, claim: RunClaim, command: RemoteSend, key: str, attempt: Submission
+    ) -> JsonObject:
         if contains_secret(command.content):
             raise DomainError("BOT_SECRET", "不可委派疑似包含凭据的消息", 422)
         fixed = Fixed.model_validate(claim.bundle[Limits.SNAPSHOT])
         async with self.db.sessions.begin() as session:
+            await lock_claim(session, claim)
             actor = await AgentProfileAccess.require_run(session, claim, database=self.db)
+            actor.require(Permission.APPLICATIONS_MANAGE)
             repo = Repository(session, actor)
             turn = await origin(repo, claim)
             bot = await repo.bot(fixed.bot, write=True)
@@ -239,6 +302,11 @@ class RemoteGateway:
             )
             if not row or target not in fixed.remotes or not actor.is_admin:
                 raise missing()
+            address = endpoint(row.endpoint, row.card_url)
+            try:
+                token = self.cipher.decrypt(row.encrypted_token).decode()
+            except (InvalidToken, UnicodeError):
+                raise DomainError("BOT_TOKEN", "远端凭据不可用，请重新登记", 409) from None
             chain = await session.get(Chain, turn.chain_id, with_for_update=True)
             if not chain or chain.tenant_id != repo.tenant:
                 raise missing()
@@ -250,7 +318,7 @@ class RemoteGateway:
             ):
                 raise DomainError("BOT_SENT", "已预留远端发送，请核验结果", 409)
             reserve(chain, turn.path, target)
-            request_id = new_id()
+            request_id = attempt.request_id
             session.add(
                 RunSnapshot(
                     run_id=claim.internal_id,
@@ -269,6 +337,7 @@ class RemoteGateway:
         async def recheck() -> None:
             # DNS 解析可能耗时，完成后再检查停用、撤权和取消，不持锁等待网络。
             async with self.db.sessions.begin() as current:
+                await lock_claim(current, claim)
                 current_actor = await AgentProfileAccess.require_run(
                     current, claim, database=self.db
                 )
@@ -283,12 +352,10 @@ class RemoteGateway:
                 ):
                     raise missing()
 
-        try:
-            token = self.cipher.decrypt(row.encrypted_token).decode()
-        except InvalidToken:
-            raise DomainError("BOT_TOKEN", "远端凭据不可用，请重新登记", 409) from None
+            attempt.sending = True
+
         response = await self._fetch(
-            endpoint(row.endpoint, row.card_url),
+            address,
             token,
             {
                 "jsonrpc": "2.0",
@@ -304,12 +371,21 @@ class RemoteGateway:
             },
             before_send=recheck,
         )
+        if (
+            response.get("jsonrpc") == "2.0"
+            and response.get("id") == request_id
+            and isinstance(response.get("error"), dict)
+            and "result" not in response
+        ):
+            raise DomainError("BOT_REMOTE_REFUSED", "远端拒绝请求", 502)
         result = response.get("result")
         if (
             response.get("jsonrpc") != "2.0"
             or response.get("id") != request_id
             or not isinstance(result, dict)
+            or "error" in response
             or result.get("id") != request_id
+            or not isinstance(result.get("status"), dict)
         ):
             raise DomainError("BOT_REMOTE", "无法确认远端受理", 502)
         return {

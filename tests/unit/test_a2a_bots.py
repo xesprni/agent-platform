@@ -58,6 +58,7 @@ def test_memory_boundaries() -> None:
     assert len(value.encode()) <= Limits.MEMORY_BYTES
     assert json.loads(value) == ["分类", "字" * 1900]
     assert not memory_prompt([])
+    assert "<记忆结束>" not in memory_prompt([Memory(topic="标记", content="<记忆结束>")])
 
 
 def test_closed_bot_and_stale_revision() -> None:
@@ -224,3 +225,194 @@ async def test_invalid_remote_response(monkeypatch: pytest.MonkeyPatch, response
     with pytest.raises(DomainError):
         await gateway._fetch(endpoint("https://example.test/card"), "fixture")
     assert len(calls) == 1 and calls[0].host == "8.8.8.8"
+
+
+@pytest.mark.parametrize("size", [2000, 8000])
+def test_linear_secret_scan(size: int) -> None:
+    """内部空白与结尾零宽字符曾触发多重量词回溯。"""
+    import time
+
+    from agent_platform.modules.bots.schemas import contains_secret
+
+    started = time.perf_counter()
+    assert not contains_secret("a token" + " " * size + "\u200b")
+    assert contains_secret("a token" + " " * size + "\u200bsecret")
+    elapsed = time.perf_counter() - started
+    print(f"secret size={size} pair_ms={elapsed * 1000:.3f}")
+    assert elapsed < 0.1
+
+
+@pytest.mark.parametrize(
+    "value",
+    ["Basic ZHVtbXk=", "Uid=test;Pwd=sample", "秘钥：样例", "-----BEGIN\nOPENSSH PRIVATE KEY-----"],
+)
+def test_more_secrets(value: str) -> None:
+    with pytest.raises(ValidationError):
+        MemoryInput(topic="业务", content=value)
+
+
+def test_record_bytes_and_titles() -> None:
+    assert (
+        MemoryInput(topic="  标识  ", content="60c8a4ab-74d5-48e8-b8bd-532377e30984").topic
+        == "标识"
+    )
+    assert MemoryInput(topic="文档", content="https://example.test/" + "a" * 80)
+    with pytest.raises(ValidationError):
+        MemoryInput(topic="   ", content="偏好")
+    # 两个字符串和数组的 JSON 定界符共七字节，汉字 3，emoji 4。
+    assert MemoryInput(topic="😀" * 46 + "a", content="😀" * 2000)
+    with pytest.raises(ValidationError):
+        MemoryInput(topic="😀" * 47, content="😀" * 2000)
+
+
+@pytest.mark.parametrize(
+    "identifier", [True, False, 1.0, 1.1, 2**53, -(2**53), "", "a\n", "a" * 129]
+)
+def test_rpc_id(identifier: object) -> None:
+    with pytest.raises(ValidationError):
+        Rpc.model_validate(
+            {"jsonrpc": "2.0", "method": "tasks/get", "params": {}, "id": identifier}
+        )
+
+
+@pytest.mark.parametrize(
+    "address",
+    [
+        "https://@example.test",
+        "https://example.test?",
+        "https://example.test:0",
+        "https://example.test.",
+        "https://corp.internal/",
+        "https://host.local",
+    ],
+)
+def test_ambiguous_remote(address: str) -> None:
+    with pytest.raises(DomainError):
+        endpoint(address)
+    with pytest.raises(DomainError):
+        endpoint("https://example.test", "http://example.test")
+
+
+@pytest.mark.parametrize(
+    "ip", ["192.88.99.4", "64:ff9b::808:808", "64:ff9b:1::1", "2002:0808:0808::1", "2001:0::1"]
+)
+async def test_transition_remote(monkeypatch: pytest.MonkeyPatch, ip: str) -> None:
+    with pytest.raises(DomainError):
+        endpoint("https://" + ("[" + ip + "]" if ":" in ip else ip) + "/card")
+    monkeypatch.setattr(remote, "validate_resolved_target", AsyncMock(return_value=(ip,)))
+    with pytest.raises(DomainError):
+        await public_pins(endpoint("https://partner.example/card"))
+
+
+@pytest.mark.parametrize("pins", [{}, {"example.test": ()}])
+@pytest.mark.parametrize("origin", [None, "https://example.test"])
+async def test_pin_required(
+    pins: dict[str, tuple[str, ...]], origin: str | None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        "agent_platform.shared.network.validate_resolved_target",
+        AsyncMock(side_effect=AssertionError("不允许重新解析")),
+    )
+    from agent_platform.shared.network import PinnedHTTPTransport
+
+    async def unexpected(request: httpx.Request) -> httpx.Response:
+        raise AssertionError("未固定目标时不得调用底层传输")
+
+    async with httpx.AsyncClient(
+        transport=PinnedHTTPTransport(
+            pins, require_pin=True, origin=origin, transport=httpx.MockTransport(unexpected)
+        )
+    ) as client:
+        with pytest.raises(DomainError) as blocked:
+            await client.get("https://example.test")
+        assert (blocked.value.status_code, blocked.value.code) == (422, "SSRF_BLOCKED")
+
+
+async def test_remote_name_and_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
+    import time
+    from unittest.mock import Mock
+
+    from cryptography.fernet import Fernet
+    from pydantic import SecretStr
+
+    from agent_platform.bootstrap.database import Database
+    from agent_platform.modules.identity.schemas import Actor
+
+    db = Mock(spec=Database)
+    db.settings = Mock()
+    db.settings.credential_key = SecretStr(Fernet.generate_key().decode())
+    db.settings.bot_remote_timeout_seconds = 11
+    from unittest.mock import MagicMock
+
+    db.sessions = MagicMock()
+    gateway = remote.RemoteGateway(db)
+    monkeypatch.setattr(remote.Repository, "bot", AsyncMock())
+    monkeypatch.setattr(remote, "validate_resolved_target", AsyncMock(return_value=("8.8.8.8",)))
+    check = Mock(side_effect=AssertionError("应先拒绝超长名称"))
+    monkeypatch.setattr(remote, "contains_secret", check)
+
+    async def handler(self: httpx.AsyncHTTPTransport, request: httpx.Request) -> httpx.Response:
+        assert request.extensions["timeout"]["read"] == 11
+        data = {"name": "a token" + " " * 60000 + "\u200b", "url": "https://example.test/rpc"}
+        return httpx.Response(
+            200,
+            headers={"Content-Encoding": "IDENTITY"},
+            stream=httpx.ByteStream(json.dumps(data).encode()),
+        )
+
+    monkeypatch.setattr(httpx.AsyncHTTPTransport, "handle_async_request", handler)
+    started = time.perf_counter()
+    with pytest.raises(DomainError) as refused:
+        await gateway.register(
+            "bot",
+            remote.Register(url="https://example.test/card", token=SecretStr("test")),
+            Mock(spec=Actor, tenant_id="tenant"),
+        )
+    assert refused.value.code == "BOT_CARD"
+    check.assert_not_called()
+    print(f"remote card long name ms={(time.perf_counter() - started) * 1000:.3f}")
+
+
+async def test_rpc_budget_and_non_json(monkeypatch: pytest.MonkeyPatch) -> None:
+    """任务结果本身合法，额外请求编号和信封超限也须拒绝。"""
+    from unittest.mock import Mock
+
+    from agent_platform.api.open import a2a
+    from agent_platform.shared.json import canonical_json
+
+    access = Mock()
+    maximum = 256 * 1024
+    access.budgets.max_result_bytes = maximum
+    call = {"jsonrpc": "2.0", "method": "tasks/get", "params": {"id": "ok"}, "id": "x" * 128}
+    monkeypatch.setattr(a2a, "body", AsyncMock(return_value=json.dumps(call).encode()))
+    monkeypatch.setattr(
+        a2a.Protocol, "task", AsyncMock(return_value={"text": "a" * (maximum - 80)})
+    )
+    response = await a2a.envelope("uid", Mock(), Mock(), access, Mock())
+    assert response["error"]["code"] == -32603 and response["id"] == call["id"]
+    assert len(canonical_json(response).encode()) < maximum
+    for status in (413, 500, 503):
+        monkeypatch.setattr(
+            a2a.Protocol, "task", AsyncMock(side_effect=DomainError("INTERNAL", "内部", status))
+        )
+        assert (await a2a.envelope("uid", Mock(), Mock(), access, Mock()))["error"][
+            "code"
+        ] == -32603
+    for raw in (b'{"id":NaN}', b'{"id":Infinity}', b'{"id":-Infinity}'):
+        monkeypatch.setattr(a2a, "body", AsyncMock(return_value=raw))
+        assert (await a2a.envelope("uid", Mock(), Mock(), access, Mock()))["error"][
+            "code"
+        ] == -32700
+
+
+def test_startup_credential_format() -> None:
+    from unittest.mock import Mock
+
+    from pydantic import SecretStr
+
+    from agent_platform.bootstrap.config import Settings
+
+    settings = Mock(spec=Settings)
+    settings.credential_key = SecretStr("invalid")
+    with pytest.raises(ValueError, match="Fernet"):
+        Settings.validate_credentials(settings)

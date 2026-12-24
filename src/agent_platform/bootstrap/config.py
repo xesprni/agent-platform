@@ -61,6 +61,40 @@ class Settings(MigrationOptions):
     database_url: str = Field(default="mysql+asyncmy://platform:platform@127.0.0.1:3306/platform", repr=False)
     environment: DeploymentEnvironment = DeploymentEnvironment.TEST
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
+    public_base_url: str | None = None
+
+    @field_validator("public_base_url")
+    @classmethod
+    def public_origin(cls, value: str | None) -> str | None:
+        """固定卡片公开基址，避免从未经信任的请求头推导。"""
+        if not value:
+            return None
+        url = urlsplit(value)
+        if (
+            url.scheme not in ("https", "http")
+            or not url.hostname
+            or url.username is not None
+            or "?" in value
+            or "#" in value
+            or url.port == 0
+            or "\\" in value
+        ):
+            raise ValueError("公开基址须为无凭据、查询和片段的 HTTP(S) 地址")
+        return value.rstrip("/")
+
+    def validate_credentials(self) -> None:
+        """各运行角色在数据库就绪前验证密钥，不在配置预览时解密业务数据。"""
+        from cryptography.fernet import Fernet
+
+        try:
+            from base64 import b64decode
+
+            key = self.credential_key.get_secret_value().encode()
+            b64decode(key, altchars=b"-_", validate=True)
+            Fernet(key)
+        except ValueError:
+            raise ValueError("credential_key 须为有效的 Fernet 密钥") from None
+
     bot_remote_timeout_seconds: float = Field(default=10, gt=0, le=60)
     agent_notify_timeout_seconds: float = Field(default=0.2, gt=0, le=2)
     agent_notify_connections: int = Field(default=64, ge=1, le=512)

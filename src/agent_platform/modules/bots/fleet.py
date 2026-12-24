@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from sqlalchemy import case, func, or_, select
+from sqlalchemy import case, func, or_, select, union_all
 from sqlalchemy.orm import aliased, load_only
 
 from agent_platform.bootstrap.database import Database, new_id
@@ -72,19 +72,31 @@ class Fleet:
                 .scalar_subquery()
             )
             rows = await session.execute(
-                select(Bot, AgentProfile.uid, counts)
+                select(
+                    Bot,
+                    case(
+                        (AgentProfileAccess.visible_condition(actor), AgentProfile.uid), else_=None
+                    ),
+                    counts,
+                )
                 .join(AgentProfile, AgentProfile.id == Bot.profile_id)
                 .where(
                     Bot.tenant_id == self.tenant,
                     Bot.owner_id == actor.internal_id,
                     Bot.archived.is_(False),
-                    AgentProfileAccess.visible_condition(actor),
                 )
-                .order_by(Bot.id)
-                .limit(Limits.PAGE)
+                .order_by(Bot.id.desc())
+                .limit(Limits.PAGE + 1)
             )
             bots = [
-                ProfileView.model_validate({**vars_public(bot), "agent_uid": uid, "needs": count})
+                ProfileView.model_validate(
+                    {
+                        **vars_public(bot),
+                        "agent_uid": uid or "00000000-0000-0000-0000-000000000000",
+                        "restricted": uid is None,
+                        "needs": count,
+                    }
+                )
                 for bot, uid, count in rows
             ]
             choices = await session.execute(
@@ -97,7 +109,7 @@ class Fleet:
                     AgentProfileRevision.published.is_(True),
                 )
                 .order_by(AgentProfile.id.desc(), AgentProfileRevision.revision.desc())
-                .limit(Limits.PAGE)
+                .limit(Limits.PAGE + 1)
             )
             apps = []
             if actor.is_admin:
@@ -106,17 +118,21 @@ class Fleet:
                     for uid, name in await session.execute(
                         select(Application.uid, Application.name)
                         .where(Application.tenant_id == self.tenant, Application.enabled.is_(True))
-                        .order_by(Application.id)
-                        .limit(Limits.PAGE)
+                        .order_by(Application.id.desc())
+                        .limit(Limits.PAGE + 1)
                     )
                 ]
+            versions = choices.all()
             return Team(
-                bots=bots,
-                applications=apps,
+                bots=bots[: Limits.PAGE],
+                bots_truncated=len(bots) > Limits.PAGE,
+                applications=apps[: Limits.PAGE],
+                applications_truncated=len(apps) > Limits.PAGE,
+                agents_truncated=len(versions) > Limits.PAGE,
                 admin=actor.is_admin,
                 agents=[
                     AgentChoice(uid=uid, name=name, revision=revision)
-                    for uid, name, revision in choices
+                    for uid, name, revision in versions[: Limits.PAGE]
                 ],
             )
 
@@ -125,17 +141,45 @@ class Fleet:
         self.actor.require(Permission.EDIT)
         async with self.db.sessions.begin() as session:
             repo = Repository(session, self.actor)
-            await repo.serialize()
+            partners = [str(item) for item in command.partners]
+            apps = [str(item) for item in command.applications] if command.external else []
+            key = parse_public_uid(uid) if uid else new_id()
+            if not key:
+                raise missing()
+            locked = await repo.roles(set(partners) | ({key} if uid else set()))
+            if uid and key not in locked:
+                raise missing()
             bot = (
-                await repo.bot(uid, write=True)
+                locked[key]
                 if uid
                 else Bot(
-                    tenant_id=self.tenant, owner_id=self.actor.internal_id, uid=new_id(), revision=0
+                    tenant_id=self.tenant, owner_id=self.actor.internal_id, uid=key, revision=0
                 )
             )
+            if key in partners or not set(partners) <= locked.keys():
+                raise DomainError("BOT_PARTNER_INVALID", "协作伙伴已失效，请移除后保存", 422)
+            if command.external or (uid and bot.external):
+                self.actor.require(Permission.APPLICATIONS_MANAGE)
+                found = set()
+                ids = await session.scalars(
+                    select(Application.id).where(
+                        Application.tenant_id == self.tenant, Application.uid.in_(apps)
+                    )
+                )
+                for identifier in sorted(ids):
+                    app = await session.get(
+                        Application, identifier, with_for_update=True, populate_existing=True
+                    )
+                    if app and app.enabled and app.tenant_id == self.tenant:
+                        found.add(app.uid)
+                if found != set(apps):
+                    raise DomainError("BOT_APP_INVALID", "接入应用已失效，请移除后保存", 422)
             check_revision(bot.revision, command.revision)
-            profile = await AgentProfileAccess.require(
-                session, str(command.agent_uid), self.actor, execution=True, lock=True
+            candidate = await AgentProfileAccess.require(
+                session, str(command.agent_uid), self.actor, execution=True
+            )
+            profile = await AgentProfileAccess.require_by_id(
+                session, candidate.id, self.actor, execution=True, lock=True
             )
             published = await session.scalar(
                 select(AgentProfileRevision.published).where(
@@ -145,32 +189,8 @@ class Fleet:
             )
             if not published:
                 raise DomainError("BOT_UNPUBLISHED", "请选择已发布的 Agent 修订", 409)
-            partners = [str(item) for item in command.partners]
-            apps = [str(item) for item in command.applications]
-            if partners:
-                found = await session.scalars(
-                    select(Bot.uid).where(
-                        Bot.tenant_id == self.tenant,
-                        Bot.owner_id == self.actor.internal_id,
-                        Bot.archived.is_(False),
-                        Bot.uid.in_(partners),
-                    )
-                )
-                if bot.uid in partners or set(found) != set(partners):
-                    raise missing()
-            if apps or command.external or (uid and bot.external):
-                self.actor.require(Permission.APPLICATIONS_MANAGE)
-                if command.external and (profile.visibility != "tenant" or not apps):
-                    raise DomainError("BOT_GRANT", "请绑定租户共享 Agent 并选择接入应用", 422)
-                found = await session.scalars(
-                    select(Application.uid).where(
-                        Application.tenant_id == self.tenant,
-                        Application.uid.in_(apps),
-                        Application.enabled.is_(True),
-                    )
-                )
-                if set(found) != set(apps):
-                    raise missing()
+            if command.external and (profile.visibility != "tenant" or not apps):
+                raise DomainError("BOT_GRANT", "请绑定租户共享 Agent 并选择接入应用", 422)
             bot.profile_id = profile.id
             bot.agent_revision = command.agent_revision
             bot.name, bot.description, bot.soul_prompt = (
@@ -204,6 +224,30 @@ class Fleet:
             check_revision(bot.revision, revision)
             if bot.external:
                 self.actor.require(Permission.APPLICATIONS_MANAGE)
+            # 涉及该角色的派发和回报都先锁它。仅收口消息，不反锁对端角色。
+            chats = select(Chat.id).where(Chat.bot_id == bot.id, Chat.tenant_id == repo.tenant)
+            while True:
+                messages = list(
+                    await session.scalars(
+                        select(Message)
+                        .where(
+                            Message.tenant_id == repo.tenant,
+                            Message.pending.is_(True),
+                            or_(
+                                Message.source_chat_id.in_(chats), Message.target_chat_id.in_(chats)
+                            ),
+                        )
+                        .order_by(Message.id)
+                        .limit(Limits.PAGE)
+                        .with_for_update()
+                    )
+                )
+                if not messages:
+                    break
+                for message in messages:
+                    message.pending = False
+                    repo.audit("reply.rejected", message.uid, "BOT_ARCHIVED")
+                await session.flush()
             bot.archived = True
             bot.enabled = False
             bot.revision += 1
@@ -228,6 +272,17 @@ class Fleet:
                 if existing is None:
                     raise missing()
                 row = existing
+            elif (
+                await session.scalar(
+                    select(func.count(Memory.id)).where(
+                        Memory.bot_id == bot.id, Memory.tenant_id == self.tenant
+                    )
+                )
+                or 0
+            ) >= Limits.PAGE:
+                raise DomainError(
+                    "BOT_MEMORY_LIMIT", "每个助手最多保留 100 条记忆，请先遗忘旧记录", 409
+                )
             check_revision(row.revision, command.revision)
             row.topic, row.source, row.active, row.content = (
                 command.topic,
@@ -272,7 +327,7 @@ class Fleet:
                     Chat.application_id.is_(None),
                 )
                 .order_by(case((Chat.scope_key == Limits.HOME, 0), else_=1), Chat.id.desc())
-                .limit(Limits.PAGE)
+                .limit(Limits.PAGE + 1)
             )
             chats = [
                 ChatView(uid=c.uid, home=c.scope_key == Limits.HOME, title=c.title, thread_uid=t)
@@ -282,7 +337,7 @@ class Fleet:
                 select(Memory)
                 .where(Memory.bot_id == bot.id, Memory.tenant_id == self.tenant)
                 .order_by(Memory.id.desc())
-                .limit(Limits.PAGE)
+                .limit(Limits.PAGE + 1)
             )
             remotes = await session.scalars(
                 select(Remote)
@@ -292,8 +347,8 @@ class Fleet:
                     Remote.tenant_id == self.tenant,
                     Remote.enabled.is_(True),
                 )
-                .order_by(Remote.id)
-                .limit(Limits.PAGE)
+                .order_by(Remote.id.desc())
+                .limit(Limits.PAGE + 1)
             )
             tasks = (
                 await session.execute(
@@ -305,27 +360,46 @@ class Fleet:
                         Chat.application_id.is_(None),
                     )
                     .order_by(case((Item.state == State.NEEDS, 0), else_=1), Item.id.desc())
-                    .limit(Limits.PAGE)
+                    .limit(Limits.PAGE + 1)
                 )
             ).all()
             notes: dict[int, list[str]] = defaultdict(list)
+            truncated = len(tasks) > Limits.PAGE
+            tasks = tasks[: Limits.PAGE]
             if tasks:
-                for key, note in await session.execute(
-                    select(ItemEvent.item_id, ItemEvent.note)
+                ranked = (
+                    select(
+                        ItemEvent.item_id,
+                        ItemEvent.note,
+                        func.row_number()
+                        .over(partition_by=ItemEvent.item_id, order_by=ItemEvent.id.desc())
+                        .label("position"),
+                    )
                     .where(
                         ItemEvent.item_id.in_([item.id for item, _ in tasks]),
                         ItemEvent.tenant_id == self.tenant,
                     )
-                    .order_by(ItemEvent.id.desc())
-                    .limit(Limits.PAGE)
+                    .subquery()
+                )
+                for key, note in await session.execute(
+                    select(ranked.c.item_id, ranked.c.note)
+                    .where(ranked.c.position <= Limits.EVENTS + 1)
+                    .order_by(ranked.c.position)
                 ):
                     notes[key].append(note)
+            facts = memories.all()
+            endpoints = remotes.all()
             return Workspace(
-                chats=chats,
+                chats=chats[: Limits.PAGE],
+                chats_truncated=len(chats) > Limits.PAGE,
+                items_truncated=truncated,
+                memories_truncated=len(facts) > Limits.PAGE,
+                remotes_truncated=len(endpoints) > Limits.PAGE,
                 memories=[
-                    MemoryView.model_validate(record, from_attributes=True) for record in memories
+                    MemoryView.model_validate(record, from_attributes=True)
+                    for record in facts[: Limits.PAGE]
                 ],
-                remotes=[Named.model_validate(row) for row in remotes],
+                remotes=[Named.model_validate(row) for row in endpoints[: Limits.PAGE]],
                 items=[
                     ItemView(
                         uid=item.uid,
@@ -337,7 +411,8 @@ class Fleet:
                         context=item.context,
                         question=item.question,
                         choices=item.choices,
-                        events=notes[item.id],
+                        events=notes[item.id][: Limits.EVENTS],
+                        events_truncated=len(notes[item.id]) > Limits.EVENTS,
                     )
                     for item, chat in tasks
                 ],
@@ -349,7 +424,14 @@ class Fleet:
             repo = Repository(session, self.actor)
             chat = await repo.chat(await repo.bot(uid), chat_uid, lock=False)
             rows = await session.execute(
-                select(Run, AgentThread.uid)
+                select(
+                    Run,
+                    AgentThread.uid,
+                    case(
+                        (AgentProfileAccess.visible_condition(self.actor), AgentProfile.uid),
+                        else_=None,
+                    ),
+                )
                 .options(
                     load_only(
                         Run.uid, Run.status, Run.inputs, Run.result, Run.attempt, Run.created_at
@@ -358,43 +440,77 @@ class Fleet:
                 .join(Turn, Turn.run_id == Run.id)
                 .join(AgentRun, AgentRun.run_id == Run.id)
                 .join(AgentThread, AgentThread.id == AgentRun.thread_id)
+                .join(AgentProfile, AgentProfile.id == AgentThread.profile_id)
                 .where(
                     Turn.chat_id == chat.id,
                     Run.tenant_id == self.tenant,
                     Run.actor_id == self.actor.internal_id,
                 )
                 .order_by(Turn.id.desc())
-                .limit(Limits.HISTORY)
+                .limit(Limits.HISTORY + 1)
             )
             turns = [
                 TurnView(
                     uid=row.uid,
                     status=row.status,
-                    content=str(row.inputs["input"]),
-                    output=result_text(row),
+                    content=str(row.inputs["input"]) if agent else "此轮绑定的 Agent 已不可见",
+                    output=result_text(row) if agent else "",
                     thread_uid=thread,
+                    agent_uid=agent or "",
                     attempt=row.attempt,
                     created_at=row.created_at,
                 )
-                for row, thread in rows
+                for row, thread, agent in rows
             ]
             origin, dest = aliased(Chat), aliased(Chat)
             sender, receiver = aliased(Bot), aliased(Bot)
+            # 两条方向索引分别取最近的键，再统一排序和关联，仅多取一条判断截断。
+            directions = []
+            for direction in (Message.source_chat_id, Message.target_chat_id):
+                branch = (
+                    select(Message.id)
+                    .where(direction == chat.id, Message.tenant_id == self.tenant)
+                    .order_by(Message.id.desc())
+                    .limit(Limits.HISTORY + 1)
+                    .subquery()
+                )
+                directions.append(select(branch.c.id))
+            combined = union_all(*directions).subquery()
+            recent = (
+                select(combined.c.id)
+                .order_by(combined.c.id.desc())
+                .limit(Limits.HISTORY + 1)
+                .subquery()
+            )
             messages = await session.execute(
                 select(Message, Chain.uid, sender.name, receiver.name)
+                .join(recent, recent.c.id == Message.id)
                 .join(Chain, Chain.id == Message.chain_id)
                 .join(origin, origin.id == Message.source_chat_id)
                 .join(dest, dest.id == Message.target_chat_id)
                 .join(sender, sender.id == origin.bot_id)
                 .join(receiver, receiver.id == dest.bot_id)
-                .where(
-                    Message.tenant_id == self.tenant, or_(origin.id == chat.id, dest.id == chat.id)
-                )
                 .order_by(Message.id.desc())
-                .limit(Limits.HISTORY)
+                .limit(Limits.HISTORY + 1)
+            )
+            latest = messages.all()
+            thread_uid = (
+                await session.scalar(
+                    select(AgentThread.uid).where(AgentThread.id == chat.thread_id)
+                )
+                if chat.thread_id
+                else None
             )
             return History(
-                turns=turns[::-1],
+                chat=ChatView(
+                    uid=chat.uid,
+                    title=chat.title,
+                    home=chat.scope_key == Limits.HOME,
+                    thread_uid=thread_uid,
+                ),
+                turns=turns[: Limits.HISTORY][::-1],
+                turns_truncated=len(turns) > Limits.HISTORY,
+                messages_truncated=len(latest) > Limits.HISTORY,
                 messages=[
                     MessageView(
                         uid=msg.uid,
@@ -406,7 +522,7 @@ class Fleet:
                         correlation_id=chain,
                         hop_depth=msg.hop_depth,
                     )
-                    for msg, chain, source, target in messages
+                    for msg, chain, source, target in latest[: Limits.HISTORY]
                 ][::-1],
             )
 

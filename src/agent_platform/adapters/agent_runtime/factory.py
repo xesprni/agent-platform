@@ -515,13 +515,24 @@ class AgentFactory:
         if self.persistence.checkpointer is None or self.persistence.store is None:
             raise DomainError("AGENT_PERSISTENCE_CLOSED", "Agent 持久化尚未打开", 503)
         backend = StateBackend()
-        sources = SkillPresentationPlan.create(JSON_OBJECT_LIST_ADAPTER.validate_python(build.claim.bundle.get("skills", []))).sources
+        sources = (
+            SkillPresentationPlan.create(
+                JSON_OBJECT_LIST_ADAPTER.validate_python(build.claim.bundle.get("skills", []))
+            ).sources
+            if build.middleware.allowed_tools
+            else None
+        )
         filesystem = (
             DisabledFilesystem()
-            if isinstance(build.model, CliChat) and not build.middleware.allowed_tools
-            else cast(AgentMiddleware, ManagedFilesystemMiddleware(
-                backend=backend, tools=sorted(RuntimeLimits.file_tools(build.config)),
-                guard=build.middleware.execute_tool_call))
+            if not build.middleware.allowed_tools
+            else cast(
+                AgentMiddleware,
+                ManagedFilesystemMiddleware(
+                    backend=backend,
+                    tools=sorted(RuntimeLimits.file_tools(build.config)),
+                    guard=build.middleware.execute_tool_call,
+                ),
+            )
         )
         return create_deep_agent(model=build.model, tools=build.tools,
             system_prompt=build.config.prompt.system_prompt,

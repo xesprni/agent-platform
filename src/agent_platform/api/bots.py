@@ -4,7 +4,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request
 
-from agent_platform.api.dependencies import ActorDep, DatabaseDep
+from agent_platform.api.dependencies import ActorDep, DatabaseDep, MetricsDep
 from agent_platform.modules.bots.collaboration import Collaboration, Delivery
 from agent_platform.modules.bots.fleet import Fleet
 from agent_platform.modules.bots.items import Tasks
@@ -61,7 +61,9 @@ async def workspace(uid: str, database: DatabaseDep, actor: ActorDep) -> Workspa
 async def preview(uid: str, request: Request, database: DatabaseDep, actor: ActorDep) -> Card:
     """预览卡片不代表已经对外开放。"""
     async with database.sessions() as session:
-        return card(await Repository(session, actor).bot(uid), str(request.base_url))
+        return card(
+            await Repository(session, actor).bot(uid), database.settings.public_base_url or ""
+        )
 
 
 @router.post("/{uid}/memories")
@@ -120,10 +122,15 @@ async def delegate(
 
 @router.post("/{uid}/items/{item}")
 async def change(
-    uid: str, item: str, command: Transition, database: DatabaseDep, actor: ActorDep
+    uid: str,
+    item: str,
+    command: Transition,
+    database: DatabaseDep,
+    actor: ActorDep,
+    metrics: MetricsDep,
 ) -> View:
     """记录进展或回答确认问题。"""
-    return await Tasks(database, actor).transition(uid, item, command)
+    return await Tasks(database, actor, metrics).transition(uid, item, command)
 
 
 @router.post("/{uid}/remotes")

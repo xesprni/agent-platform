@@ -13,6 +13,7 @@ from agent_platform.modules.runs.models import TERMINAL_STATUSES, Run
 from agent_platform.modules.runs.schemas import RunClaim
 from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError
+from agent_platform.shared.observability.contracts import MetricsRecorder
 from agent_platform.shared.schemas import JsonObject
 
 from .models import Bot, Chat, Item, ItemEvent
@@ -21,6 +22,8 @@ from .repository import (
     check_enabled,
     check_revision,
     current_item,
+    lock_claim,
+    lock_engine,
     missing,
     require_independent,
 )
@@ -115,7 +118,8 @@ async def create_chat(
 class Tasks:
     """同一用户的个人对话和决策入口。"""
 
-    def __init__(self, db: Database, actor: Actor):
+    def __init__(self, db: Database, actor: Actor, metrics: MetricsRecorder | None = None):
+        self.metrics = metrics
         self.db = db
         self.actor = actor
 
@@ -146,24 +150,37 @@ class Tasks:
 
     async def transition(self, uid: str, item_uid: str, command: Transition) -> View:
         """恢复固定 SDK 批次或为人工任务生成唯一后续运行；取消同时停止底层运行。"""
+        if command.state == State.CANCELED:
+            from .cancellation import Cancellation
+
+            await Cancellation(
+                self.db, self.actor, RunService(self.db, self.db.settings, metrics=self.metrics)
+            ).item(uid, item_uid, command)
+            return View(uid=item_uid)
         wake = None
         async with self.db.sessions.begin() as session:
             repo = Repository(session, self.actor)
             bot = await repo.bot(uid, write=True)
-            item = await session.scalar(
-                select(Item)
-                .where(
+            chat_id = await session.scalar(
+                select(Item.chat_id).where(
                     Item.bot_id == bot.id,
                     Item.uid == parse_public_uid(item_uid),
                     Item.tenant_id == repo.tenant,
                 )
-                .with_for_update()
             )
-            if not item:
+            if chat_id is None:
                 raise missing()
-            chat = await session.get(Chat, item.chat_id, with_for_update=True)
+            chat = await session.get(Chat, chat_id, with_for_update=True)
             if not chat or chat.application_id is not None or chat.bot_id != bot.id:
                 raise missing()
+            item = await current_item(session, chat)
+            if (
+                not item
+                or item.uid != parse_public_uid(item_uid)
+                or item.run_id != chat.last_run_id
+            ):
+                raise DomainError("BOT_CONFLICT", "任务或关联运行已变化", 409)
+            await lock_engine(session, chat, {bot.profile_id})
             if command.state in (State.NEEDS, State.DONE):
                 # 人工操作不能取代运行中 SDK 的中断，也不能绕过子会话的回报。
                 await require_independent(session, chat)
@@ -188,11 +205,7 @@ class Tasks:
                 if chat.last_run_id
                 else None
             )
-            if command.state == State.CANCELED and run_uid:
-                await RunService(self.db, self.db.settings).cancel(
-                    run_uid, self.actor, transaction=session
-                )
-            elif before == State.NEEDS and command.state == State.ACTIVE:
+            if before == State.NEEDS and command.state == State.ACTIVE:
                 check_enabled(bot)
                 if attempt is not None:
                     if not run_uid:
@@ -233,6 +246,7 @@ async def pause_question(db: Database, claim: RunClaim, payload: JsonObject) -> 
     async with db.sessions.begin() as session:
         from agent_platform.modules.agents.profile_access import AgentProfileAccess
 
+        await lock_claim(session, claim)
         actor = await AgentProfileAccess.require_run(session, claim, database=db)
         repo = Repository(session, actor)
         bot = await repo.bot(fixed.bot, write=True)
@@ -246,11 +260,14 @@ async def pause_question(db: Database, claim: RunClaim, payload: JsonObject) -> 
                 bot_id=bot.id,
                 chat_id=chat.id,
                 title=prompt.question,
+                run_id=claim.internal_id,
                 done_means="根据确认结果继续",
                 state=State.ACTIVE,
             )
             session.add(item)
             await session.flush()
+        if item.run_id != claim.internal_id:
+            raise missing()
         Progress.apply(
             repo,
             item,
@@ -259,3 +276,61 @@ async def pause_question(db: Database, claim: RunClaim, payload: JsonObject) -> 
         )
         await RunService(db, db.settings).pause(claim, payload, transaction=session)
     return True
+
+
+async def settle_home(db: Database, run_id: int, tenant: str) -> None:
+    """只收口当前主页运行绑定的事项。若还有委派则由最后一次回报续接并收口。"""
+    from agent_platform.modules.identity.models import Identity
+    from agent_platform.modules.runs.models import RunStatus
+
+    from .models import Message, Turn
+    from .repository import audit_actor
+
+    async with db.sessions.begin() as session:
+        route = (
+            await session.execute(
+                select(Chat.id, Chat.bot_id)
+                .join(Turn, Turn.chat_id == Chat.id)
+                .where(
+                    Turn.run_id == run_id,
+                    Chat.tenant_id == tenant,
+                    Chat.scope_key == Limits.HOME,
+                    Chat.application_id.is_(None),
+                )
+            )
+        ).one_or_none()
+        if not route:
+            return
+        bot = await session.get(Bot, route[1], with_for_update=True)
+        chat = await session.get(Chat, route[0], with_for_update=True)
+        if not bot or not chat or chat.last_run_id != run_id:
+            return
+        task = await current_item(session, chat)
+        if not task or task.run_id != run_id or task.state not in (State.ACTIVE, State.WAIT):
+            return
+        if await session.scalar(
+            select(Message.id)
+            .where(Message.source_chat_id == chat.id, Message.pending.is_(True))
+            .limit(1)
+        ):
+            return
+        status = await session.scalar(
+            select(Run.status).where(Run.id == run_id, Run.actor_id == bot.owner_id)
+        )
+        owner = await session.get(Identity, bot.owner_id)
+        if status not in TERMINAL_STATUSES or not owner:
+            return
+        repo = Repository(session, audit_actor(owner))
+        if task.state == State.WAIT and status == RunStatus.SUCCEEDED:
+            Progress.apply(
+                repo, task, Transition(revision=task.revision, state=State.ACTIVE, note="收到结果")
+            )
+        Progress.apply(
+            repo,
+            task,
+            Transition(
+                revision=task.revision,
+                state=State.DONE if status == RunStatus.SUCCEEDED else State.CANCELED,
+                note="主页运行结束",
+            ),
+        )

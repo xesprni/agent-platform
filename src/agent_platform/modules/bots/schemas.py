@@ -27,12 +27,19 @@ class Limits:
     DELEGATE: Final = "bot_delegate"
     REMOTE: Final = "bot_remote"
     SNAPSHOT: Final = "bot_context"
+    EVENTS: Final = 20
+    RETRIES: Final = 4
+    BACKOFF_SECONDS: Final = 5
+    PAGES: Final = 3
     SECRET: Final = re.compile(
-        r"(?:api[ _-]?key|token|password|passwd|secret|credential|密钥|口令|密码|令牌)\s*[\"']?\s*(?:[=:：]|是|为|\s+)\s*\S+"
-        r"|bearer\s+\S+|(?:sk[-_]|bza_|gh[pousr]_|github_pat_|xox[baprs]-|AKIA|AIza|bzk_)[\w.-]{6,}"
-        r"|-----BEGIN .*PRIVATE KEY|eyJ[\w-]+\.[\w-]+\.[\w-]+|://[^\s/]+:[^\s/]+@|[A-Za-z0-9_+/=-]{32,}",
+        r"(?:api[ _-]?key|token|password|passwd|secret|credential|pwd|密钥|秘钥|口令|密码|令牌)"
+        r"""["']?(?: ?[=:：是为] ?| )\S+"""
+        r"|(?:bearer|basic) \S+|(?:sk[-_]|bza_|gh[pousr]_|github_pat_|xox[baprs]-|AKIA|AIza|bzk_)[\w.-]{6,}"
+        r"|-----BEGIN (?:[A-Z0-9-]+ ){0,4}PRIVATE KEY|eyJ[\w-]+\.[\w-]+\.[\w-]+|://[^\s/:@]+:[^\s/@]+@",
         re.I,
     )
+    OPAQUE: Final = re.compile(r"[A-Za-z0-9_+/=-]{32,}")
+    IDENTIFIER: Final = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
 
 
 class State(StrEnum):
@@ -82,13 +89,29 @@ def contains_secret(value: str) -> bool:
     clean = "".join(
         ch for ch in unicodedata.normalize("NFKC", value) if unicodedata.category(ch) != "Cf"
     )
-    return bool(Limits.SECRET.search(clean))
+    clean = re.sub(r"\s+", " ", clean.strip())
+    if Limits.SECRET.search(clean):
+        return True
+    # 仅对非 URL 片段执行兜底长串检查，显式凭据模式始终检查完整内容。
+    for word in clean.split():
+        if word.lower().startswith(("https://", "http://")):
+            continue
+        if any(not Limits.IDENTIFIER.fullmatch(m.group()) for m in Limits.OPAQUE.finditer(word)):
+            return True
+    return False
+
+
+def memory_record(topic: str, content: str) -> str:
+    """写入和注入共用字节口径。转义尖括号，正文不能伪造记忆起止标记。"""
+    from agent_platform.shared.json import canonical_json
+
+    return canonical_json([topic, content]).replace("<", r"\u003c").replace(">", r"\u003e")
 
 
 class MemoryInput(StrictModel):
     """对所有可写字段执行相同秘密检测，正文不进入拒绝日志。"""
 
-    topic: str = Field(min_length=1, max_length=60)
+    topic: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=60)]
     content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
     source: Title = "手动记录"
     active: bool = True
@@ -97,6 +120,8 @@ class MemoryInput(StrictModel):
     @model_validator(mode="after")
     def no_secrets(self) -> Self:
         """拒绝常见凭据及高风险长串，包含全角和零宽变体。"""
+        if len(memory_record(self.topic, self.content).encode()) > Limits.MEMORY_BYTES:
+            raise ValueError("单条记忆超过注入字节上限")
         for value in (self.content, self.topic, self.source):
             if contains_secret(value):
                 raise ValueError("记忆不能包含疑似凭据")
@@ -160,6 +185,7 @@ class ProfileView(BotInput):
 
     uid: str
     needs: int
+    restricted: bool = False
 
 
 class AgentChoice(View):
@@ -182,6 +208,9 @@ class Team(BaseModel):
     agents: list[AgentChoice]
     applications: list[Named]
     admin: bool
+    bots_truncated: bool = False
+    agents_truncated: bool = False
+    applications_truncated: bool = False
 
 
 class MemoryView(MemoryInput):
@@ -211,6 +240,7 @@ class ItemView(View):
     question: str
     choices: list[str]
     events: list[str]
+    events_truncated: bool = False
 
 
 class Workspace(BaseModel):
@@ -220,11 +250,16 @@ class Workspace(BaseModel):
     items: list[ItemView]
     memories: list[MemoryView]
     remotes: list[Named]
+    chats_truncated: bool = False
+    items_truncated: bool = False
+    memories_truncated: bool = False
+    remotes_truncated: bool = False
 
 
 class TurnView(View):
     """运行真实状态与消息。"""
 
+    agent_uid: str
     status: str
     content: str
     output: str
@@ -250,3 +285,6 @@ class History(BaseModel):
 
     turns: list[TurnView]
     messages: list[MessageView]
+    messages_truncated: bool = False
+    turns_truncated: bool = False
+    chat: ChatView

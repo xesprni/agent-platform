@@ -250,7 +250,15 @@ class AgentProfileService:
                 "schema_version": row.schema_version, "config": row.config,
                 "dependency_bindings": row.dependency_bindings, "dependency_notice": cls._dependency_notice(row)}
 
-    async def snapshot(self, profile: AgentProfile, revision_number: int, actor: Actor, debug: bool = False) -> JsonObject:
+    async def snapshot(
+        self,
+        profile: AgentProfile,
+        revision_number: int,
+        actor: Actor,
+        debug: bool = False,
+        *,
+        external_bot: bool = False,
+    ) -> JsonObject:
         """解析完整固定快照；调用方事务按Profile→资产→策略序持锁至接受/发布提交。
 
         不解密秘密、不调用外部服务。删除只变更入口元数据，接受不能在依赖删除
@@ -271,6 +279,14 @@ class AgentProfileService:
             raise DomainError("AGENT_DEPENDENCIES_UNPINNED", "此修订尚未固定依赖，请保存新修订并发布后再使用。", 409)
         bindings = AgentDependencyBindings.model_validate(revision.dependency_bindings) if revision.dependency_bindings else None
         config = AgentConfigLoader.load(revision.config, revision.schema_version).config
+        if external_bot:
+            # 在解析内部资产之前收窄，避免技能、MCP 及策略标识进入应用任务快照。
+            config.basic.default_policy_id = None
+            config.skills = []
+            config.tools = type(config.tools)()
+            config.permissions = type(config.permissions)()
+            config.execution.interrupt_tools = []
+            config.memory.cross_thread = False
         self._validate_tools(config)
         if not config.model.connection_id or not config.model.model_id:
             raise DomainError("AGENT_CONFIG_INCOMPLETE", "请先配置模型连接与模型标识")
@@ -364,9 +380,20 @@ class AgentProfileService:
             if not set(mcp_binding.allowed_tools).issubset(allowed):
                 raise DomainError("MCP_TOOL_DENIED", "Agent MCP子集超出固定连接白名单", 403)
             mcps.append({"id": asset.uid, "revision": asset_revision.revision, **asset_revision.config})
-        snapshot = JSON_OBJECT_ADAPTER.validate_python({"profile_id": profile.uid, "profile_revision": revision_number, "config": revision.config,
-                "model": {"id": model.uid, "revision": model_revision.revision, **model_config}, "skills": skills, "mcps": mcps,
-                "runtime_versions": {name: version(name) for name in ("deepagents", "langgraph", "langgraph-checkpoint-mysql")}})
+        snapshot = JSON_OBJECT_ADAPTER.validate_python(
+            {
+                "profile_id": profile.uid,
+                "profile_revision": revision_number,
+                "config": config.model_dump(mode="json") if external_bot else revision.config,
+                "model": {"id": model.uid, "revision": model_revision.revision, **model_config},
+                "skills": skills,
+                "mcps": mcps,
+                "runtime_versions": {
+                    name: version(name)
+                    for name in ("deepagents", "langgraph", "langgraph-checkpoint-mysql")
+                },
+            }
+        )
         check_size(snapshot, self.settings.payload_max_bytes)
         return snapshot
 

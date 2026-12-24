@@ -129,7 +129,14 @@ class ConversationService:
         """公开运行身份只用于定位父 Run，扩展仍共享数字主键。"""
         return await session.scalar(select(AgentRun).join(Run, Run.id == AgentRun.run_id).where(Run.uid == parse_public_uid(run_uid)))
 
-    async def create(self, command: CreateThreadCommand, actor: Actor, *, transaction: AsyncSession | None = None) -> JsonObject:
+    async def create(
+        self,
+        command: CreateThreadCommand,
+        actor: Actor,
+        *,
+        transaction: AsyncSession | None = None,
+        external_bot: bool = False,
+    ) -> JsonObject:
         """传入事务由调用方提交。创建服务端身份；Profile 锁串行同作用域创建，重试不追踪新发布指针。
 
         可选键只保存摘要，与原请求摘要及会话同事务提交。返回旧会话前仍检查
@@ -169,7 +176,12 @@ class ConversationService:
                 raise DomainError("POLICY_CONTEXT_MISMATCH", "策略上下文与 policy_id 不一致", 409)
             if context is None and command.policy_id:
                 context = AgentPolicyContext(policy_id=command.policy_id)
-            if context is None and config.basic and config.basic.default_policy_id:
+            if (
+                not external_bot
+                and context is None
+                and config.basic
+                and config.basic.default_policy_id
+            ):
                 context = AgentPolicyContext(policy_id=config.basic.default_policy_id)
             await self.validate_policy_context(session, context, config, actor)
             row = AgentThread(uid=new_id(), tenant_id=actor.tenant_id, actor_id=actor.internal_id,
@@ -275,12 +287,19 @@ class ConversationService:
             revision_number = self._message_revision(thread, command, actor)
             if not revision_number:
                 raise DomainError("THREAD_PROFILE_REQUIRED", "会话尚未绑定配置，请显式采用已发布版本或选择草稿调试修订", 409)
-            snapshot = await profiles.snapshot(profile, revision_number, actor, debug=bool(command.debug_revision))
+            external_bot = bool(bot_context and bot_context.get("external") is True)
+            snapshot = await profiles.snapshot(
+                profile,
+                revision_number,
+                actor,
+                debug=bool(command.debug_revision),
+                external_bot=external_bot,
+            )
             config = AgentConfigLoader.load(snapshot["config"]).config
             thread.profile_revision = revision_number
             stored_context = AgentPolicyContext.model_validate(thread.policy_context) if thread.policy_context else (
                 AgentPolicyContext(policy_id=await session.scalar(select(Policy.uid).where(Policy.id == thread.policy_id))) if thread.policy_id else None)
-            context = command.policy_context or stored_context
+            context = None if external_bot else command.policy_context or stored_context
             if command.policy_context and (stored_context is None or
                     (command.policy_context.policy_id, command.policy_context.change_id) != (stored_context.policy_id, stored_context.change_id)):
                 raise DomainError("POLICY_CONTEXT_MISMATCH", "切换策略或候选需要新建会话", 409)
@@ -390,6 +409,9 @@ class ConversationService:
         actor.require(Permission.EXECUTE)
         async with self.database.sessions.begin() as session:
             thread = await self.thread(session, thread_id, actor, lock=True)
+            from agent_platform.modules.bots.access import require_unmanaged_thread
+
+            await require_unmanaged_thread(session, thread.id)
             await self._release_terminal_locked(session, thread)
             if thread.active_run_id:
                 raise DomainError("THREAD_BUSY", "请先结束当前运行并确认停写，再采用新配置", 409)
@@ -478,6 +500,11 @@ class ConversationService:
 
     async def cancel(self, run_id: str, actor: Actor) -> JsonObject:
         """先撤销令牌，已执行的 thread 需等本地执行器确认退出。"""
+        from agent_platform.modules.bots.cancellation import Cancellation
+
+        managed = await Cancellation(self.database, actor, self.runs).run(run_id)
+        if managed is not None:
+            return managed
         await self.get_run(run_id, actor)
         await self.runs.cancel(run_id, actor)
         async with self.database.sessions.begin() as session:

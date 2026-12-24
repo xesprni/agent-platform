@@ -1,15 +1,17 @@
-"""工作台按租户和拥有者双重定位。跨角色写先锁身份行，随后锁角色、会话与链。"""
+"""工作台按租户和拥有者双重定位。写入按角色主键升序加锁，身份只由引用守卫取共享锁。"""
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.modules.agents.models import AgentProfile, AgentThread
 from agent_platform.modules.audit.service import AuditEvent, record_audit
 from agent_platform.modules.identity.models import Identity
 from agent_platform.modules.identity.schemas import Actor, Permission
+from agent_platform.modules.runs.schemas import RunClaim
 from agent_platform.shared.contracts import DomainError
 
-from .models import Bot, Chat, Item, Message
+from .models import Bot, Chat, Item, Message, Turn
 from .schemas import Limits, State
 
 
@@ -38,35 +40,33 @@ class Repository:
         self.actor = actor
         self.tenant = actor.tenant_id
 
-    async def serialize(self) -> None:
-        """串行同一拥有者的跨角色写，避免双向派发发生锁序反转。"""
-        self.actor.require(Permission.EXECUTE)
-        current = await self.session.scalar(
-            select(Identity)
-            .where(
-                Identity.id == self.actor.internal_id,
-                Identity.tenant_id == self.tenant,
-                Identity.uid == self.actor.id,
-                Identity.enabled.is_(True),
+    async def roles(self, uids: set[str]) -> dict[str, Bot]:
+        """先无锁定位，主键升序逐行锁定并刷新，不能依赖优化器按 ORDER BY 取锁。"""
+        self.actor.require(Permission.READ)
+        self.actor.require(Permission.EDIT)
+        ids = await self.session.scalars(
+            select(Bot.id).where(
+                Bot.uid.in_([parse_public_uid(u) for u in uids]),
+                Bot.owner_id == self.actor.internal_id,
+                Bot.tenant_id == self.tenant,
             )
-            .with_for_update()
         )
-        if not current or current.kind != "human":
-            raise missing()
+        return await lock_roles(self.session, self.tenant, set(ids), self.actor.internal_id)
 
     async def bot(self, uid: str, *, write: bool = False) -> Bot:
         """仅允许查看和维护自己创建的角色。"""
         self.actor.require(Permission.READ)
-        query = select(Bot).where(
-            Bot.uid == parse_public_uid(uid),
-            Bot.owner_id == self.actor.internal_id,
-            Bot.tenant_id == self.tenant,
-            Bot.archived.is_(False),
-        )
         if write:
-            self.actor.require(Permission.EDIT)
-            query = query.with_for_update()
-        row = await self.session.scalar(query)
+            row = (await self.roles({uid})).get(parse_public_uid(uid) or "")
+        else:
+            row = await self.session.scalar(
+                select(Bot).where(
+                    Bot.uid == parse_public_uid(uid),
+                    Bot.owner_id == self.actor.internal_id,
+                    Bot.tenant_id == self.tenant,
+                    Bot.archived.is_(False),
+                )
+            )
         if row is None:
             raise missing()
         return row
@@ -86,12 +86,19 @@ class Repository:
             raise missing()
         return row
 
-    def audit(self, action: str, uid: str, detail: str = "") -> None:
+    def audit(
+        self, action: str, uid: str, detail: str = "", *, application_id: str | None = None
+    ) -> None:
         """身份和资源来自已验证上下文，不写入秘密及记忆原文。"""
         record_audit(
             self.session,
             self.actor,
-            AuditEvent(action=f"bot.{action}", resource_id=uid, payload={"detail": detail}),
+            AuditEvent(
+                action=f"bot.{action}",
+                resource_id=uid,
+                application_id=application_id,
+                payload={"detail": detail},
+            ),
         )
 
 
@@ -117,3 +124,70 @@ async def require_independent(session: AsyncSession, chat: Chat) -> None:
         .limit(1)
     ):
         raise DomainError("BOT_PENDING", "此会话正在执行委派，请等待回报", 409)
+
+
+async def lock_roles(
+    session: AsyncSession, tenant: str, identifiers: set[int], owner: int | None = None
+) -> dict[str, Bot]:
+    """只锁本次动作涉及的角色，单角色和跨角色使用同一主键路径。"""
+    rows = {}
+    for identifier in sorted(identifiers):
+        role = await session.get(Bot, identifier, with_for_update=True, populate_existing=True)
+        if (
+            role
+            and role.tenant_id == tenant
+            and not role.archived
+            and (owner is None or role.owner_id == owner)
+        ):
+            rows[role.uid] = role
+    return rows
+
+
+async def lock_engine(session: AsyncSession, chat: Chat, profiles: set[int]) -> None:
+    """在角色、会话和任务之后锁现有线程及引擎。新建线程在提交前不可见。"""
+    if chat.thread_id:
+        thread = await session.get(
+            AgentThread, chat.thread_id, with_for_update=True, populate_existing=True
+        )
+        if not thread or thread.tenant_id != chat.tenant_id:
+            raise missing()
+        profiles = profiles | {thread.profile_id}
+    for identifier in sorted(profiles):
+        await session.get(AgentProfile, identifier, with_for_update=True, populate_existing=True)
+
+
+async def lock_claim(session: AsyncSession, claim: RunClaim, partner: str | None = None) -> None:
+    """令牌校验之前固定角色锁序。路径和线程都从已接受的 Turn 获取，锁后由授权层复核。"""
+    if Limits.SNAPSHOT not in getattr(claim, "bundle", {}):
+        return
+    tenant = claim.context.tenant_id
+    turn = await session.scalar(
+        select(Turn).where(Turn.run_id == claim.internal_id, Turn.tenant_id == tenant)
+    )
+    if not turn or not turn.path:
+        raise missing()
+    names = set(turn.path[-2:])
+    if partner:
+        names.add(partner)
+    ids = set(
+        await session.scalars(select(Bot.id).where(Bot.uid.in_(names), Bot.tenant_id == tenant))
+    )
+    bots = await lock_roles(session, tenant, ids)
+    if names != set(bots) or len({role.owner_id for role in bots.values()}) != 1:
+        raise missing()
+    chat = await session.get(Chat, turn.chat_id, with_for_update=True, populate_existing=True)
+    if not chat or chat.bot_id != bots[turn.path[-1]].id or chat.last_run_id != turn.run_id:
+        raise missing()
+    await current_item(session, chat)
+    await lock_engine(session, chat, {row.profile_id for row in bots.values()})
+
+
+def audit_actor(identity: Identity) -> Actor:
+    """仅供归因，失权身份也保留拒绝审计，绝不用于执行。"""
+    return Actor(
+        id=identity.uid,
+        internal_id=identity.id,
+        tenant_id=identity.tenant_id,
+        username=identity.username,
+        permissions=frozenset(),
+    )

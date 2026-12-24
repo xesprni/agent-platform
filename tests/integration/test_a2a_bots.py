@@ -4,6 +4,7 @@ import asyncio
 import json
 import os
 from datetime import timedelta
+from time import perf_counter
 from unittest.mock import AsyncMock
 from uuid import UUID
 
@@ -26,16 +27,28 @@ from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database, database_now, new_id
 from agent_platform.bootstrap.runtime import Runtime
 from agent_platform.modules.agents.assets import AgentAssetService
+from agent_platform.modules.agents.conversations import ConversationService
+from agent_platform.modules.agents.models import AgentProfile, AgentThread
 from agent_platform.modules.agents.profiles import AgentProfileService
+from agent_platform.modules.agents.purge import (
+    AgentThreadPurgeService,
+    PurgeState,
+    PurgeThreadCommand,
+)
 from agent_platform.modules.agents.schemas import (
+    AdoptProfileRevisionCommand,
     AgentConfig,
     CreateAgentCommand,
+    CreateSkillCommand,
     ModelCapabilities,
     ModelConnectionCommand,
     ModelCredential,
     RequestModelSelection,
+    SkillBinding,
     UpdateAgentCommand,
 )
+from agent_platform.modules.agents.steering import AgentSteeringService
+from agent_platform.modules.agents.steering_contracts import SteerAgentCommand
 from agent_platform.modules.agents.worker import AgentWorker
 from agent_platform.modules.applications.constants import ApplicationLimits
 from agent_platform.modules.applications.models import Application, ApplicationRateBucket
@@ -44,7 +57,11 @@ from agent_platform.modules.bots import remote
 from agent_platform.modules.bots.collaboration import Collaboration, Delivery
 from agent_platform.modules.bots.fleet import Fleet
 from agent_platform.modules.bots.items import Tasks
-from agent_platform.modules.bots.models import Chain, Remote, Turn
+from agent_platform.modules.bots.models import (
+    Chain,
+    Remote,
+    Turn,
+)
 from agent_platform.modules.bots.schemas import (
     BotInput,
     ChatInput,
@@ -57,6 +74,7 @@ from agent_platform.modules.bots.schemas import (
 )
 from agent_platform.modules.identity.access_bootstrap import AccessBootstrapService
 from agent_platform.modules.identity.models import Identity
+from agent_platform.modules.policies.models import Policy
 from agent_platform.modules.runs.models import Run, RunStatus
 from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError
@@ -98,7 +116,7 @@ class BotModel(ScriptedModel):
         )
 
 
-async def seed(database, settings, actor):
+async def seed(database, settings, actor, *, internal=False):
     """生成两个可切换的已发布修订。"""
     async with database.sessions() as session:
         model = await AgentAssetService(session, settings).create_model(
@@ -116,6 +134,19 @@ async def seed(database, settings, actor):
         config = AgentConfig(
             model=RequestModelSelection(connection_id=str(model["id"]), model_id="fake")
         )
+        if internal:
+            policy = Policy(
+                uid=new_id(), tenant_id=actor.tenant_id, name="内部策略", scenario=new_id()
+            )
+            session.add(policy)
+            await session.flush()
+            config.basic.default_policy_id = policy.uid
+            config.permissions.policy_ids = [policy.uid]
+            skill = await AgentAssetService(session, settings).create_skill(
+                CreateSkillCommand(name="仅内部", content="内部专用技能标记"), actor
+            )
+            config.skills = [SkillBinding(skill_id=skill["id"], revision=1)]
+            config.tools.builtin = ["rules.list"]
         profiles = AgentProfileService(session, settings)
         profile = await profiles.create(CreateAgentCommand(name="业务助手", config=config), actor)
         await profiles.publish(profile["id"], 1, actor)
@@ -130,7 +161,9 @@ async def seed(database, settings, actor):
 async def env():
     if os.environ.get("BOT_ISOLATED_QA") != "1":
         pytest.skip("请显式指定隔离数据库并设置 BOT_ISOLATED_QA=1")
-    settings = Settings(bootstrap_tenant_id="bot-" + new_id())
+    settings = Settings(
+        bootstrap_tenant_id="bot-" + new_id(), public_base_url="https://public.example"
+    )
     database = Database(settings)
     actor = await persisted_actor(
         database,
@@ -151,6 +184,7 @@ async def env():
     ).open()
     app = create_app(settings)
     app.state.database = database
+    app.state.runtime = runtime
     worker = AgentWorker(database, settings, runtime, persistence, model_override=model)
     async with AsyncClient(transport=ASGITransport(app), base_url="https://example.test") as client:
         try:
@@ -290,6 +324,8 @@ async def test_public(env):
         )
         return app, {"Authorization": "Bearer " + issued.json()["client_secret"]}
 
+    private = await seed(db, db.settings, actor, internal=True)
+    command = command.model_copy(update={"agent_uid": UUID(private)})
     app, access = await register()
     second, foreign = await register()
     uid = (
@@ -298,9 +334,27 @@ async def test_public(env):
         )
     ).uid
     path = f"/rpc-api/platform/a2a/bots/{uid}"
-    assert (await client.get(path + "/agent.json")).status_code == 401
+    unauthenticated = await client.get(path + "/agent.json")
+    assert unauthenticated.status_code == 401
+    assert "Bearer" in unauthenticated.headers["www-authenticate"]
+    assert unauthenticated.headers["cache-control"] == "no-store"
     assert (await client.get(path + "/agent.json", headers=auth)).status_code == 401
-    card = await client.get(path + "/agent.json", headers=access)
+    card = await client.get(
+        path + "/agent.json", headers={**access, "Host": "host-injection.example"}
+    )
+    assert card.json().get("url") == "https://public.example" + path, card.status_code
+    assert card.headers["cache-control"] == "no-store"
+    for bad in (True, 1.2, 2**53, "x" * 129):
+        res = await client.post(
+            path,
+            headers=access,
+            json={"jsonrpc": "2.0", "id": bad, "method": "tasks/get", "params": {"id": "x"}},
+        )
+        assert res.json()["error"]["code"] == -32600
+    res = await client.post(
+        path, headers={**access, "Content-Type": "application/json"}, content='{"id":NaN}'
+    )
+    assert res.json()["error"]["code"] == -32700
     assert card.status_code == 200 and card.json()["url"].endswith(path)
     params = {
         "id": "task1",
@@ -315,6 +369,7 @@ async def test_public(env):
             json={"jsonrpc": "2.0", "id": 1, "method": "tasks/" + method, "params": body},
         )
         assert response.status_code == 200, response.text
+        assert response.headers["cache-control"] == "no-store"
         return response.json()
 
     first, repeated = await asyncio.gather(rpc("send", params), rpc("send", params))
@@ -329,13 +384,67 @@ async def test_public(env):
                 .where(Run.tenant_id == actor.tenant_id)
             )
         ).one()
+    assert (
+        run.bundle["skills"] == run.bundle["mcps"] == run.bundle["config"]["tools"]["builtin"] == []
+    )
+    assert not run.inputs["policy_id"] and "policy_context" not in run.inputs
+    assert not run.bundle["config"]["basic"]["default_policy_id"]
     await worker.execute(run.uid)
+    assert "内部专用技能标记" not in model.seen
     done = await rpc("get", {"id": "task1"})
     assert done["result"]["status"]["state"] == "completed", done
     assert "业务测试" in done["result"]["artifacts"][0]["parts"][0]["text"]
     rest = await client.post(path + "/tasks", headers=access, json={**params, "id": "task2"})
-    assert rest.status_code == 200
+    assert rest.status_code == 200 and rest.headers["cache-control"] == "no-store"
+    denied = await client.get(path + "/tasks/task1", headers=foreign)
+    assert (
+        denied.status_code == 404
+        and denied.headers["cache-control"] == "no-store"
+        and "BOT_" not in denied.text
+    )
+    started = perf_counter()
+    async with asyncio.timeout(90):
+        for revision in range(1, 5):
+            # 真实应用桶每分钟 120 次，按三次请求的补充时间分轮，轮内仍同时起跑。
+            await asyncio.sleep(
+                3 * ApplicationLimits.RATE_PERIOD_SECONDS / ApplicationLimits.DEFAULT_REQUESTS
+            )
+            updated = command.model_copy(
+                update={"external": True, "applications": [app, second], "revision": revision}
+            )
+            outcomes = await asyncio.gather(
+                Fleet(db, actor).save(updated, uid),
+                *(client.get(path + "/tasks/task1", headers=access) for _ in range(3)),
+            )
+            assert all(
+                response.status_code == 200 and response.json()["status"]["state"] == "completed"
+                for response in outcomes[1:]
+            )
+    print(f"GET+save n=4 rounds=4 deadline=90 elapsed={perf_counter() - started:.3f}")
     assert (await rpc("cancel", {"id": "task2"}))["result"]["status"]["state"] == "canceled"
+    repeated_cancel = await client.post(path + "/tasks/task2/cancel", headers=access)
+    assert (
+        repeated_cancel.status_code == 200
+        and repeated_cancel.json()["status"]["state"] == "canceled"
+    )
+    assert repeated_cancel.headers["cache-control"] == "no-store"
+    async with db.sessions.begin() as session:
+        audit = list(
+            await session.scalars(
+                select(AuditRecord.application_id).where(
+                    AuditRecord.tenant_id == actor.tenant_id,
+                    AuditRecord.action.in_(["bot.external.accept", "bot.external.cancel"]),
+                )
+            )
+        )
+        assert len(audit) == 4 and set(audit) == {app}
+        profile = await session.scalar(select(AgentProfile).where(AgentProfile.uid == private))
+        profile.enabled = False
+    disabled = await client.get(path + "/agent.json", headers=foreign)
+    assert disabled.status_code == 403 and "AGENT_DISABLED" not in disabled.text
+    async with db.sessions.begin() as session:
+        profile = await session.scalar(select(AgentProfile).where(AgentProfile.uid == private))
+        profile.enabled = True
     async with db.sessions() as session:
         assert (
             await session.scalar(
@@ -367,7 +476,9 @@ async def test_public(env):
         )
     )
     assert sorted(response.status_code for response in responses) == [200, 429]
-    await Fleet(db, actor).save(command.model_copy(update={"revision": 1}), uid)
+    await Fleet(db, actor).save(
+        command.model_copy(update={"revision": 5, "applications": [app]}), uid
+    )
     await worker.execute(revoked)
     assert (await client.get(path + "/agent.json", headers=access)).status_code == 404
     async with db.sessions.begin() as session:
@@ -380,7 +491,12 @@ async def test_public(env):
         )
         bucket.tokens = 0
         bucket.updated_at = await database_now(session) + timedelta(minutes=1)
-    assert (await client.get(path + "/agent.json", headers=access)).status_code == 429
+    limited = await client.get(path + "/agent.json", headers=access)
+    assert (
+        limited.status_code == 429
+        and limited.headers["retry-after"]
+        and limited.headers["cache-control"] == "no-store"
+    )
 
 
 async def test_home_can_repeat_and_revoke(env):
@@ -516,3 +632,478 @@ async def test_remote_transport_and_receipt(env, monkeypatch):
     with pytest.raises(DomainError):
         await gateway.invoke(claim, message, new_id())
     assert sent == ["GET", "POST"]
+    async with db.sessions() as session:
+        assert await session.scalar(
+            select(AuditRecord.id).where(
+                AuditRecord.tenant_id == actor.tenant_id,
+                AuditRecord.action == "bot.remote.accepted",
+            )
+        )
+
+
+async def test_managed_thread_cancel_and_recovery(env):
+    db, actor, client, auth, worker, model, command = env
+    fleet, tasks = Fleet(db, actor), Tasks(db, actor)
+    owner = await persisted_actor(
+        db, ActorFixtureOptions(tenant_id=actor.tenant_id, username="publisher", is_admin=True)
+    )
+    shared = await seed(db, db.settings, owner)
+    uid = (await fleet.save(command.model_copy(update={"agent_uid": UUID(shared)}))).uid
+    service = ConversationService(db, db.settings)
+    first = await tasks.send(uid, "home", Send(content="请确认", request_id=UUID(new_id())))
+    view = (await fleet.history(uid, "home")).turns[0]
+    for attempt in (
+        AgentSteeringService(db).accept(
+            first.uid, SteerAgentCommand(content="补充", idempotency_key=new_id()), actor
+        ),
+        service.adopt_profile_revision(
+            view.thread_uid,
+            AdoptProfileRevisionCommand(
+                expected_profile_revision=1, revision=2, reason="手动切换固定修订"
+            ),
+            actor,
+        ),
+        AgentThreadPurgeService(db).request(
+            view.thread_uid, PurgeThreadCommand(confirmed=True, reason="清理已完成的线程"), actor
+        ),
+    ):
+        with pytest.raises(DomainError) as denied:
+            await attempt
+        assert denied.value.code == "BOT_THREAD"
+    await worker.execute(first.uid)
+    assert (await fleet.workspace(uid)).items[0].state == State.NEEDS
+    async with db.sessions.begin() as session:
+        profile = await session.scalar(select(AgentProfile).where(AgentProfile.uid == shared))
+        profile.visibility = "private"
+    assert (await fleet.team()).bots[0].restricted
+    result = await service.cancel(first.uid, actor)
+    assert result["status"] == RunStatus.CANCELLED
+    assert (await fleet.workspace(uid)).items[0].state == State.CANCELED
+    async with db.sessions.begin() as session:
+        thread = await session.scalar(select(AgentThread).where(AgentThread.uid == view.thread_uid))
+        assert thread.active_run_id is None
+        profile = await session.scalar(select(AgentProfile).where(AgentProfile.uid == shared))
+        profile.visibility = "tenant"
+        thread.purge_state = PurgeState.PURGING
+    second = await tasks.send(uid, "home", Send(content="请确认", request_id=UUID(new_id())))
+    assert (await fleet.history(uid, "home")).turns[-1].thread_uid != view.thread_uid
+    await worker.execute(second.uid)
+    item = (await fleet.workspace(uid)).items[0]
+    await tasks.transition(
+        uid, item.uid, Transition(revision=item.revision, state=State.ACTIVE, note="继续")
+    )
+    await worker.execute(second.uid)
+    assert (await fleet.workspace(uid)).items[0].state == State.DONE
+
+
+async def delegation_pair(db, actor, command):
+    fleet = Fleet(db, actor)
+    target = (await fleet.save(command.model_copy(update={"name": "核对"}))).uid
+    source = (await fleet.save(command.model_copy(update={"partners": [target]}))).uid
+    return source, target
+
+
+def request(source, target, *, chat="home", claim=None):
+    return Delivery(
+        bot=source,
+        chat=chat,
+        key=new_id(),
+        message=Delegate(target=UUID(target), kind="handoff", content="核对数据"),
+        claim=claim,
+    )
+
+
+async def test_contention(env, monkeypatch):
+    """同一 Run 并发调用两种工具，并同时推进独立会话、进度与消息回报。"""
+    db, actor, client, auth, worker, model, command = env
+    fleet, tasks, collab = Fleet(db, actor), Tasks(db, actor), Collaboration(db)
+    first, second = await delegation_pair(db, actor, command)
+    gateway = remote.RemoteGateway(db)
+
+    async def fetch(url, token, body=None, *, before_send=None):
+        if body is None:
+            return {"name": "远端", "url": "https://partner.example/tasks"}
+        await before_send()
+        return {
+            "jsonrpc": "2.0",
+            "id": body["id"],
+            "result": {"id": body["id"], "status": {"state": "submitted"}},
+        }
+
+    monkeypatch.setattr(gateway, "_fetch", fetch)
+    endpoint = await gateway.register(
+        first,
+        remote.Register.model_validate({"url": "https://partner.example/card", "token": new_id()}),
+        actor,
+    )
+    started = perf_counter()
+    async with asyncio.timeout(120):
+        for _ in range(4):
+            source = await tasks.create(first, ChatInput(title="并发工具"))
+            turn = await tasks.send(
+                first, source.uid, Send(content="读取", request_id=UUID(new_id()))
+            )
+            claim = await RunService(db, db.settings).claim(turn.uid, kind="AGENT")
+            assert claim
+            sent = await asyncio.gather(
+                collab.dispatch(request(first, second, chat=source.uid, claim=claim), actor),
+                gateway.invoke(
+                    claim,
+                    remote.RemoteSend(target=UUID(endpoint.uid), content="公开消息"),
+                    new_id(),
+                ),
+            )
+            assert sent[1]["status"]["state"] == "submitted"
+            async with db.sessions() as session:
+                assert (
+                    await session.scalar(
+                        select(Chain.used)
+                        .join(Turn, Turn.chain_id == Chain.id)
+                        .where(Turn.run_id == claim.internal_id)
+                    )
+                ) == 4
+            await ConversationService(db, db.settings).cancel(turn.uid, actor)
+            assert not (await fleet.history(first, source.uid)).messages[0].pending
+            child = (await fleet.workspace(second)).items[0]
+            assert child.state == State.CANCELED
+            assert (await fleet.history(second, child.chat_uid)).turns[
+                0
+            ].status == RunStatus.CANCELLED
+    print(f"delegate+remote n=2 rounds=4 deadline=120 elapsed={perf_counter() - started:.3f}")
+    started = perf_counter()
+    async with asyncio.timeout(120):
+        for _ in range(4):
+            chat = await tasks.create(first, ChatInput(title="核验"))
+            await collab.dispatch(request(first, second, chat=chat.uid), actor)
+            child = (await fleet.workspace(second)).items[0]
+            await worker.execute((await fleet.history(second, child.chat_uid)).turns[0].uid)
+            await tasks.transition(
+                second, child.uid, Transition(revision=child.revision, state=State.WAIT)
+            )
+            other = await tasks.create(first, ChatInput(title="独立"))
+            await tasks.create(first, ChatInput(title="计划", done_means="确认"))
+            plan = (await fleet.workspace(first)).items[0]
+            await asyncio.gather(
+                collab.reconcile(),
+                collab.reconcile(),
+                tasks.send(first, other.uid, Send(content="开始", request_id=UUID(new_id()))),
+                tasks.transition(
+                    first, plan.uid, Transition(revision=plan.revision, state=State.ACTIVE)
+                ),
+                fleet.memory(first, MemoryInput(topic="并发", content="记录")),
+                fleet.memory(second, MemoryInput(topic="并发", content="记录")),
+            )
+            assert (await fleet.workspace(second)).items[0].state == State.DONE
+            assert [msg.kind for msg in (await fleet.history(first, chat.uid)).messages] == [
+                "handoff",
+                "reply",
+            ]
+    print(
+        f"reconcile+send+transition+memory n=6 rounds=4 deadline=120 elapsed={perf_counter() - started:.3f}"
+    )
+
+
+async def test_poison_fairness_and_archive(env, monkeypatch):
+    """用真实完成结果扩展同租户积压，验证另一租户首轮可见与永久失败落盘。"""
+    from agent_platform.modules.bots.models import Message
+
+    db, actor, client, auth, worker, model, command = env
+    other = await persisted_actor(
+        db, ActorFixtureOptions(tenant_id=new_id(), is_admin=True, password_hash="fixture")
+    )
+    async with db.sessions.begin() as session:
+        await AccessBootstrapService(session).ensure_admin(
+            await session.get(Identity, other.internal_id)
+        )
+    foreign = command.model_copy(update={"agent_uid": UUID(await seed(db, db.settings, other))})
+    collab = Collaboration(db)
+
+    async def completed(user, settings):
+        sender, target = await delegation_pair(db, user, settings)
+        fleet = Fleet(db, user)
+        msg = await collab.dispatch(request(sender, target), user)
+        child = (await fleet.workspace(target)).items[0]
+        await worker.execute((await fleet.history(target, child.chat_uid)).turns[0].uid)
+        return sender, msg.uid
+
+    _, bad = await completed(other, foreign)
+    async with db.sessions.begin() as session:
+        row = await session.scalar(select(Message).where(Message.uid == bad))
+        profile = await session.scalar(
+            select(AgentProfile).where(AgentProfile.uid == str(foreign.agent_uid))
+        )
+        profile.enabled = False
+        for _ in range(40):
+            session.add(
+                Message(
+                    tenant_id=row.tenant_id,
+                    source_chat_id=row.source_chat_id,
+                    target_chat_id=row.target_chat_id,
+                    request_key=new_id(),
+                    kind=row.kind,
+                    content=row.content,
+                    chain_id=row.chain_id,
+                    path=row.path,
+                    hop_depth=1,
+                    pending=True,
+                )
+            )
+    valid, _ = await completed(actor, command)
+    order = []
+    actual = collab._deliver
+
+    async def counted(identifier, owner):
+        order.append(owner)
+        await actual(identifier, owner)
+
+    monkeypatch.setattr(collab, "_deliver", counted)
+    started = perf_counter()
+    async with asyncio.timeout(120):
+        await collab.reconcile()
+    assert order.index(actor.internal_id) <= 1
+    assert (await Fleet(db, actor).history(valid, "home")).messages[-1].kind == "reply"
+    async with db.sessions() as session:
+        assert (
+            await session.scalar(
+                select(func.count(Message.id)).where(
+                    Message.tenant_id == other.tenant_id, Message.pending.is_(True)
+                )
+            )
+            == 0
+        )
+        assert (
+            await session.scalar(
+                select(func.count(AuditRecord.id)).where(
+                    AuditRecord.tenant_id == other.tenant_id,
+                    AuditRecord.action == "bot.reply.rejected",
+                )
+            )
+            == 41
+        )
+    print(
+        f"poison=41 healthy_rank={order.index(actor.internal_id) + 1} deadline=120 elapsed={perf_counter() - started:.3f}"
+    )
+    started = perf_counter()
+    fleet = Fleet(db, actor)
+    b, c = await delegation_pair(db, actor, command)
+    a = (await fleet.save(command.model_copy(update={"partners": [b]}))).uid
+    model.target = c
+    await collab.dispatch(
+        Delivery(
+            bot=a,
+            chat="home",
+            key=new_id(),
+            message=Delegate(target=UUID(b), kind="question", content="请委派"),
+        ),
+        actor,
+    )
+    child = (await fleet.workspace(b)).items[0]
+    await worker.execute((await fleet.history(b, child.chat_uid)).turns[0].uid)
+    assert (await fleet.history(b, child.chat_uid)).messages[-1].pending
+    await fleet.archive(c, 1)
+    assert not (await fleet.history(b, child.chat_uid)).messages[-1].pending
+    await collab.reconcile()
+    assert (await fleet.history(a, "home")).messages[-1].kind == "reply"
+    with pytest.raises(DomainError) as denied:
+        await fleet.save(command.model_copy(update={"partners": [c], "revision": 1}), b)
+    assert denied.value.code == "BOT_PARTNER_INVALID"
+    print(f"archive A-B-C elapsed={perf_counter() - started:.3f}")
+
+
+async def test_limits_and_windows(env):
+    """大量会话与高频进展不会挤掉低频任务自己的时间线。"""
+    from agent_platform.modules.bots.models import Bot, Chat, Item, ItemEvent, Memory, Remote
+
+    db, actor, client, auth, worker, model, command = env
+    fleet, tasks = Fleet(db, actor), Tasks(db, actor)
+    uid = (await fleet.save(command)).uid
+    old = await tasks.create(uid, ChatInput(title="旧任务", done_means="确认"))
+    await tasks.create(uid, ChatInput(title="高频任务", done_means="核对"))
+    async with db.sessions.begin() as session:
+        bot = await session.scalar(select(Bot).where(Bot.uid == uid))
+        hot = await session.scalar(
+            select(Item).where(Item.bot_id == bot.id).order_by(Item.id.desc()).limit(1)
+        )
+        for _ in range(101):
+            session.add(
+                Chat(bot_id=bot.id, tenant_id=actor.tenant_id, title="普通对话", scope_key=new_id())
+            )
+            session.add(
+                ItemEvent(
+                    item_id=hot.id,
+                    tenant_id=actor.tenant_id,
+                    actor_id=actor.internal_id,
+                    state=hot.state,
+                    note="进度",
+                )
+            )
+        for _ in range(100):
+            session.add(
+                Memory(
+                    bot_id=bot.id,
+                    tenant_id=actor.tenant_id,
+                    topic="偏好",
+                    source="手动",
+                    active=True,
+                    content="核对",
+                )
+            )
+            session.add(
+                Remote(
+                    bot_id=bot.id,
+                    tenant_id=actor.tenant_id,
+                    name="测试",
+                    card_url="https://partner.example",
+                    endpoint="https://partner.example",
+                    encrypted_token="test",
+                )
+            )
+    view = await fleet.workspace(uid)
+    assert view.chats_truncated and old.uid not in {c.uid for c in view.chats}
+    assert view.items[0].events_truncated and len(view.items[0].events) == Limits.EVENTS
+    assert view.items[1].events == ["旧任务"]
+    assert (await fleet.history(uid, old.uid)).chat.uid == old.uid
+    with pytest.raises(DomainError, match="100 条记忆"):
+        await fleet.memory(uid, MemoryInput(topic="偏好", content="公开"))
+    gateway = remote.RemoteGateway(db)
+    gateway._fetch = AsyncMock(return_value={"name": "测试", "url": "https://partner.example"})
+    with pytest.raises(DomainError, match="100 个启用"):
+        await gateway.register(
+            uid,
+            remote.Register.model_validate({"url": "https://partner.example", "token": new_id()}),
+            actor,
+        )
+
+
+async def test_remote_outcomes_and_revocation(env, monkeypatch):
+    """解密失败不扣额度。发送后的超时、拒绝与停用身份都要保留原结果。"""
+    from agent_platform.modules.runs.models import RunSnapshot
+
+    db, actor, client, auth, worker, model, command = env
+    bot = (await Fleet(db, actor).save(command)).uid
+    gateway = remote.RemoteGateway(db)
+
+    async def fetch(url, token, body=None, *, before_send=None):
+        if body is None:
+            return {"name": "远端", "url": "https://partner.example/tasks"}
+        await before_send()
+        if body["params"]["message"]["parts"][0]["text"] == "拒绝":
+            return {"id": body["id"], "jsonrpc": "2.0", "error": {"code": -32602}}
+        async with db.sessions.begin() as session:
+            owner = await session.get(Identity, actor.internal_id)
+            owner.enabled = False
+        raise DomainError("BOT_REMOTE", "远端断线", 502)
+
+    monkeypatch.setattr(gateway, "_fetch", fetch)
+    entry = await gateway.register(
+        bot,
+        remote.Register.model_validate({"url": "https://partner.example/card", "token": new_id()}),
+        actor,
+    )
+    turn = await Tasks(db, actor).send(bot, "home", Send(content="开始", request_id=UUID(new_id())))
+    claim = await RunService(db, db.settings).claim(turn.uid, kind="AGENT")
+    message = remote.RemoteSend(target=UUID(entry.uid), content="拒绝")
+    async with db.sessions.begin() as session:
+        stored = await session.scalar(select(Remote).where(Remote.uid == entry.uid))
+        encrypted = stored.encrypted_token
+        stored.encrypted_token = "broken"
+    with pytest.raises(DomainError) as denied:
+        await gateway.invoke(claim, message, new_id())
+    assert denied.value.code == "BOT_TOKEN"
+    async with db.sessions.begin() as session:
+        stored = await session.scalar(select(Remote).where(Remote.uid == entry.uid))
+        stored.encrypted_token = encrypted
+        assert not await session.scalar(
+            select(RunSnapshot.id).where(
+                RunSnapshot.run_id == claim.internal_id,
+                RunSnapshot.snapshot_key.like("bot:remote:%"),
+            )
+        )
+        assert (
+            await session.scalar(select(Chain.used).where(Chain.tenant_id == actor.tenant_id)) == 0
+        )
+    with pytest.raises(DomainError) as rejected:
+        await gateway.invoke(claim, message, new_id())
+    assert rejected.value.code == "BOT_REMOTE_REFUSED"
+    with pytest.raises(DomainError) as unknown:
+        await gateway.invoke(claim, message.model_copy(update={"content": "未知"}), new_id())
+    assert unknown.value.code == "BOT_REMOTE"
+    async with db.sessions() as session:
+        actions = list(
+            await session.scalars(
+                select(AuditRecord.action).where(
+                    AuditRecord.tenant_id == actor.tenant_id,
+                    AuditRecord.action.like("bot.remote.%"),
+                )
+            )
+        )
+        assert (
+            actions.count("bot.remote.rejected") == 2 and actions.count("bot.remote.unknown") == 1
+        )
+        assert actions.count("bot.remote.reserve") == 2
+
+
+async def test_retry_budget_and_cancellation_metrics(env, monkeypatch):
+    """重试窗口持久化且有界；提交前不可发出取消指标。"""
+    from unittest.mock import Mock
+
+    from agent_platform.modules.bots.models import Message
+
+    db, actor, client, auth, worker, model, command = env
+    fleet = Fleet(db, actor)
+    source, target = await delegation_pair(db, actor, command)
+    collab = Collaboration(db)
+    msg = await collab.dispatch(request(source, target), actor)
+    child = (await fleet.workspace(target)).items[0]
+    await worker.execute((await fleet.history(target, child.chat_uid)).turns[0].uid)
+    attempted = AsyncMock(side_effect=DomainError("THREAD_BUSY", "暂忙", 409))
+    monkeypatch.setattr(collab, "_deliver", attempted)
+    for attempt in range(1, Limits.RETRIES + 1):
+        await collab.reconcile()
+        await collab.reconcile()
+        assert attempted.await_count == attempt
+        async with db.sessions.begin() as session:
+            row = await session.scalar(select(Message).where(Message.uid == msg.uid))
+            assert row.failures == attempt and row.pending == (attempt < Limits.RETRIES)
+            if row.pending:
+                assert row.retry_at > await database_now(session)
+                row.retry_at = await database_now(session) - timedelta(seconds=1)
+    metrics = Mock()
+    runs = RunService(db, db.settings, metrics=metrics)
+    turn = await Tasks(db, actor).send(
+        source, "home", Send(content="检查", request_id=UUID(new_id()))
+    )
+    async with db.sessions() as session:
+        await runs.cancel(turn.uid, actor, transaction=session)
+        metrics.observe.assert_not_called()
+        await session.rollback()
+        await session.commit()
+        metrics.observe.assert_not_called()
+    async with db.sessions.begin() as session:
+        await runs.cancel(turn.uid, actor, transaction=session)
+        metrics.observe.assert_not_called()
+    assert metrics.observe.called
+
+
+async def test_reconcile_during_role_write(env):
+    """单独占用发起角色，首轮候选仍应等待它并交付，不能把它当作不存在。"""
+    from agent_platform.modules.bots.models import Bot
+
+    db, actor, client, auth, worker, model, command = env
+    fleet = Fleet(db, actor)
+    source, target = await delegation_pair(db, actor, command)
+    collab = Collaboration(db)
+    await collab.dispatch(request(source, target), actor)
+    child = (await fleet.workspace(target)).items[0]
+    await worker.execute((await fleet.history(target, child.chat_uid)).turns[0].uid)
+    async with asyncio.timeout(30):
+        async with db.sessions.begin() as session:
+            key = await session.scalar(select(Bot.id).where(Bot.uid == source))
+            await session.get(Bot, key, with_for_update=True)
+            running = asyncio.create_task(collab.reconcile())
+            # 为扫描提供有界的竞争窗口，不依赖数据库锁等待超时。
+            await asyncio.sleep(0.3)
+        await running
+    history = await fleet.history(source, "home")
+    assert [message.kind for message in history.messages] == ["handoff", "reply"]
+    assert (await fleet.workspace(target)).items[0].state == State.DONE

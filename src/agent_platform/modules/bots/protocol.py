@@ -1,14 +1,16 @@
 """A2A v0.1.0 文本任务适配。协议任务 ID 仅在租户、应用及角色三元作用域内有效。"""
 
 from enum import StrEnum
-from typing import Final, Literal
+from typing import Annotated, Final, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictInt, StrictStr
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import load_only
 
 from agent_platform.bootstrap.database import Database, new_id
 from agent_platform.bootstrap.identifiers import parse_public_uid
+from agent_platform.modules.agents.profile_access import AgentProfileAccess
 from agent_platform.modules.applications.access import ApplicationAccessService
 from agent_platform.modules.applications.budgets import ApplicationBudgetService
 from agent_platform.modules.applications.schemas import ApplicationAccessContext
@@ -17,6 +19,7 @@ from agent_platform.modules.runs.models import TERMINAL_STATUSES, Run, RunStatus
 from agent_platform.modules.runs.service import RunService
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.json import check_size, digest
+from agent_platform.shared.observability.contracts import MetricsRecorder
 from agent_platform.shared.schemas import JSON_OBJECT_ADAPTER, JsonObject, StrictModel
 
 from .fleet import result_text
@@ -65,7 +68,10 @@ class Rpc(StrictModel):
     """只接受有响应编号的单次 JSON-RPC 请求。"""
 
     jsonrpc: Literal["2.0"]
-    id: str | int
+    id: (
+        Annotated[StrictStr, Field(min_length=1, max_length=128, pattern=r"^[^\x00-\x1f]+$")]
+        | Annotated[StrictInt, Field(ge=-(2**53 - 1), le=2**53 - 1)]
+    )
     method: str
     params: JsonObject
 
@@ -119,30 +125,43 @@ STATES: Final = {
 class Protocol:
     """复用入口限流和应用认证，锁内重验秘密、应用名单和并发预算。"""
 
-    def __init__(self, db: Database, access: ApplicationAccessContext):
+    def __init__(
+        self, db: Database, access: ApplicationAccessContext, metrics: MetricsRecorder | None = None
+    ):
+        self.metrics = metrics
         self.db = db
         self.access = access
 
     async def _authorize(
-        self, session: AsyncSession, uid: str
+        self, session: AsyncSession, uid: str, *, lock: bool = False
     ) -> tuple[Bot, ApplicationAccessContext]:
+        query = select(Bot).where(
+            Bot.uid == parse_public_uid(uid),
+            Bot.tenant_id == self.access.actor.tenant_id,
+            Bot.external.is_(True),
+            Bot.enabled.is_(True),
+            Bot.archived.is_(False),
+        )
+        if lock:
+            # 与工作台保存使用同一主键路径，避免唯一索引与主键锁倒序。
+            identifier = await session.scalar(query.with_only_columns(Bot.id))
+            bot = (
+                await session.get(Bot, identifier, with_for_update=True, populate_existing=True)
+                if identifier
+                else None
+            )
+        else:
+            bot = await session.scalar(query)
         current = await ApplicationAccessService(session, self.db.settings).current(
-            self.access.proof, lock=True
+            self.access.proof, lock=lock
         )
         current.actor.require(Permission.EXECUTE)
-        bot = await session.scalar(
-            select(Bot)
-            .where(
-                Bot.uid == parse_public_uid(uid),
-                Bot.tenant_id == current.actor.tenant_id,
-                Bot.external.is_(True),
-                Bot.enabled.is_(True),
-                Bot.archived.is_(False),
-            )
-            .with_for_update()
-        )
         if (
             not bot
+            or bot.archived
+            or not bot.enabled
+            or not bot.external
+            or bot.tenant_id != current.actor.tenant_id
             or current.proof.application_uid not in bot.applications
             or current.application_id != self.access.application_id
         ):
@@ -151,27 +170,31 @@ class Protocol:
 
     async def discover(self, uid: str, base: str) -> Card:
         """卡片和任务使用相同边界。"""
-        async with self.db.sessions.begin() as session:
-            bot, _ = await self._authorize(session, uid)
-            return card(bot, base)
+        async with self.db.sessions() as session:
+            bot, access = await self._authorize(session, uid)
+            actor = access.actor.model_copy(update={"workflow_runtime_read": True})
+            profile = await AgentProfileAccess.require_by_id(
+                session, bot.profile_id, actor, execution=True
+            )
+            if profile.visibility != "tenant":
+                raise missing()
+            return card(bot, self.db.settings.public_base_url or base)
 
     async def task(self, uid: str, method: Method, params: TaskKey) -> JsonObject:
         """同键异文或会话冲突不创建新运行。取消和项目运行终态采用同一行锁。"""
         wake = None
-        async with self.db.sessions.begin() as session:
-            bot, access = await self._authorize(session, uid)
+        lock = method != Method.GET
+        async with self.db.sessions.begin() if lock else self.db.sessions() as session:
+            bot, access = await self._authorize(session, uid, lock=lock)
             actor = access.actor.model_copy(update={"workflow_runtime_read": True})
             key = digest([actor.tenant_id, access.application_id, bot.uid, params.id])
-            chat = await session.scalar(
-                select(Chat)
-                .where(
-                    Chat.bot_id == bot.id,
-                    Chat.application_id == access.application_id,
-                    Chat.tenant_id == actor.tenant_id,
-                    Chat.scope_key == key,
-                )
-                .with_for_update()
+            chat_query = select(Chat).where(
+                Chat.bot_id == bot.id,
+                Chat.application_id == access.application_id,
+                Chat.tenant_id == actor.tenant_id,
+                Chat.scope_key == key,
             )
+            chat = await session.scalar(chat_query.with_for_update() if lock else chat_query)
             if method == Method.SEND and isinstance(params, TaskSend):
                 content = "\n".join(part.text for part in params.message.parts)
                 signature = digest(params.model_dump(mode="json"))
@@ -198,25 +221,33 @@ class Protocol:
                     if not chat.last_run_id:
                         raise missing()
                     await ApplicationBudgetService.check_capacity(session, access, chat.last_run_id)
-                    repo.audit("external.accept", wake, access.proof.application_uid)
+                    repo.audit("external.accept", wake, application_id=access.proof.application_uid)
             if not chat or not chat.last_run_id:
                 raise missing()
+            if method == Method.CANCEL:
+                from .repository import lock_engine
+
+                await lock_engine(session, chat, {bot.profile_id})
+            run_query = select(Run).where(
+                Run.id == chat.last_run_id,
+                Run.actor_id == actor.internal_id,
+                Run.tenant_id == actor.tenant_id,
+            )
             run = await session.scalar(
-                select(Run)
-                .where(
-                    Run.id == chat.last_run_id,
-                    Run.actor_id == actor.internal_id,
-                    Run.tenant_id == actor.tenant_id,
-                )
-                .with_for_update()
+                run_query.with_for_update()
+                if lock
+                else run_query.options(load_only(Run.uid, Run.status, Run.result))
             )
             if not run:
                 raise missing()
             if method == Method.CANCEL:
                 if run.status in TERMINAL_STATUSES and run.status != RunStatus.CANCELLED:
                     raise DomainError("NOT_CANCELABLE", "任务已结束", 409)
-                run = await RunService(self.db, self.db.settings).cancel(
+                run = await RunService(self.db, self.db.settings, metrics=self.metrics).cancel(
                     run.uid, actor, transaction=session
+                )
+                Repository(session, actor).audit(
+                    "external.cancel", run.uid, application_id=access.proof.application_uid
                 )
             response = JSON_OBJECT_ADAPTER.validate_python(
                 {

@@ -135,7 +135,12 @@ class ApplicationBudgetService:
             .where(*current, RunAccessContext.deadline > func.utc_timestamp(6)),
             select(Chat.tenant_id, Chat.application_id)
             .join(Run, Run.id == Chat.last_run_id)
-            .where(*current, Chat.application_id.is_not(None), Run.deadline > func.utc_timestamp(6)),
+            .where(
+                *current,
+                Chat.application_id.is_not(None),
+                Run.kind == "AGENT",
+                Run.deadline > func.utc_timestamp(6),
+            ),
         ).subquery()
         tenant = active.c.tenant_id == access.actor.tenant_id
         application = and_(tenant, active.c.application_id == access.application_id)

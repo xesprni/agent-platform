@@ -190,6 +190,9 @@ class AgentSkillGateway:
 
     async def _authorize(self, session: AsyncSession, call: SkillToolCall, claim: RunClaim) -> Actor:
         """固定范围不能扩大实时身份权限，使用技能不隐含管理能力。"""
+        from agent_platform.modules.bots.repository import lock_claim
+
+        await lock_claim(session, claim)
         await RunService.fenced(session, claim)
         actor = await self.execution_access.authorize(session, claim)
         for permission in SkillToolPermissions.required(call.name):

@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from pydantic import ValidationError
-from sqlalchemy import ColumnElement, and_, false, func, or_, select
+from sqlalchemy import ColumnElement, and_, event, false, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
@@ -1266,16 +1266,47 @@ class RunService:
                 raise DomainError("NOT_FOUND", "运行不存在", 404)
             return row
 
-    async def cancel(self, run_id: str, actor: Actor, *, transaction: AsyncSession | None = None) -> Run:
+    async def cancel(
+        self,
+        run_id: str,
+        actor: Actor,
+        *,
+        transaction: AsyncSession | None = None,
+        managed_chat_id: int | None = None,
+    ) -> Run:
         """先阻止后续有效提交，再由 Worker 尽力停止 I/O；不宣称源端立即停止。"""
         actor.require(Permission.EXECUTE)
         receipt = RunMetricReceipt()
         async with (nullcontext(transaction) if transaction is not None else self.database.sessions.begin()) as session:
+            visible = self.visible_condition(actor, allow_unbound_legacy=False)
+            if managed_chat_id is not None and transaction is not None:
+                # 绑定失效时仅允许本人终止受托运行，不开放历史结果、恢复或新执行权限。
+                from agent_platform.modules.bots.models import Bot, Chat, Turn
+
+                visible = and_(
+                    Run.tenant_id == actor.tenant_id,
+                    Run.kind == "AGENT",
+                    Run.actor_id == actor.internal_id,
+                    select(Turn.id)
+                    .join(Chat, Chat.id == Turn.chat_id)
+                    .join(Bot, Bot.id == Chat.bot_id)
+                    .where(
+                        Turn.run_id == Run.id,
+                        Turn.tenant_id == actor.tenant_id,
+                        Chat.id == managed_chat_id,
+                        Chat.last_run_id == Run.id,
+                        Chat.application_id.is_(None),
+                        Chat.tenant_id == actor.tenant_id,
+                        Bot.owner_id == actor.internal_id,
+                        Bot.tenant_id == actor.tenant_id,
+                    )
+                    .exists(),
+                )
             row = await session.scalar(
                 select(Run)
                 .where(
                     Run.uid == parse_public_uid(run_id),
-                    self.visible_condition(actor, allow_unbound_legacy=False),
+                    visible,
                 )
                 .with_for_update()
             )
@@ -1287,6 +1318,17 @@ class RunService:
                 )
         if transaction is None:
             receipt.emit(self.metrics)
+        elif receipt.observations:
+            # 只在调用方的同一外层事务提交后计量，不把回滚或随后复用会话的提交算进来。
+            from sqlalchemy.orm import Session
+
+            outer = transaction.sync_session.get_transaction()
+
+            def emit_after_commit(committed: Session) -> None:
+                if committed.get_transaction() is outer and not committed.in_nested_transaction():
+                    receipt.emit(self.metrics)
+
+            event.listen(transaction.sync_session, "after_commit", emit_after_commit, once=True)
         return row
 
     async def pause(self, claim: RunClaim, payload: dict[str, Any], *, transaction: AsyncSession | None = None) -> None:
