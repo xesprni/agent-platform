@@ -392,6 +392,8 @@ CREATE TABLE bot_a2a_message (
 	hop_depth INTEGER NOT NULL COMMENT '调用深度',
 	kind VARCHAR(20) NOT NULL COMMENT '通信类型',
 	content TEXT NOT NULL COMMENT '协作正文',
+	failures INTEGER NOT NULL COMMENT '回报连续失败次数',
+	retry_at DATETIME(6) COMMENT '回报下次尝试时间 UTC',
 	pending BOOL NOT NULL COMMENT '等待回报',
 	id BIGINT UNSIGNED NOT NULL COMMENT '内部行键' AUTO_INCREMENT,
 	uid BINARY(16) NOT NULL COMMENT '公开编号',
@@ -439,8 +441,6 @@ CREATE TABLE bot_chat (
 
 CREATE INDEX ix_bot_chat_application_id ON bot_chat (application_id);
 
-CREATE INDEX ix_bot_chat_bot_id ON bot_chat (bot_id);
-
 CREATE INDEX ix_bot_chat_last_run_id ON bot_chat (last_run_id);
 
 CREATE INDEX ix_bot_chat_thread_id ON bot_chat (thread_id);
@@ -454,6 +454,7 @@ CREATE TABLE bot_item (
 	question TEXT NOT NULL COMMENT '待确认问题',
 	context TEXT NOT NULL COMMENT '决策背景',
 	choices JSON NOT NULL COMMENT '快捷答案',
+	run_id BIGINT UNSIGNED COMMENT '绑定的当前运行',
 	attempt INTEGER COMMENT '等待中的运行批次',
 	bot_id BIGINT UNSIGNED NOT NULL COMMENT '所属角色',
 	id BIGINT UNSIGNED NOT NULL COMMENT '内部行键' AUTO_INCREMENT,
@@ -464,9 +465,9 @@ CREATE TABLE bot_item (
 	CONSTRAINT uq_bot_item_uid UNIQUE (uid)
 ) COMMENT='任务项';
 
-CREATE INDEX ix_bot_item_bot_id ON bot_item (bot_id);
-
 CREATE INDEX ix_bot_item_chat_id ON bot_item (chat_id);
+
+CREATE INDEX ix_bot_item_run_id ON bot_item (run_id);
 
 CREATE INDEX ix_bot_item_state ON bot_item (bot_id, state);
 
@@ -549,6 +550,8 @@ CREATE TABLE bot_turn (
 ) COMMENT='角色运行关联';
 
 CREATE INDEX ix_bot_turn_chain_id ON bot_turn (chain_id);
+
+CREATE INDEX ix_bot_turn_chat_id_id ON bot_turn (chat_id, id);
 
 CREATE TABLE connection_revision (
 	id BIGINT UNSIGNED NOT NULL COMMENT '内部物理行键' AUTO_INCREMENT,

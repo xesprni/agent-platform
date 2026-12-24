@@ -16,6 +16,6 @@
   "v7/backfill.py.txt": "5bce87e07d66ed8308ddedcb19fe7bd0b5aeda087ad73f69376c1d2f03138cfb",
   "v7/legacy/state.sql": "788e9fe46f2eafe9f505539bb9982f74caad283fdc83a18edf02193488743843",
   "v7/state.sql": "484469819ffcebe2c405d3a250922a3766fee9a6793e37a916158de6b516142a",
-  "v8/mysql.sql": "831dab49dd7113547a84e6c86899e0562effa1e4443eec96419c868ed29910fb",
-  "v8/sqlserver.sql": "a23d0df3c0a1888b481af7e96e4521a3bc4f591d3f700e45d392cfef968a4ac8"
+  "v8/mysql.sql": "a3d683c13a57455c4c0c274bde099e3f2c4e0db244c7c57878423c3b0537e9da",
+  "v8/sqlserver.sql": "17f225c86f482804caf9fb125ff1ecbf2affe323076facafa5cd32aa0ff024c0"
 }

@@ -6,12 +6,12 @@
 
 | 范围 | 数量/版本 | 权威来源 |
 | --- | --- | --- |
-| 项目业务及结果表 | 76 张、861 列 | 统一 SQLAlchemy `Base.metadata`，由 `bootstrap.models.load_models()` 注册 |
+| 项目业务及结果表 | 76 张、864 列 | 统一 SQLAlchemy `Base.metadata`，由 `bootstrap.models.load_models()` 注册 |
 | SDK 状态表 | 4 张 | 锁定 `langgraph-checkpoint-mysql==3.0.0` 的 Checkpointer/Store setup |
 
-合计 76 张项目定义的数据表、861 列，另说明 4 张 SDK 状态表。SDK 自用的内部初始化记录不在业务字典中展开。所有项目表、结果表和 SDK 状态共用一个应用数据库；启动迁移的连续回执存于 `schema_migration`，详见[双库部署](../sql/README.md)。
+合计 76 张项目定义的数据表、864 列，另说明 4 张 SDK 状态表。SDK 自用的内部初始化记录不在业务字典中展开。所有项目表、结果表和 SDK 状态共用一个应用数据库；启动迁移的连续回执存于 `schema_migration`，详见[双库部署](../sql/README.md)。
 
-字段字典依据当前 ORM 和生成的 MySQL 建表脚本核对。76 张项目表均使用单列主键，其中 70 个为自增主键、3 个为共享父键、3 个为字符串业务主键。ORM 定义了 47 个独立公开 UUID 和 129 个逻辑引用。76 张表及其 861 列均有中文数据库注释。完整首次建表脚本位于 [sql/](../sql/README.md)。
+字段字典依据当前 ORM 和生成的 MySQL 建表脚本核对。76 张项目表均使用单列主键，其中 70 个为自增主键、3 个为共享父键、3 个为字符串业务主键。ORM 定义了 47 个独立公开 UUID 和 130 个逻辑引用。76 张表及其 864 列均有中文数据库注释。完整首次建表脚本位于 [sql/](../sql/README.md)。
 
 ### 1.1 通用物理约定
 
@@ -19,7 +19,7 @@
 - 47 张需要公开身份的表另有唯一 `uid BINARY(16)`，ORM 读写规范 UUID 字符串。API 的 `id/run_id/policy_id`、事件、配置快照、Celery 和 SDK 上下文使用公开标识；同库关联和连接使用数字键。版本/内部账本通过父资源公开标识＋版本或序号定位，不额外制造 UUID。
 - 平台时间通常为 `DATETIME(6)`，应用保存 UTC 无时区值；租约、deadline 采用数据库 UTC 时钟。`broker_timestamp` 是 Kafka 毫秒时间戳，不能按秒解释。SDK Store 的时间列为 `TIMESTAMP`，与平台类型不同。
 - 类型/状态以字符串列保存，由枚举、输入 schema 和应用状态转换校验；目前未声明数据库原生 ENUM/CHECK 状态约束。
-- ORM 在列的 `info["reference"]` 中记录 129 个内部数字键引用。项目表的 DDL 不创建物理外键，MySQL 不会自动校验父行存在性或阻止删除被引用的行。应用写入及清理流程负责引用完整性、租户、所有者和分支元组校验。来源、占用等生命周期指针也由所属服务维护。
+- ORM 在列的 `info["reference"]` 中记录 130 个内部数字键引用。项目表的 DDL 不创建物理外键，MySQL 不会自动校验父行存在性或阻止删除被引用的行。应用写入及清理流程负责引用完整性、租户、所有者和分支元组校验。来源、占用等生命周期指针也由所属服务维护。
 - 并非每张表都有 `tenant_id`；如审核、Agent 子记录、尝试表等需经已授权父对象限定。不能仅凭子记录 ID 公开查询，也不能伪称数据库具有行级租户策略。
 - MySQL 平台业务读写使用 SQLAlchemy 2.x ORM + AsyncSession；平台空库由统一建表入口初始化。外部 SQL 工具和 SDK 内部实现处于各自适配边界，不得借此绕过平台 ORM。
 - JSON 保存受管理配置、固定快照、证据及回执；摘要通常为 64 位十六进制内容摘要，不能替代正文。版本不可变性主要由应用服务保证，没有数据库触发器自动阻止 UPDATE。
@@ -2936,7 +2936,6 @@ Workflow 的 outputs 存储 destination_id 和协议类型；接受正式运行�
 | `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
 
 - 索引 `ix_bot_chat_application_id (application_id)`
-- 索引 `ix_bot_chat_bot_id (bot_id)`
 - 索引 `ix_bot_chat_last_run_id (last_run_id)`
 - 索引 `ix_bot_chat_thread_id (thread_id)`
 - 唯一约束 `uq_bot_chat_bot_id (bot_id, scope_key)`
@@ -2958,6 +2957,7 @@ Workflow 的 outputs 存储 destination_id 和协议类型；接受正式运行�
 | `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
 
 - 索引 `ix_bot_turn_chain_id (chain_id)`
+- 索引 `ix_bot_turn_chat_id_id (chat_id, id)`
 - 唯一约束 `uq_bot_turn_chat_id (chat_id, request_key)`
 - 唯一约束 `uq_bot_turn_run_id (run_id)`
 - 唯一约束 `uq_bot_turn_uid (uid)`
@@ -2974,6 +2974,7 @@ Workflow 的 outputs 存储 destination_id 和协议类型；接受正式运行�
 | `question` | `TEXT` | 否 | — | — | `''` | — | 待确认问题 |
 | `context` | `TEXT` | 否 | — | — | `''` | — | 决策背景 |
 | `choices` | `JSON` | 否 | — | — | `list()` | — | 快捷答案 |
+| `run_id` | `BIGINT UNSIGNED` | 是 | — | — | — | — | 绑定的当前运行 → `run.id` |
 | `attempt` | `INTEGER` | 是 | — | — | — | — | 等待中的运行批次 |
 | `bot_id` | `BIGINT UNSIGNED` | 否 | — | — | — | — | 所属角色 → `bot_profile.id` |
 | `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
@@ -2981,8 +2982,8 @@ Workflow 的 outputs 存储 destination_id 和协议类型；接受正式运行�
 | `tenant_id` | `VARCHAR(64)` | 否 | — | — | — | — | 可信租户 |
 | `created_at` | `DATETIME(6)` | 否 | — | — | `utcnow()` | — | 记录时间 UTC |
 
-- 索引 `ix_bot_item_bot_id (bot_id)`
 - 索引 `ix_bot_item_chat_id (chat_id)`
+- 索引 `ix_bot_item_run_id (run_id)`
 - 索引 `ix_bot_item_state (bot_id, state)`
 - 唯一约束 `uq_bot_item_uid (uid)`
 
@@ -3028,6 +3029,8 @@ Workflow 的 outputs 存储 destination_id 和协议类型；接受正式运行�
 | `hop_depth` | `INTEGER` | 否 | — | — | — | — | 调用深度 |
 | `kind` | `VARCHAR(20)` | 否 | — | — | — | — | 通信类型 |
 | `content` | `TEXT` | 否 | — | — | — | — | 协作正文 |
+| `failures` | `INTEGER` | 否 | — | — | `0` | — | 回报连续失败次数 |
+| `retry_at` | `DATETIME(6)` | 是 | — | — | — | — | 回报下次尝试时间 UTC |
 | `pending` | `BOOL` | 否 | — | — | — | — | 等待回报 |
 | `id` | `BIGINT UNSIGNED` | 否 | 是 | 是 | — | — | 内部行键 |
 | `uid` | `BINARY(16)` | 否 | — | — | `new_id()` | — | 公开编号 |

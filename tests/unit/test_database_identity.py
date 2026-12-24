@@ -33,7 +33,7 @@ def test_complete_identity_plan_and_chinese_comments() -> None:
     assert all(len(table.primary_key.columns) == 1 for table in tables)
     assert sum("uid" in table.c for table in tables) == 47
     assert not any(table.foreign_keys for table in tables)
-    assert sum("reference" in column.info for table in tables for column in table.c) == 129
+    assert sum("reference" in column.info for table in tables for column in table.c) == 130
     assert Base.metadata.tables["run_access_context"].c.run_id.autoincrement is False
     assert all(
         table.comment and table.dialect_options["mysql"]["charset"] == "utf8mb4" for table in tables

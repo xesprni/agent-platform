@@ -398,6 +398,8 @@ CREATE TABLE bot_a2a_message (
 	hop_depth INTEGER NOT NULL,
 	kind NVARCHAR(20) COLLATE Latin1_General_100_BIN2_UTF8 NOT NULL,
 	content NVARCHAR(max) COLLATE Latin1_General_100_BIN2_UTF8 NOT NULL,
+	failures INTEGER NOT NULL,
+	retry_at DATETIME2(6) NULL,
 	pending BIT NOT NULL,
 	id BIGINT NOT NULL IDENTITY,
 	uid BINARY(16) NOT NULL,
@@ -446,8 +448,6 @@ CREATE TABLE bot_chat (
 
 CREATE INDEX ix_bot_chat_application_id ON bot_chat (application_id);
 
-CREATE INDEX ix_bot_chat_bot_id ON bot_chat (bot_id);
-
 CREATE INDEX ix_bot_chat_last_run_id ON bot_chat (last_run_id);
 
 CREATE INDEX ix_bot_chat_thread_id ON bot_chat (thread_id);
@@ -461,6 +461,7 @@ CREATE TABLE bot_item (
 	question NVARCHAR(max) COLLATE Latin1_General_100_BIN2_UTF8 NOT NULL,
 	context NVARCHAR(max) COLLATE Latin1_General_100_BIN2_UTF8 NOT NULL,
 	choices NVARCHAR(max) COLLATE Latin1_General_100_BIN2_UTF8 NOT NULL,
+	run_id BIGINT NULL,
 	attempt INTEGER NULL,
 	bot_id BIGINT NOT NULL,
 	id BIGINT NOT NULL IDENTITY,
@@ -471,9 +472,9 @@ CREATE TABLE bot_item (
 	CONSTRAINT uq_bot_item_uid UNIQUE (uid)
 );
 
-CREATE INDEX ix_bot_item_bot_id ON bot_item (bot_id);
-
 CREATE INDEX ix_bot_item_chat_id ON bot_item (chat_id);
+
+CREATE INDEX ix_bot_item_run_id ON bot_item (run_id);
 
 CREATE INDEX ix_bot_item_state ON bot_item (bot_id, state);
 
@@ -556,6 +557,8 @@ CREATE TABLE bot_turn (
 );
 
 CREATE INDEX ix_bot_turn_chain_id ON bot_turn (chain_id);
+
+CREATE INDEX ix_bot_turn_chat_id_id ON bot_turn (chat_id, id);
 
 CREATE TABLE connection_revision (
 	id BIGINT NOT NULL IDENTITY,

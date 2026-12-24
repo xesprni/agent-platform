@@ -34,7 +34,7 @@ from agent_platform.bootstrap.database import Base
 from agent_platform.bootstrap.models import load_models
 
 
-@lru_cache(maxsize=1)
+@lru_cache(maxsize=2)
 def sqlserver_metadata(*, bots_only: bool = False) -> MetaData:
     """仅投影 DDL 副本，不影响同一进程的 MySQL 编译和平台 Session 引用检查。"""
     load_models()
@@ -272,5 +272,15 @@ def bot_metadata(sqlserver: bool) -> MetaData:
     source = Base.metadata
     metadata = MetaData(naming_convention=Base.metadata.naming_convention)
     for name in BOT_TABLES:
-        source.tables[name].to_metadata(metadata)
+        table = source.tables[name].to_metadata(metadata)
+        # to_metadata 遍历无序集合。按名称重建唯一约束以固定编译顺序和回执。
+        unique = sorted(
+            (c for c in table.constraints if isinstance(c, UniqueConstraint)),
+            key=lambda c: str(c.name),
+        )
+        for constraint in unique:
+            table.constraints.remove(constraint)
+            table.append_constraint(
+                UniqueConstraint(*constraint.columns.keys(), name=constraint.name)
+            )
     return metadata
