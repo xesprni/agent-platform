@@ -11,7 +11,14 @@
     "permission_mode": "default",
     "slash_commands": [],
     "qwen_code_version": "0.31.0",
-    "agents": []
+    "agents": [
+      "general-purpose",
+      "Explore",
+      "statusline-setup",
+      "review-agent",
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "type": "assistant",

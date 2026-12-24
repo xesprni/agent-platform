@@ -71,9 +71,16 @@ class CliChat(BaseChatModel):
         **kwargs: object,
     ) -> ChatResult:
         endpoint = self._endpoint
-        reply = await endpoint.runtime.complete(
-            endpoint.binding, endpoint.key, canonical_json(self._get_request_payload(messages))
+        # CLI 可能在模型和禁工具策略之前展开文件或执行命令。统一在消息投影之后转义，
+        # 历史、摘要及记忆因此走相同路径。额外转义 splitlines 可识别的 Unicode 换行。
+        payload = canonical_json(self._get_request_payload(messages))
+        prompt = (
+            payload.replace("@", r"\u0040")
+            .replace("\x85", r"\u0085")
+            .replace("\u2028", r"\u2028")
+            .replace("\u2029", r"\u2029")
         )
+        reply = await endpoint.runtime.complete(endpoint.binding, endpoint.key, prompt)
         # 与上下文估算共用每 token 字节数，原始输出另受进程级硬上限约束。
         if len(reply.encode()) > endpoint.max_tokens * ContextLimits.ESTIMATED_BYTES_PER_TOKEN:
             raise DomainError("CLI_OUTPUT_LIMIT", "CLI 回复超过输出预算，请调整输出上限", 409)

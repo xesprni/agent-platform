@@ -10,13 +10,14 @@ from agent_platform.adapters.agent_cli.china_protocols import (
     CODEBUDDY_TOOLS,
     CODEBUDDY_VERSIONS,
     KIMI_VERSIONS,
+    QWEN_DISABLED_COMMANDS,
     QWEN_VERSIONS,
     codebuddy_text,
     kimi_text,
     qwen_text,
 )
 from agent_platform.adapters.agent_cli.device_bridge import KimiProtocol
-from agent_platform.modules.agent_cli.contracts import AuthMode, CliId
+from agent_platform.modules.agent_cli.contracts import AuthMode, CliDeployment, CliId, CliRelease
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.schemas import JsonObject
 
@@ -171,10 +172,16 @@ BUILTINS: Final = (
         cli=CliId.GEMINI,
         name="Gemini CLI",
         binary="gemini",
+        command_expansion=True,
         login_hint="无头执行使用 Gemini API Key，不接收 Google 浏览器回调。",
         default_model="gemini-2.5-flash",
         key_name="GEMINI_API_KEY",
-        environment=("GEMINI_CLI_SYSTEM_SETTINGS_PATH=/etc/gemini-cli/settings.json",),
+        # 仅信任本次独占的空白 /tmp，0.74.1 无头模式否则在读取消息前退出 55。
+        # 镜像仍必须通过系统策略、MCP 禁用和零工具调用校验。
+        environment=(
+            "GEMINI_CLI_SYSTEM_SETTINGS_PATH=/etc/gemini-cli/settings.json",
+            "GEMINI_CLI_TRUST_WORKSPACE=true",
+        ),
         arguments=("--output-format", "json", "--model", "{}"),
         parse=_gemini,
     ),
@@ -222,6 +229,8 @@ BUILTINS: Final = (
             "openai",
             "--approval-mode",
             "default",
+            "--disabled-slash-commands",
+            ",".join(QWEN_DISABLED_COMMANDS),
             "--allowed-mcp-server-names",
             "Disabled",
             "--output-format",
@@ -333,6 +342,19 @@ class CliRegistry:
     def get(self, cli: CliId) -> CliAdapter | None:
         """只读能力查询允许返回探测项。执行入口必须改用 require。"""
         return self._entries.get(cli)
+
+    def device_available(
+        self, deployment: CliDeployment, cli: CliId, release: CliRelease, model: str | None
+    ) -> bool:
+        """目录可省略模型，实际登录、换证和升级须用绑定模型复核能力及双重审批。"""
+        adapter = self.get(cli)
+        return (
+            deployment.device_approved(cli, release)
+            and adapter is not None
+            and bool(adapter.device_login)
+            and (not adapter.supported_versions or release.version in adapter.supported_versions)
+            and (not adapter.device_model or model is None or adapter.device_model == model)
+        )
 
     def require(self, cli: CliId) -> CliAdapter:
         """只读探测项不能经由手工请求升级为执行能力。"""

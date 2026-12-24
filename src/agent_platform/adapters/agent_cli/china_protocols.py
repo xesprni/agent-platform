@@ -7,7 +7,8 @@ from typing import Final, Never
 from agent_platform.adapters.agent_cli.device_bridge import DeviceProtocol
 
 QWEN_VERSIONS: Final = ("0.30.9", "0.31.0")
-KIMI_VERSIONS: Final = ("2.10.2", "2.11.0")
+# 2.10.2 会把 --stdin 当成提示词本身，退出成功也不能证明送达。
+KIMI_VERSIONS: Final = ("2.11.0",)
 CODEBUDDY_VERSIONS: Final = ("2.191.5", "2.191.6")
 
 # 中国版 init 始终列出内建目录（即使 --tools ""）。同一清单再显式拒绝，出现新名称拒收。
@@ -23,6 +24,33 @@ CODEBUDDY_TOOLS: Final = tuple(
         "Workflow Monitor REPL A2AGetAgentCard A2ASendMessage A2AGetTask A2ACancelTask MessageColleague "
         "SpeakInChannel ChannelTasks CreateColleague CreateChannel ListColleagues ManageChannel "
         "DeleteColleague ManageColleague"
+    ).split()
+)
+
+# 两个实测版本的静态目录一致。目录项即使无法调用也会被列出，禁止额外注册或替换。
+QWEN_AGENTS: Final = tuple(
+    ("general-purpose Explore statusline-setup review-agent claude-code codex ").split()
+)
+QWEN_DISABLED_COMMANDS: Final = tuple(
+    (
+        "advisor agent-delegation auth autofix-pr batch batch-api bug clear compress "
+        "compress-fast config context coordinate curator dataviz diff docs doctor effort export "
+        "extension-creator extensions goal goal-draft hooks import-config init insight language "
+        "loop model output-style pr qc-helper review simplify stats status stuck summary tasks "
+        "update workflow-authoring workflow-creator workflows zvec-grep-install "
+    ).split()
+)
+CODEBUDDY_COMMANDS: Final = tuple(
+    (
+        "add-dir agents approve background bg branch btw clear new config autocompact context "
+        "context-window cost doctor exit export feedback fork fork-bg gateway goal remote-control "
+        "help hooks keybindings ide install-github-app login logout mcp memory migrate-installer "
+        "model model:lite model:reasoning multitask delegate agent-mode permissions plan "
+        "pr-comments release-notes rename resume review rewind sandbox skills status "
+        "terminal-setup upgrade vim web tasks todos plugin reload-plugins plugin-validate theme "
+        "output-style stats workflows effort deep-research simplify code-review verify copy debug "
+        "tool-mode model:image-gen model:video-gen init compact _compact statusline "
+        "security-review commit commit-push-pr insights "
     ).split()
 )
 
@@ -159,6 +187,8 @@ def qwen_text(raw: str, version: str | None = None) -> str:
         init["qwen_code_version"] not in QWEN_VERSIONS
         or (version is not None and init["qwen_code_version"] != version)
         or init["tools"] != []
+        or init["agents"] not in ([], list(QWEN_AGENTS))
+        or init["slash_commands"] != []
         or init["permission_mode"] != "default"
         or end["terminal_reason"] != "completed"
     ):
@@ -264,6 +294,8 @@ def codebuddy_text(raw: str, _version: str | None = None) -> str:
         init["apiKeySource"] != "copilot.tencent.com"
         or init["permissionMode"] != "default"
         or init["tools"] != list(CODEBUDDY_TOOLS)
+        or init["slash_commands"] not in ([], list(CODEBUDDY_COMMANDS))
+        or set(_record(end["modelUsage"])) != {_text(init["model"])}
         or status["type"] != "system"
         or status["subtype"] != "status"
         or status["status"] is not None

@@ -16,7 +16,13 @@ import { ApiError, ResponseContractError } from "../../api/client";
 import CliPage from "./CliPage";
 import { DeviceSteps } from "./DeviceSteps";
 import { useDeviceLogin } from "./useDeviceLogin";
-import { cliApi, type Connection, type Preset, type Receipt } from "./api";
+import {
+  cliApi,
+  presetSchema,
+  type Connection,
+  type Preset,
+  type Receipt,
+} from "./api";
 
 const identity = vi.hoisted(() => ({
   permissions: ["read", "edit", "connections.manage"],
@@ -716,7 +722,7 @@ async function polling(remaining_seconds = 480) {
   });
   const poll = vi.spyOn(cliApi, "poll");
   const saved = vi.fn();
-  const hook = renderHook((callback) => useDeviceLogin(callback), {
+  const hook = renderHook((callback) => useDeviceLogin(callback, preset.cli), {
     initialProps: saved,
   });
   await act(async () => {
@@ -816,9 +822,7 @@ it("卸载后迟到的轮询成功不能提交或修改页面", async () => {
 
 it("阶段单独播报，倒计时静默，复制反馈只跟随当前登录和设备码", async () => {
   const user = userEvent.setup();
-  const { rerender } = render(
-    <DeviceSteps expectedUrl={preset.verification_url} view={waiting} />,
-  );
+  const { rerender } = render(<DeviceSteps cli={preset.cli} view={waiting} />);
   const guidance = screen.getByText(waiting.guidance);
   expect(guidance).toHaveAttribute("role", "status");
   const counter = screen.getByText(/剩余 480 秒/);
@@ -828,7 +832,7 @@ it("阶段单独播报，倒计时静默，复制反馈只跟随当前登录和�
   await user.click(screen.getByRole("button", { name: "复制设备码" }));
   rerender(
     <DeviceSteps
-      expectedUrl={preset.verification_url}
+      cli={preset.cli}
       view={{ ...waiting, remaining_seconds: 479 }}
     />,
   );
@@ -837,24 +841,19 @@ it("阶段单独播报，倒计时静默，复制反馈只跟随当前登录和�
     "status",
   );
   const next = { ...waiting, login_id: "b".repeat(32) };
-  rerender(<DeviceSteps expectedUrl={preset.verification_url} view={next} />);
+  rerender(<DeviceSteps cli={preset.cli} view={next} />);
   expect(screen.queryByText("设备码已复制")).toBeNull();
   await user.click(screen.getByRole("button", { name: "复制设备码" }));
   expect(await screen.findByText("设备码已复制")).toBeVisible();
   rerender(
-    <DeviceSteps
-      expectedUrl={preset.verification_url}
-      view={{ ...next, user_code: "NEXT-CODE" }}
-    />,
+    <DeviceSteps cli={preset.cli} view={{ ...next, user_code: "NEXT-CODE" }} />,
   );
   expect(screen.queryByText("设备码已复制")).toBeNull();
   // 模拟绕过网络契约的运行时对象，视图仍不能展示未经批准的地址。
   const invalid = Object.assign({}, waiting, {
     verification_url: "https://example.invalid/",
   });
-  rerender(
-    <DeviceSteps expectedUrl={preset.verification_url} view={invalid} />,
-  );
+  rerender(<DeviceSteps cli={preset.cli} view={invalid} />);
   expect(screen.queryByRole("link")).toBeNull();
   expect(screen.queryByText(waiting.user_code)).toBeNull();
 });
@@ -865,7 +864,7 @@ const kimi: Preset = {
   region: "中国大陆",
   name: "Kimi Code CLI",
   version: "2.11.0",
-  supported_versions: ["2.10.2", "2.11.0"],
+  supported_versions: ["2.11.0"],
   device_model: "kimi-k3",
   model_id: "kimi-k3",
   executable: "/usr/local/bin/kimi",
@@ -914,6 +913,11 @@ it("按地区展示五款大陆 CLI 并只给可接入项提供密钥表单", as
   const group = within(await screen.findByRole("region", { name: "中国大陆" }));
   expect(group.getAllByRole("article")).toHaveLength(5);
   expect(group.getAllByText("仅检测")).toHaveLength(2);
+  for (const name of ["TRAE CLI", "心流 iFlow CLI"]) {
+    const card = within(group.getByRole("article", { name }));
+    expect(card.queryByRole("button", { name: "快速接入" })).toBeNull();
+    expect(card.getByText("已安装")).toBeVisible();
+  }
   expect(
     within(screen.getByRole("region", { name: "国际" })).getByText("Codex"),
   ).toBeVisible();
@@ -978,4 +982,115 @@ it("Kimi 续登弹窗允许切换到密钥且保持连接修订", async () => {
   await user.type(screen.getByLabelText("API Key"), "sample");
   await user.click(screen.getByRole("button", { name: "验证并保存" }));
   expect(rotate).toHaveBeenCalledWith(item, "sample", expect.any(AbortSignal));
+});
+
+it.each([
+  [preset, kimi],
+  [kimi, preset],
+])("预设与登录状态均拒绝跨厂商地址（%s）", (current, other) => {
+  expect(presetSchema.safeParse(current).success).toBe(true);
+  expect(
+    presetSchema.safeParse({
+      ...current,
+      verification_url: other.verification_url,
+    }).success,
+  ).toBe(false);
+  expect(
+    presetSchema.safeParse({ ...current, verification_url: null }).success,
+  ).toBe(false);
+  const { rerender } = render(
+    <DeviceSteps
+      cli={current.cli}
+      view={{ ...waiting, verification_url: other.verification_url }}
+    />,
+  );
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByText(waiting.user_code)).toBeNull();
+  const malformed = Object.assign({}, waiting, { verification_url: "invalid" });
+  rerender(<DeviceSteps cli={current.cli} view={malformed} />);
+  expect(screen.queryByRole("link")).toBeNull();
+  expect(screen.queryByText(waiting.user_code)).toBeNull();
+});
+
+it.each([
+  [preset, kimi],
+  [kimi, preset],
+])("轮询返回其他厂商的地址时停止并回收（%s）", async (current, other) => {
+  vi.mocked(cliApi.presets).mockResolvedValue([current]);
+  vi.spyOn(cliApi, "begin").mockResolvedValue({
+    ...waiting,
+    phase: "starting",
+    verification_url: null,
+    user_code: null,
+  });
+  vi.spyOn(cliApi, "poll").mockResolvedValue({
+    ...waiting,
+    verification_url: other.verification_url,
+  });
+  const cancel = vi.spyOn(cliApi, "cancel").mockResolvedValue(null);
+  await openDevice();
+  await waitFor(() => expect(cancel).toHaveBeenCalledOnce(), { timeout: 3500 });
+  expect(screen.queryByRole("link", { name: "打开官方授权页" })).toBeNull();
+  expect(screen.queryByText(waiting.user_code)).toBeNull();
+});
+
+it("切换预设不继承名称、模型和设备码选择，非订阅模型禁止设备登录", async () => {
+  vi.mocked(cliApi.presets).mockResolvedValue([preset, kimi]);
+  const begin = vi.spyOn(cliApi, "begin");
+  const user = load();
+  const open = async (name: string) =>
+    user.click(
+      within(await screen.findByRole("article", { name })).getByRole("button", {
+        name: "快速接入",
+      }),
+    );
+  await open(kimi.name);
+  await user.type(screen.getByLabelText("连接与 Agent 名称"), "临时名称");
+  await user.type(screen.getByLabelText("模型 ID"), "-other");
+  await user.click(screen.getByLabelText("认证方式"));
+  await user.click(
+    await screen.findByRole("option", { name: "官方账号 · 设备码" }),
+  );
+  expect(screen.getByRole("button", { name: "发起登录" })).toBeDisabled();
+  expect(screen.getByText("官方登录仅支持 kimi-k3")).toBeVisible();
+  expect(begin).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "取消" }));
+  await open(preset.name);
+  expect(screen.getByLabelText("连接与 Agent 名称")).toHaveValue(preset.name);
+  expect(screen.getByLabelText("模型 ID")).toHaveValue(preset.model_id);
+  expect(screen.getByLabelText("API Key")).toHaveValue("");
+  expect(screen.queryByText(/www.kimi.com/)).toBeNull();
+});
+
+it("已有非订阅模型即使错误标记可用也不得发起 Kimi 设备码", async () => {
+  vi.mocked(cliApi.presets).mockResolvedValue([kimi]);
+  vi.mocked(cliApi.connections).mockResolvedValue({
+    items: [{ ...saved, cli: kimi.cli, model_id: "another" }],
+    total: 1,
+  });
+  const user = load();
+  await user.click(await screen.findByRole("button", { name: "更换认证" }));
+  expect(screen.queryByLabelText("认证方式")).toBeNull();
+  expect(screen.queryByRole("button", { name: "发起登录" })).toBeNull();
+  expect(screen.getByLabelText("API Key")).toHaveValue("");
+});
+
+it("无设备码协议的预设仅允许空授权地址，其余输入均拒绝", () => {
+  const plain = {
+    ...preset,
+    cli: "qwen",
+    auth_modes: ["api_key"],
+    device_available: false,
+    verification_url: null,
+  };
+  expect(presetSchema.safeParse(plain).success).toBe(true);
+  for (const url of [
+    preset.verification_url,
+    kimi.verification_url,
+    "invalid",
+  ]) {
+    expect(
+      presetSchema.safeParse({ ...plain, verification_url: url }).success,
+    ).toBe(false);
+  }
 });

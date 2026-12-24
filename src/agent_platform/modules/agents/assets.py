@@ -12,6 +12,7 @@ from sqlalchemy import Text, cast, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import load_only
 
+from agent_platform.adapters.agent_cli.registry import CliRegistry
 from agent_platform.adapters.policy_llm.anthropic_messages import auth_headers
 from agent_platform.adapters.policy_llm.model import HttpModelTransport
 from agent_platform.bootstrap.config import Settings
@@ -78,7 +79,11 @@ class AgentAssetService:
     连接测试提取配置后结束事务再做网络调用，不能复用为长事务入口。
     """
 
-    def __init__(self, session: AsyncSession, settings: Settings, *, autocommit: bool = True) -> None:
+    def __init__(
+        self, session: AsyncSession, settings: Settings, *, autocommit: bool = True,
+        cli_registry: CliRegistry | None = None,
+    ) -> None:
+        self.cli_registry = cli_registry or CliRegistry()
         self.session, self.settings = session, settings
         self.autocommit = autocommit
         self.cipher = Fernet(settings.credential_key.get_secret_value().encode())
@@ -191,9 +196,21 @@ class AgentAssetService:
         ModelCatalog.validate(config)
         return await self._create(AssetKinds.MODEL, command.name, "", config, command.credential.model_dump(), actor)
 
+    def _check_cli_auth(self, binding: CliBinding, secret: CliSecret | None = None) -> None:
+        """复核厂商与授权，避免验证结束到持锁提交之间发生撤权或目标变更。"""
+        if secret and secret.cli != binding.cli:
+            raise DomainError("CLI_AUTH", "凭据已失效，请重新认证", 409)
+        if binding.auth_mode == AuthMode.DEVICE and not self.cli_registry.device_available(
+            self.settings.agent_cli, binding.cli, binding.release, binding.model_id
+        ):
+            raise DomainError("CLI_LOGIN_UNAVAILABLE", "镜像或模型的官方登录审批已失效", 409)
+
     async def create_cli(self, name: str, binding: CliBinding, actor: Actor, *, secret: CliSecret) -> JsonObject:
         """仅供受管接入用例调用，凭据同模型连接加密，独立类型隔离 HTTP 和策略 LLM。"""
         actor.require(Permission.CONNECTION_MANAGE)
+        if binding.auth_mode != secret.mode:
+            raise DomainError("CLI_AUTH", "凭据已失效，请重新认证", 409)
+        self._check_cli_auth(binding, secret)
         if secret.mode == AuthMode.DEVICE:
             binding = binding.model_copy(update={"device_owner_uid": actor.id})
         config: JsonObject = {
@@ -250,6 +267,7 @@ class AgentAssetService:
                 "auth_mode": command.mode, "credential_generation": asset.revision + 1,
                 "device_owner_uid": actor.id if command.mode == AuthMode.DEVICE else None,
             })
+            self._check_cli_auth(binding, command)
             envelope = command.envelope(actor.tenant_id, asset.uid, actor.internal_id)
             asset.encrypted_credential = self._encrypt_credential(AssetKinds.CLI, dict(envelope))
             asset.enabled = True
@@ -267,9 +285,8 @@ class AgentAssetService:
             target = self.settings.agent_cli.target(binding.cli, command.target_version)
             if not asset.enabled or version_key(target.version) <= version_key(binding.release.version):
                 raise DomainError("CLI_UPDATE_INVALID", "连接已停用或没有可升级版本", 409)
-            if binding.auth_mode == AuthMode.DEVICE and target.image_id not in self.settings.agent_cli.device_images:
-                raise DomainError("CLI_LOGIN_UNAVAILABLE", "目标镜像的官方登录审批已失效", 409)
             binding = binding.model_copy(update={"release": target})
+            self._check_cli_auth(binding)
         config["binding"] = binding.model_dump(mode="json")
         asset.revision += 1
         self.session.add(AgentAssetRevision(asset_id=asset.id, revision=asset.revision,
@@ -485,9 +502,10 @@ class AgentAssetService:
         secret: JsonObject = json.loads(self.cipher.decrypt(asset.encrypted_credential.encode())) if asset.encrypted_credential else {}
         if asset.kind == AssetKinds.CLI:
             binding = CliBinding.model_validate((await self.revision(asset)).config["binding"])
-            # 旧版 API Key 未封装归属，只允许代数为零的原连接读取。
-            if binding.credential_generation and (
-                secret.get("tenant") != actor.tenant_id or secret.get("asset") != asset.uid
+            # 未绑定厂商的历史密文无法证明归属，禁止经任何适配器继续发送。
+            if (
+                secret.get("cli") != binding.cli.value or binding.auth_mode.value not in secret
+                or secret.get("tenant") != actor.tenant_id or secret.get("asset") != asset.uid
                 or secret.get("generation") != binding.credential_generation
             ):
                 raise DomainError("CLI_AUTH", "凭据已失效，请重新认证", 409)

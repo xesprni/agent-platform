@@ -233,29 +233,44 @@ def _prepare(protocol: ProtocolClass, login: bool, env: dict[str, str]) -> int:
     if protocol is DeviceProtocol:
         env["CODEX_HOME"] = protocol.HOME
         return root
-    if shutil.which("xdg-open", path=env["PATH"]):
-        raise ValueError
-    env["KIMI_CODE_HOME"] = protocol.HOME
-    with os.fdopen(
-        os.open(
-            "config.toml", os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW, 0o600, dir_fd=root
-        ),
-        "wb",
-    ) as config:
-        if login:
-            config.write(b"telemetry = false\n")
-        else:
-            with open(KimiProtocol.CONFIG, "rb") as approved:
-                config.write(approved.read())
-    os.mkdir("credentials", 0o700, dir_fd=root)
-    directory = os.open("credentials", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root)
-    os.close(root)
-    return directory
+    try:
+        if shutil.which("xdg-open", path=env["PATH"]):
+            raise ValueError
+        env["KIMI_CODE_HOME"] = protocol.HOME
+        with os.fdopen(
+            os.open(
+                "config.toml",
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW,
+                0o600,
+                dir_fd=root,
+            ),
+            "wb",
+        ) as config:
+            if login:
+                config.write(b"telemetry = false\n")
+            else:
+                with open(KimiProtocol.CONFIG, "rb") as approved:
+                    config.write(approved.read())
+        os.mkdir("credentials", 0o700, dir_fd=root)
+        directory = os.open(
+            "credentials", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=root
+        )
+        return directory
+    finally:
+        os.close(root)
 
 
 def run(channel: socket.socket, command: list[str]) -> None:
     """密钥与回复仅过匿名套接字。Kimi 登录提示在 stderr，其余诊断全部丢弃。"""
-    os.umask(0o077)
+    previous = os.umask(0o077)
+    try:
+        _exchange(channel, command)
+    finally:
+        os.umask(previous)
+
+
+def _exchange(channel: socket.socket, command: list[str]) -> None:
+    """仅在独立桥进程中调整权限掩码，异常也要回收目录 FD 和子进程。"""
     protocol = device_for(command[0].removeprefix("/usr/local/bin/"))
     login = command[1] == "login"
     env = {
@@ -265,51 +280,60 @@ def run(channel: socket.socket, command: list[str]) -> None:
         "RUST_LOG": "off",
     }
     directory = _prepare(protocol, login, env)
-    secrets: tuple[str, ...] = ()
-    if not login:
-        length = int.from_bytes(channel.recv(4, socket.MSG_WAITALL), "big")
-        if not 0 < length <= DeviceProtocol.FILE_BYTES:
-            raise ValueError
-        raw = channel.recv(length, socket.MSG_WAITALL)
-        if len(raw) != length:
-            raise ValueError
-        secrets = protocol.validate(raw)
-        fd = os.open(
-            protocol.FILE,
-            os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW,
-            0o600,
-            dir_fd=directory,
+    try:
+        secrets: tuple[str, ...] = ()
+        if not login:
+            length = int.from_bytes(channel.recv(4, socket.MSG_WAITALL), "big")
+            if not 0 < length <= DeviceProtocol.FILE_BYTES:
+                raise ValueError
+            raw = channel.recv(length, socket.MSG_WAITALL)
+            if len(raw) != length:
+                raise ValueError
+            secrets = protocol.validate(raw)
+            fd = os.open(
+                protocol.FILE,
+                os.O_CREAT | os.O_EXCL | os.O_WRONLY | os.O_NOFOLLOW,
+                0o600,
+                dir_fd=directory,
+            )
+            with os.fdopen(fd, "wb") as dest:
+                dest.write(raw)
+        stderr_prompt = login and protocol is KimiProtocol
+        child = subprocess.Popen(
+            command,
+            env=env,
+            stdin=subprocess.DEVNULL if login else None,
+            stdout=subprocess.DEVNULL if stderr_prompt else subprocess.PIPE,
+            stderr=subprocess.PIPE if stderr_prompt else subprocess.DEVNULL,
+            close_fds=True,
         )
-        with os.fdopen(fd, "wb") as dest:
-            dest.write(raw)
-    stderr_prompt = login and protocol is KimiProtocol
-    child = subprocess.Popen(
-        command,
-        env=env,
-        stdin=subprocess.DEVNULL if login else None,
-        stdout=subprocess.DEVNULL if stderr_prompt else subprocess.PIPE,
-        stderr=subprocess.PIPE if stderr_prompt else subprocess.DEVNULL,
-        close_fds=True,
-    )
-    stream = child.stderr if stderr_prompt else child.stdout
-    if stream is None:
-        raise ValueError
-    if login:
-        channel.sendall(_read_prompt(stream, protocol).encode())
-    output = stream.read(DeviceProtocol.OUTPUT_BYTES + 1)
-    if len(output) > DeviceProtocol.OUTPUT_BYTES or child.wait() != 0:
-        raise ValueError
-    if login:
-        if b"://" in output:
-            raise ValueError
-        # 部分失败分支的进程退出码仍为零。只接受个人账号成功提示，拒绝工作区切换。
-        if stderr_prompt and output != b"Logged in to managed:kimi-code.\n":
-            raise ValueError
-        output = read_login(directory, protocol)
-    elif any(value.encode() in output for value in secrets):
-        raise ValueError
-    channel.sendall(len(output).to_bytes(4, "big") + output)
-    os.close(directory)
+        try:
+            stream = child.stderr if stderr_prompt else child.stdout
+            if stream is None:
+                raise ValueError
+            if login:
+                channel.sendall(_read_prompt(stream, protocol).encode())
+            output = stream.read(DeviceProtocol.OUTPUT_BYTES + 1)
+            if len(output) > DeviceProtocol.OUTPUT_BYTES or child.wait() != 0:
+                raise ValueError
+            if login:
+                if b"://" in output:
+                    raise ValueError
+                # 部分失败分支的进程退出码仍为零。只接受个人账号成功提示，拒绝工作区切换。
+                if stderr_prompt and output != b"Logged in to managed:kimi-code.\n":
+                    raise ValueError
+                output = read_login(directory, protocol)
+            elif any(value.encode() in output for value in secrets):
+                raise ValueError
+            channel.sendall(len(output).to_bytes(4, "big") + output)
+        finally:
+            if child.poll() is None:
+                child.kill()
+            child.wait()
+            if stream:
+                stream.close()
+    finally:
+        os.close(directory)
 
 
 if __name__ == "__main__":

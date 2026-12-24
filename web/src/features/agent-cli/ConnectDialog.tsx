@@ -23,12 +23,14 @@ import { useCliAction } from "./useCliAction";
 const modelId = new RegExp(cliConstraints.modelPattern);
 
 interface ConnectProps {
+  cli: Preset["cli"];
   preset: Preset;
   item?: Connection;
   onClose: () => void;
   onSaved: (receipt: Receipt) => void;
 }
 export function ConnectDialog({
+  cli,
   preset,
   item,
   onClose,
@@ -38,13 +40,18 @@ export function ConnectDialog({
   const version = item?.version ?? preset.version;
   const available =
     (item?.device_available ?? preset.device_available) &&
-    preset.verification_url &&
+    cli === preset.cli &&
+    (!item ||
+      (item.cli === cli &&
+        (!preset.device_model || item.model_id === preset.device_model))) &&
+    cliConstraints.verificationUrlsByCli[cli] &&
+    preset.verification_url === cliConstraints.verificationUrlsByCli[cli] &&
     preset.auth_modes.includes("device_code");
   const [mode, setMode] = useState<AuthMode>(
     available && item?.auth_mode === "device_code" ? "device_code" : "api_key",
   );
-  const device = mode === "device_code";
-  const login = useDeviceLogin(onSaved, preset.verification_url);
+  const device = Boolean(available) && mode === "device_code";
+  const login = useDeviceLogin(onSaved, cli);
   const [name, setName] = useState(item?.name ?? preset.name);
   const [model, setModel] = useState(item?.model_id ?? preset.model_id ?? "");
   const [key, setKey] = useState("");
@@ -66,6 +73,8 @@ export function ConnectDialog({
       (!device && (keyError || !key)) ||
       login.busy ||
       login.uncertain ||
+      cli !== preset.cli ||
+      (item && item.cli !== cli) ||
       !preset.connectable ||
       !version ||
       request.uncertain,
@@ -114,6 +123,7 @@ export function ConnectDialog({
   }
   return (
     <FormDialog
+      contextKey={JSON.stringify([cli, version, item?.id, item?.revision])}
       open
       title={
         item
@@ -208,10 +218,7 @@ export function ConnectDialog({
           </>
         )}
         {device ? (
-          <DeviceSteps
-            view={login.view}
-            expectedUrl={preset.verification_url}
-          />
+          <DeviceSteps view={login.view} cli={cli} />
         ) : (
           <Field
             label="API Key"

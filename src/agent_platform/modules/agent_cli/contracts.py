@@ -4,8 +4,9 @@ import re
 from enum import StrEnum
 from typing import Annotated, Final, Literal
 
-from pydantic import Field, SecretStr, field_validator, model_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator, model_validator
 
+from agent_platform.adapters.agent_cli.device_bridge import DeviceProtocol, KimiProtocol
 from agent_platform.shared.contracts import DomainError
 from agent_platform.shared.schemas import StrictModel
 
@@ -24,6 +25,17 @@ class CliId(StrEnum):
     CODEBUDDY = "codebuddy"
     IFLOW = "iflow"
     TRAE = "trae"
+
+
+type VerificationUrl = Literal[
+    "https://auth.openai.com/codex/device", "https://www.kimi.com/code/authorize_device"
+]
+
+
+VERIFICATION_URLS: Final[dict[CliId, VerificationUrl]] = {
+    CliId.CODEX: DeviceProtocol.URL,
+    CliId.KIMI: KimiProtocol.URL,
+}
 
 
 class AuthMode(StrEnum):
@@ -67,6 +79,7 @@ class CliLimits:
     )
     MAX_VERSION: Final = 96
     MAX_IMAGES: Final = 8
+    MAX_DIRECTORY_PROBES: Final = 4
     PROBE: Final = "Reply with exactly OK. No tools."
     OUTPUT_BYTES: Final = 256 * 1024
     INPUT_BYTES: Final = 512 * 1024
@@ -116,9 +129,13 @@ class CliDeployment(StrictModel):
     releases: dict[CliId, Annotated[list[CliRelease], Field(max_length=CliLimits.MAX_IMAGES)]] = (
         Field(default_factory=dict)
     )
-    device_images: list[Annotated[str, Field(pattern="^[0-9a-f]{64}$")]] = Field(
-        default_factory=list, max_length=CliLimits.MAX_IMAGES
-    )
+    device_images: dict[
+        CliId,
+        Annotated[
+            list[Annotated[str, Field(pattern="^[0-9a-f]{64}$")]],
+            Field(max_length=CliLimits.MAX_IMAGES),
+        ],
+    ] = Field(default_factory=dict)
     login_seconds: int = Field(default=480, ge=300, le=600)
     login_failure_seconds: int = Field(default=10, ge=3, le=30)
     login_slots: int = Field(default=4, ge=1, le=16)
@@ -127,6 +144,33 @@ class CliDeployment(StrictModel):
     concurrency: int = Field(default=3, ge=1, le=8)
     probe_seconds: int = Field(default=6, ge=1, le=15)
     request_seconds: int = Field(default=45, ge=1, le=90)
+
+    @field_validator("device_images", mode="before")
+    @classmethod
+    def scope_legacy_approvals(cls, value: object, info: ValidationInfo) -> object:
+        """历史扁平清单仅在镜像唯一归属可登录 CLI 时转换，不猜测重用镜像的审批范围。"""
+        if not isinstance(value, list):
+            return value
+        grouped: dict[CliId, list[str]] = {}
+        releases: dict[CliId, list[CliRelease]] = info.data.get("releases", {})
+        for image in value:
+            owners = [
+                cli
+                for cli, entries in releases.items()
+                if any(entry.image_id == image for entry in entries)
+            ]
+            if len(owners) != 1 or owners[0] not in VERIFICATION_URLS:
+                raise ValueError("旧设备镜像须唯一归属一种支持登录的 CLI，请按 CLI 分组审批")
+            grouped.setdefault(owners[0], []).append(image)
+        return grouped
+
+    def device_approved(self, cli: CliId, release: CliRelease) -> bool:
+        """精确版本和同一 CLI 下的设备码镜像须同时有效。"""
+        return (
+            cli in VERIFICATION_URLS
+            and release in self.releases.get(cli, [])
+            and release.image_id in self.device_images.get(cli, [])
+        )
 
     def latest(self, cli: CliId) -> CliRelease:
         """只从当前受控清单解析目标，空清单不探测宿主环境。"""
@@ -147,6 +191,11 @@ class CliDeployment(StrictModel):
     @model_validator(mode="after")
     def unique_versions(self) -> "CliDeployment":
         """禁止同优先级绑定不同构建，保持检查和执行的目标唯一。"""
+        for cli, images in self.device_images.items():
+            if cli not in VERIFICATION_URLS or len(set(images)) != len(images):
+                raise ValueError("设备码审批只允许受支持的 CLI，镜像不得重复")
+            if set(images) - {entry.image_id for entry in self.releases.get(cli, [])}:
+                raise ValueError("设备码镜像须在对应 CLI 的版本清单内")
         for releases in self.releases.values():
             if len({version_key(item.version) for item in releases}) != len(releases):
                 raise ValueError("同一 CLI 不允许重复版本优先级")
@@ -220,11 +269,6 @@ class LoginRequest(StrictModel):
         return self
 
 
-type VerificationUrl = Literal[
-    "https://auth.openai.com/codex/device", "https://www.kimi.com/code/authorize_device"
-]
-
-
 class LoginView(StrictModel):
     """无秘密的短期状态。URL 只允许完成设备码验证的固定页面。"""
 
@@ -265,7 +309,11 @@ class CliPreset(CliHealth):
     model_id: str | None
     credential: str | None
     region: Literal["国际", "中国大陆"]
-    verification_url: VerificationUrl | None
+    verification_url: VerificationUrl | None = Field(
+        json_schema_extra={
+            "x-verification-urls-by-cli": {cli.value: VERIFICATION_URLS.get(cli) for cli in CliId}
+        }
+    )
     supported_versions: list[str]
     device_model: str | None
     connectable: bool
@@ -324,13 +372,15 @@ class CliProgress(StrictModel):
 class CliSecret(StrictModel):
     """仅供内部传递，永不作为 HTTP schema。只替换一份密文，不保存凭据历史。"""
 
+    cli: CliId
     value: SecretStr = Field(repr=False)
     mode: AuthMode
     expected_revision: int = Field(ge=0)
 
     def envelope(self, tenant: str, uid: str, operator: int) -> dict[str, str | int]:
-        """登录身份和连接归属一道加密。已有 API Key 仍可按原投影读取。"""
+        """将厂商、代数、登录身份和连接归属一道加密。"""
         result: dict[str, str | int] = {
+            "cli": self.cli.value,
             "tenant": tenant,
             "asset": uid,
             "generation": self.expected_revision + 1,

@@ -504,12 +504,16 @@ async def test_cli_http_releases_lock_before_error_event(
 @pytest.mark.parametrize("length", [400, 513])
 async def test_cli_summary_and_followup_model_attempt(environment, connected, monkeypatch, length):
     """真实压缩、模型账本、凭据和续答，超额回退索引且不重发。"""
-    from langchain_core.messages import AIMessage, HumanMessage
+    from dataclasses import replace
+
+    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+    from langgraph.store.memory import InMemoryStore
 
     from agent_platform.adapters.agent_runtime.access import RuntimeAssetAccess
     from agent_platform.adapters.agent_runtime.budget import AgentBudget
     from agent_platform.adapters.agent_runtime.context_compaction import ContextCompactor
     from agent_platform.adapters.agent_runtime.factory import ModelGateway
+    from agent_platform.adapters.agent_runtime.memory import ScopedAgentMemory
     from agent_platform.modules.agents.schemas import AgentConfig
     from agent_platform.modules.runs.service import RunService
 
@@ -553,17 +557,33 @@ async def test_cli_summary_and_followup_model_attempt(environment, connected, mo
         )
         history = await compactor.compact(
             [
-                HumanMessage(content="原始目标"),
-                AIMessage(content="历史" * 4000),
+                HumanMessage(content="原始目标 a@b.com"),
+                AIMessage(content="@scope/pkg " + "历史" * 4000),
                 HumanMessage(content="继续"),
             ],
             input_target=2000,
         )
-        assert history[0].text == "原始目标" and history[-1].text == "继续"
+        assert history[0].text == "原始目标 a@b.com" and history[-1].text == "继续"
         assert ("摘" * length if length <= 512 else "仅索引") in history[1].text
-        answer = await (await gateway.model(budget)).ainvoke(history)
+        # 独立的内存 Store 只验证跨会话投影，平台账本与凭据仍使用集成数据库。
+        store = InMemoryStore()
+        memory_config = config.model_copy(deep=True)
+        memory_config.memory.enabled = memory_config.memory.cross_thread = True
+        previous = replace(claim, run_id="earlier", inputs={"thread_id": "other", "input": "@doc"})
+        await ScopedAgentMemory(store, previous, memory_config).remember("memory@example.org")
+        memory = await ScopedAgentMemory(store, claim, memory_config).read()
+        assert "memory@example.org" in memory
+        answer = await (await gateway.model(budget)).ainvoke(
+            [SystemMessage(content=memory), *history]
+        )
         assert answer.text == "答" * 5000
         assert len(requests) == 2
+        for request in requests:
+            assert b"@" not in request.prompt and len(request.prompt.splitlines()) == 1
+        # 用户原文受保护，摘要请求只投影历史，续答才能重新看到原始目标。
+        assert "a@b.com" not in str(json.loads(requests[0].prompt)["messages"])
+        decoded = json.loads(requests[1].prompt)["messages"]
+        assert "a@b.com" in str(decoded) and "memory@example.org" in str(decoded)
 
 
 async def test_cli_gemini_http_with_isolated_process(
@@ -700,12 +720,12 @@ class OfficialFixture:
 @pytest.fixture
 async def official(environment, request):
     cli = getattr(request, "param", CliId.CODEX)
-    version = "2.10.2" if cli == CliId.KIMI else "1.10.0"
+    version = "2.11.0" if cli == CliId.KIMI else "1.10.0"
     _, settings, runtime, _, _ = environment
     image = "b" * 64
     settings.agent_cli = CliDeployment(
         releases={cli: [CliRelease(image_id=image, version=version)]},
-        device_images=[image],
+        device_images={cli: [image]},
     )
     process = OfficialFixture(cli)
     runtime.cli = CliRuntime(settings.agent_cli, process=process)
@@ -723,7 +743,7 @@ def device_payload(cli: CliId):
             "create": {
                 **CREATE_DEVICE["create"],
                 "cli": "kimi",
-                "version": "2.10.2",
+                "version": "2.11.0",
                 "model_id": "kimi-k3",
             }
         }
@@ -954,12 +974,14 @@ async def test_disable_during_version_probe_blocks_credential_injection(
 
 
 @pytest.mark.parametrize("official", [CliId.CODEX, CliId.KIMI], indirect=True)
-async def test_switch_key_to_device_and_upgrade_only_approved_image(environment, official, browser):
+async def test_switch_key_to_device_and_upgrade_only_approved_image(
+    environment, official, browser, monkeypatch
+):
     """换证后只在单独批准的镜像预检。更新流不携带账号材料，原密文保持不变。"""
     database, settings, _, _, _ = environment
     command = CONNECT
     if official.cli == CliId.KIMI:
-        command = {**CONNECT, "cli": "kimi", "version": "2.10.2", "model_id": "kimi-k3"}
+        command = {**CONNECT, "cli": "kimi", "version": "2.11.0", "model_id": "kimi-k3"}
     uid = (await browser.post(CONNECTIONS, json=command)).json()["connection"]["id"]
     path = await start_device(browser, official, {"connection_id": uid, "expected_revision": 1})
     await approve_device(browser, official, path)
@@ -970,14 +992,28 @@ async def test_switch_key_to_device_and_upgrade_only_approved_image(environment,
         asset = await session.scalar(select(AgentAsset).where(AgentAsset.uid == uid))
         encrypted = asset.encrypted_credential
     next_image = CliRelease(
-        version="2.11.0" if official.cli == CliId.KIMI else "1.11.0", image_id="c" * 64
+        version="2.11.1" if official.cli == CliId.KIMI else "1.11.0", image_id="c" * 64
     )
     settings.agent_cli.releases[official.cli].append(next_image)
     upgrade = {"expected_revision": 2, "target_version": next_image.version}
     before = official.invocations
     denied = progress(await browser.post(base + "/upgrade", json=upgrade))
     assert denied[-1]["error_code"] == "CLI_UPDATE_FAILED" and official.invocations == before
-    settings.agent_cli.device_images.append(next_image.image_id)
+    settings.agent_cli.device_images[official.cli].append(next_image.image_id)
+    if official.cli == CliId.KIMI:
+        # 2.11.1 仅为未来协议替身。审批不能绕过生产注册表的固定版本限制。
+        from dataclasses import replace
+
+        from agent_platform.adapters.agent_cli import china_protocols
+        from agent_platform.adapters.agent_cli.registry import CliRegistry
+
+        denied = progress(await browser.post(base + "/upgrade", json=upgrade))
+        assert denied[-1]["error_code"] == "CLI_UPDATE_FAILED" and official.invocations == before
+        versions = (*china_protocols.KIMI_VERSIONS, next_image.version)
+        monkeypatch.setattr(china_protocols, "KIMI_VERSIONS", versions)
+        runtime = environment[2].cli
+        adapter = runtime.registry.require(official.cli)
+        runtime.registry = CliRegistry([replace(adapter, supported_versions=versions)])
     result = await browser.post(base + "/upgrade", json=upgrade)
     assert "synthetic-refresh" not in result.text and "fixture.access" not in result.text
     updated = progress(result)[-1]["receipt"]["connection"]
@@ -1083,10 +1119,10 @@ async def test_device_upgrade_rechecks_owner_and_image_in_lock(
     database, settings, _, _, _ = environment
     uid = await saved_device(browser, official)
     candidate = CliRelease(
-        version="2.11.0" if official.cli == CliId.KIMI else "1.11.0", image_id="c" * 64
+        version="2.11.1" if official.cli == CliId.KIMI else "1.11.0", image_id="c" * 64
     )
     settings.agent_cli.releases[official.cli].append(candidate)
-    settings.agent_cli.device_images.append(candidate.image_id)
+    settings.agent_cli.device_images[official.cli].append(candidate.image_id)
     upgrade = CliUpgrade(expected_revision=1, target_version=candidate.version)
     peer, other = await same_tenant_client(environment, admin=True)
     async with peer, database.sessions() as session:
@@ -1095,7 +1131,23 @@ async def test_device_upgrade_rechecks_owner_and_image_in_lock(
             await assets.revise_cli(uid, upgrade, other)
         assert denied.value.status_code == 403
         await session.rollback()
-        settings.agent_cli.device_images.remove(candidate.image_id)
+        from dataclasses import replace
+
+        from agent_platform.adapters.agent_cli.registry import CliRegistry
+
+        adapter = CliRegistry().require(official.cli)
+        for withdrawn in (
+            replace(adapter, supported_versions=("9.9.9",)),
+            replace(adapter, device_login=(), supported_versions=(candidate.version,)),
+            replace(adapter, device_model="other-model", supported_versions=(candidate.version,)),
+        ):
+            registry = CliRegistry([withdrawn])
+            locked = AgentAssetService(session, settings, cli_registry=registry)
+            with pytest.raises(DomainError) as unavailable:
+                await locked.revise_cli(uid, upgrade, credentials[1])
+            assert unavailable.value.code == "CLI_LOGIN_UNAVAILABLE"
+            await session.rollback()
+        settings.agent_cli.device_images[official.cli].remove(candidate.image_id)
         with pytest.raises(DomainError) as revoked:
             await assets.revise_cli(uid, upgrade, credentials[1])
         assert revoked.value.code == "CLI_LOGIN_UNAVAILABLE"
@@ -1138,3 +1190,45 @@ async def test_revoking_console_session_reaps_login(
         assert result.status_code == 204
     assert official.reaped.is_set()
     assert not environment[2].cli.logins.items
+
+
+@pytest.mark.parametrize("official", [CliId.CODEX, CliId.KIMI], indirect=True)
+async def test_device_cipher_rejects_cross_cli_binding(environment, official, browser, credentials):
+    """故意在未提交事务内互换厂商，当前凭据和延迟取密均须在运行前失败。"""
+    from agent_platform.modules.agent_cli.contracts import CliBinding
+
+    database, settings, runtime, _, _ = environment
+    uid = await saved_device(browser, official)
+    actor = credentials[1]
+    opposite = CliId.KIMI if official.cli == CliId.CODEX else CliId.CODEX
+    async with database.sessions() as session:
+        assets = AgentAssetService(session, settings)
+        asset = await assets.get(uid, AssetKinds.CLI, actor)
+        revision = await assets.revision(asset)
+        binding = CliBinding.model_validate(revision.config["binding"])
+        assert (await assets.credential(uid, AssetKinds.CLI, actor))["cli"] == official.cli
+        config = dict(revision.config)
+        config["binding"] = binding.model_copy(update={"cli": opposite}).model_dump(mode="json")
+        revision.config = config
+        await session.flush()
+        before = official.invocations
+
+        async def resolve() -> str:
+            secret = await assets.credential(uid, AssetKinds.CLI, actor)
+            return str(secret["device_code"])
+
+        with pytest.raises(DomainError) as invalid:
+            await resolve()
+        assert (invalid.value.code, invalid.value.status_code) == ("CLI_AUTH", 409)
+        with pytest.raises(DomainError, match="凭据已失效") as refusal:
+            await runtime.cli.complete(binding, resolve, "probe")
+        assert refusal.value.code == "CLI_AUTH" and official.invocations == before
+        revision.config = {**config, "binding": binding.model_dump(mode="json")}
+        envelope = await assets.credential(uid, AssetKinds.CLI, actor)
+        del envelope["cli"]
+        asset.encrypted_credential = assets._encrypt_credential(AssetKinds.CLI, envelope)
+        await session.flush()
+        with pytest.raises(DomainError, match="凭据已失效") as legacy:
+            await runtime.cli.complete(binding, resolve, "probe")
+        assert legacy.value.code == "CLI_AUTH" and official.invocations == before
+        await session.rollback()

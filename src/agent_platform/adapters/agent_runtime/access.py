@@ -83,6 +83,8 @@ class RuntimeAssetAccess:
             if asset.kind == AssetKinds.CLI:
                 previous = CliBinding.model_validate(frozen["binding"])
                 live = CliBinding.model_validate(current.config["binding"])
+                if previous.cli != live.cli:
+                    raise DomainError("CLI_AUTH", "凭据已失效，请重新认证", 409)
                 if previous.credential_generation != live.credential_generation or previous.auth_mode != live.auth_mode:
                     raise DomainError("CLI_AUTH_CHANGED", "认证已更改，请保存并发布新修订，再显式升级会话", 409)
             if kind == "model":

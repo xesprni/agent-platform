@@ -12,6 +12,7 @@ from agent_platform.adapters.agent_cli.device_bridge import device_for
 from agent_platform.adapters.agent_cli.process import Invocation, PodmanProcess
 from agent_platform.adapters.agent_cli.registry import CliAdapter, CliRegistry
 from agent_platform.modules.agent_cli.contracts import (
+    VERIFICATION_URLS,
     AuthMode,
     CliBinding,
     CliDeployment,
@@ -54,6 +55,16 @@ def health_error(error: DomainError) -> CliHealth:
     return CliHealth(state=state, guidance=error.message)
 
 
+@dataclass(frozen=True)
+class _PresetCache:
+    """单 CLI 的健康记录，部署目标或审批变化时失效，不跨进程或身份保存凭据。"""
+
+    release: CliRelease
+    approved: bool
+    deadline: float
+    item: CliPreset
+
+
 class CliRuntime:
     """由进程 Runtime 持有，禁止跨循环共享。并发已满时快速失败，避免无限等待。"""
 
@@ -72,11 +83,11 @@ class CliRuntime:
         self.slots = asyncio.Semaphore(deployment.concurrency)
         self._updating: set[str] = set()
         self._check_slots = asyncio.Semaphore(1)
-        self._directory_slots = asyncio.Semaphore(1)
+        self._directory_slots = asyncio.Semaphore(
+            min(CliLimits.MAX_DIRECTORY_PROBES, max(1, deployment.concurrency))
+        )
         self._discovery: _Discovery | None = None
-        self._preset_cache: tuple[CliPreset, ...] = ()
-        self._cache_deadline = 0.0
-        self._cache_key = ""
+        self._preset_cache: dict[CliId, _PresetCache] = {}
 
     @contextmanager
     def upgrade_slot(self, uid: str) -> Iterator[None]:
@@ -92,7 +103,7 @@ class CliRuntime:
     async def _run(self, request: Invocation, slots: asyncio.Semaphore) -> str:
         if request.release not in self.deployment.releases.get(request.adapter.cli, []):
             raise DomainError("CLI_REVOKED", "当前执行节点未批准此固定镜像，请核对部署清单", 409)
-        if slots.locked():
+        if slots is not self._directory_slots and slots.locked():
             raise DomainError("CLI_BUSY", "CLI 执行名额已满，请稍后再试", 409)
         async with slots:
             return await self.process.run(request)
@@ -118,85 +129,94 @@ class CliRuntime:
 
     async def presets(self) -> list[CliPreset]:
         """单进程合并相同目录探测。仅缓存一份无身份/凭据的部署信息，验连与执行始终实时探测。"""
-        return [preset.model_copy() for preset in await self._directory()]
+        return [preset.model_copy(deep=True) for preset in await self._directory()]
 
     async def _directory(self) -> tuple[CliPreset, ...]:
-        """同一批调用共享异常结果，只有无异常的目录可以供后续调用复用。"""
+        """同一批调用共享本轮结果。各 CLI 成功时独立更新健康缓存。"""
         while active := self._discovery:
             await active.done.wait()
             if active.items is not None and active.key == self.deployment.model_dump_json():
                 return active.items
         key = self.deployment.model_dump_json()
-        if self._cache_key == key and time.monotonic() < self._cache_deadline:
-            return self._preset_cache
-
         # 同一事件循环内检查和登记之间无 await。异常只影响本轮，不覆盖旧快照或续期。
         active = _Discovery(key)
         self._discovery = active
         try:
             active.items = tuple(await self._discover())
-            if not any(item.state == CliState.ERROR for item in active.items):
-                self._preset_cache = active.items
-                self._cache_key = key
-                self._cache_deadline = time.monotonic() + self.deployment.preset_ttl_seconds
             return active.items
         finally:
             self._discovery = None
             active.done.set()
 
     async def _discover(self) -> list[CliPreset]:
-        """按顺序使用目录专属名额，避免单连接检查占用时将忙碌误判为安装异常。"""
-        items = []
-        for adapter in self.registry.all():
-            version = None
-            try:
-                release = self.deployment.latest(adapter.cli)
-                await self._inspect(adapter, release, self._directory_slots)
-                version = release.version
-                health = CliHealth(
-                    state=CliState.INSTALLED,
-                    guidance="可用独立 API Key 接入，认证状态按连接验证"
-                    if adapter.key_name
-                    else "仅支持版本探测，尚未开放推理和更新",
-                )
-            except DomainError as error:
-                health = health_error(error)
-            items.append(
-                CliPreset(
-                    cli=adapter.cli,
-                    name=adapter.name,
-                    region=adapter.region,
-                    supported_versions=list(adapter.supported_versions),
-                    device_model=adapter.device_model,
-                    verification_url=device_for(adapter.cli).URL if adapter.device_login else None,
-                    executable=adapter.executable,
-                    model_id=adapter.default_model,
-                    auth_modes=adapter.auth_modes,
-                    login_hint=adapter.login_hint,
-                    device_available=bool(adapter.device_login)
-                    and version is not None
-                    and self.device_available(adapter.cli, release),
-                    connectable=bool(adapter.key_name and adapter.arguments),
-                    model_hint=adapter.model_hint,
-                    credential=adapter.key_name,
-                    version=version,
-                    state=health.state,
-                    guidance=health.guidance,
-                )
+        """按注册顺序收集固定大小的预设列表，由目录专属信号量限流。取消时等待容器回收。"""
+        tasks = [asyncio.create_task(self._probe(adapter)) for adapter in self.registry.all()]
+        try:
+            return list(await asyncio.gather(*tasks))
+        finally:
+            for task in tasks:
+                task.cancel()
+            await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _probe(self, adapter: CliAdapter) -> CliPreset:
+        """健康项逐个过期，每款最多一份。失败项下轮重试，不能续期或回退旧健康状态。"""
+        version = None
+        release = None
+        approved = False
+        try:
+            release = self.deployment.latest(adapter.cli)
+            approved = self.device_available(adapter.cli, release)
+            cached = self._preset_cache.get(adapter.cli)
+            if (
+                cached
+                and cached.deadline > time.monotonic()
+                and cached.release == release
+                and cached.approved == approved
+            ):
+                return cached.item
+            await self._inspect(adapter, release, self._directory_slots)
+            version = release.version
+            health = CliHealth(
+                state=CliState.INSTALLED,
+                guidance="可用独立 API Key 接入，认证状态按连接验证"
+                if adapter.key_name
+                else "仅支持版本探测，尚未开放推理和更新",
             )
-        return items
+        except DomainError as error:
+            health = health_error(error)
+        item = CliPreset(
+            cli=adapter.cli,
+            name=adapter.name,
+            region=adapter.region,
+            supported_versions=list(adapter.supported_versions),
+            device_model=adapter.device_model,
+            verification_url=VERIFICATION_URLS.get(adapter.cli),
+            executable=adapter.executable,
+            model_id=adapter.default_model,
+            auth_modes=adapter.auth_modes,
+            login_hint=adapter.login_hint,
+            device_available=version is not None and approved,
+            connectable=bool(adapter.key_name and adapter.arguments),
+            model_hint=adapter.model_hint,
+            credential=adapter.key_name,
+            version=version,
+            state=health.state,
+            guidance=health.guidance,
+        )
+        if release and version:
+            self._preset_cache[adapter.cli] = _PresetCache(
+                release=release.model_copy(),
+                approved=approved,
+                deadline=time.monotonic() + self.deployment.preset_ttl_seconds,
+                item=item,
+            )
+        else:
+            self._preset_cache.pop(adapter.cli, None)
+        return item
 
     def device_available(self, cli: CliId, release: CliRelease, model: str | None = None) -> bool:
         """部署者须单独批准设备登录镜像，已有 API Key 镜像不自动获得托管能力。"""
-        adapter = self.registry.get(cli)
-        return (
-            release.image_id in self.deployment.device_images
-            and release in self.deployment.releases.get(cli, [])
-            and adapter is not None
-            and bool(adapter.device_login)
-            and (not adapter.supported_versions or release.version in adapter.supported_versions)
-            and (not adapter.device_model or model is None or adapter.device_model == model)
-        )
+        return self.registry.device_available(self.deployment, cli, release, model)
 
     async def login(self, item: Login) -> str:
         """独立登录名额与总时限。登录容器销毁后再以全新容器实测，不持有业务会话。"""
@@ -239,7 +259,10 @@ class CliRuntime:
         if device and not self.device_available(binding.cli, binding.release, binding.model_id):
             raise DomainError("CLI_LOGIN_UNAVAILABLE", "当前镜像未批准官方账号认证", 409)
         # 某些 CLI 在进入模型和工具策略前展开 @ 文件引用或解释斜杠、Shell 命令。
-        if adapter.command_expansion and ("@" in prompt or prompt.lstrip().startswith(("/", "!"))):
+        if adapter.command_expansion and (
+            "@" in prompt
+            or any(line.lstrip().startswith(("/", "!")) for line in prompt.splitlines())
+        ):
             raise DomainError("CLI_INPUT", "该 CLI 不接受 @ 引用或命令前缀，请改用纯文本", 422)
         body = prompt.encode()
         if len(body) > CliLimits.INPUT_BYTES:

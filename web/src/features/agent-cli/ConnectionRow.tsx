@@ -193,6 +193,14 @@ export function ConnectionRow({
       </div>
       {editing && preset && (
         <ConnectDialog
+          key={JSON.stringify([
+            item.cli,
+            item.id,
+            item.revision,
+            item.device_available,
+            preset.verification_url,
+          ])}
+          cli={item.cli}
           preset={preset}
           item={item}
           onClose={() => setEditing(false)}

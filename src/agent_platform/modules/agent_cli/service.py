@@ -58,7 +58,7 @@ class CliService:
 
     def __init__(self, session: AsyncSession, settings: Settings, runtime: CliRuntime) -> None:
         self.session, self.runtime, self.settings = session, runtime, settings
-        self.assets = AgentAssetService(session, settings)
+        self.assets = AgentAssetService(session, settings, cli_registry=runtime.registry)
 
     def _connection(self, row: JsonObject) -> CliConnection:
         binding = CliBinding.model_validate(row["binding"])
@@ -119,7 +119,9 @@ class CliService:
         return await self._create(
             command,
             binding,
-            CliSecret(mode=AuthMode.KEY, value=command.api_key, expected_revision=0),
+            CliSecret(
+                cli=binding.cli, mode=AuthMode.KEY, value=command.api_key, expected_revision=0
+            ),
             actor,
         )
 
@@ -132,7 +134,9 @@ class CliService:
         if self.runtime.deployment.target(command.cli, command.version) != binding.release:
             raise DomainError("CLI_TARGET_CHANGED", "已批准镜像已变化", 409)
         binding = binding.model_copy(update={"credential_generation": 1, "auth_mode": secret.mode})
-        assets = AgentAssetService(self.session, self.settings, autocommit=False)
+        assets = AgentAssetService(
+            self.session, self.settings, autocommit=False, cli_registry=self.runtime.registry
+        )
         connection = self._connection(
             await assets.create_cli(command.name, binding, actor, secret=secret)
         )
@@ -303,6 +307,7 @@ class CliService:
         return await self._replace(
             saved.uid,
             CliSecret(
+                cli=binding.cli,
                 mode=AuthMode.KEY,
                 value=command.api_key,
                 expected_revision=command.expected_revision,
@@ -391,6 +396,7 @@ class CliService:
         if login.phase != LoginPhase.READY or not login.credential:
             raise DomainError("CLI_PENDING", "登录尚未通过验证", 409)
         secret = CliSecret(
+            cli=target.binding.cli,
             mode=AuthMode.DEVICE,
             value=SecretStr(login.credential),
             expected_revision=target.revision or 0,

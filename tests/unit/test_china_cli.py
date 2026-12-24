@@ -58,7 +58,7 @@ async def test_exact_version_and_approval(cli, version, banner):
         assert not row.auth_modes
         with pytest.raises(DomainError, match="探测"):
             registry.require(cli)
-    deployment.device_images.append(approved.image_id)
+    deployment.device_images[cli] = [approved.image_id]
     assert runtime.device_available(cli, approved) == (cli == CliId.KIMI)
     adapter = next(item for item in registry.all() if item.cli == cli)
     for value in (banner + " extra", "trae 0.225.0", "1.52.0", "v" + version):
@@ -106,6 +106,13 @@ def test_only_one_complete_text_exchange(cli):
     [
         (CliId.QWEN, -1, "stats.models.qwen3-coder-plus.api.totalRequests", 2),
         (CliId.QWEN, -1, "usage.input_tokens", False),
+        (CliId.QWEN, 0, "agents", ["custom"]),
+        (CliId.QWEN, 0, "slash_commands", ["other"]),
+        (CliId.QWEN, 1, "message.stop_reason", "stop"),
+        (CliId.CODEBUDDY, 3, "message.stop_reason", "end_turn"),
+        (CliId.CODEBUDDY, -1, "modelUsage", {"other": {}}),
+        (CliId.CODEBUDDY, -1, "modelUsage", {"hy4": {}, "other": {}}),
+        (CliId.CODEBUDDY, 0, "slash_commands", ["login"]),
         (CliId.QWEN, 0, "tools", ["read_file"]),
         (CliId.QWEN, 0, "mcp_servers", ["server"]),
         (CliId.QWEN, -1, "stats.tools.totalCalls", False),
@@ -125,6 +132,7 @@ def test_only_one_complete_text_exchange(cli):
         (CliId.CODEBUDDY, -1, "is_error", True),
         (CliId.CODEBUDDY, -1, "session_id", "another"),
         (CliId.KIMI, 0, "version", "1.52.0"),
+        (CliId.KIMI, 0, "version", "2.10.2"),
         (CliId.KIMI, 1, "role", "tool"),
         (CliId.KIMI, -1, "type", "tool_result"),
     ],
@@ -188,15 +196,24 @@ def test_committed_policies():
     assert "oauth/kimi-code" in (PodmanProcess.KIMI_POLICY / "device.toml").read_text()
 
 
-@pytest.mark.parametrize("cli", INFERENCE)
+@pytest.mark.parametrize("cli", (*INFERENCE, CliId.GEMINI))
 async def test_prevent_command_expansion_before_reading_key(cli):
     adapter = CliRegistry().require(cli)
-    release = CliRelease(version=adapter.supported_versions[-1], image_id="f" * 64)
+    release = CliRelease(version=(adapter.supported_versions or ("0.74.1",))[-1], image_id="f" * 64)
     process = Mock(run=AsyncMock())
     key = AsyncMock()
     runtime = CliRuntime(CliDeployment(releases={cli: [release]}), process=process)
     binding = CliBinding(cli=cli, release=release, model_id=adapter.default_model)
-    for prompt in ["read @file", " /auth", "!echo"]:
+    for prompt in [
+        "read @file",
+        " /auth",
+        "!echo",
+        "hello\n  /help",
+        "hello\r\n!id",
+        '{"text":"@data"}',
+        "{}\n /help",
+        "first\u2028!id",
+    ]:
         with pytest.raises(DomainError, match="命令前缀"):
             await runtime.complete(binding, key, prompt)
     process.run.assert_not_called()
@@ -277,7 +294,9 @@ def test_kimi_single_credential_file(tmp_path):
 
 async def test_kimi_device_requires_matching_model_and_rejects_escaped_secret():
     release = CliRelease(version="2.11.0", image_id="a" * 64)
-    config = CliDeployment(releases={CliId.KIMI: [release]}, device_images=[release.image_id])
+    config = CliDeployment(
+        releases={CliId.KIMI: [release]}, device_images={CliId.KIMI: [release.image_id]}
+    )
     sample = output(CliId.KIMI, events(CliId.KIMI)).replace('"OK"', r'"fake\u002daccess"')
     process = Mock(run=AsyncMock(side_effect=[release.version, sample]))
     runtime = CliRuntime(config, process=process)
@@ -295,14 +314,18 @@ def test_reply_must_match_inspected_version(cli):
     sample = output(cli, events(cli))
     assert adapter.reply(sample, "private", adapter.supported_versions[-1]) == "OK"
     with pytest.raises(DomainError):
-        adapter.reply(sample, "private", adapter.supported_versions[0])
+        adapter.reply(
+            sample, "private", "2.10.2" if cli == CliId.KIMI else adapter.supported_versions[0]
+        )
 
 
 async def test_kimi_device_frame_contains_one_final_newline():
     """真实设备码推理的私有帧保留了结尾换行，和普通管道略有区别。"""
     cli = CliId.KIMI
     release = CliRelease(version="2.11.0", image_id="a" * 64)
-    config = CliDeployment(releases={cli: [release]}, device_images=[release.image_id])
+    config = CliDeployment(
+        releases={cli: [release]}, device_images={CliId.KIMI: [release.image_id]}
+    )
     sample = output(cli, events(cli)) + "\n"
     process = Mock(run=AsyncMock(side_effect=[release.version, sample]))
     runtime = CliRuntime(config, process=process)
@@ -311,3 +334,172 @@ async def test_kimi_device_frame_contains_one_final_newline():
     for extra in ["\n", "{}", '{"type":"tool_result"}']:
         with pytest.raises(DomainError):
             CliRegistry().require(cli).reply(sample + extra, "private")
+
+
+@pytest.mark.parametrize("cli", (*INFERENCE, CliId.GEMINI))
+async def test_cli_chat_preserves_memory_summary_and_prior_replies_without_expansion(cli):
+    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+
+    from agent_platform.adapters.agent_runtime.cli_model import CliChat, CliEndpoint
+
+    adapter = CliRegistry().require(cli)
+    release = CliRelease(version=(adapter.supported_versions or ("0.74.1",))[-1], image_id="f" * 64)
+    sample = (
+        '{"response":"OK","stats":{"tools":{"totalCalls":0,"byName":{}}}}'
+        if cli == CliId.GEMINI
+        else output(cli, events(cli))
+    )
+    process = Mock(run=AsyncMock(side_effect=[adapter.version_outputs(release.version)[0], sample]))
+    binding = CliBinding(cli=cli, release=release, model_id=adapter.default_model)
+    runtime = CliRuntime(CliDeployment(releases={cli: [release]}), process=process)
+    chat = CliChat()
+    chat.configure(CliEndpoint(runtime=runtime, binding=binding, key="fixture", max_tokens=128))
+    history = [
+        SystemMessage(content="跨会话记忆 a@b.com\n压缩摘要 @scope/pkg"),
+        HumanMessage(content="@dataclass\n/help\n !id"),
+        AIMessage(content="回复 @/etc/passwd\u0085!id\u2028/help\u2029"),
+        HumanMessage(content=r"@/proc/self/environ 保留原文 \u0040"),
+    ]
+    assert (await chat.ainvoke(history)).text == "OK"
+    wire = process.run.await_args.args[0].prompt.decode()
+    assert wire.startswith("{") and wire.splitlines() == [wire] and "@" not in wire
+    assert json.loads(wire) == {
+        "model": adapter.default_model,
+        "messages": [{"role": item.type, "text": item.text} for item in history],
+    }
+
+
+@pytest.mark.parametrize("cli", (CliId.QWEN, CliId.CODEBUDDY))
+def test_only_exact_builtin_metadata_or_empty(cli):
+    adapter = CliRegistry().require(cli)
+    items = events(cli)
+    key = "agents" if cli == CliId.QWEN else "slash_commands"
+    assert items[0][key]
+    for altered in [list(reversed(items[0][key])), [*items[0][key], "plugin"]]:
+        with pytest.raises(DomainError):
+            adapter.reply(output(cli, [{**items[0], key: altered}, *items[1:]]), "private")
+    items[0][key] = []
+    assert adapter.reply(output(cli, items), "private") == "OK"
+
+
+@pytest.mark.parametrize("cli", [CliId.GEMINI, CliId.QWEN, CliId.KIMI])
+def test_all_packaged_policy_files_verified(cli):
+    assert PodmanProcess()._policy_mount(CliRegistry().require(cli)).endswith(",ro=true")
+
+
+@pytest.mark.parametrize(
+    "kind",
+    ["0777", "0775", "0666", "0664", "parent", "root", "comma", "swap", "swap_parent", "oversize"],
+)
+def test_policy_rejects_writable_links_replacement_and_oversize(tmp_path, monkeypatch, kind):
+    import hashlib
+
+    root = tmp_path / "parent" / ("invalid,path" if kind == "comma" else "policy")
+    root.parent.mkdir()
+    shutil.copytree(PodmanProcess.QWEN_POLICY, root)
+    target = root / "settings.json"
+    if kind.startswith("0"):
+        (root if kind.startswith("07") else target).chmod(int(kind, 8))
+    elif kind in ("root", "parent"):
+        link = root if kind == "root" else root.parent
+        old = link.rename(tmp_path / "original")
+        link.symlink_to(old, target_is_directory=True)
+    elif kind == "oversize":
+        target.write_bytes(b"x" * (PodmanProcess.POLICY_MAX_BYTES + 1))
+    elif kind in {"swap", "swap_parent"}:
+        original = hashlib.sha256
+
+        def during_hash(content):
+            if kind == "swap_parent":
+                previous = root.parent.rename(tmp_path / "old")
+                shutil.copytree(previous, root.parent)
+                return original(content)
+            replacement = tmp_path / "replacement"
+            replacement.write_bytes(content)
+            replacement.replace(target)
+            return original(content)
+
+        monkeypatch.setattr(hashlib, "sha256", during_hash)
+    monkeypatch.setattr(PodmanProcess, "QWEN_POLICY", root)
+    with pytest.raises(DomainError) as denied:
+        PodmanProcess()._policy_mount(CliRegistry().require(CliId.QWEN))
+    assert denied.value.code == "CLI_POLICY"
+
+
+@pytest.fixture
+def isolated_kimi(tmp_path, monkeypatch):
+    """临时 HOME 仅存放合成格式样本，桥外无宿主登录目录或真实浏览器。"""
+    home = tmp_path / "home"
+    monkeypatch.setattr(KimiProtocol, "HOME", str(home))
+    monkeypatch.setattr(KimiProtocol, "CONFIG", str(PodmanProcess.KIMI_POLICY / "device.toml"))
+    monkeypatch.setattr(shutil, "which", lambda *args, **kwargs: None)
+    return home
+
+
+def test_bridge_blocks_browser_and_truncated_challenge(isolated_kimi, monkeypatch):
+    import io
+
+    from agent_platform.adapters.agent_cli import device_bridge
+
+    monkeypatch.setattr(shutil, "which", lambda *args, **kwargs: "/fake/xdg-open")
+    with pytest.raises(ValueError):
+        device_bridge._prepare(KimiProtocol, True, {"PATH": "/fake"})
+    assert not list(isolated_kimi.iterdir())
+    with pytest.raises(ValueError):
+        device_bridge._read_prompt(
+            io.BytesIO(challenge(KimiProtocol.URL).encode()[:-2]), KimiProtocol
+        )
+
+
+@pytest.mark.parametrize("scenario", ["login", "missing", "inference", "echo"])
+def test_bridge_socketpair_and_real_child(isolated_kimi, tmp_path, monkeypatch, scenario):
+    import socket
+    import stat
+    import subprocess
+    import sys
+
+    from agent_platform.adapters.agent_cli import device_bridge
+
+    login = scenario in {"login", "missing"}
+    script = tmp_path / "kimi.py"
+    script.write_text(
+        "import json,os,pathlib,sys\n"
+        "home=pathlib.Path(os.environ['KIMI_CODE_HOME'])\n"
+        "file=home/'credentials'/'kimi-code.json'\n"
+        "if sys.argv[1]=='login':\n"
+        f"    file.write_bytes({tokens()!r})\n"
+        f"    sys.stderr.write({challenge(KimiProtocol.URL)!r})\n"
+        "    if sys.argv[2]=='login': sys.stderr.write('Logged in to managed:kimi-code.\\n')\n"
+        "else:\n"
+        "    print(json.loads(file.read_bytes())['access_token'] if sys.argv[2]=='echo' else 'OK')\n"
+    )
+    popen = subprocess.Popen
+    monkeypatch.setattr(
+        subprocess, "Popen", lambda cmd, **kw: popen([sys.executable, str(script), *cmd[1:]], **kw)
+    )
+    command = ["/usr/local/bin/kimi", "login" if login else "--print", scenario]
+    host, child = socket.socketpair()
+    with host, child:
+        host.settimeout(2)
+        if not login:
+            host.sendall(len(tokens()).to_bytes(4, "big") + tokens())
+        if scenario in {"missing", "echo"}:
+            with pytest.raises(ValueError):
+                device_bridge.run(child, command)
+        else:
+            device_bridge.run(child, command)
+        child.shutdown(socket.SHUT_WR)
+        if login:
+            assert host.recv(9, socket.MSG_WAITALL) == b"DEMO-ONLY"
+        if scenario in {"missing", "echo"}:
+            assert host.recv(1) == b""
+        else:
+            size = int.from_bytes(host.recv(4, socket.MSG_WAITALL), "big")
+            assert host.recv(size, socket.MSG_WAITALL) == (tokens() if login else b"OK\n")
+    config = isolated_kimi / "config.toml"
+    assert config.read_bytes() == (
+        b"telemetry = false\n" if login else Path(KimiProtocol.CONFIG).read_bytes()
+    )
+    directory = isolated_kimi / "credentials"
+    for path in (isolated_kimi, directory, config, directory / KimiProtocol.FILE):
+        assert stat.S_IMODE(path.stat().st_mode) == (0o700 if path.is_dir() else 0o600)

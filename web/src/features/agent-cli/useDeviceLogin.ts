@@ -5,7 +5,14 @@ import {
   errorMessage,
   ResponseContractError,
 } from "../../api/client";
-import { cliApi, type Login, type LoginRequest, type Receipt } from "./api";
+import { cliConstraints } from "../../api/generated/cliConstraints";
+import {
+  cliApi,
+  type Login,
+  type LoginRequest,
+  type Preset,
+  type Receipt,
+} from "./api";
 
 class LoginLimits {
   static readonly pollMs = 1200;
@@ -83,8 +90,9 @@ async function nextView(id: string, deadline: number, signal: AbortSignal) {
 
 export function useDeviceLogin(
   onSaved: (result: Receipt) => void,
-  expectedUrl?: Login["verification_url"],
+  cli: Preset["cli"],
 ) {
+  const expectedUrl = cliConstraints.verificationUrlsByCli[cli];
   const active = useRef<Attempt>();
   const onSavedRef = useRef(onSaved);
   const [view, setView] = useState<Login>();
@@ -135,8 +143,7 @@ export function useDeviceLogin(
         if (
           state.login_id !== id ||
           (state.phase === "waiting" &&
-            expectedUrl !== undefined &&
-            state.verification_url !== expectedUrl)
+            (!expectedUrl || state.verification_url !== expectedUrl))
         )
           throw new ResponseContractError();
         const now = performance.now();

@@ -33,23 +33,28 @@ const health = z.object({
   state: z.enum(cliConstraints.states),
   guidance: z.string(),
 }) satisfies z.ZodType<Health>;
-const preset = health.extend({
-  cli,
-  name: z.string(),
-  executable: z.string(),
-  model_id: z.string().nullable(),
-  credential: z.string().nullable(),
-  region: z.enum(cliConstraints.regions),
-  supported_versions: z.array(z.string()),
-  verification_url: z.enum(cliConstraints.verificationUrls).nullable(),
-  device_model: z.string().nullable(),
-  connectable: z.boolean(),
-  auth_modes: z.array(z.enum(cliConstraints.modes)),
-  login_hint: z.string(),
-  device_available: z.boolean(),
-  model_hint: z.string().nullish(),
-  version: z.string().nullable(),
-}) satisfies z.ZodType<Preset>;
+export const presetSchema = health
+  .extend({
+    cli,
+    name: z.string(),
+    executable: z.string(),
+    model_id: z.string().nullable(),
+    credential: z.string().nullable(),
+    region: z.enum(cliConstraints.regions),
+    supported_versions: z.array(z.string()),
+    verification_url: z.enum(cliConstraints.verificationUrls).nullable(),
+    device_model: z.string().nullable(),
+    connectable: z.boolean(),
+    auth_modes: z.array(z.enum(cliConstraints.modes)),
+    login_hint: z.string(),
+    device_available: z.boolean(),
+    model_hint: z.string().nullish(),
+    version: z.string().nullable(),
+  })
+  .refine(
+    (item) =>
+      item.verification_url === cliConstraints.verificationUrlsByCli[item.cli],
+  ) satisfies z.ZodType<Preset>;
 const connection = z.object({
   cli,
   id: z.string().min(1),
@@ -218,7 +223,7 @@ export const cliApi = {
       timeoutMs: CliLimits.timeoutMs,
     }),
   presets: (signal: AbortSignal) =>
-    api.request("/agent-cli/presets", z.array(preset), {
+    api.request("/agent-cli/presets", z.array(presetSchema), {
       signal,
       timeoutMs: CliLimits.timeoutMs,
     }),

@@ -52,7 +52,8 @@ function Directory({ editable }: { editable: boolean }) {
       [page, pageSize],
     ),
   );
-  const [selected, setSelected] = useState<Preset>();
+  const [selectedCli, setSelected] = useState<Preset["cli"]>();
+  const selected = presets.data?.find((item) => item.cli === selectedCli);
   const [receipt, setReceipt] = useState<Receipt>();
   const [epoch, setEpoch] = useState(0);
   const toast = useToast();
@@ -132,7 +133,7 @@ function Directory({ editable }: { editable: boolean }) {
           <PresetList
             presets={presets.data}
             editable={editable}
-            onSelect={setSelected}
+            onSelect={(item) => setSelected(item.cli)}
           />
         )}
       </Panel>
@@ -184,6 +185,12 @@ function Directory({ editable }: { editable: boolean }) {
       </Panel>
       {selected && (
         <ConnectDialog
+          key={JSON.stringify([
+            selected.cli,
+            selected.version,
+            selected.device_available,
+          ])}
+          cli={selected.cli}
           preset={selected}
           onClose={() => setSelected(undefined)}
           onSaved={changed}

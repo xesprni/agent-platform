@@ -2062,7 +2062,11 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "x-verification-urls-by-cli": {
+              "codex": "https://auth.openai.com/codex/device",
+              "kimi": "https://www.kimi.com/code/authorize_device"
+            }
           },
           "version": {
             "anyOf": [

@@ -7,7 +7,7 @@ import signal
 import socket
 import stat
 from collections.abc import Callable
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Final
@@ -45,6 +45,29 @@ class PodmanProcess:
     QWEN_POLICY: Final = Path(__file__).resolve().with_name("qwen_policy")
     KIMI_POLICY: Final = Path(__file__).resolve().with_name("kimi_policy")
     BRIDGE: Final = Path(__file__).with_name("device_bridge.py").read_text(encoding="utf-8")
+    # Podman 在合并调用方显式环境前先删除镜像和 containers.conf 的默认值。
+    # 同名端点由适配器重新指定。禁止进程继承代理、备用令牌和预加载配置。
+    UNSET_ENV: Final = (
+        "HTTP_PROXY",
+        "HTTPS_PROXY",
+        "ALL_PROXY",
+        "NO_PROXY",
+        "http_proxy",
+        "https_proxy",
+        "all_proxy",
+        "no_proxy",
+        "CODEBUDDY_AUTH_TOKEN",
+        "CODEBUDDY_BASE_URL",
+        "OPENAI_BASE_URL",
+        "ANTHROPIC_BASE_URL",
+        "ANTHROPIC_AUTH_TOKEN",
+        "KIMI_MODEL_BASE_URL",
+        "GOOGLE_GEMINI_BASE_URL",
+        "GOOGLE_VERTEX_BASE_URL",
+        "GOOGLE_API_KEY",
+        "NODE_OPTIONS",
+        "LD_PRELOAD",
+    )
     OPTIONS: Final = (
         "--rm",
         "--stop-timeout=0",
@@ -53,6 +76,9 @@ class PodmanProcess:
         "--pull=never",
         "--read-only",
         "--http-proxy=false",
+        *(f"--unsetenv={name}" for name in UNSET_ENV),
+        "--unsetenv-all",
+        "--env=PATH=/usr/local/bin:/usr/bin:/bin",
         "--log-driver=none",
         "--cap-drop=all",
         "--security-opt=no-new-privileges",
@@ -83,32 +109,76 @@ class PodmanProcess:
 
     @staticmethod
     def _policy_readable(root: Path, files: tuple[tuple[str, str], ...]) -> bool:
-        """容器 UID 与宿主账号不同，校验 o+rX 和固定内容，防止空配置悄悄恢复默认工具。"""
+        """沿目录描述符逐级打开，内容、权限和摘要均取自同一 FD，拒绝路径替换。
+
+        复核时仅比较元数据，不按名称重读内容。挂载前后的包目录须由部署者只读保护。
+        """
+        if not root.is_absolute() or "," in str(root) or ".." in root.parts:
+            return False
+        directories = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+        forbidden = stat.S_IWOTH | stat.S_IWGRP
         traverse = stat.S_IROTH | stat.S_IXOTH
-        try:
-            for directory in {root, *((root / file).parent for file, _ in files)}:
-                mode = directory.lstat().st_mode
-                if not stat.S_ISDIR(mode) or mode & traverse != traverse:
-                    return False
-            for file, digest in files:
-                path = root / file
-                info = path.lstat()
-                if (
-                    not stat.S_ISREG(info.st_mode)
-                    or not info.st_mode & stat.S_IROTH
-                    or not 0 < info.st_size <= PodmanProcess.POLICY_MAX_BYTES
-                ):
-                    return False
-                # 摘要与策略随版本共同审核。只允许由管理员维护的只读包目录。
-                flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-                with os.fdopen(os.open(path, flags), "rb") as policy:
+        with ExitStack() as stack:
+            try:
+                parent = os.open(root.anchor, directories)
+                stack.callback(os.close, parent)
+                # 宿主祖先目录不挂入容器，允许私有安装路径，但也不能被悄悄替换。
+                ancestors: list[tuple[int, str, os.stat_result]] = []
+                for component in root.parts[1:-1]:
+                    child = os.open(component, directories, dir_fd=parent)
+                    stack.callback(os.close, child)
+                    ancestors.append((parent, component, os.fstat(child)))
+                    parent = child
+                checked: list[tuple[int, str, os.stat_result]] = []
+                for filename, digest in files:
+                    directory = parent
+                    path = Path(filename)
+                    if path.is_absolute() or ".." in path.parts:
+                        return False
+                    for name in (root.name, *path.parts[:-1]):
+                        child = os.open(name, directories, dir_fd=directory)
+                        stack.callback(os.close, child)
+                        info = os.fstat(child)
+                        mode = info.st_mode
+                        if (
+                            not stat.S_ISDIR(mode)
+                            or mode & forbidden
+                            or mode & traverse != traverse
+                        ):
+                            return False
+                        checked.append((directory, name, info))
+                        directory = child
+                    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+                    fd = os.open(path.name, flags, dir_fd=directory)
+                    with os.fdopen(fd, "rb") as policy:
+                        info = os.fstat(fd)
+                        if (
+                            not stat.S_ISREG(info.st_mode)
+                            or info.st_mode & forbidden
+                            or not info.st_mode & stat.S_IROTH
+                            or not 0 < info.st_size <= PodmanProcess.POLICY_MAX_BYTES
+                        ):
+                            return False
+                        content = policy.read(PodmanProcess.POLICY_MAX_BYTES + 1)
+                        if (
+                            len(content) != info.st_size
+                            or hashlib.sha256(content).hexdigest() != digest
+                        ):
+                            return False
+                        checked.append((directory, path.name, info))
+                for directory, name, before in ancestors:
+                    after = os.stat(name, dir_fd=directory, follow_symlinks=False)
+                    if not os.path.samestat(before, after):
+                        return False
+                for directory, name, before in checked:
+                    after = os.stat(name, dir_fd=directory, follow_symlinks=False)
                     if (
-                        hashlib.sha256(policy.read(PodmanProcess.POLICY_MAX_BYTES + 1)).hexdigest()
-                        != digest
+                        not os.path.samestat(before, after)
+                        or before.st_ctime_ns != after.st_ctime_ns
                     ):
                         return False
-        except OSError:
-            return False
+            except OSError:
+                return False
         return True
 
     def _policy_mount(self, adapter: CliAdapter) -> str | None:
@@ -148,7 +218,7 @@ class PodmanProcess:
                     ),
                     (
                         "device.toml",
-                        "73191013202ff39e750c8fe77bfa5cfbafc0ef4479fe330ec4a2ddb4d6cf59b4",
+                        "f2d0fbcac9d8f7ad74bd364ee7e2728e3d2d23e02ef6f79c48fa5d0ce5cd71ed",
                     ),
                 ),
             ),
@@ -178,7 +248,7 @@ class PodmanProcess:
             if call.device
             else f"--entrypoint={adapter.executable}",
         ]
-        if mount := self._policy_mount(adapter):
+        if mount := await asyncio.to_thread(self._policy_mount, adapter):
             options.append(mount)
         args = ["--version"]
         if call.device:
@@ -333,7 +403,12 @@ class PodmanProcess:
         exchange = asyncio.create_task(self._exchange(process, call.prompt))
         private = asyncio.create_task(transfer())
         try:
-            stdout, result = await asyncio.gather(exchange, private)
+            try:
+                stdout, result = await asyncio.gather(exchange, private)
+            except (BrokenPipeError, ConnectionResetError):
+                # 引擎拒绝启动时套接字可能先断开，必须优先保留镜像缺失等进程错误。
+                await exchange
+                raise
             if stdout:
                 raise ValueError
             return result

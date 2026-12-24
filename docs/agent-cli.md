@@ -11,7 +11,7 @@
 
 官方账号的停用、续登、切换、启用及升级都要求原授权人操作。安全管理员可单独确认 **应急吊销**，清除当前凭据并停用连接，审计动作为 `agent_asset.cli.emergency_revoke`。吊销不转移使用权。早期已停用或被应急吊销且没有记录授权人标识的连接无法重新认领，需新建连接。
 
-等待登录时可关闭弹窗或按 Escape 取消。轮询遇到瞬时网络故障或 5xx 会在剩余时限内退避重试，连续失败最多重试两次。超时、授权失败或撤权后会先请求回收名额，再允许重新发起。若取消请求本身断网或超时，旧名额可能保留到服务端超时。创建和保存请求不会自动重发。提交时断流先重新检测并核对修订，避免重复创建。**登录验证、验证并保存、验证连接、确认更新** 会发送模型请求，可能计费。浏览目录、重新检测与检查更新只在当前 API 节点离线验版。目录按进程合并请求，缓存不含身份或凭据的结果，默认 10 秒。异常不会延长缓存。检查更新、验证和实际调用均重新验版。不同节点的镜像可能不同。
+等待登录时可关闭弹窗或按 Escape 取消。轮询遇到瞬时网络故障或 5xx 会在剩余时限内退避重试，连续失败最多重试两次。超时、授权失败或撤权后会先请求回收名额，再允许重新发起。若取消请求本身断网或超时，旧名额可能保留到服务端超时。创建和保存请求不会自动重发。提交时断流先重新检测并核对修订，避免重复创建。**登录验证、验证并保存、验证连接、确认更新** 会发送模型请求，可能计费。浏览目录、重新检测与检查更新只在当前 API 节点离线验版。目录按进程合并请求，独立探测名额为并发配置与 4 的较小值。每款 CLI 单独缓存不含身份或凭据的健康结果，默认 10 秒。失败项下次重试，版本或登录审批改变时重新探测。检查更新、验证和实际调用均重新验版。不同节点的镜像可能不同。
 
 ## 官方认证边界
 
@@ -27,12 +27,12 @@
 
 ### 中国大陆预设
 
-下表中的版本均用官方发行物执行过 `--version`、`--help`。横幅按去除首尾空白后的标准输出逐字匹配。接入项还分别在两个版本上用隔离的本地假服务验证了请求、回复、拒绝工具的行为。没有登录厂商账号或向真实模型发请求。支持版本是适配器允许的范围，部署清单还需单独批准具体镜像。发现更高的未适配版本会拒绝使用，不向下猜测兼容性。
+下表中的版本均用官方发行物执行过 `--version`、`--help`。横幅按去除首尾空白后的标准输出逐字匹配。接入项还用隔离的本地假服务验证了请求、回复和拒绝工具的行为。没有登录厂商账号或向真实模型发请求。支持版本是适配器允许的范围，部署清单还需单独批准具体镜像。发现更高的未适配版本会拒绝使用，不向下猜测兼容性。
 
 | 预设与发行物 | 固定入口名 | 横幅与批准范围 | 认证及能力 |
 | --- | --- | --- | --- |
 | [Qwen Code](https://registry.npmjs.org/@qwen-code%2Fqwen-code/0.31.0) · `@qwen-code/qwen-code` | `qwen` | `0.30.9`、`0.31.0` | 北京百炼标准 Key，经 OpenAI 兼容协议推理和更新。建议模型 `qwen3-coder-plus` |
-| [Kimi Code CLI](https://registry.npmjs.org/@moonshot-ai%2Fkimi-code/2.11.0) · `@moonshot-ai/kimi-code` | `kimi` | `2.10.2`、`2.11.0` | Moonshot 开放平台 Key，或本人大陆版设备码。可推理和更新。建议模型 `kimi-k3` |
+| [Kimi Code CLI](https://registry.npmjs.org/@moonshot-ai%2Fkimi-code/2.11.0) · `@moonshot-ai/kimi-code` | `kimi` | `2.11.0` | Moonshot 开放平台 Key，或本人大陆版设备码。可推理，更新须等下一版本复核。建议模型 `kimi-k3` |
 | [腾讯 CodeBuddy Code](https://registry.npmjs.org/@tencent-ai%2Fcodebuddy-code/2.191.6) · `@tencent-ai/codebuddy-code` | `codebuddy` | `2.191.5`、`2.191.6` | 中国版独立 Key，可推理和更新。建议模型 `hy4` |
 | [心流 iFlow CLI](https://registry.npmjs.org/@iflow-ai%2Fiflow-cli/0.5.19) · `@iflow-ai/iflow-cli` | `iflow` | `0.5.19` | 官方聚合服务已关闭，仅离线验版 |
 | [TRAE CLI](https://trae.cn/trae-cli/install.sh) · [官方公开稳定版清单](https://lf-cdn.trae.com.cn/obj/trae-com-cn/trae-cli/v2/public/stable/latest.json) | `traecli` | 第一行 `traecli 0.225.0`，第二行 `installation: public` | 尚未核实全局禁工具与禁 MCP，仅离线验版 |
@@ -41,22 +41,25 @@
 
 - [百炼北京地域示例](https://help.aliyun.com/zh/ack/ack-managed-and-ack-dedicated/use-cases/quickly-build-a-question-and-answer-agent-using-kagent)对应 `OPENAI_API_KEY` 和固定 `OPENAI_BASE_URL=https://dashscope.aliyuncs.com/compatible-mode/v1`。只允许该域名的 HTTPS 出口。不要混用 Token Plan、海外凭据或任意兼容代理。
 - [旧 OAuth 免费层](https://qwenlm.github.io/qwen-code-docs/en/users/qwen-serve-sessions/)已于 2026-04-15 下线。[订阅认证](https://qwenlm.github.io/qwen-code-docs/en/users/configuration/auth/)仍有 Plus/Pro 和[设备授权实现](https://github.com/QwenLM/qwen-code/blob/v0.31.0/packages/core/src/qwen/subscription-oauth-client.ts)。实测 `qwen auth --help` 标为 removed。交互式 `/auth` 和长驻服务的工作区授权流程都不符合平台一次性无头子进程、独立单文件凭据的接入方式。平台不启用该登录，不导入缓存。
-- [无头模式](https://qwenlm.github.io/qwen-code-docs/en/users/features/headless/)使用标准输入，`-p` 已标弃用。固定 `--auth-type openai --approval-mode default --allowed-mcp-server-names Disabled --output-format json --max-session-turns 1 --model MODEL --core-tools NoTools`。镜像不得注册 MCP、扩展、钩子或任何同名服务。`QWEN_CODE_SYSTEM_SETTINGS_PATH=/etc/agent-qwen/settings.json` 指向只读系统策略，排除 MCP，关闭自动记忆与技能生成，通过工具排除和权限拒绝补齐核心清单外的工具。仅用 safe mode 仍可读文件，仅限制 core 仍能出现工具搜索和技能，曾实测自动记忆发起额外请求。
-- 仅收三个事件的数组，依次为 `system.init`（版本一致、`tools=[]`、`mcp_servers=[]`）、单个纯文本 `assistant`、`result.success`。终态要求 `completed`、单轮、无拒绝、正文一致，模型主请求一次，`stats.tools` 的调用、成功、失败、耗时和各决策均为整数零，`byName={}`，技能和文件变更为零。见[脱敏样例](../tests/fixtures/agent_cli/qwen.json)。
+- [无头模式](https://qwenlm.github.io/qwen-code-docs/en/users/features/headless/)使用标准输入，`-p` 已标弃用。固定 `--auth-type openai --approval-mode default --disabled-slash-commands LIST --allowed-mcp-server-names Disabled --output-format json --max-session-turns 1 --model MODEL --core-tools NoTools`。镜像不得注册 MCP、扩展、钩子或任何同名服务。`QWEN_CODE_SYSTEM_SETTINGS_PATH=/etc/agent-qwen/settings.json` 指向只读系统策略，排除 MCP，关闭自动记忆与技能生成，通过工具排除和权限拒绝补齐核心清单外的工具。仅用 safe mode 仍可读文件，仅限制 core 仍能出现工具搜索和技能，曾实测自动记忆发起额外请求。
+- 传入两版实测的 46 个斜杠命令名，要求 `slash_commands=[]`。即使关闭工具，两个版本仍会列出 6 个内置 Agent 描述，`agents` 只接受空数组或[精确内置目录](../src/agent_platform/adapters/agent_cli/china_protocols.py)，顺序改变、新增或替换均拒绝。仅收三个事件的数组，依次为 `system.init`（版本一致、`tools=[]`、`mcp_servers=[]`）、单个纯文本 `assistant`、`result.success`。终态要求 `completed`、单轮、无拒绝、正文一致，模型主请求一次，`stats.tools` 的调用、成功、失败、耗时和各决策均为整数零，`byName={}`，技能和文件变更为零。见[脱敏样例](../tests/fixtures/agent_cli/qwen.json)。
 
 #### Kimi Code CLI
 
-- [PyPI kimi-cli 1.52.0](https://pypi.org/project/kimi-cli/1.52.0/) 是旧版，仅核对发布元数据。此处只允许 npm 2.x 表内两个版本。[命令参考](https://moonshotai.github.io/kimi-code/zh/reference/kimi-command.html)的 `-p/--prompt` 可与 `--stdin` 合用。平台使用 `--prompt --stdin --output-format stream-json --agent-file /etc/agent-kimi/answer.md`。固定 [Agent 文件](https://moonshotai.github.io/kimi-code/zh/customization/agents.html) 显式配置 `tools: []`，对内置、外部及 MCP 工具应用[空允许清单](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/packages/agent-core-v2/src/agent/toolPolicy/toolPolicyService.ts)。不加载任何 MCP 配置。
+- [PyPI kimi-cli 1.52.0](https://pypi.org/project/kimi-cli/1.52.0/) 是旧版，仅核对发布元数据。只允许表中 npm 版本。隔离对照发现 2.10.2 会把 `--stdin` 本身作为提示词，假服务返回 OK 也无法证明消息送达，已撤出支持。旧节点和绑定须迁移至已核验版本，不改用命令行透传正文。[命令参考](https://moonshotai.github.io/kimi-code/zh/reference/kimi-command.html)的 `-p/--prompt` 可与 `--stdin` 合用。平台使用 `--prompt --stdin --output-format stream-json --agent-file /etc/agent-kimi/answer.md`。固定 [Agent 文件](https://moonshotai.github.io/kimi-code/zh/customization/agents.html) 显式配置 `tools: []`，对内置、外部及 MCP 工具应用[空允许清单](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/packages/agent-core-v2/src/agent/toolPolicy/toolPolicyService.ts)。不加载任何 MCP 配置。
 - [开放平台](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/packages/account/src/open-platform.ts)用 `KIMI_MODEL_API_KEY`、`KIMI_MODEL_NAME`、固定 `KIMI_MODEL_BASE_URL=https://api.moonshot.cn/v1`。仅允许 HTTPS 到 `api.moonshot.cn`。[Kimi Code 会员 Key](https://www.kimi.com/code/docs/) 的权益和端点不同，不能填在此处。设备码仅适用于已获准本人使用官方 CLI 的编程任务，遵守[社区规范](https://www.kimi.com/code/docs/en/kimi-code/community-guidelines.html)，禁止转售、共享、伪装客户端或替代面向团队的开放平台服务。无法限制用途的部署只启用开放平台。
 - 设备码运行 [kimi login](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/apps/kimi-code/src/cli/sub/login-flow.ts) 的 `--region mainland-cn` 模式。只允许 HTTPS 到 [auth.kimi.com](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/packages/account/src/oauth.ts)（设备授权与轮询）和 [api.kimi.com](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/packages/account/src/region.ts)（`/coding/v1` 模型与账号接口）。镜像禁止提供浏览器或 URL 打开器，检测到 `xdg-open` 时拒绝启动。容器只解析官方 stderr 固定提示。完整授权链接只允许固定路径和唯一的 `?user_code=XXXX-XXXX`，码须与下一行的两组四位大写字母或数字完全一致。浏览器只打开无参数的 `https://www.kimi.com/code/authorize_device`，在官网手动输入。拒绝其他区域、重定向参数和工作区登录。需见到本人登录成功行，退出码 0 本身不足以判定成功。
 - 只取本次 [credentials/kimi-code.json](https://github.com/MoonshotAI/kimi-code/blob/5ee2c92e37516b7cb4dbc3315d1e6de9959caee2/packages/account/src/storage.ts) 的 `access_token`、`refresh_token`、`expires_at`、`expires_in`、`scope`、`token_type`，额外或重复字段拒绝。仅在临时 `KIMI_CODE_HOME` 恢复该文件和固定的 `device.toml` 配置。设备码绑定仅允许 `kimi-k3`（`--model kimi-code/k3`，订阅请求模型 `k3`）。其他模型的 Key 连接不提供设备码切换。不同区域、账号模型差异和未兼容的响应会使验证失败。
+- 固定订阅配置保留 `always_thinking` 能力，默认推理强度从 `max` 调低到 `low`。隔离假服务分别返回纯文本与带 `reasoning_content` 的合成流，2.11.0 两种强度下只见三行文本协议。真实订阅模型可能不同，仍拒绝额外思考事件。
 - [实测 JSONL](../tests/fixtures/agent_cli/kimi.json) 恰为 `meta/system.version`、`assistant` 纯文本、`meta/session.resume_hint` 三行，校验版本和恢复命令格式，不执行恢复命令。被拒绝的 Read 仍可能在重试后输出文本并正常退出，出现工具、额外消息、非文本、截断等一律拒绝。
 
 #### 腾讯 CodeBuddy Code
 
 - 依据[身份与访问管理](https://www.codebuddy.cn/docs/cli/iam)及发行包的 `product.internal.json`，只传 `CODEBUDDY_API_KEY` 和 `CODEBUDDY_INTERNET_ENVIRONMENT=internal`，HTTPS 出口只允许 `copilot.tencent.com`。不注入更高优先级的 `CODEBUDDY_AUTH_TOKEN`，不导入交互缓存、企业登录或私有域名。未核实可独立托管的账号设备码流程。
 - [无头模式](https://www.codebuddy.cn/docs/cli/headless)支持 `-p/--print`。实测 `--output-format json` 返回含输入与内部信息的消息数组。为核验完整轮次，使用 `-p --verbose --output-format stream-json --model MODEL --tools "" --disallowedTools LIST --strict-mcp-config --mcp-config '{"mcpServers":{}}' --max-turns 1 --no-session-persistence`。[参数说明](https://www.codebuddy.cn/docs/cli/cli-reference)中空工具串关闭全部内置工具，另将实测目录的每个名称显式列入拒绝清单。严格模式只读空 MCP 配置。
-- `init.tools` 实测仍列内置目录，须逐项匹配上述清单。假服务收到的工具列表为空。仅接受[六行样例](../tests/fixtures/agent_cli/codebuddy.json)的 init、status、usage_update、assistant、usage_update、result。要求 MCP 和拒绝记录为空、服务端工具为空、单一主模型调用、单一阶段、终态 stop、成功正文与唯一文本一致。实测 `num_turns=2` 计输入和回答。被拒工具后的额外轮次即使最终成功也不采信。
+- `init.tools` 实测仍列内置目录，须逐项匹配上述清单。`slash_commands` 在两版均列出 81 个内置命令，只允许空数组或与[固定目录](../src/agent_platform/adapters/agent_cli/china_protocols.py)完全一致。要求 `modelUsage` 的键集合恰为初始化模型。假服务收到的工具列表为空。仅接受[六行样例](../tests/fixtures/agent_cli/codebuddy.json)的 init、status、usage_update、assistant、usage_update、result。要求 MCP 和拒绝记录为空、服务端工具为空、单一主模型调用、单一阶段、终态 stop、成功正文与唯一文本一致。实测 `num_turns=2` 计输入和回答。被拒工具后的额外轮次即使最终成功也不采信。
+
+用 OpenAI 兼容假服务分别模拟 `finish_reason=stop`、`end_turn`、`length`。正常样本中 Qwen 和 CodeBuddy 的 `message.stop_reason` 均为 JSON null，仍逐项校验终态。Qwen 会将 `end_turn` 归一为 completed，CodeBuddy 对应终态未通过校验。截断曾触发 CLI 内部续写，多轮结果全部拒绝，不能据此保证厂商仅计费一次。没有依据接受额外的 `message.stop_reason` 字符串。
 
 #### 仅探测的大陆预设
 
@@ -65,20 +68,22 @@
 
 ### 设备码部署与凭据生命周期
 
-- 仅在提供方条款、组织授权及镜像审核都允许本人远程使用官方 CLI 时开启。默认 `device_images=[]`。在下节 `releases` 之外，将同一完整镜像 ID 单独登记到 `device_images`。每个版本独立批准。还需本地 crun、支持 `--preserve-fd` 的 Podman 与镜像内的 `/usr/bin/python3`（3.11+）。禁用进程转储及敏感流量记录。缺少条件时保留 API Key 模式。
+- 仅在提供方条款、组织授权及镜像审核都允许本人远程使用官方 CLI 时开启。默认 `device_images={}`。在下节 `releases` 之外，将同一完整镜像 ID 单独登记到 `device_images.codex` 或 `device_images.kimi`，每款最多 8 项。共用镜像时须按 CLI 分别审批。历史扁平数组仅在每个 ID 唯一归属一种支持设备码的 CLI 时自动分组，归属不明、重复审批或未登记的镜像均阻止启动。还需本地 crun、支持 `--preserve-fd` 的 Podman 与镜像内的 `/usr/bin/python3`（3.11+）。禁用进程转储及敏感流量记录。缺少条件时保留 API Key 模式。
 - 在受控出口按提供方和模式分别允许必要的 HTTPS 目的地。Codex 登录使用 `auth.openai.com`，ChatGPT 请求使用 `chatgpt.com`，OpenAI API Key 使用 `api.openai.com`，Claude API 使用 `api.anthropic.com`，Gemini 使用 `generativelanguage.googleapis.com`。部署时按已审核版本验证实际域名和 DNS。浏览器在容器外完成官网认证。不要开放任意重定向、宿主回环、整个公网或本地代理。
 - Codex 只展示匹配官方固定提示的 `https://auth.openai.com/codex/device` 与用户码。拒绝额外 URL、参数、片段、非标准端口与伪装域。CLI 在新容器中以 `-c 'cli_auth_credentials_store="file"'` 登录，读取独占 `CODEX_HOME` 内本次生成的 [auth.json](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/login/src/auth/storage.rs)。固定目录描述符、0700 目录、0600 单链接普通文件、24 KiB 上限和[字段白名单](https://github.com/openai/codex/blob/rust-v0.180.0/codex-rs/login/src/token_data.rs)共同约束读取。写入时还会检查最终 Fernet 密文不超过 65535 字节，超出上限会拒绝保存。私有套接字与进程标准流分离。关闭 CLI 继承，只在容器内解析提示，丢弃原始诊断。
-- 两款均以固定目录描述符和 `O_NOFOLLOW` 打开独立文件，`fstat` 校验所有者、权限、链接数和大小，读取后复核路径、inode 和变化时间。通过内核匿名 `socketpair()` 和 `--preserve-fd` 传送挑战码与限长凭据，宿主不落地明文，不传入命令行、环境或日志。文件最多 24 KiB，最终 Fernet 密文最多 65,535 字节。前后端共享 OpenAPI 的两个精确 HTTPS URL 和用户码正则，返回地址还须匹配当前预设。仅本人会话可轮询和提交，主动撤权后取消任务，写入时通过 `lock_current_actor()` 复核。管理员的应急吊销请求须显式携带 `emergency_revoke=true` 且 `enabled=false`。
+- 两款均以固定目录描述符和 `O_NOFOLLOW` 打开独立文件，`fstat` 校验所有者、权限、链接数和大小，读取后复核路径、inode 和变化时间。通过内核匿名 `socketpair()` 和 `--preserve-fd` 传送挑战码与限长凭据，宿主不落地明文，不传入命令行、环境或日志。文件最多 24 KiB，最终 Fernet 密文最多 65,535 字节。前后端共享 OpenAPI 的两个精确 HTTPS URL 和用户码正则，构建时按 CLI 生成固定映射，预设、轮询及渲染均须与该映射精确一致，禁止串用两个合法地址。仅本人会话可轮询和提交，主动撤权后取消任务，写入时通过 `lock_current_actor()` 复核。管理员的应急吊销请求须显式携带 `emergency_revoke=true` 且 `enabled=false`。
 - 平台用 Fernet 封装租户、连接、凭据代数和官方账号授权人。仅在验证、推理、升级预检的独立临时 HOME 中还原本次凭据。容器销毁后不回写任何自动刷新结果，避免并发刷新覆盖停用或换证。提供方若轮换刷新令牌，原值可能提前失效，此时需手动续登。升级仅变更镜像修订，不替换认证。
 - 登录会话只保留在原 API 进程中。部署单进程或将同一租户的登录请求稳定路由至同一进程，以落实租户上限。进程重启后需重新发起。默认 `login_seconds=480`（300–600 秒。Codex 官方提示 15 分钟，Kimi 以官方挑战的剩余时间为准，任一侧先到期即失效）、`login_slots=4`（1–16）、`tenant_login_slots=2`（1–4）、`login_failure_seconds=10`（3–30 秒，仅保留失败状态）。登录探测、授权和首次模型验证使用独立登录名额，分阶段释放，不占普通推理名额。并发额度按进程计，集群统一上限还需网关限流。
 - 登出、吊销和账号撤权在数据库提交成功后，按租户、操作者和会话主动回收本进程内的对应登录。账号级撤权会回收该操作者全部登录。多进程部署也需将登出和账号管理请求路由到同一进程。其他进程不会收到内存通知，仍由下次请求的会话复核、写入前复核和登录到期回收保障。
 - 在 `/admin/platform/agent-cli` 下用 `POST /logins` 发起，提供 `create` 或已有的 `connection_id` 和 `expected_revision`。原租户、操作者和会话通过 `GET /logins/{login_id}` 轮询，授权后继续轮询才会验证。可用 `DELETE /logins/{login_id}` 取消。验证就绪后 `POST /logins/{login_id}/finish` 一次性消费结果。替换密钥使用 `POST /connections/{asset_id}/api-key`。写事务内重新锁定会话，复核权限和修订。管理台按 `auth_modes`、`login_hint` 和 `device_available` 展示选项。
 
+**旧凭据迁移**  新密文绑定 CLI、租户、连接、认证方式和凭据代数。缺少 CLI 标识或归属不符的历史记录一律返回 `CLI_AUTH`（409）。升级前请盘点并安排重新认证。API Key 可通过更换认证重新验证。旧设备码连接先由管理员应急吊销，再由可确认的原授权人重新登录，无法确认原授权人时须新建连接。重新保存并发布依赖配置，显式升级历史会话。设备码新建、换证及升级提交前再次核对登录能力、支持版本、绑定模型和双重审批，更新既有连接时在行锁内复核。
+
 ## 部署者准备执行环境
 
 默认清单为空，页面显示未知，现有 HTTP 模型无需改动。API 和 Agent Worker 需要在支持 cgroup v2 资源约束的 Linux 上以专用普通账号运行本地 [rootless Podman](https://docs.podman.io/en/latest/markdown/podman-run.1.html)。入口固定为 `/usr/bin/podman`。默认 Compose 未内置这个环境。不要挂载引擎套接字、用户目录或把平台改成特权容器。
 
-1. 使用受控构建流水线从官方发行物制作单一 CLI 镜像，核对来源、版本、校验信息和依赖。审核后离线分发相同镜像到每个执行账号的本地镜像库。镜像须提供下表绝对入口以及运行依赖，支持 UID/GID 65532、只读根文件系统、空白 HOME 和非 TTY 标准输入。检查镜像与宿主 Podman 默认配置，禁止预置密钥、代理、项目、自动升级、可写主机挂载、插件和外部工具。镜像内须为 UID 65532 提供有效的 passwd 记录，CodeBuddy 缺少该记录会在启动时报错。禁止加载预置 MCP、预置登录配置、环境凭据和用户插件。实际验证限制有效后再批准该版本。
+1. 使用受控构建流水线从官方发行物制作单一 CLI 镜像，核对来源、版本、校验信息和依赖。审核后离线分发相同镜像到每个执行账号的本地镜像库。镜像须提供下表绝对入口以及运行依赖，支持 UID/GID 65532、只读根文件系统、空白 HOME 和非 TTY 标准输入。检查镜像与宿主 Podman 默认配置，禁止预置密钥、代理、项目、自动升级、可写主机挂载、插件和外部工具。镜像内须为 UID 65532 提供有效的 passwd 记录，CodeBuddy 缺少该记录会在启动时报错。禁止加载预置 MCP、预置登录配置、环境凭据和用户插件。实际验证限制有效后再批准该版本。运行参数使用 `--http-proxy=false`、具名 `--unsetenv` 和 `--unsetenv-all` 清除默认代理、备用认证与端点，再用 `--env` 显式提供固定路径和该适配器所需变量。参考 [Podman 5.6.2 合并顺序](https://github.com/containers/podman/blob/v5.6.2/pkg/specgen/generate/container.go#L206-L228)，部署前用合成环境确认所用版本会保留显式值，镜像不得依赖继承的环境配置。
 2. 预置名为 `agent-cli` 的专用网络，使用部署侧防火墙或受控出口只允许对应模型服务和必要的 DNS。阻断宿主、元数据、管理网及其他租户。仅创建同名网络不会自动配置出口白名单。平台的 HTTP 域名校验不覆盖 CLI 内部发出的请求。
 3. 逐节点核对本地完整镜像 ID 和实际版本。以下命令用于演示加载已审核归档，文件和标签需要换成实际交付物。不要把供应商 API Key 写入镜像、命令、部署清单或日志。
 
@@ -95,14 +100,14 @@
 4. 将完整镜像 ID 的 64 位小写十六进制部分及 CLI 输出的准确版本登记到所有节点，随后重启相关进程。下例的 ID 是占位值。每种 CLI 至多登记 8 个版本。并发名额按进程计，取值 1 到 8，目录缓存 `preset_ttl_seconds` 取值 1 到 60 秒，探测时限 1 到 15 秒，推理时限 1 到 90 秒。
 
 ```dotenv
-AGENT_PLATFORM_AGENT_CLI={"releases":{"codex":[{"version":"0.180.0","image_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]},"device_images":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"],"concurrency":3,"preset_ttl_seconds":10,"probe_seconds":6,"request_seconds":45}
+AGENT_PLATFORM_AGENT_CLI={"releases":{"codex":[{"version":"0.180.0","image_id":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}]},"device_images":{"codex":["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"]},"concurrency":3,"preset_ttl_seconds":10,"probe_seconds":6,"request_seconds":45}
 ```
 
 ### 大陆镜像审批清单
 
 1. 对照[固定版本和横幅](#中国大陆预设)，核验官方发布包及完整性、依赖和版本输出。逐个节点校验镜像 ID，禁止用标签确认。iFlow 和 TRAE 无需联网或配置任何凭据。其余三款只放行上文按认证方式列出的 HTTPS 目的地，阻止任意重定向和代理。未完成设备码单独审批时保持 `device_images` 为空。
-2. 校验 wheel 和部署镜像的 `adapters/agent_cli` 内含 `qwen_policy/settings.json`、`kimi_policy/answer.md`、`kimi_policy/device.toml`。只读挂载目标分别为 `/etc/agent-qwen`、`/etc/agent-kimi`。与 Gemini 相同，目录须 `o+rx`，普通文件须 `o+r`，只准管理员写入，禁止软链。逐层 `lstat` 并核对已审 SHA-256，每文件最多 16 KiB，缺失、篡改或不可读返回 `CLI_POLICY`。修改静态策略时须复验实际工具行为再更新摘要。启用 SELinux 时检查只读标签与实际 UID 的访问权限。
-3. 用隔离假服务核验空工具请求和工具诱导拒绝，再用已获准的测试账号验证出口、权限与模型可用性。三款推理 CLI 只接受标准输入中的纯文本。为避免 CLI 在工具策略前[展开文件或命令](https://github.com/QwenLM/qwen-code/blob/v0.31.0/packages/cli/src/nonInteractiveCli.ts)，含 `@`（包括邮箱）或去除开头空白后以 `/`、`!` 开头的输入会返回 `CLI_INPUT`。缺字段、工具事件、未知事件、异常格式或无法证实安全的回复会失败，不能降级为直接转发 stdout。仅批准能返回受支持纯文本结构的模型与版本。
+2. 校验 wheel 和部署镜像的 `adapters/agent_cli` 内含 `qwen_policy/settings.json`、`kimi_policy/answer.md`、`kimi_policy/device.toml`。只读挂载目标分别为 `/etc/agent-qwen`、`/etc/agent-kimi`。与 Gemini 的 `settings.json` 和 `policies/deny.toml` 一样，安装时建议 `umask 022`，对上述三个策略树执行 `chmod -R a+rX,go-w`。目录须 `o+rx`、普通文件须 `o+r`，禁止组或其他用户写入。只允许管理员维护策略及其祖先目录，部署介质只读，防止检查后至 Podman 挂载之间的路径替换。禁止路径含逗号或软链。通过目录 FD 和 `O_NOFOLLOW` 逐级打开，同一文件 FD 上用 `fstat` 检查类型、权限和大小并核对已审 SHA-256，复核路径指向的 inode 与变化时间，每文件最多 16 KiB，缺失、篡改或不可读返回 `CLI_POLICY`。修改静态策略时须复验实际工具行为再更新摘要。启用 SELinux 时检查只读标签与实际 UID 的访问权限。
+3. 用隔离假服务核验空工具请求和工具诱导拒绝，再用已获准的测试账号验证出口、权限与模型可用性。Agent 将消息、助手回复、摘要和跨会话记忆统一投影为单行 RFC 8259 JSON，从 `{` 起始。邮箱、代码中的 `@` 以 `\u0040` 无损传输，换行符也转义，解析 JSON 可还原原文。四款真实 CLI 和本地假端点已验证传输，未验证真实模型如何理解转义。为避免 Qwen、Kimi、CodeBuddy 和 Gemini 在工具策略前[展开文件或命令](https://github.com/QwenLM/qwen-code/blob/v0.31.0/packages/cli/src/nonInteractiveCli.ts)，底层原始输入含字面 `@` 或任意一行去除前导空白后以 `/`、`!` 开头均返回 `CLI_INPUT`，外观看似 JSON 也不会豁免。缺字段、工具事件、未知事件、异常格式或无法证实安全的回复会失败，不能降级为直接转发 stdout。仅批准能返回受支持纯文本结构的模型与版本。
 
 ### 适配器约定
 
@@ -128,7 +133,7 @@ AGENT_PLATFORM_AGENT_CLI={"releases":{"codex":[{"version":"0.180.0","image_id":"
 | Cursor CLI | `V` |
 | Aider | `V` 或 `aider V` |
 
-Gemini 仅挂载包内 `adapters/agent_cli/gemini_policy` 到只读的 `/etc/gemini-cli`。宿主机上的策略目录和文件仅允许管理员写入。挂载根目录和 `policies` 子目录须具备其他用户读取及遍历权限（`o+rx`），两个策略文件须具备其他用户读取权限（`o+r`）。启用 SELinux 时，部署者还须为该目录及文件设置允许容器只读访问的标签。通过 [Gemini 系统设置](https://geminicli.com/docs/reference/configuration/) 的非匹配核心工具清单关闭内置工具，禁用 MCP 和扩展，并用 [Linux 管理员策略](https://geminicli.com/docs/reference/policy-engine/) 的通配拒绝规则禁止调用。策略文件缺失或权限位不足时拒绝启动并返回 `CLI_POLICY`。仅接受 `stats.tools.totalCalls` 明确为整数零且 `byName` 为空对象的响应，冲突统计、工具活动、缺失字段和异常格式均拒绝。该检查仅作第二道防线。仅批准已验证支持上述策略的可信镜像，不能用响应统计替代执行前的工具限制。
+Gemini 0.74.1 在未信任工作目录的无头模式可能退出 55。仅对本次隔离的空白临时目录设置 `GEMINI_CLI_TRUST_WORKSPACE=true`，禁止挂入实际项目。确认容器内系统策略由 root 持有，否则 CLI 可能拒绝加载。Gemini 仅挂载包内 `adapters/agent_cli/gemini_policy` 到只读的 `/etc/gemini-cli`。宿主机上的策略目录和文件仅允许管理员写入。挂载根目录和 `policies` 子目录须具备其他用户读取及遍历权限（`o+rx`），两个策略文件须具备其他用户读取权限（`o+r`）。启用 SELinux 时，部署者还须为该目录及文件设置允许容器只读访问的标签。通过 [Gemini 系统设置](https://geminicli.com/docs/reference/configuration/) 的非匹配核心工具清单关闭内置工具，禁用 MCP 和扩展，并用 [Linux 管理员策略](https://geminicli.com/docs/reference/policy-engine/) 的通配拒绝规则禁止调用。策略文件缺失或权限位不足时拒绝启动并返回 `CLI_POLICY`。仅接受 `stats.tools.totalCalls` 明确为整数零且 `byName` 为空对象的响应，冲突统计、工具活动、缺失字段和异常格式均拒绝。该检查仅作第二道防线。仅批准已验证支持上述策略的可信镜像，不能用响应统计替代执行前的工具限制。
 
 ## 检查和更新
 

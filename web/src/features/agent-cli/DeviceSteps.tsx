@@ -3,16 +3,20 @@ import { useEffect, useRef, useState } from "react";
 import { cliConstraints } from "../../api/generated/cliConstraints";
 import { Copy, ExternalLink } from "lucide-react";
 import { Button } from "../../components/ui";
-import type { Login } from "./api";
+import type { Login, Preset } from "./api";
 
 interface DeviceProps {
   view?: Login;
-  expectedUrl: Login["verification_url"];
+  cli: Preset["cli"];
 }
 
-export function DeviceSteps({ view, expectedUrl }: DeviceProps) {
+export function DeviceSteps({ view, cli }: DeviceProps) {
+  const expectedUrl = cliConstraints.verificationUrlsByCli[cli];
+  const verified = Boolean(
+    expectedUrl && expectedUrl === view?.verification_url,
+  );
   const [message, setMessage] = useState("");
-  const code = view?.user_code;
+  const code = verified && view?.phase === "waiting" ? view.user_code : null;
   const generation = useRef<AbortSignal>();
   useEffect(() => {
     // 同一设备码也可能出现在后续登录中，迟到的剪贴板回执只属于原挑战。
@@ -37,7 +41,10 @@ export function DeviceSteps({ view, expectedUrl }: DeviceProps) {
       <ol>
         <li>发起登录，在新窗口打开官方授权页。</li>
         <li>
-          核对 {expectedUrl && new URL(expectedUrl).hostname}{" "}
+          核对{" "}
+          {expectedUrl && (!view?.verification_url || verified)
+            ? new URL(expectedUrl).hostname
+            : "官方域名"}{" "}
           后输入本次设备码。请勿分享设备码。
         </li>
         <li>
@@ -50,15 +57,14 @@ export function DeviceSteps({ view, expectedUrl }: DeviceProps) {
           <span aria-live="off"> · 剩余 {view.remaining_seconds} 秒</span>
         </p>
       )}
-      {view?.verification_url &&
-        view.verification_url === expectedUrl &&
-        cliConstraints.verificationUrls.includes(view.verification_url) &&
+      {expectedUrl &&
+        verified &&
         code &&
         new RegExp(cliConstraints.codePattern).test(code) && (
           <>
             <a
               className="ui-button ui-button--secondary"
-              href={view.verification_url}
+              href={expectedUrl}
               target="_blank"
               rel="noopener noreferrer"
             >

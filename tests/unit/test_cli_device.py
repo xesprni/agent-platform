@@ -321,7 +321,7 @@ async def test_login_uses_remaining_time_and_independent_validation_slots():
     release = CliRelease(version="1.0.0", image_id="a" * 64)
     config = CliDeployment(
         releases={CliId.CODEX: [release]},
-        device_images=[release.image_id],
+        device_images={CliId.CODEX: [release.image_id]},
         login_slots=1,
         concurrency=1,
     )
@@ -417,3 +417,110 @@ def test_nginx_api_prefixes(path, expected):
             result = "proxy" if "proxy_pass" in body else "reject"
             break
     assert result == expected
+
+
+def test_cross_vendor_files_and_unknown_dispatch_rejected():
+    from agent_platform.adapters.agent_cli.device_bridge import KimiProtocol, device_for
+
+    with pytest.raises(ValueError):
+        KimiProtocol.validate(synthetic())
+    with pytest.raises(ValueError):
+        DeviceProtocol.validate(
+            json.dumps(
+                {
+                    "access_token": "fixture-a",
+                    "refresh_token": "fixture-b",
+                    "expires_at": 1,
+                    "expires_in": 1,
+                    "scope": "code",
+                    "token_type": "Bearer",
+                }
+            ).encode()
+        )
+    with pytest.raises(ValueError):
+        device_for("qwen")
+
+
+def test_secret_vendor_is_required_for_every_mode():
+    from pydantic import ValidationError
+
+    from agent_platform.modules.agent_cli.contracts import AuthMode, CliSecret
+
+    for mode in AuthMode:
+        params = dict(value="fixture", mode=mode, expected_revision=2)
+        with pytest.raises(ValidationError):
+            CliSecret.model_validate(params)
+        for cli in (CliId.KIMI, CliId.CODEX):
+            envelope = CliSecret(cli=cli, **params).envelope("tenant", "uid", 1)
+            assert envelope["cli"] == cli.value and envelope["generation"] == 3
+
+
+def test_device_images_scoped_capacity_legacy_and_ambiguity():
+    from pydantic import ValidationError
+
+    from agent_platform.modules.agent_cli.contracts import CliLimits
+
+    entries = [
+        CliRelease(version=f"2.11.{i}", image_id=f"{i:064x}") for i in range(CliLimits.MAX_IMAGES)
+    ]
+    ids = [item.image_id for item in entries]
+    shared = {CliId.CODEX: entries, CliId.KIMI: entries}
+    both = CliDeployment(releases=shared, device_images={cli: ids for cli in shared})
+    assert all(both.device_approved(cli, item) for cli in shared for item in entries)
+    only = CliDeployment(releases=shared, device_images={CliId.CODEX: ids})
+    assert not only.device_approved(CliId.KIMI, entries[0])
+    assert not only.device_approved(CliId.CODEX, entries[0].model_copy(update={"version": "9.9.9"}))
+    assert CliDeployment.model_validate(
+        {"releases": {CliId.KIMI: entries}, "device_images": ids}
+    ).device_images == {CliId.KIMI: ids}
+    for releases, images in [
+        (shared, ids),
+        (shared, {CliId.CODEX: [*ids, "b" * 64]}),
+        (shared, {CliId.CODEX: [ids[0], ids[0]]}),
+        (shared, {CliId.KIMI: ["f" * 64]}),
+        ({CliId.QWEN: entries}, ids),
+        ({CliId.QWEN: entries}, {CliId.QWEN: ids}),
+        (shared, {CliId.CODEX: ["invalid"]}),
+        ({}, ids),
+    ]:
+        with pytest.raises(ValidationError):
+            CliDeployment.model_validate({"releases": releases, "device_images": images})
+
+
+@pytest.mark.parametrize("fault", [ConnectionResetError, BrokenPipeError])
+@pytest.mark.parametrize("missing", [True, False])
+async def test_device_exchange_socket_failure_preserves_engine_error(monkeypatch, fault, missing):
+    import socket
+    from unittest.mock import AsyncMock
+
+    from agent_platform.adapters.agent_cli.process import Invocation, PodmanProcess
+    from agent_platform.adapters.agent_cli.registry import CliRegistry
+
+    async def exchange(process, prompt):
+        await asyncio.sleep(0.01)
+        if missing:
+            raise DomainError("CLI_MISSING", "镜像不存在", 409)
+        return ""
+
+    adapter = PodmanProcess()
+    monkeypatch.setattr(adapter, "_exchange", exchange)
+    receive = fault is ConnectionResetError
+    monkeypatch.setattr(
+        asyncio.get_running_loop(),
+        "sock_recv" if receive else "sock_sendall",
+        AsyncMock(side_effect=fault),
+    )
+    call = Invocation(
+        adapter=CliRegistry().require(CliId.CODEX),
+        release=CliRelease(version="1.0.0", image_id="a" * 64),
+        seconds=1,
+        device=True,
+        challenge=(lambda _: None) if receive else None,
+        key="" if receive else synthetic().decode(),
+    )
+    left, right = socket.socketpair()
+    with left, right, pytest.raises(DomainError) as error:
+        await adapter._device_exchange(None, left, call)
+    assert (error.value.code, error.value.status_code) == (
+        ("CLI_MISSING", 409) if missing else ("CLI_FAILED", 502)
+    )

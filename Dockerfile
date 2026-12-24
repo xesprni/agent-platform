@@ -44,6 +44,10 @@ RUN apt-get update \
 
 RUN useradd --system --create-home --home-dir /var/lib/agent-platform appuser
 COPY --from=build /app/.venv /app/.venv
+# wheel 安装时的 umask 不能导致容器 UID 不可读或允许组内替换策略。
+RUN set -eu; for policy in gemini_policy qwen_policy kimi_policy; do \
+    chmod -R a+rX,go-w /app/.venv/lib/python*/site-packages/agent_platform/adapters/agent_cli/"$policy"; \
+    done
 COPY sql/ sql/
 
 USER appuser
