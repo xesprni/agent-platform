@@ -15,6 +15,7 @@ map $http_upgrade $platform_connection_upgrade {
 # 只记录脱敏路径，查询串、认证头和正文均不进入访问日志。
 map $uri $platform_safe_uri {
     default $uri;
+    ~*/agent-cli/logins/ "[redacted-path]";
     ~*(token|password|secret|api[_-]?key|email|phone) "[redacted-path]";
     ~*(eyJ[A-Za-z0-9_.-]+|agp_[A-Za-z0-9_-]+) "[redacted-path]";
     ~*@ "[redacted-path]";
@@ -47,6 +48,11 @@ server {
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
         proxy_buffering off;
         proxy_read_timeout 300s;
+    }
+
+    # 过期或拼错的 API 前缀不能落入单页应用并误报成功。
+    location ~ ^/(admin|rpc-api|api)(/|$) {
+        return 404;
     }
 
     location = /index.html {

@@ -196,3 +196,16 @@ with socket.socket(fileno=fd) as channel:
         device=True,
     )
     assert await PodmanProcess().run(request) == "OK"
+
+
+def test_login_session_reference_redacted_from_access_and_audit() -> None:
+    """会话引用不进入代理与服务日志，保留动作供定位失败阶段。"""
+    from pathlib import Path
+
+    from agent_platform.api.middleware.access_fields import safe_request_path
+
+    prefix = "/admin/platform/agent-cli/logins/"
+    assert safe_request_path(prefix + "a" * 32 + "/finish") == prefix + "[redacted]/finish"
+    config = Path("deploy/nginx/default.conf.template").read_text()
+    assert '~*/agent-cli/logins/ "[redacted-path]"' in config
+    assert config.index("admin/platform|rpc-api/platform") < config.index("admin|rpc-api|api")

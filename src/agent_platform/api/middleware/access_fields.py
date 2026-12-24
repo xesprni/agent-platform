@@ -9,7 +9,17 @@ class AccessLogLimits:
     PATH_CHARS: Final = 1024
     SEGMENT_CHARS: Final = 128
     SENSITIVE_SEGMENTS: Final = frozenset(
-        {"token", "password", "secret", "api-key", "api_key", "reset-token", "email", "phone"}
+        {
+            "token",
+            "password",
+            "secret",
+            "api-key",
+            "api_key",
+            "reset-token",
+            "email",
+            "phone",
+            "logins",
+        }
     )
 
 

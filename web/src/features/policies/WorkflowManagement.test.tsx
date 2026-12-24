@@ -43,7 +43,7 @@ beforeEach(() => {
       const row = {
         id: "p",
         name: "订单决策",
-        scenario: "order.withdraw",
+        scenario: "order.approval",
         business_domain: businessDomain,
         description: "申请处理流程",
         active_version: published ? 1 : null,
@@ -134,7 +134,7 @@ it("六列显示，按名称和归属业务搜索时页码归零，刷新保留�
     "操作",
   ]);
   expect(screen.getByText("未归类")).toBeInTheDocument();
-  expect(screen.queryByText("order.withdraw")).toBeNull();
+  expect(screen.queryByText("order.approval")).toBeNull();
   await findSelectOption("归属业务", "全部业务域");
   expect(
     screen.getAllByRole("option").map((option) => option.textContent),
