@@ -471,6 +471,8 @@ CREATE INDEX ix_bot_item_run_id ON bot_item (run_id);
 
 CREATE INDEX ix_bot_item_state ON bot_item (bot_id, state);
 
+CREATE INDEX ix_bot_item_state_id ON bot_item (state, id);
+
 CREATE TABLE bot_item_event (
 	item_id BIGINT UNSIGNED NOT NULL COMMENT '任务',
 	actor_id BIGINT UNSIGNED NOT NULL COMMENT '执行身份',

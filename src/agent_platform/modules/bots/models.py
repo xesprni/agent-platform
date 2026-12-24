@@ -124,7 +124,11 @@ class Item(Owned, Base):
     """任务状态与最后一个待决问题绑定同一修订。"""
 
     __tablename__ = "bot_item"
-    __table_args__ = (Index("ix_bot_item_state", "bot_id", "state"), options("任务项"))
+    __table_args__ = (
+        Index("ix_bot_item_state", "bot_id", "state"),
+        Index("ix_bot_item_state_id", "state", "id"),
+        options("任务项"),
+    )
     chat_id: Mapped[int] = mapped_column(
         internal_id_type(), index=True, info={"reference": "bot_chat.id"}, comment="所属会话"
     )

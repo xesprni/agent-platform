@@ -62,7 +62,7 @@ def sources(sqlserver: bool) -> dict[str, str]:
 
 
 # 此摘要只在追加版本时显式更新，导出器无权重写。旧快照保留原发布字节。
-REVISION_MANIFEST: Final = "bf2d866a22310961972be1ac902e89acf1721e9ff4a4f4b2db2280d46da391c7"
+REVISION_MANIFEST: Final = "d3070a5a82bf8a6f227e6696f37aa43bbde5ca93efdb1b5689bb3427e98d399c"
 LEGACY: Final = "v1-v6"
 
 

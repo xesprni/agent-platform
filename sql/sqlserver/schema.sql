@@ -478,6 +478,8 @@ CREATE INDEX ix_bot_item_run_id ON bot_item (run_id);
 
 CREATE INDEX ix_bot_item_state ON bot_item (bot_id, state);
 
+CREATE INDEX ix_bot_item_state_id ON bot_item (state, id);
+
 CREATE TABLE bot_item_event (
 	item_id BIGINT NOT NULL,
 	actor_id BIGINT NOT NULL,
