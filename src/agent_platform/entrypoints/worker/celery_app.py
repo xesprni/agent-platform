@@ -157,7 +157,7 @@ def worker_process_init(**kwargs: object) -> None:
     # 使用 SDK 导出的初始化函数，Linux fork 重复调用亦保持同一应用注册表。
     from celery.app.trace import setup_worker_optimizations
 
-    configure_logging(settings, LogRole.WORKER)
+    configure_logging(settings, LogRole.WORKER, announce=False)
     setup_worker_optimizations(current_app._get_current_object())
     _process = ProcessWorker()
 
@@ -267,8 +267,11 @@ async def _control_tick() -> dict[str, int]:
             # 采样独立只读会话失败不阻断业务补投；旧样本按观察时间自然变为 stale。
             logger.warning("队列观测采样失败，本轮未更新指标")
     dispatched = await ControlDispatcher(
-        runs, CeleryTaskSender(), runtime.metrics,
-        concurrency=options.dispatch_concurrency, max_batches=options.dispatch_max_batches,
+        runs,
+        CeleryTaskSender(),
+        runtime.metrics,
+        concurrency=options.dispatch_concurrency,
+        max_batches=options.dispatch_max_batches,
     ).dispatch()
     released = await ConversationService(database, worker.settings).reconcile_terminal()
     memory = await _cleanup_memory(worker)

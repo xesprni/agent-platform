@@ -141,12 +141,18 @@ async def test_metrics_independent_console(tmp_path, monkeypatch, capsys, file_f
     await emitter.close()
     assert "metrics_snapshot_chunk" in capsys.readouterr().err
     for name in ("agent_platform.metrics", "agent_platform.adapters.pools.metrics"):
-        assert not handler.filter(logging.LogRecord(name, logging.INFO, "", 0, "sample", (), None))
+        for suffix in ("", ".nested", ".nested.sample"):
+            assert not handler.filter(
+                logging.LogRecord(name + suffix, logging.INFO, "", 0, "sample", (), None)
+            )
+        assert handler.filter(
+            logging.LogRecord(name + "_business", logging.INFO, "", 0, "sample", (), None)
+        )
     handler.close()
     assert not list(tmp_path.glob("*.log"))
 
 
-async def test_queue_pressure_trace_and_shutdown(tmp_path, monkeypatch, capsys):
+async def test_queue_pressure_trace_and_shutdown(tmp_path, monkeypatch, capfd):
     monkeypatch.setattr(RoleFileHandler, "CAPACITY", 2)
     handler = RoleFileHandler(settings(tmp_path), LogRole.WORKER)
     logger = logging.Logger("agent_platform.queue", logging.INFO)
@@ -165,7 +171,7 @@ async def test_queue_pressure_trace_and_shutdown(tmp_path, monkeypatch, capsys):
         finally:
             request_trace_id.reset(token)
     await asyncio.to_thread(handler.close)
-    assert capsys.readouterr().err.count("累计丢弃") == 1
+    assert capfd.readouterr().err.count("累计丢弃") == 1
     rows = (tmp_path / "worker.log").read_text().splitlines()
     assert len(rows) + handler.sink.dropped == 25
     assert all(TOKEN not in line and json.loads(line)["trace_id"] == trace for line in rows)
@@ -233,4 +239,183 @@ def test_celery_spawn_initializes_own_queue(tmp_path):
     child.join(40)
     assert child.exitcode == 0
     rows = [json.loads(line) for line in (tmp_path / "worker.log").read_text().splitlines()]
-    assert [item["message"] for item in rows] == ["logging.started", "http.request.completed"] * 2
+    assert [item["message"] for item in rows] == ["http.request.completed"] * 2
+
+
+async def test_download_snapshot_does_not_follow_append_or_rotation(tmp_path):
+    path = tmp_path / "api.log"
+    original = b"a" * (LogLimits.CHUNK + 7)
+    path.write_bytes(original)
+    stream = path.open("rb")
+    response = LogDownload(stream, path.name)
+    with path.open("ab") as writer:
+        writer.write(b"after response construction")
+    first = await anext(response.body_iterator)
+    assert first == original[: LogLimits.CHUNK]
+    moved = path.rename(tmp_path / "api.log.1")
+    path.write_bytes(b"replacement")
+    with moved.open("ab") as writer:
+        writer.write(b"further append")
+    assert [data async for data in response.body_iterator] == [original[LogLimits.CHUNK :]]
+    assert stream.closed
+
+
+def test_listing_keeps_verified_directory(tmp_path, monkeypatch):
+    from agent_platform.modules.diagnostics import logs
+
+    directory = tmp_path / "original"
+    directory.mkdir()
+    for filename in ("api.log", "worker.log"):
+        (directory / filename).touch(mode=0o600)
+    actual = logs.open_directory
+    opened = []
+
+    def swap(path):
+        fd = actual(path)
+        opened.append(fd)
+        if len(opened) == 1:
+            directory.rename(tmp_path / "moved")
+            directory.mkdir()
+        return fd
+
+    monkeypatch.setattr(logs, "open_directory", swap)
+    assert LogReader(directory).files() == ["api.log", "worker.log"]
+    assert len(opened) == 1
+    with pytest.raises(OSError):
+        os.fstat(opened[0])
+
+
+def test_disk_warning_resets_after_success(tmp_path, capfd, monkeypatch):
+    handler = RoleFileHandler(settings(tmp_path), LogRole.API)
+    logger = logging.Logger("agent_platform.test", logging.INFO)
+    logger.addHandler(handler)
+    write = handler.sink._write
+    try:
+        for failing in (True, False, True):
+            if failing:
+                monkeypatch.setattr(handler.sink, "_write", MagicMock(side_effect=OSError(TOKEN)))
+            else:
+                monkeypatch.setattr(handler.sink, "_write", write)
+            for _ in range(3):
+                logger.info("logging.started")
+            handler.flush()
+            assert handler.sink.warned is failing
+    finally:
+        handler.close()
+    warnings = capfd.readouterr().err
+    assert warnings.count("文件日志写入失败") == 2 and TOKEN not in warnings
+    assert len((tmp_path / "api.log").read_text().splitlines()) == 3
+
+
+async def test_api_start_failure_closes_listener(tmp_path, monkeypatch):
+    from agent_platform.api import app
+
+    logger = logging.getLogger("agent_platform")
+    monkeypatch.setattr(logger, "handlers", [])
+    monkeypatch.setattr(logger, "level", logging.INFO)
+    observed = []
+
+    def fail(_provider):
+        observed.extend(logger.handlers)
+        raise ValueError("startup test")
+
+    monkeypatch.setattr(app.SigningKeyProvider, "validate", fail)
+    instance = create_app(settings(tmp_path))
+    with pytest.raises(ValueError, match="startup test"):
+        async with instance.router.lifespan_context(instance):
+            pytest.fail("不应进入服务期")
+    assert not logger.handlers and len(observed) == 1
+    assert observed[0].stopped and not observed[0].writer.alive()
+    assert "logging.started" in (tmp_path / "api.log").read_text()
+
+
+def test_silent_worker_does_not_duplicate_banner(tmp_path, monkeypatch, capsys):
+    from agent_platform.bootstrap.file_logging import configure_logging, stop_logging
+
+    logger = logging.getLogger("agent_platform")
+    monkeypatch.setattr(logger, "handlers", [])
+    monkeypatch.setattr(logger, "level", logging.INFO)
+    try:
+        configure_logging(settings(tmp_path), LogRole.WORKER)
+        for _ in range(2):
+            configure_logging(settings(tmp_path), LogRole.WORKER, announce=False)
+            logger.info("http.request.completed")
+    finally:
+        stop_logging()
+    assert capsys.readouterr().err.count("文件日志已启用") == 1
+    rows = (tmp_path / "worker.log").read_text().splitlines()
+    assert [json.loads(row)["message"] for row in rows] == [
+        "logging.started",
+        "http.request.completed",
+        "http.request.completed",
+    ]
+
+
+async def test_status_throttled_commit_does_not_hold_audit_lock(tmp_path):
+    from agent_platform.api.maintenance import updates
+
+    config = settings(tmp_path)
+    service = UpdateService(config)
+    request = MagicMock()
+    request.app.state.updates = service
+    request.scope = {"route": MagicMock()}
+    request.scope["route"].name = "update_status"
+    actor = Actor(
+        id="admin",
+        internal_id=7,
+        username="tester",
+        tenant_id="default",
+        is_admin=True,
+        permissions=HumanPermissions.ADMIN,
+    )
+    session = MagicMock()
+    session.commit = AsyncMock()
+    try:
+        assert await updates(actor, request, session, config) is service
+        audit = service.status_audits.copy()
+
+        async def commit():
+            assert not service.audit_lock.locked()
+            raise RuntimeError("commit failed")
+
+        session.commit.side_effect = commit
+        with pytest.raises(RuntimeError, match="commit failed"):
+            await updates(actor, request, session, config)
+        assert service.status_audits == audit and len(audit) == 1
+        assert session.commit.await_count == 2 and session.add.call_count == 1
+    finally:
+        await service.close()
+
+
+@pytest.mark.parametrize("symlink", [False, True])
+def test_concurrent_lock_creation_keeps_directory_and_permissions(tmp_path, monkeypatch, symlink):
+    """复现并发首次创建锁返回 ENOENT，竞争者放入软链时仍须拒绝。"""
+    handler = RoleFileHandler(settings(tmp_path), LogRole.API)
+    logger = logging.Logger("agent_platform.test", logging.INFO)
+    logger.addHandler(handler)
+    original = os.open
+    calls = []
+    lock = tmp_path / "api.lock"
+
+    def racing_open(name, flags, *args, **kwargs):
+        if name == lock.name:
+            calls.append((flags, kwargs["dir_fd"]))
+            if len(calls) == 1:
+                if symlink:
+                    lock.symlink_to(tmp_path / "outside")
+                else:
+                    os.close(original(name, flags, *args, **kwargs))
+                raise FileNotFoundError
+        return original(name, flags, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", racing_open)
+    logger.info("logging.started")
+    handler.close()
+    assert len(calls) == 2
+    assert calls[0][1] == calls[1][1] and calls[0][0] & os.O_CREAT
+    assert calls[1][0] == calls[0][0] & ~os.O_CREAT
+    assert calls[1][0] & os.O_NOFOLLOW and not (tmp_path / "outside").exists()
+    if symlink:
+        assert handler.sink.warned and not handler.sink.path.exists()
+    else:
+        assert not handler.sink.warned and len(handler.sink.path.read_text().splitlines()) == 1

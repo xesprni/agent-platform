@@ -1,10 +1,13 @@
 /** 证明用户看到明确分母/未知与固定引用，不把前端替身当真实回放验收。 */
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { act,
+import {
+  act,
+  render as renderPublic,
   cleanup,
   fireEvent,
   screen,
-  waitFor } from "@testing-library/react";
+  waitFor,
+} from "@testing-library/react";
 import { renderWithDiagnostics as render } from "@/test-support/diagnostics";
 import { MemoryRouter } from "react-router-dom";
 import { AnalysisReportView } from "./AnalysisReportView";
@@ -24,6 +27,17 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it("普通模式保留源运行创建时间的 UTC 口径", () => {
+  renderPublic(
+    <MemoryRouter>
+      <AnalysisReportView document={reportFixture()} />
+    </MemoryRouter>,
+  );
+  expect(
+    screen.getByText(/源运行创建时间（UTC）；包含开始，不包含结束/),
+  ).toBeVisible();
 });
 
 it("显示固定范围和未知分母，JSON变化不冒充决策或收益", () => {

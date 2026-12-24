@@ -100,6 +100,7 @@ class Engine:
     """
 
     FAILURE_LIMIT: Final = 2
+    JOIN_SECONDS: Final = 0.2
     NORMAL: Final = b"0"
     RECOVERING: Final = b"1"
 
@@ -224,6 +225,11 @@ class Engine:
                 or self.progress.generation != command.generation
             ):
                 raise DomainError("UPDATE_BUSY", "重复请求或需要人工核验", 409)
+            # 终态刚落盘时旧线程可能尚未退出；必须在新受理落盘前确认写者已离开。
+            if self._thread is not None:
+                self._thread.join(self.JOIN_SECONDS)
+                if self._thread.is_alive():
+                    raise DomainError("UPDATE_BUSY", "上次更新仍在结束，请稍后重试", 409)
             # 先验证签名与宿主持久下限，拒绝不可信命令触发 Docker 操作。
             state = self._journal
             prefixes = self.settings.allowed_image_prefixes

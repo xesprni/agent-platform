@@ -85,7 +85,12 @@ class Settings(MigrationOptions):
     def clean_log_dir(cls, value: object) -> object:
         return (value.strip() or Path("var/logs")) if isinstance(value, str) else value
 
-    @field_validator("update_executor_token", "update_executor_socket", mode="before")
+    @field_validator("update_executor_socket", mode="before")
+    @classmethod
+    def clean_executor_socket(cls, value: object) -> object:
+        return (value.strip() or None) if isinstance(value, str) else value
+
+    @field_validator("update_executor_token", mode="before")
     @classmethod
     def empty_executor(cls, value: object) -> object:
         return None if isinstance(value, str) and not value.strip() else value
@@ -116,7 +121,9 @@ class Settings(MigrationOptions):
         return None if isinstance(value, str) and not value.strip() else value
 
     database_dsn: str | None = Field(default=None, repr=False)
-    database_url: str = Field(default="mysql+asyncmy://platform:platform@127.0.0.1:3306/platform", repr=False)
+    database_url: str = Field(
+        default="mysql+asyncmy://platform:platform@127.0.0.1:3306/platform", repr=False
+    )
     environment: DeploymentEnvironment = DeploymentEnvironment.TEST
     redis_url: str = Field(default="redis://127.0.0.1:6379/0", repr=False)
     agent_notify_timeout_seconds: float = Field(default=0.2, gt=0, le=2)

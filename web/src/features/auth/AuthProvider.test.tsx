@@ -351,3 +351,44 @@ it("同一账号跨标签同步调试偏好，切换身份或正常退出后删�
   expect(store.getItem(key)).toBeNull();
   expect(store.getItem("agent-platform.debug-owner")).toBeNull();
 });
+
+it("冷启动会话失效会清除调试偏好，匿名页忽略其他标签的开启事件", async () => {
+  const key = "agent-platform.debug-mode";
+  const owner = "agent-platform.debug-owner";
+  const store = new TestStorage();
+  vi.stubGlobal("localStorage", store);
+  store.setItem(key, "true");
+  store.setItem(owner, "历史账号");
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) =>
+      path.endsWith("/csrf")
+        ? Response.json({ csrf_token: "csrf" })
+        : Response.json({}, { status: 401 }),
+    ),
+  );
+  function Status() {
+    const { loading, user } = useAuth();
+    const { enabled } = useDebugMode();
+    if (loading || user) return null;
+    return <span>{enabled ? "匿名调试已开启" : "匿名调试已关闭"}</span>;
+  }
+  render(
+    <DebugModeProvider>
+      <AuthProvider>
+        <Status />
+      </AuthProvider>
+    </DebugModeProvider>,
+  );
+  expect(await screen.findByText("匿名调试已关闭")).toBeVisible();
+  expect(store.getItem(key)).toBeNull();
+  expect(store.getItem(owner)).toBeNull();
+  store.setItem(owner, "另一账号");
+  store.setItem(key, "true");
+  for (const name of [owner, key]) {
+    act(() => {
+      window.dispatchEvent(new StorageEvent("storage", { key: name }));
+    });
+    expect(screen.getByText("匿名调试已关闭")).toBeVisible();
+  }
+});

@@ -73,27 +73,33 @@ def open_directory(path: Path) -> int:
         raise
 
 
-def open_regular(path: Path, *, append: bool = False) -> BinaryIO:
-    """目录和文件均拒绝软链，打开后核对类型、属主、权限和硬链接数。
+def regular_info(fd: int) -> os.stat_result:
+    """读写共用打开后的安全检查；返回同一次系统调用取得的文件大小。"""
+    info = os.fstat(fd)
+    if (
+        not stat.S_ISREG(info.st_mode)
+        or info.st_nlink != 1
+        or info.st_uid != os.geteuid()
+        or stat.S_IMODE(info.st_mode) not in (0o600, 0o640)
+    ):
+        raise PermissionError
+    return info
 
-    O_NONBLOCK 避免检查类型前被 FIFO 挂起。部署方须保护父目录不可被替换。
+
+def open_regular(path: Path, *, dir_fd: int | None = None) -> BinaryIO:
+    """只读打开日志。O_NONBLOCK 避免检查类型前被 FIFO 挂起。
+
+    传入的 dir_fd 必须由 open_directory 验证，生命周期由调用方管理。
     """
-    parent = open_directory(path.parent)
+    parent = open_directory(path.parent) if dir_fd is None else dir_fd
     try:
-        flags = os.O_WRONLY | os.O_CREAT | os.O_APPEND if append else os.O_RDONLY
-        fd = os.open(path.name, flags | os.O_NONBLOCK | os.O_NOFOLLOW, 0o600, dir_fd=parent)
+        fd = os.open(path.name, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW, dir_fd=parent)
     finally:
-        os.close(parent)
+        if dir_fd is None:
+            os.close(parent)
     try:
-        info = os.fstat(fd)
-        if (
-            not stat.S_ISREG(info.st_mode)
-            or info.st_nlink != 1
-            or info.st_uid != os.geteuid()
-            or stat.S_IMODE(info.st_mode) not in (0o600, 0o640)
-        ):
-            raise PermissionError
-        return open(fd, "ab" if append else "rb")
+        regular_info(fd)
+        return open(fd, "rb")
     except BaseException:
         os.close(fd)
         raise
@@ -115,9 +121,9 @@ class LogReader:
                 for entry in entries:
                     if LogLimits.FILE.fullmatch(entry.name):
                         try:
-                            with self.open(entry.name):
+                            with open_regular(self.directory / entry.name, dir_fd=directory):
                                 names.append(entry.name)
-                        except DomainError:
+                        except OSError:
                             continue
         except OSError:
             raise DomainError(
@@ -177,10 +183,18 @@ class LogReader:
         return LogPage(lines=lines, before=cursor or None)
 
 
-async def chunks(stream: BinaryIO) -> AsyncIterator[bytes]:
-    """按首次打开的长度读取，正常读完、取消或异步生成器关闭时释放描述符。"""
+def chunks(stream: BinaryIO) -> AsyncIterator[bytes]:
+    """创建响应时固定大小，不等到发送响应头后第一次迭代才取快照。"""
     try:
-        remaining = os.fstat(stream.fileno()).st_size
+        return _read_chunks(stream, os.fstat(stream.fileno()).st_size)
+    except OSError:
+        stream.close()
+        raise
+
+
+async def _read_chunks(stream: BinaryIO, remaining: int) -> AsyncIterator[bytes]:
+    """正常读完、取消或异步生成器关闭时释放描述符。"""
+    try:
         while remaining:
             part = await asyncio.to_thread(stream.read, min(remaining, LogLimits.CHUNK))
             if not part:

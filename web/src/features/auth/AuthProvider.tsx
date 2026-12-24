@@ -104,7 +104,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (active && current === generation.current) renew(value);
       })
       .catch(() => {
-        /* 无有效cookie时显示登录；不把匿名引导当作业务错误。 */
+        // 只清除本次冷启动的偏好，过期回执不能清除后续登录的身份。
+        if (active && current === generation.current) bindAccount(null);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -117,7 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("auth-expired", clear);
       api.setRefreshHandler();
     };
-  }, [clear, renew]);
+  }, [bindAccount, clear, renew]);
   useEffect(() => {
     if (!session) return;
     const current = generation.current;

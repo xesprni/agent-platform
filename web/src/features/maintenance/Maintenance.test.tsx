@@ -60,6 +60,11 @@ function workspace(path: string) {
                         correlation_id: "hidden-correlation",
                         stack_trace: "hidden-stack",
                         traceback: "hidden-backtrace",
+                        traceId: "hiddenTrace",
+                        requestId: "hiddenRequest",
+                        correlationId: "hiddenCorrelation",
+                        stackTrace: "hiddenStack",
+                        errorCode: "hiddenCode",
                         result: "实际结果",
                       }}
                     />
@@ -104,11 +109,13 @@ it("默认六个常用入口，展开专业工具，切换后现有提示和证�
   await user.click(screen.getByRole("button", { name: "复制追踪号" }));
   expect(await navigator.clipboard.readText()).toBe("trace-example");
   expect(document.body).toHaveTextContent("json-trace");
+  for (const label of ["Trace", "Request", "Correlation", "Stack", "Code"])
+    expect(document.body).toHaveTextContent("hidden" + label);
   mounted.unmount();
   workspace("/");
   await user.click(screen.getByRole("button", { name: "调试模式已开启" }));
   expect(document.body).not.toHaveTextContent(
-    /trace-example|json-trace|原文视图/,
+    /trace-example|json-trace|原文视图|hidden/,
   );
 });
 it("日志页默认拒绝直达读取，开启后可按追踪号检索、分页、复制并在关闭时移除正文", async () => {
@@ -338,7 +345,20 @@ it("普通模式剥离技术错误，不误删正常术语，非 JSON 错误给�
   ]) {
     expect(publicText(message + "（" + code + "）")).toBe(message);
   }
-  for (const term of ["API", "CLI", "AI", "SQL", "URL"]) {
+  for (const term of [
+    "API",
+    "CLI",
+    "AI",
+    "SQL",
+    "URL",
+    "SSO",
+    "UTC",
+    "MFA",
+    "TLS",
+    "SSL",
+    "CSV",
+    "PDF",
+  ]) {
     const text = "工具（" + term + "）";
     expect(publicText(text)).toBe(text);
   }
@@ -353,6 +373,29 @@ it("普通模式剥离技术错误，不误删正常术语，非 JSON 错误给�
     </DebugModeProvider>,
   );
   expect(view.container.textContent).toBe(error);
+});
+
+it.each([
+  "FORBIDDEN",
+  "UNAUTHENTICATED",
+  "CANCELLED",
+  "CONFLICT",
+  "UNAUTHORIZED",
+  "NOT_FOUND",
+])("普通视图清理裸错误码 %s，调试视图保留原文", (code) => {
+  const raw = `登录（SSO）失败，${code}，请重试`;
+  expect(publicText(raw)).toBe("登录（SSO）失败，操作未完成，请重试");
+  expect(publicText("失败(" + code + ")")).toBe("失败");
+  const view = render(<DiagnosticText value={code} />);
+  expect(view.container).toHaveTextContent(
+    "操作未完成，请核对当前状态或联系管理员。",
+  );
+  view.rerender(
+    <DebugModeProvider initial>
+      <DiagnosticText value={code} />
+    </DebugModeProvider>,
+  );
+  expect(view.container.textContent).toBe(code);
 });
 
 it.each([409, 403, 422, 503])(

@@ -265,6 +265,17 @@ def test_real_health_and_stub_docker(tmp_path, monkeypatch):
     target = Installed(IMAGE, "1.0.2")
     try:
         assert adapter.snapshot() == Installed(PREVIOUS, label)
+        env = adapter.environment
+        original = env.rename(tmp_path / "original")
+        env.symlink_to(original)
+        with pytest.raises(ValueError, match="软链"):
+            adapter.snapshot()
+        env.unlink()
+        original.rename(env)
+        env.chmod(0o620)
+        with pytest.raises(ValueError, match="权限"):
+            adapter.snapshot()
+        env.chmod(0o600)
         for invalid in ("", "bad", "1.0.0"):
             label = invalid
             with pytest.raises((RuntimeError, ValueError)):
@@ -444,6 +455,8 @@ def test_environment_normalization(monkeypatch, tmp_path):
     assert not value.update_server_url and not value.update_signing_public_key
     assert value.update_test_private_ips == value.update_allowed_image_prefixes == ()
     assert value.update_executor_socket is value.update_executor_token is None
+    monkeypatch.setenv("AGENT_PLATFORM_UPDATE_EXECUTOR_SOCKET", "  /run/test/ipc.sock  ")
+    assert config().update_executor_socket == Path("/run/test/ipc.sock")
     monkeypatch.setenv("AGENT_PLATFORM_UPDATE_TEST_PRIVATE_IPS", '["fd00:0:0::1"]')
     valid = config(
         log_level=" warning ",
@@ -507,3 +520,46 @@ def test_host_rejects_drift_and_invalid_journal(tmp_path):
         assert docker.switched == []
     finally:
         engine.close()
+
+
+@pytest.mark.parametrize("last", ["10.0.0.2", "8.8.8.8"])
+async def test_check_all_addresses_before_trying_four(tmp_path, monkeypatch, last):
+    from agent_platform.modules.updates import service as module
+
+    addresses = ("2606:4700:4700::1111", "1.1.1.1", "8.8.4.4", "1.0.0.1", last)
+    monkeypatch.setattr(module, "validate_resolved_target", AsyncMock(return_value=addresses))
+    service = UpdateService(settings(tmp_path))
+    read = AsyncMock(side_effect=httpx.ConnectTimeout("timeout"))
+    monkeypatch.setattr(service, "_read_address", read)
+    try:
+        with pytest.raises(DomainError):
+            await service.check()
+        if last == "10.0.0.2":
+            read.assert_not_awaited()
+        else:
+            assert [call.args[1] for call in read.await_args_list] == list(addresses[:4])
+            assert all(call.args[2] == 2.5 for call in read.await_args_list)
+    finally:
+        await service.close()
+
+
+def test_previous_writer_must_exit_before_next_accept(tmp_path):
+    deployment = FakeCompose()
+    deployment.gate.set()
+    engine = Engine(host(tmp_path), deployment, initialize=True)
+    gate = threading.Event()
+    previous = threading.Thread(target=gate.wait, args=(5,))
+    previous.start()
+    engine._thread = previous
+    initial = engine.path.read_bytes()
+    try:
+        with pytest.raises(DomainError, match="上次更新"):
+            engine.accept(command(engine))
+        assert engine.path.read_bytes() == initial and engine._thread is previous
+        gate.set()
+        engine.accept(command(engine))
+        assert not previous.is_alive()
+    finally:
+        gate.set()
+        engine.close()
+    assert engine.progress.phase == Phase.SUCCEEDED

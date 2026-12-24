@@ -4,6 +4,7 @@ import asyncio
 import time
 from collections import OrderedDict
 from ipaddress import ip_address
+from typing import Final
 from urllib.parse import urlsplit
 
 import httpx
@@ -43,6 +44,8 @@ class UpdateCheck(UpdateStatus):
 
 class UpdateService:
     """API 生命周期内复用连接资源，禁止环境代理、重定向和跨主机共享凭据。"""
+
+    MAX_ADDRESSES: Final = 4
 
     def __init__(self, settings: Settings):
         self.settings = settings
@@ -117,6 +120,7 @@ class UpdateService:
         ):
             raise DomainError("SSRF_BLOCKED", "更新服务必须使用公开网络地址", 422)
         # 仅连接故障切换地址。所有候选先整体校验，每次拨号共享总截止时间。
+        addresses = addresses[: self.MAX_ADDRESSES]
         for index, address in enumerate(addresses):
             try:
                 return await self._read_address(

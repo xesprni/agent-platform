@@ -93,7 +93,7 @@ function WorkspaceNavigation({ onNavigate }: NavigationProps) {
         高级能力
         <ChevronDown size={16} aria-hidden="true" />
       </Button>
-      <div id={advancedId} hidden={!expanded}>
+      <div id={advancedId} className="navigation-advanced" hidden={!expanded}>
         {expanded &&
           visibleNavigation.map((group) => (
             <div className="navigation-group" key={group.title}>

@@ -69,7 +69,7 @@ export function DebugModeProvider({
         return;
       try {
         const matching =
-          !account.current ||
+          account.current !== null &&
           account.current === localStorage.getItem(DebugPreference.owner);
         change(matching && event.key !== null && DebugPreference.read());
       } catch {
@@ -116,23 +116,23 @@ export function shortReference(value: string) {
   );
 }
 
+// 单词只匹配已知错误码，避免误删时间口径（UTC）等业务术语。
+const diagnosticCode =
+  /\b(?:HTTP[ _]\d{3}|FORBIDDEN|UNAUTHENTICATED|CANCELLED|CANCELED|CONFLICT|UNAUTHORIZED|UNAVAILABLE|ABORTED|UNIMPLEMENTED|INTERNAL|UNKNOWN|[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+)\b/g;
+
+const parenthesizedCode = new RegExp(`[（(]${diagnosticCode.source}[）)]`, "g");
+
 /** 只清理展示文本。协议字段、路由、业务草稿与 API 错误对象保持原值。 */
 export function publicText(text: string) {
   return text
-    .replace(
-      /[（(](?:HTTP[ _]\d{3}|(?!(?:API|CLI|AI|SQL|URL|HTTP|JSON|HTTPS|MCP|UI|ID|SDK|IP)[）)])[A-Z]{2,})[）)]/g,
-      "",
-    )
-    .replace(/（(?:[A-Z][A-Z0-9_]* · [^）]+|[A-Z0-9]+_[A-Z0-9_]+)）/g, "")
+    .replace(/（[A-Z][A-Z0-9_]* · [^）]+）/g, "")
+    .replace(parenthesizedCode, "")
     .replace(/(?:trace[_ ]?id|追踪号|关联标识)\s*[:：=]\s*[^\s，。；）]+/gi, "")
     .replace(
       /\b(?:sha256:)?(?:[0-9a-f]{32,64}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})\b/gi,
       "…",
     )
-    .replace(
-      /\b(?:HTTP[ _]\d{3}|[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+)\b/g,
-      "操作未完成",
-    )
+    .replace(diagnosticCode, "操作未完成")
     .replace(/（\s*）/g, "")
     .trim();
 }

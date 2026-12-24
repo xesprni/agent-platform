@@ -177,7 +177,9 @@ class Compose:
 
     def snapshot(self) -> Installed:
         """健康探针只检查服务可用性，版本以 Docker 镜像元数据为准。"""
+        trusted_path(self.environment)
         current = self._running()
+        trusted_path(self.environment)
         if (
             self.environment.read_text().strip() != f"{self.VARIABLE}={current.image}"
             or not self._ready(current.version)

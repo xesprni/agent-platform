@@ -21,13 +21,13 @@ import {
   type LucideIcon,
 } from "lucide-react";
 
-interface NavigationItem {
+export interface NavigationItem {
   path: string;
   title: string;
   icon: LucideIcon;
   permission?: string;
 }
-interface NavigationGroup {
+export interface NavigationGroup {
   title: string;
   items: NavigationItem[];
 }

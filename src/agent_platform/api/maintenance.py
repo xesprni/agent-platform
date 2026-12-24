@@ -137,8 +137,9 @@ async def updates(
             audits.move_to_end(key)
             if len(audits) > AuditLimits.ACTORS:
                 audits.popitem(last=False)
-        else:
-            await session.commit()
+            return service
+    # 命中已持久化的审计窗口，仅结束本次认证事务，不能占用其他账号的审计锁。
+    await session.commit()
     return service
 
 

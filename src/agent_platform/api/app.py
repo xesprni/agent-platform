@@ -51,7 +51,7 @@ from agent_platform.bootstrap.broker import BrokerOptions
 from agent_platform.bootstrap.component_status import ComponentMonitor
 from agent_platform.bootstrap.config import Settings
 from agent_platform.bootstrap.database import Database
-from agent_platform.bootstrap.file_logging import configure_logging
+from agent_platform.bootstrap.file_logging import role_logging
 from agent_platform.bootstrap.runtime import Runtime
 from agent_platform.bootstrap.schema import check_schema
 from agent_platform.entrypoints.runtime_health import RuntimeHealth
@@ -106,48 +106,48 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         # 这些状态只在启动阶段设置。迁移检查和签名密钥校验是启动契约，
         # 就绪探针无需在每次请求重复执行昂贵的全库反射。
         app.state.schema_ready = False
-        configure_logging(configuration, LogRole.API)
-        app.state.auth_ready = False
-        signing_provider = SigningKeyProvider(configuration)
-        signing_provider.validate()
-        app.state.auth_ready = True
-        database = Database(configuration)
-        dispatch = attach_dispatch(database)
-        runtime = Runtime(database, configuration, role=ProcessRole.API)
-        runtime.start_metrics()
-        app.state.redis_budget = RedisBudget(configuration, BrokerOptions())
-        app.state.database = database
-        app.state.updates = UpdateService(configuration)
-        app.state.runtime = runtime
-        app.state.policy_runner = runtime.policy_runner
-        monitor = ComponentMonitor(
-            database, configuration, app.state.role_health, app.state.http_metrics
-        )
-        app.state.component_monitor = monitor
-        app.state.redis_probe = monitor.broker_ready
+        async with role_logging(configuration, LogRole.API):
+            app.state.auth_ready = False
+            signing_provider = SigningKeyProvider(configuration)
+            signing_provider.validate()
+            app.state.auth_ready = True
+            database = Database(configuration)
+            dispatch = attach_dispatch(database)
+            runtime = Runtime(database, configuration, role=ProcessRole.API)
+            runtime.start_metrics()
+            app.state.redis_budget = RedisBudget(configuration, BrokerOptions())
+            app.state.database = database
+            app.state.updates = UpdateService(configuration)
+            app.state.runtime = runtime
+            app.state.policy_runner = runtime.policy_runner
+            monitor = ComponentMonitor(
+                database, configuration, app.state.role_health, app.state.http_metrics
+            )
+            app.state.component_monitor = monitor
+            app.state.redis_probe = monitor.broker_ready
 
-        async def check_schema_dependency() -> None:
-            """检查当前应用库结构，避免数据库只响应探针却缺少业务表。"""
-            async with database.engine.connect() as connection:
-                await connection.run_sync(check_schema)
+            async def check_schema_dependency() -> None:
+                """检查当前应用库结构，避免数据库只响应探针却缺少业务表。"""
+                async with database.engine.connect() as connection:
+                    await connection.run_sync(check_schema)
 
-        app.state.signing_key_provider = signing_provider
-        app.state.check_schema_dependency = check_schema_dependency
-        try:
-            await database.prepare()
-            app.state.schema_ready = True
-            yield
-        finally:
+            app.state.signing_key_provider = signing_provider
+            app.state.check_schema_dependency = check_schema_dependency
             try:
-                await app.state.updates.close()
-                await monitor.close()
-                await app.state.redis_budget.close()
+                await database.prepare()
+                app.state.schema_ready = True
+                yield
             finally:
                 try:
-                    await runtime.close()
+                    await app.state.updates.close()
+                    await monitor.close()
+                    await app.state.redis_budget.close()
                 finally:
-                    await dispatch.close()
-                    await database.close()
+                    try:
+                        await runtime.close()
+                    finally:
+                        await dispatch.close()
+                        await database.close()
 
     app = PlatformApi(
         title=ProductBrand.NAME,

@@ -115,7 +115,7 @@ export const JsonView = memo(function JsonView({
         ? undefined
         : (key: string, field: unknown) => {
             if (
-              /(^|_)(trace_id|request_id|correlation_id|stack_trace|traceback|error_code|digest|uuid|hash|raw|metadata)$/i.test(
+              /(^|_)(trace_?id|request_?id|correlation_?id|stack_?trace|traceback|error_?code|digest|uuid|hash|raw|metadata)$/i.test(
                 key,
               )
             )
